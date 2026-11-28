@@ -394,6 +394,65 @@ test('display size previews, persists locally and preserves usable controls', as
   await expect(choices.getByRole('button', { name: 'Standard · 100%', exact: true })).toHaveAttribute('aria-pressed', 'true')
 })
 
+test('Home widget glass follows Appearance settings @mobile', async ({ page }, testInfo) => {
+  const flow = new SetupFlow(page)
+  await flow.complete()
+
+  const surface = locator => locator.evaluate(node => {
+    const style = getComputedStyle(node, '::before')
+    return { fill: style.backgroundColor, filter: style.backdropFilter }
+  })
+
+  const visualSave = () => page.waitForResponse(response =>
+    new URL(response.url()).pathname === '/api/auth/visuals' && response.request().method() === 'PATCH' && response.ok(),
+  )
+
+  for (const mode of ['Dark', 'Light']) {
+    await flow.settings('visuals')
+    const themeSaved = visualSave()
+    await page.getByRole('button', { name: mode, exact: true }).click()
+    await themeSaved
+    await expect(page.locator('html')).toHaveAttribute('data-theme', mode.toLowerCase())
+    const preview = page.locator('.appearance-preview-widget')
+    const widget = page.locator('.home-card.glass-card').first()
+    const materials = []
+
+    for (const [preset, blur] of [['Clear glass', 18], ['Tinted glass', 34]]) {
+      await flow.settings('visuals')
+      const presetSaved = visualSave()
+      await page.getByRole('button', { name: preset, exact: true }).click()
+      await expect(preview).toBeVisible()
+      const material = await surface(preview)
+      expect(material.filter).toContain(`blur(${blur}px)`)
+      await presetSaved
+      await page.goto('/#/home')
+      await expect(widget).toBeVisible()
+      expect(await surface(widget)).toEqual(material)
+      await assertFitsViewport(page)
+      materials.push(material.fill)
+      if (preset === 'Clear glass') {
+        await widget.screenshot({ path: testInfo.outputPath(`widget-clear-${mode}.png`), animations: 'disabled' })
+      }
+    }
+
+    expect(materials[0]).not.toEqual(materials[1])
+    await flow.settings('visuals')
+    const glassSettings = page.getByRole('heading', { name: 'Background and transparency' }).locator('../..')
+    await glassSettings.getByText('Advanced', { exact: true }).click()
+    const slider = glassSettings.locator('label').filter({ hasText: 'Transparency' }).getByRole('slider')
+    await slider.press('Home')
+    const opaqueMaterial = await surface(preview)
+    const manualSaved = visualSave()
+    await slider.press('End')
+    const manualMaterial = await surface(preview)
+    expect(manualMaterial.fill).not.toEqual(opaqueMaterial.fill)
+    await manualSaved
+    await page.goto('/#/home')
+    await expect(widget).toBeVisible()
+    expect(await surface(widget)).toEqual(manualMaterial)
+  }
+})
+
 test('two-factor authentication setup and recovery login', async ({ page }) => {
   const { createHmac } = await import('node:crypto')
   const flow = new SetupFlow(page)

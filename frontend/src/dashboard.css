@@ -36,7 +36,7 @@
   z-index: 1;
 }
 
-/* Glass is reserved for controls and navigation above the content. */
+/* Glass controls and navigation above the content. */
 :is(.glass-pill, .glass-chrome, .glass-popover, .glass-dialog) {
   background: var(--material-reflection), var(--material-chrome);
   border: 1px solid var(--border-subtle);
@@ -493,7 +493,7 @@ a.status-pill {
   }
 }
 
-/* Glass Card — blur/shine live on a background layer so text stays sharp */
+/* Card backgrounds sit on a separate layer beneath their content. */
 .glass-card {
   background: transparent;
   border: 1px solid var(--border-subtle);
@@ -518,6 +518,11 @@ a.status-pill {
   background: var(--material-content);
 }
 
+.glass-card:is(.home-card, .home-widget, .home-empty, .appearance-preview-widget)::before {
+  background: var(--glass-shine), var(--bg-card);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+}
 
 .glass-card > * {
   position: relative;

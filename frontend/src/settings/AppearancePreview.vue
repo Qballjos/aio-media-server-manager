@@ -24,7 +24,7 @@ const background = computed(() => {
         <span class="material-selected">{{ $t('Home') }}</span>
         <span>{{ $t('Catalog') }}</span><span>{{ $t('Settings') }}</span>
       </div>
-      <div class="material-content appearance-preview-widget">
+      <div class="glass-card appearance-preview-widget">
         <strong>{{ $t('Now playing') }}</strong>
         <span class="appearance-preview-progress"></span>
       </div>
