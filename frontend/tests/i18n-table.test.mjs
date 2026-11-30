@@ -121,13 +121,15 @@ test('shared dynamic navigation and widget labels have translations', () => {
 // inspecting translation call arguments alone.
 test('dynamic status and wizard label maps have translations', async () => {
   const sources = [
-    ['HomepagePanel.vue', new Set(['STATUS_LABELS', 'STUCK_STATUSES', 'MEDIA_LABELS'])],
+    ['HomepagePanel.vue', new Set(['STATUS_LABELS', 'MEDIA_LABELS'])],
+    ['composables/useHomeDownloads.js', new Set(['STUCK_STATUSES'])],
     ['WizardPanel.vue', new Set(['TITLE'])],
     ['CatalogView.vue', new Set(['CATEGORY_LABELS'])],
   ]
   for (const [filename, names] of sources) {
-    const { descriptor } = parseVue(await readFile(new URL(filename, sourceRoot), 'utf8'))
-    const ast = parseJavaScript(descriptor.scriptSetup.content, { sourceType: 'module' })
+    const text = await readFile(new URL(filename, sourceRoot), 'utf8')
+    const code = filename.endsWith('.vue') ? parseVue(text).descriptor.scriptSetup.content : text
+    const ast = parseJavaScript(code, { sourceType: 'module' })
     const found = new Set()
     visit(ast, (node) => {
       if (node.type !== 'VariableDeclarator' || !names.has(node.id.name)) return
