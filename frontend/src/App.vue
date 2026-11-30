@@ -12,6 +12,7 @@ import { isLocale, readStoredLocale, t } from './i18n/index.js'
 import { MEMBER_SETTINGS_PAGES } from './settingsNavigation.js'
 import { homeEditing } from './homeLayout.js'
 import { startGuardedInterval } from './pageVisible.js'
+import { watchForNewVersion } from './appVersion.js'
 import {
   apiRequest,
   applySession,
@@ -401,6 +402,12 @@ async function installPwa() {
 }
 
 let stopPwa = null
+let stopVersionWatch = null
+const newVersionReady = ref(false)
+
+function reloadForNewVersion() {
+  window.location.reload()
+}
 
 // The account menu closes on a click outside it and when the page changes.
 function closeAccountMenu(event) {
@@ -416,6 +423,7 @@ onMounted(() => {
   stopPwa = subscribePwaInstall(refreshPwaInstall)
   stopLivePoll = startGuardedInterval(pollLiveStatus, 10000)
   stopSlowPoll = startGuardedInterval(pollSlowStatus, 45000)
+  stopVersionWatch = watchForNewVersion(() => { newVersionReady.value = true })
 })
 
 onUnmounted(() => {
@@ -423,6 +431,7 @@ onUnmounted(() => {
   if (stopPwa) stopPwa()
   if (stopLivePoll) stopLivePoll()
   if (stopSlowPoll) stopSlowPoll()
+  if (stopVersionWatch) stopVersionWatch()
 })
 </script>
 
@@ -643,6 +652,10 @@ onUnmounted(() => {
     />
 
     <div class="toast-container">
+      <div v-if="newVersionReady" class="toast-pill toast-update glass-popover animate-slide-in" role="status">
+        <span>{{ $t('A new version is available.') }}</span>
+        <button type="button" class="ui-btn ui-btn-primary" @click="reloadForNewVersion">{{ $t('Reload') }}</button>
+      </div>
       <div
         v-for="t in toasts"
         :key="t.id"

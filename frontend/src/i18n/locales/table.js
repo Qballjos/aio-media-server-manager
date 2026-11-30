@@ -1452,4 +1452,6 @@ export const TABLE = {
   "Error": ["Fout", "Fehler", "Erreur"],
   "System disk": ["Systeemschijf", "Systemdatenträger", "Disque système"],
   "The disk holding the manager itself. Your config, downloads and media are listed under Storage paths.": ["De schijf waarop de manager zelf staat. Je config, downloads en media staan onder Opslagpaden.", "Der Datenträger, auf dem der Manager selbst liegt. Konfiguration, Downloads und Medien stehen unter Speicherpfade.", "Le disque qui contient le gestionnaire. Votre config, vos téléchargements et vos médias figurent sous Chemins de stockage."],
+  "A new version is available.": ["Er is een nieuwe versie beschikbaar.", "Eine neue Version ist verfügbar.", "Une nouvelle version est disponible."],
+  "Reload": ["Herladen", "Neu laden", "Recharger"],
 }

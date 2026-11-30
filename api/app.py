@@ -262,7 +262,8 @@ def create_app() -> FastAPI:
         response = await call_next(request)
         path = request.url.path or "/"
         content_type = response.headers.get("content-type", "")
-        if path == "/" or path.endswith(".html") or "text/html" in content_type:
+        # sw.js and the manifest have fixed names, so a cache (or a CDN in front) would keep old copies.
+        if path == "/" or path.endswith(".html") or path in ("/sw.js", "/manifest.json") or "text/html" in content_type:
             response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
             response.headers["Pragma"] = "no-cache"
         return response

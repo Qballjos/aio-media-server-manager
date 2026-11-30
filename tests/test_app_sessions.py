@@ -153,3 +153,13 @@ def test_cleanuparr_two_factor_login_keeps_the_manual_login(monkeypatch):
     assert result.json()["signed_in"] is False
     assert "tokens" not in result.json()
     assert result.json()["url"] == "http://testserver:11011"
+
+
+def test_service_worker_and_manifest_are_never_cached():
+    from fastapi.testclient import TestClient
+
+    from api.app import create_app
+
+    client = TestClient(create_app())
+    for path in ("/sw.js", "/manifest.json"):
+        assert client.get(path).headers.get("cache-control") == "no-cache, no-store, must-revalidate", path
