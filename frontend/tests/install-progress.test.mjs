@@ -2,6 +2,7 @@ import { useHomeCalendar } from '../src/composables/useHomeCalendar.js'
 import { useHomeDownloads } from '../src/composables/useHomeDownloads.js'
 import { useHomeRequests } from '../src/composables/useHomeRequests.js'
 import { useHomeSearch } from '../src/composables/useHomeSearch.js'
+import { useHomeStatus } from '../src/composables/useHomeStatus.js'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { setImmediate } from 'node:timers/promises'
@@ -15,7 +16,7 @@ function setup(file, exports, apiRequest) {
   const source = readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8')
   const script = source.match(/<script setup>([\s\S]*?)<\/script>/)[1].replace(/^import .*\n/gm, '')
   return runInNewContext(`${script}\n;({${exports.join(',')}})`, {
-    computed, reactive, ref, apiRequest, useHomeCalendar, useHomeDownloads, useHomeRequests, useHomeSearch, t, ...homeLayout,
+    computed, reactive, ref, apiRequest, useHomeCalendar, useHomeDownloads, useHomeRequests, useHomeSearch, useHomeStatus, t, ...homeLayout,
     homeSnapshotCache: { snapshot: null }, partialRetryDelay: () => null,
     readJson: async (response) => response.data,
     defineEmits: () => () => {},
