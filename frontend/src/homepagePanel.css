@@ -794,7 +794,8 @@ button.home-tile-link {
   object-position: center 22%;
 }
 .np-slide > .np-shade {
-  background: linear-gradient(180deg, rgb(0 0 0 / 0.35) 0%, rgb(0 0 0 / 0) 30%, rgb(0 0 0 / 0.25) 50%, rgb(0 0 0 / 0.8) 100%);
+  /* The lower half carries small text (user, play mode), so it darkens sooner than the artwork's top. */
+  background: linear-gradient(180deg, rgb(0 0 0 / 0.35) 0%, rgb(0 0 0 / 0) 30%, rgb(0 0 0 / 0.4) 52%, rgb(0 0 0 / 0.85) 100%);
 }
 .np-top {
   flex: 0 0 auto;
@@ -862,7 +863,9 @@ button.home-tile-link {
   gap: 0.75rem;
   font-size: var(--text-kicker);
   font-variant-numeric: tabular-nums;
-  opacity: 0.85;
+}
+.np-slide.has-art .np-bottom {
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
 }
 .np-foot span {
   white-space: nowrap;
