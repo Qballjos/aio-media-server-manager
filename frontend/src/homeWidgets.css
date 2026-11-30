@@ -369,6 +369,26 @@
     font-size: var(--text-ui);
   }
 }
+/* Narrow cards (phones): title on its own line, all filters on one row below it.
+   The type toggle keeps its size; a status select beside it shrinks and truncates its label. */
+@container (max-width: 460px) {
+  .home-rail-tools {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    min-width: 0;
+  }
+  .home-rail-tools > .home-type-filter {
+    flex: 0 0 auto;
+  }
+  .home-rail-tools > .home-type-filter .ui-btn {
+    padding: 0 0.6rem;
+  }
+  .home-rail-tools > .ui-select {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+}
 .home-card > :is(.home-rail-head, .home-widget-head, .cal-head) {
   flex: 0 0 auto;
 }
