@@ -20,6 +20,13 @@ FROM eclipse-temurin:25-jre-noble AS jre
 FROM python:3.13-slim-trixie AS py313
 RUN python -m pip install --no-cache-dir --upgrade pip==26.3
 
+# Export the locked runtime dependencies so Poetry stays out of the final image.
+FROM --platform=$BUILDPLATFORM python:3.14-slim-trixie AS pyreqs
+WORKDIR /src
+COPY pyproject.toml poetry.lock ./
+RUN python -m pip install --no-cache-dir poetry poetry-plugin-export \
+    && poetry export --only main --format requirements.txt --output /requirements.txt
+
 # Userspace WireGuard for NAS kernels that have no wireguard module (typical on Synology).
 # wg-quick falls back to this binary when `ip link add type wireguard` fails (exit 127 otherwise).
 FROM --platform=$BUILDPLATFORM golang:1.26.11-bookworm AS wggo
@@ -39,7 +46,6 @@ ARG AMM_GIT_SHA=
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     DEBIAN_FRONTEND=noninteractive \
-    POETRY_VIRTUALENVS_CREATE=false \
     AMM_CONFIG_DIR=/config \
     AMM_DOWNLOAD_DIR=/data/downloads \
     AMM_MEDIA_DIR=/data/media \
@@ -199,10 +205,10 @@ RUN set -eux; \
     par2 --version
 
 WORKDIR /app
-COPY pyproject.toml poetry.lock ./
+COPY --from=pyreqs /requirements.txt /tmp/requirements.txt
 RUN python -m pip install --no-cache-dir --upgrade pip==26.3 \
-    && python -m pip install --no-cache-dir poetry \
-    && poetry install --only main --no-interaction --no-ansi --no-root
+    && python -m pip install --no-cache-dir --require-hashes -r /tmp/requirements.txt \
+    && rm /tmp/requirements.txt
 
 COPY core ./core
 COPY api ./api
