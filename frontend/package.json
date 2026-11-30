@@ -9,6 +9,7 @@
     "preview": "npm run build && \"${E2E_PYTHON:-../.venv/bin/python}\" ../scripts/e2e_server.py --preview",
     "test": "node --test tests/*.test.mjs",
     "test:e2e": "playwright test",
+    "screenshots": "npm run build && playwright test --config playwright.screenshots.config.js",
     "test:posters": "npm run build && playwright test --config playwright.webkit.config.js poster-loading.spec.js",
     "test:webkit": "npm run build && playwright test --config playwright.webkit.config.js"
   },

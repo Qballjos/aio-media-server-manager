@@ -59,4 +59,4 @@ Reuse tokens rather than hardcoding these values in components. Check both theme
 - Ordinary refinement preserves product identity, behavior and content outside the request. A replacement visual direction requires an explicit redesign scope.
 - Inspect changed surfaces on desktop and mobile, in relevant themes, with a bounded review/fix/confirmation pass. Check overflow and long translated labels.
 - Follow `docs/testing.md` for unit tests, build and Playwright journeys. Existing header checks cover widths from 320px to 1440px; passing geometry checks does not prove remote-font delivery or all accessibility requirements.
-- `docs/screenshots/light/` and `docs/screenshots/dark/` are reference captures. Check freshness against current components and tokens before treating them as definitive.
+- `docs/screenshots/light/` and `docs/screenshots/dark/` are reference captures. Regenerate them with `npm --prefix frontend run screenshots` (see `docs/testing.md`) and check freshness against current components and tokens before treating them as definitive.

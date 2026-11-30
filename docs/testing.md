@@ -19,6 +19,20 @@ The automated Chromium journeys still start with an empty fixture so they
 can exercise account creation, setup and installation. The WebKit layout
 suite continues to use its own synthetic responses and a static Vite preview.
 
+## Reference screenshots
+
+Regenerate `docs/screenshots/light/` and `docs/screenshots/dark/` with:
+
+```sh
+npm --prefix frontend run screenshots
+```
+
+It builds the frontend, starts the populated preview on port 4173, signs in
+with the demo account read from `scripts/e2e_server.py`, and overwrites every
+reference PNG in both themes (1280px wide; login at 1024x928). It runs through
+`frontend/playwright.screenshots.config.js`, so `test:e2e` never picks it up.
+Review the images before committing; dates and times follow the clock.
+
 ## Local checks
 
 Run the relevant tests from the repository root. Give pytest the affected file or
