@@ -1572,7 +1572,7 @@ onUnmounted(() => {
             variant="search"
             :aria-label="$t('Search in')"
             :options="[
-              { value: 'seerr', label: $t('Movies & Series') },
+              { value: 'seerr', label: $t('Movies & Series'), short: $t('Media') },
               { value: 'prowlarr', label: $t('Other') },
             ]"
             @change="onProviderChange"

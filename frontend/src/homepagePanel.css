@@ -287,6 +287,18 @@
     flex-basis: 8.6rem;
     max-width: min(8.6rem, 36%);
   }
+  /* Show the short label; keep the full one for screen readers instead of cutting it off. */
+  .home-search-provider .ui-select-value-short {
+    display: block;
+  }
+  .home-search-provider .ui-select-value:has(+ .ui-select-value-short) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 @container (max-width: 360px) {
   .home-search-provider {
