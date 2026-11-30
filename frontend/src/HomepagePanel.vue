@@ -1374,10 +1374,17 @@ function railPager(railRef, more, path, shown) {
   let page = shown
   let done = false
   let loading = false
+  // A filter that matches nothing on the pages so far hides the rail; fetch a few pages blind to find matches.
+  let blindPages = 0
   async function load() {
     const rail = railRef.value
-    if (!rail || loading || done) return
-    if (rail.scrollWidth - rail.scrollLeft - rail.clientWidth > rail.clientWidth) return
+    if (loading || done) return
+    if (rail) {
+      blindPages = 0
+      if (rail.scrollWidth - rail.scrollLeft - rail.clientWidth > rail.clientWidth) return
+    } else if (++blindPages > 5) {
+      return
+    }
     loading = true
     let loaded = false
     try {
