@@ -62,7 +62,7 @@ export function useSettingsRemote({ form, error, notice, patchSettings, apiReque
       const tunnel = tunnelLive.value || {}
       if (!tunnel.enabled) return
       if (tunnel.connected || (!tunnel.token_present && !tunnel.token_saved)) return
-      if (t.process && t.process !== 'running' && t.process !== 'starting' && i >= 2) return
+      if (tunnel.process && tunnel.process !== 'running' && tunnel.process !== 'starting' && i >= 2) return
       await new Promise((r) => setTimeout(r, delayMs))
     }
   }
