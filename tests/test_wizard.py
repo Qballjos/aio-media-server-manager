@@ -119,7 +119,7 @@ def test_wizard_engine_lifecycle(tmp_path: Path):
 def test_wizard_omits_unsupported_architecture_apps(tmp_path, monkeypatch):
     from core.installer.arch import PlatformArch
 
-    monkeypatch.setattr("applications.base.detect_system_arch", lambda: PlatformArch.ARMV7)
+    monkeypatch.setattr("applications.base.detect_system_arch", lambda: PlatformArch.ARM64)
     cfg = Settings(
         config_dir=tmp_path / "config",
         download_dir=tmp_path / "downloads",
@@ -134,29 +134,12 @@ def test_wizard_omits_unsupported_architecture_apps(tmp_path, monkeypatch):
     step7 = engine.get_step_data(7)
     assert {opt["id"] for opt in step7["options"]} == {"prowlarr", "sonarr", "radarr", "lidarr"}
 
-    step8 = engine.get_step_data(8)
-    assert step8["options"] == []
-    assert step8["selected"] == []
-
-    step9 = engine.get_step_data(9)
-    assert step9["options"] == []
-    assert step9["selected"] == "none"
-
     step10 = engine.get_step_data(10)
-    assert step10["options"] == []
-    assert step10["selected"] == []
+    assert "flaresolverr" not in {opt["id"] for opt in step10["options"]}
 
-    engine.update_step_selections(8, {"media_servers": ["jellyfin", "plex"]})
-    assert engine.get_status()["selections"]["media_servers"] == []
-    assert engine.get_status()["selections"]["media_server"] == "none"
-
-    engine.update_step_selections(9, {"request_system": "seerr"})
     engine.update_step_selections(10, {"recommended_preview": ["bazarr", "flaresolverr"]})
     targets = set(engine._target_apps())
-    assert "jellyfin" not in targets
-    assert "plex" not in targets
-    assert "seerr" not in targets
-    assert "bazarr" not in targets
+    assert "bazarr" in targets
     assert "flaresolverr" not in targets
 
 

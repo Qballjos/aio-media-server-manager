@@ -27,7 +27,7 @@ MANIFEST = AppManifest(
     executable_name="seerr",
     supported_architectures=("x86_64", "arm64"),
     install_method=InstallMethod.NODE_BUNDLE,
-    optional_dependencies=("sonarr", "radarr", "jellyfin"),
+    optional_dependencies=("sonarr", "radarr", "jellyfin", "plex"),
     health_path="/api/v1/status",
 )
 

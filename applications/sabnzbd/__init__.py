@@ -27,7 +27,7 @@ MANIFEST = AppManifest(
     category=AppCategory.DOWNLOADING,
     default_port=8085,
     executable_name="sabnzbd",
-    supported_architectures=("x86_64", "arm64", "armv7"),
+    supported_architectures=("x86_64", "arm64"),
     install_method=InstallMethod.GITHUB_RELEASE,
     preferred_patterns=(r"-src\.tar\.gz$",),
     health_path="/api?mode=version&output=json",

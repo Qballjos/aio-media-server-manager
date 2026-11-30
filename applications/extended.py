@@ -24,7 +24,7 @@ class LidarrApp(ArrApplication):
         category=AppCategory.AUTOMATION,
         default_port=8686,
         executable_name="Lidarr",
-        supported_architectures=("x86_64", "arm64", "armv7"),
+        supported_architectures=("x86_64", "arm64"),
         install_method=InstallMethod.GITHUB_RELEASE,
         preferred_patterns=("linux",),
         optional_dependencies=("prowlarr", "sabnzbd", "qbittorrent"),
@@ -43,7 +43,7 @@ class NzbgetApp(SimpleApplication):
         category=AppCategory.DOWNLOADING,
         default_port=6789,
         executable_name="nzbget",
-        supported_architectures=("x86_64", "arm64", "armv7"),
+        supported_architectures=("x86_64", "arm64"),
         install_method=InstallMethod.GITHUB_RELEASE,
         # Official GitHub assets include a makeself .run installer (not the daemon)
         # and arch-specific .deb packages. Prefer the .deb for this Debian image.
