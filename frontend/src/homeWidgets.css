@@ -582,6 +582,17 @@
   width: 0.9rem;
   height: 0.9rem;
 }
+/* The visible circle stays small; the touch area reaches 44px tall without covering the field beside it. */
+@media (pointer: coarse) {
+  .home-search-clear {
+    position: relative;
+  }
+  .home-search-clear::before {
+    content: '';
+    position: absolute;
+    inset: -11px -6px;
+  }
+}
 .home-search-pill:has(.home-search-clear) {
   gap: 0.45rem;
 }

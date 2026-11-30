@@ -297,7 +297,7 @@ onUnmounted(() => {
           <div class="auth-glare" :style="glareStyle"></div>
           <div class="card-header-accent">
             <h2>{{ $t('Manager unreachable') }}</h2>
-            <p>{{ authStatusError }}</p>
+            <p role="alert">{{ authStatusError }}</p>
           </div>
           <button type="button" class="ui-btn ui-btn-primary btn-block" @click="checkAuthStatus({ retries: 6 })">
             {{ $t('Retry connection') }}
@@ -321,7 +321,7 @@ onUnmounted(() => {
           </div>
 
           <form @submit.prevent="handleSetup" class="auth-form">
-            <div v-if="authError" class="alert-banner alert-error">
+            <div v-if="authError" class="alert-banner alert-error" role="alert">
               {{ authError }}
             </div>
 
@@ -356,6 +356,7 @@ onUnmounted(() => {
               <input
                 v-model="authForm.password"
                 type="password"
+                autocomplete="new-password"
                 placeholder="••••••••••••"
                 required
                 class="ui-input"
@@ -368,6 +369,7 @@ onUnmounted(() => {
               <input
                 v-model="authForm.confirmPassword"
                 type="password"
+                autocomplete="new-password"
                 placeholder="••••••••••••"
                 required
                 class="ui-input"
@@ -375,7 +377,7 @@ onUnmounted(() => {
               </label>
             </div>
 
-            <button type="submit" :disabled="authLoading" class="ui-btn ui-btn-primary btn-block">
+            <button type="submit" :disabled="authLoading" class="ui-btn ui-btn-primary btn-block" :aria-label="authLoading ? $t('Working…') : undefined">
               <span v-if="authLoading" class="spinner"></span>
               <span v-else>{{ $t('Create account') }}</span>
             </button>
@@ -423,6 +425,7 @@ onUnmounted(() => {
               <input
                 v-model="authForm.password"
                 type="password"
+                autocomplete="current-password"
                 placeholder="••••••••••••"
                 required
                 class="ui-input"
@@ -437,7 +440,7 @@ onUnmounted(() => {
               </label>
             </div>
 
-            <button type="submit" :disabled="authLoading" class="ui-btn ui-btn-primary btn-block">
+            <button type="submit" :disabled="authLoading" class="ui-btn ui-btn-primary btn-block" :aria-label="authLoading ? $t('Working…') : undefined">
               <span v-if="authLoading" class="spinner"></span>
               <span v-else>{{ factorRequired ? $t('Verify and sign in') : $t('Sign in') }}</span>
             </button>

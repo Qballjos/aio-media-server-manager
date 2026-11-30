@@ -418,6 +418,11 @@ a.status-pill {
 .status-chip[data-tone='bad'] .status-dot {
   --dot: var(--color-danger);
 }
+/* Shape as well as colour: anything not connected shows a diamond instead of a round dot. */
+.status-chip:is([data-tone='warn'], [data-tone='bad']) .status-dot {
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
 
 .user-pill {
   display: inline-flex;
@@ -1687,6 +1692,10 @@ a.status-pill {
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade { animation: none; }
 }
 
 @media (max-width: 960px) {

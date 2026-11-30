@@ -7,6 +7,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { BREAKPOINTS, WIDGETS, resolve } from './homeGrid.js'
 import { displayScale } from './displaySize.js'
+import { t } from './i18n/index.js'
 
 const props = defineProps({
   widgetSpecs: { type: Object, default: () => WIDGETS },
@@ -23,6 +24,7 @@ const props = defineProps({
 const emit = defineEmits(['change', 'remove', 'open'])
 
 const patternId = `hg-cells-${Math.random().toString(36).slice(2, 9)}`
+const hintId = `${patternId}-hint`
 const root = ref(null)
 const width = ref(0)
 const noAnim = ref(true)
@@ -50,7 +52,7 @@ const height = computed(() => (rowCount.value ? rowCount.value * rowPitch.value 
 const span = (n) => n * cell.value + (n - 1) * gap.value
 const spanRows = (n) => n * rowCell.value + (n - 1) * gap.value
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value))
-const label = (id) => props.widgetSpecs[id]?.label || id
+const label = (id) => t(props.widgetSpecs[id]?.label || id)
 
 function box(item) {
   return { x: item.x * pitch.value, y: item.y * rowPitch.value, w: span(item.w), h: spanRows(item.h) }
@@ -69,8 +71,16 @@ const markerStyle = computed(() => {
   return { width: `${b.w}px`, height: `${b.h}px`, transform: `translate3d(${b.x}px, ${b.y}px, 0)` }
 })
 
+function movedText(id, item) {
+  return t('{name} moved to column {x}, row {y}', { name: label(id), x: item.x + 1, y: item.y + 1 })
+}
+
+function sizedText(id, item) {
+  return t('{name} is now {w} by {h}', { name: label(id), w: item.w, h: item.h })
+}
+
 function itemLabel(item) {
-  return `${label(item.id)}, ${item.w} by ${item.h}, column ${item.x + 1}, row ${item.y + 1}`
+  return t('{name}, {w} by {h}, column {x}, row {y}', { name: label(item.id), w: item.w, h: item.h, x: item.x + 1, y: item.y + 1 })
 }
 
 /** Jumps from a new screen size or window width are not moves; only animate what the user does. */
@@ -246,7 +256,7 @@ function end(commit) {
   if (!moved) return
   emit('change', result)
   const item = result.find((entry) => entry.id === id)
-  said.value = kind === 'drag' ? `${label(id)} moved to column ${item.x + 1}, row ${item.y + 1}` : `${label(id)} is now ${item.w} by ${item.h}`
+  said.value = kind === 'drag' ? movedText(id, item) : sizedText(id, item)
 }
 
 function finish() {
@@ -315,7 +325,7 @@ function onKey(event, id) {
     }
     if (next.x === item.x && next.y === item.y && next.w === item.w && next.h === item.h) return
     emit('change', resolve(props.layout, id, next, cols.value, event.shiftKey ? null : item))
-    said.value = event.shiftKey ? `${label(id)} is now ${next.w} by ${next.h}` : `${label(id)} moved to column ${next.x + 1}, row ${next.y + 1}`
+    said.value = event.shiftKey ? sizedText(id, next) : movedText(id, next)
   } else if (event.key === 'Delete' || event.key === 'Backspace') {
     event.preventDefault()
     emit('remove', id)
@@ -357,7 +367,9 @@ function onKey(event, id) {
       :style="itemStyle(item)"
       :data-widget="item.id"
       :tabindex="editing ? 0 : undefined"
+      :role="editing ? 'group' : undefined"
       :aria-label="editing ? itemLabel(item) : undefined"
+      :aria-describedby="editing ? hintId : undefined"
       @pointerdown="onDown($event, item.id)"
       @keydown="onKey($event, item.id)"
     >
@@ -375,6 +387,7 @@ function onKey(event, id) {
       </template>
     </div>
     <p class="hg-sr" aria-live="polite">{{ said }}</p>
+    <p v-if="editing" :id="hintId" class="hg-sr">{{ $t('Arrow keys move. Shift and arrow keys resize. Delete removes. Enter opens size options.') }}</p>
   </div>
 </template>
 
@@ -541,6 +554,12 @@ function onKey(event, id) {
   width: 28px;
   height: 28px;
   cursor: pointer;
+}
+/* A 44px touch area around the small remove button, like the resize corner. */
+.hg-x::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
 }
 .hg-x:hover {
   color: var(--color-danger-fg);

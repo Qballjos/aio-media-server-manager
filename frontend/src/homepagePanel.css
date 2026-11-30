@@ -228,6 +228,11 @@
   background: var(--color-warning);
   animation: home-skel-pulse 1.4s ease-in-out infinite;
 }
+@media (prefers-reduced-motion: reduce) {
+  .home-app.is-busy .home-app-tile::after {
+    animation: none;
+  }
+}
 .home-app.is-sick .home-app-tile::after {
   background: var(--color-danger);
 }
@@ -607,6 +612,14 @@ button.home-tile-link {
 .home-stuck-remove svg {
   width: 16px;
   height: 16px;
+}
+@media (pointer: coarse) {
+  .home-stuck-remove {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    align-items: center;
+  }
 }
 .home-debug-panel {
   padding: 1rem 1.15rem;

@@ -26,6 +26,7 @@ import { useHomeSearch } from './composables/useHomeSearch.js'
 import { useHomeStatus } from './composables/useHomeStatus.js'
 import { MOOD_COLORS } from './statusMood.js'
 import { readHomepageWidgetDebug, HOMEPAGE_WIDGET_DEBUG_EVENT } from './homepageDebug.js'
+import { trapDialogTab } from './dialogFocus.js'
 
 const props = defineProps({
   systemInfo: { type: Object, default: null },
@@ -664,6 +665,24 @@ const {
   confirmRequest,
 } = useHomeSearch({ snapshot, shownLayout, activeBp, trendingMore, loadSnapshot, apiRequest, readJson })
 
+/** Move focus into a Home dialog when it opens and back to what opened it when it closes. */
+function focusDialog(source, selector) {
+  let opener = null
+  watch(() => !!source.value, (open) => {
+    if (open) {
+      opener = document.activeElement
+      const dialog = document.querySelector(selector)
+      ;(dialog?.querySelector('button:not([disabled]), input:not([disabled]), a[href]') || dialog)?.focus()
+    } else {
+      if (opener?.isConnected) opener.focus()
+      opener = null
+    }
+  }, { flush: 'post' })
+}
+focusDialog(trendingDetail, '.home-title-dialog')
+focusDialog(trailerPlayer, '.home-trailer-dialog')
+focusDialog(requestChoice, '.home-request-dialog')
+
 const STATUS_LABELS = {
   available: 'Available',
   partial: 'Partly available',
@@ -801,8 +820,8 @@ onUnmounted(() => {
         </div>
       </article>
     </div>
-    <p v-if="snapshotError" class="home-notice">{{ snapshotError }}</p>
-    <p v-if="vpnNotice" class="home-notice">
+    <p v-if="snapshotError" class="home-notice" role="alert">{{ snapshotError }}</p>
+    <p v-if="vpnNotice" class="home-notice" role="status">
       {{ vpnNotice }}
       <a href="#/settings/vpn" class="home-notice-link">{{ $t('Open Settings → VPN') }}</a>
     </p>
@@ -824,7 +843,7 @@ onUnmounted(() => {
             :key="app.name"
             class="home-app"
             :class="{ 'is-down': app.state !== 'running' && !app.sick, 'is-sick': app.sick, 'is-busy': BUSY_JOBS.includes(app.state) }"
-            v-bind="launcherOpen(app) ? { href: app.url, target: '_blank', rel: 'noopener noreferrer' } : {}"
+            v-bind="launcherOpen(app) ? { href: app.url, target: '_blank', rel: 'noopener noreferrer' } : { role: 'img' }"
             :title="launcherTitle(app)"
             :aria-label="launcherTitle(app)"
             @click="launcherOpen(app) && openApp($event, app.name, app.url)"
@@ -901,13 +920,13 @@ onUnmounted(() => {
         </form>
         <div v-if="searchOpen" class="home-hero-results glass-popover" :class="searchAnchor">
           <div class="home-results-scroll">
-            <p v-if="notice" class="home-notice">{{ notice }}</p>
-            <p v-if="searchError" class="home-notice home-notice-error">{{ searchError }}</p>
+            <p v-if="notice" class="home-notice" role="status">{{ notice }}</p>
+            <p v-if="searchError" class="home-notice home-notice-error" role="alert">{{ searchError }}</p>
             <p v-else-if="searchProvider === 'seerr' && !snapshot.seerr.available && !notice" class="home-muted">
               {{ $t('Install and start Seerr to request titles from this page.') }}
             </p>
-            <p v-if="searching" class="home-muted">{{ $t('Searching…') }}</p>
-            <p v-else-if="searchedFor && !results.length && !searchError" class="home-muted">
+            <p v-if="searching" class="home-muted" role="status">{{ $t('Searching…') }}</p>
+            <p v-else-if="searchedFor && !results.length && !searchError" class="home-muted" role="status">
               {{ $t('No results for “{query}”.', { query: searchedFor }) }}
             </p>
             <ul v-if="results.length" class="home-results">
@@ -980,9 +999,9 @@ onUnmounted(() => {
             <h3>{{ $t('Requests') }}</h3>
             <div class="home-rail-tools">
               <div v-if="snapshot.requests.length" class="home-type-filter" role="group" :aria-label="$t('Filter requests')">
-                <button type="button" class="ui-btn ui-btn-ghost" :class="{ 'is-active': requestsFilter === 'all' }" @click="requestsFilter = 'all'">{{ $t('All') }}</button>
-                <button type="button" class="ui-btn ui-btn-ghost" :class="{ 'is-active': requestsFilter === 'movie' }" @click="requestsFilter = 'movie'">{{ $t('Movies') }}</button>
-                <button type="button" class="ui-btn ui-btn-ghost" :class="{ 'is-active': requestsFilter === 'tv' }" @click="requestsFilter = 'tv'">{{ $t('Series') }}</button>
+                <button type="button" class="ui-btn ui-btn-ghost" :class="{ 'is-active': requestsFilter === 'all' }" :aria-pressed="requestsFilter === 'all'" @click="requestsFilter = 'all'">{{ $t('All') }}</button>
+                <button type="button" class="ui-btn ui-btn-ghost" :class="{ 'is-active': requestsFilter === 'movie' }" :aria-pressed="requestsFilter === 'movie'" @click="requestsFilter = 'movie'">{{ $t('Movies') }}</button>
+                <button type="button" class="ui-btn ui-btn-ghost" :class="{ 'is-active': requestsFilter === 'tv' }" :aria-pressed="requestsFilter === 'tv'" @click="requestsFilter = 'tv'">{{ $t('Series') }}</button>
               </div>
               <UiSelect v-if="snapshot.requests.length" v-model="requestAvailability" variant="inline"
                         :aria-label="$t('Filter request availability')"
@@ -1474,15 +1493,17 @@ onUnmounted(() => {
       <div v-if="trendingDetail" class="modal-backdrop" @click.self="closeTrending">
         <div
           class="modal-content glass-dialog home-title-dialog"
+          tabindex="-1"
           role="dialog"
           aria-modal="true"
           aria-labelledby="home-title-heading"
+          @keydown="trapDialogTab($event, $event.currentTarget)"
         >
           <div class="home-title-head">
             <h3 id="home-title-heading">{{ trendingDetail.data?.title || trendingDetail.item.title }}</h3>
             <button type="button" class="ui-btn ui-btn-ghost" @click="closeTrending">{{ $t('Close') }}</button>
           </div>
-          <p v-if="trendingDetail.error" class="home-notice home-notice-error">{{ trendingDetail.error }}</p>
+          <p v-if="trendingDetail.error" class="home-notice home-notice-error" role="alert">{{ trendingDetail.error }}</p>
           <div v-else class="home-title-body">
             <img v-if="trendingDetail.data?.poster || trendingDetail.item.poster" :src="trendingDetail.data?.poster || trendingDetail.item.poster" loading="lazy" decoding="async" alt="" class="home-title-poster" />
             <div>
@@ -1492,7 +1513,7 @@ onUnmounted(() => {
                 <span v-if="statusLabel(trendingDetail.data || trendingDetail.item)">{{ statusLabel(trendingDetail.data || trendingDetail.item) }}</span>
               </p>
               <p v-if="trendingDetail.data?.overview" class="home-title-overview">{{ trendingDetail.data.overview }}</p>
-              <p v-else-if="trendingDetail.loading" class="home-muted">{{ $t('Loading title…') }}</p>
+              <p v-else-if="trendingDetail.loading" class="home-muted" role="status">{{ $t('Loading title…') }}</p>
               <p v-else class="home-title-overview home-muted">{{ $t('No overview from Seerr.') }}</p>
               <ul v-if="trendingRatings.length" class="home-title-ratings" :aria-label="$t('Ratings')">
                 <li v-for="row in trendingRatings" :key="row.label"><span>{{ row.label }}</span> {{ row.value }}</li>
@@ -1522,6 +1543,7 @@ onUnmounted(() => {
       <div v-if="trailerPlayer" class="modal-backdrop home-trailer-backdrop" @click.self="closeTrailer">
         <div
           class="modal-content glass-dialog home-trailer-dialog"
+          tabindex="-1"
           role="dialog"
           aria-modal="true"
           aria-labelledby="home-trailer-heading"
@@ -1542,7 +1564,7 @@ onUnmounted(() => {
         </div>
       </div>
       <div v-if="requestChoice" class="modal-backdrop" @click.self="!requestBusy && (requestChoice = null)">
-        <form class="modal-content glass-dialog home-request-dialog" role="dialog" aria-modal="true" aria-labelledby="home-request-title" @submit.prevent="confirmRequest">
+        <form class="modal-content glass-dialog home-request-dialog" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="home-request-title" @keydown="trapDialogTab($event, $event.currentTarget)" @submit.prevent="confirmRequest">
           <h3 id="home-request-title">{{ $t('Request') }} {{ requestChoice.item.title }}</h3>
           <p v-if="requestChoice.loading" role="status" class="home-muted">{{ $t('Loading request options…') }}</p>
           <p v-if="requestChoice.error" role="alert" class="home-notice home-notice-error">{{ requestChoice.error }}</p>

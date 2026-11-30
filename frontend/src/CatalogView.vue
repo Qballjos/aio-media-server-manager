@@ -543,6 +543,7 @@ onUnmounted(() => {
         <div
           v-if="vpnUnprotected"
           class="alert-banner alert-error"
+          role="alert"
           style="margin-bottom: 1.25rem;"
         >
           {{ $t('A tunneled app (qBittorrent, Prowlarr, Flaresolverr, or Shelfmark) is running without an active VPN tunnel while VPN enforcement is enabled. Usenet traffic is not routed through the VPN.') }}
@@ -551,6 +552,7 @@ onUnmounted(() => {
         <div
           v-if="cloudflareTunnelIssue"
           class="alert-banner alert-error"
+          role="alert"
           style="margin-bottom: 1.25rem;"
         >
           {{ $t('Cloudflare Tunnel is enabled but cloudflared is not connected. The manager is still available at http://server-ip:8080.') }}
@@ -679,7 +681,7 @@ onUnmounted(() => {
             <a v-if="service.installed && service.daemon && isServiceActive(service) && !service.installBusy && !service.is_crash_loop"
               :href="service.webUrl" target="_blank" rel="noopener noreferrer" class="catalog-get" @click="openApp($event, service.name, service.webUrl)">{{ $t('Open') }}</a>
             <button v-else type="button" class="catalog-get" :disabled="!!actionLoading[service.name] || service.installBusy" @click="primaryAction(service)">
-              <span v-if="actionLoading[service.name] || service.installBusy" class="spinner spinner-sm" :aria-label="$t('Loading…')"></span>
+              <span v-if="actionLoading[service.name] || service.installBusy" class="spinner spinner-sm" role="img" :aria-label="$t('Loading…')"></span>
               <template v-else>{{ primaryActionLabel(service) }}</template>
             </button>
             <div class="card-menu-wrap" @click.stop @keydown.esc.stop="closeCardMenu">
@@ -830,5 +832,5 @@ onUnmounted(() => {
   .catalog-store-icon .app-icon { width: 1.85rem; height: 1.85rem; }
   .catalog-get { min-width: 3.4rem; padding-inline: 0.5rem; }
 }
-@media (pointer: coarse) { .catalog-get, .catalog-app-more, .catalog-store-nav button { min-height: 44px; } .catalog-app-more { width: 44px; } }
+@media (pointer: coarse) { .catalog-get, .catalog-app-more, .catalog-store-nav button { min-height: 44px; } .catalog-app-more, .catalog-feature-arrow, .catalog-feature-pause { width: 44px; } .catalog-feature-arrow, .catalog-feature-pause { height: 44px; } }
 </style>

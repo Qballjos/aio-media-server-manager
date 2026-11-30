@@ -167,4 +167,11 @@ watch(
     transition: none;
   }
 }
+@media (pointer: coarse) {
+  .home-edit-sizes button,
+  .home-edit-noton {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
 </style>

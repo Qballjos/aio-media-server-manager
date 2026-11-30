@@ -300,7 +300,7 @@ function mediaLabel(item) {
           </div>
           <div v-else class="cal"
                :class="'cal-mode-' + calView"
-               role="grid" :aria-label="$t('Upcoming releases calendar')">
+               role="group" :aria-label="$t('Upcoming releases calendar')">
             <div v-if="calView === 'week'" class="cal-weekdays">
               <span v-for="day in calendarDays" :key="day.key">{{ day.weekday }} {{ day.date }}-{{ day.month }}</span>
             </div>

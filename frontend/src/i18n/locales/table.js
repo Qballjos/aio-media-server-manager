@@ -1454,4 +1454,9 @@ export const TABLE = {
   "The disk holding the manager itself. Your config, downloads and media are listed under Storage paths.": ["De schijf waarop de manager zelf staat. Je config, downloads en media staan onder Opslagpaden.", "Der Datenträger, auf dem der Manager selbst liegt. Konfiguration, Downloads und Medien stehen unter Speicherpfade.", "Le disque qui contient le gestionnaire. Votre config, vos téléchargements et vos médias figurent sous Chemins de stockage."],
   "A new version is available.": ["Er is een nieuwe versie beschikbaar.", "Eine neue Version ist verfügbar.", "Une nouvelle version est disponible."],
   "Reload": ["Herladen", "Neu laden", "Recharger"],
+  "{name} account": ["Account van {name}", "Konto von {name}", "Compte de {name}"],
+  "{name}, {w} by {h}, column {x}, row {y}": ["{name}, {w} bij {h}, kolom {x}, rij {y}", "{name}, {w} mal {h}, Spalte {x}, Zeile {y}", "{name}, {w} sur {h}, colonne {x}, ligne {y}"],
+  "{name} moved to column {x}, row {y}": ["{name} verplaatst naar kolom {x}, rij {y}", "{name} nach Spalte {x}, Zeile {y} verschoben", "{name} déplacé en colonne {x}, ligne {y}"],
+  "{name} is now {w} by {h}": ["{name} is nu {w} bij {h}", "{name} ist jetzt {w} mal {h}", "{name} mesure maintenant {w} sur {h}"],
+  "Arrow keys move. Shift and arrow keys resize. Delete removes. Enter opens size options.": ["Pijltjestoetsen verplaatsen. Shift met pijltjestoetsen wijzigt het formaat. Delete verwijdert. Enter opent de formaatopties.", "Pfeiltasten verschieben. Umschalt und Pfeiltasten ändern die Größe. Entf entfernt. Eingabe öffnet die Größenoptionen.", "Les flèches déplacent. Maj et les flèches redimensionnent. Suppr retire. Entrée ouvre les options de taille."],
 }

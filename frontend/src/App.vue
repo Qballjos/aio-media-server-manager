@@ -515,14 +515,16 @@ onUnmounted(() => {
             class="metric-pill metric-pill-action"
             :disabled="wiringRunning"
             :title="$t('Wire installed apps to each other')"
+            :aria-label="$t('Auto-Wire')"
+            :aria-busy="wiringRunning"
           >
             <span v-if="wiringRunning" class="spinner spinner-sm"></span>
             <span v-else>⚡ <span class="hide-compact">{{ $t('Auto-Wire') }}</span></span>
           </button>
         </div>
 
-        <details v-if="authStatus.authenticated" class="nav-account" @keydown.esc="$event.currentTarget.removeAttribute('open')">
-          <summary class="glass-pill" :aria-label="`${authStatus.username} account. ${!isMember && wizardCompleted ? statusChips.map(chip => chip.title).join('. ') : ''}`">
+        <details v-if="authStatus.authenticated" class="nav-account" @keydown.esc="$event.currentTarget.removeAttribute('open'); $event.currentTarget.querySelector('summary')?.focus()">
+          <summary class="glass-pill" :aria-label="[$t('{name} account', { name: authStatus.username }), ...(!isMember && wizardCompleted ? statusChips.map(chip => chip.title) : [])].join('. ')">
             <span v-if="!isMember && wizardCompleted && accountStatus" class="nav-account-status">
               <span class="status-chip" :data-tone="accountStatus.tone" :title="accountStatus.title">
                 <span class="status-dot" aria-hidden="true"></span>
@@ -651,8 +653,8 @@ onUnmounted(() => {
       @saved="refreshDashboard"
     />
 
-    <div class="toast-container">
-      <div v-if="newVersionReady" class="toast-pill toast-update glass-popover animate-slide-in" role="status">
+    <div class="toast-container" aria-live="polite">
+      <div v-if="newVersionReady" class="toast-pill toast-update glass-popover animate-slide-in">
         <span>{{ $t('A new version is available.') }}</span>
         <button type="button" class="ui-btn ui-btn-primary" @click="reloadForNewVersion">{{ $t('Reload') }}</button>
       </div>

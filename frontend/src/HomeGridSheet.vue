@@ -2,6 +2,7 @@
 /** The sheet over Home while arranging it: pick a widget to add, or set one widget's size and remove it. */
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { BREAKPOINTS, WIDGETS } from './homeGrid.js'
+import { trapDialogTab } from './dialogFocus.js'
 
 const props = defineProps({
   mode: { type: String, required: true },
@@ -45,11 +46,16 @@ function onKey(event) {
   event.stopPropagation()
   emit('close')
 }
+// Focus returns to what opened the sheet (the widget or the Add button) when it closes.
+const opener = typeof document === 'undefined' ? null : document.activeElement
 onMounted(() => {
   window.addEventListener('keydown', onKey, true)
   closeButton.value?.focus()
 })
-onUnmounted(() => window.removeEventListener('keydown', onKey, true))
+onUnmounted(() => {
+  window.removeEventListener('keydown', onKey, true)
+  if (opener?.isConnected) opener.focus()
+})
 </script>
 
 <template>
@@ -59,6 +65,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey, true))
         class="home-sheet glass-dialog"
         role="dialog"
         aria-modal="true"
+        @keydown="trapDialogTab($event, $event.currentTarget)"
         :aria-label="mode === 'add' ? $t('Add widget') : $t('{name} settings', { name: $t(WIDGETS[item.id].label) })"
       >
         <div class="home-sheet-head">
