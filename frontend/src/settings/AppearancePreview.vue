@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { wallpaperCss, wallpaperState } from '../background.js'
+import { paletteFor, wallpaperCss, wallpaperState } from '../background.js'
 import { GLASS_PRESETS, glass } from '../glass.js'
 import { resolvedTheme } from '../theme.js'
 
@@ -14,12 +14,19 @@ const background = computed(() => {
     ? `url("${image}") center / cover`
     : wallpaperCss(preset, resolvedTheme.value)
 })
+// Mirrors WallpaperLayer: only photo wallpapers are softened.
+const wallpaperFilter = computed(() => {
+  const { preset, image } = wallpaperState.value
+  return paletteFor(preset, resolvedTheme.value, image).blur && glass.value.wallpaperBlur
+    ? `blur(${glass.value.wallpaperBlur}px)` : 'none'
+})
 </script>
 
 <template>
   <section class="glass-card settings-card">
     <div class="settings-card-head"><h3>{{ $t('Appearance preview') }}</h3></div>
-    <div class="appearance-preview" :style="{ background }" aria-hidden="true">
+    <div class="appearance-preview" aria-hidden="true">
+      <div class="appearance-preview-wallpaper" :style="{ background, filter: wallpaperFilter }"></div>
       <div class="glass-pill appearance-preview-nav">
         <span class="material-selected">{{ $t('Home') }}</span>
         <span>{{ $t('Catalog') }}</span><span>{{ $t('Settings') }}</span>
@@ -44,7 +51,9 @@ const background = computed(() => {
 </template>
 
 <style scoped>
-.appearance-preview { display:grid; gap:.65rem; justify-items:center; padding:1rem .6rem; border-radius:var(--radius-tile); }
+.appearance-preview { position:relative; isolation:isolate; overflow:hidden; display:grid; gap:.65rem; justify-items:center; padding:1rem .6rem; border-radius:var(--radius-tile); }
+/* Scaled so the blurred edge does not fade to the card colour. */
+.appearance-preview-wallpaper { position:absolute; inset:0; z-index:-1; transform:scale(1.08); }
 .appearance-preview-nav, .appearance-preview-dock { display:flex; align-items:center; gap:.35rem; padding:.25rem; max-width:100%; }
 .appearance-preview-nav { justify-content:center; flex-wrap:wrap; }
 .appearance-preview + .theme-picker { margin-top:.75rem; }

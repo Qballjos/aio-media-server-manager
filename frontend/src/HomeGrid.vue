@@ -515,8 +515,8 @@ function onKey(event, id) {
   border: 1px solid var(--border-strong);
   border-radius: 50%;
   box-shadow: var(--glass-shadow);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
   transition: color var(--hg-duration) var(--hg-easing), background-color var(--hg-duration) var(--hg-easing), border-color var(--hg-duration) var(--hg-easing), box-shadow var(--hg-duration) var(--hg-easing), opacity var(--hg-duration) var(--hg-easing);
 }
 .hg-grip:hover,

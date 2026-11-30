@@ -46,10 +46,23 @@
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--pill-saturate));
 }
 .glass-pill { border-radius: var(--radius-control); }
+/* Page bodies: glass on a background layer, so fixed-position children keep the viewport as their containing block. */
 .material-content {
-  background: var(--material-content);
+  position: relative;
+  isolation: isolate;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-glass);
+}
+.material-content::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--glass-shine), var(--material-content);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
 }
 .material-selected {
   background: var(--material-selected);
@@ -515,13 +528,16 @@ a.status-pill {
   z-index: 0;
   border-radius: inherit;
   pointer-events: none;
-  background: var(--material-content);
-}
-
-.glass-card:is(.home-card, .home-widget, .home-empty, .appearance-preview-widget)::before {
   background: var(--glass-shine), var(--bg-card);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+}
+
+/* Cards grouped inside a page body read as sections of that glass, not a second blurred pane. */
+.material-content .glass-card:not(.appearance-preview-widget)::before {
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .glass-card > * {

@@ -395,7 +395,7 @@ test('display size previews, persists locally and preserves usable controls', { 
   await expect(choices.getByRole('button', { name: 'Standard · 100%', exact: true })).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('Home widget glass follows Appearance settings @mobile', async ({ page }, testInfo) => {
+test('Home widget and page glass follow Appearance settings @mobile', async ({ page }, testInfo) => {
   const flow = new SetupFlow(page)
   await flow.complete()
 
@@ -425,6 +425,7 @@ test('Home widget glass follows Appearance settings @mobile', async ({ page }, t
       await expect(preview).toBeVisible()
       const material = await surface(preview)
       expect(material.filter).toContain(`blur(${blur}px)`)
+      expect((await surface(page.locator('.settings-content'))).filter).toContain(`blur(${blur}px)`)
       await presetSaved
       await page.goto('/#/home')
       await expect(widget).toBeVisible()

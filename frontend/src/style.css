@@ -13,7 +13,8 @@
   --glass-tint: 18 22 40;
   --skeleton-glint: rgb(255 255 255 / 0.16);
   --bg-card: rgb(var(--glass-tint) / min(0.96, calc(var(--glass-alpha) + 0.18)));
-  --material-content: color-mix(in srgb, var(--bg-base) 88%, transparent);
+  /* Page bodies follow the Transparency slider, slightly denser than chrome so long text stays readable. */
+  --material-content: rgb(var(--glass-tint) / clamp(0.4, calc(var(--glass-alpha) + 0.22), 0.94));
   --material-chrome: rgb(var(--glass-tint) / clamp(0.4, calc(var(--glass-alpha) + 0.12), 0.94));
   --material-dialog: rgb(var(--glass-tint) / clamp(0.68, calc(var(--glass-alpha) + 0.2), 0.9));
   --material-menu: rgb(var(--glass-tint) / clamp(0.78, calc(var(--glass-alpha) + 0.3), 0.98));

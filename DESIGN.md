@@ -8,7 +8,7 @@ The dashboard helps self-hosters install, connect and operate a media appliance.
 
 ## Existing visual identity
 
-- The app separates translucent navigation and controls from quiet content surfaces over a user-selected wallpaper. Light, dark and system themes share the same component hierarchy. Preserve saved accent, wallpaper and glass settings.
+- The app follows macOS Liquid Glass: navigation, controls, page bodies and widgets are translucent glass over a user-selected wallpaper, and the Appearance sliders (Transparency, Blur, Depth, Wallpaper blur) govern every glass surface. Light, dark and system themes share the same component hierarchy. Preserve saved accent, wallpaper and glass settings.
 - `frontend/src/style.css` owns shared tokens and controls. `frontend/src/glass.js` adjusts opacity, blur and depth at runtime; `frontend/src/visualsProfile.js` synchronizes visual preferences with the profile API.
 - Figtree with system fallbacks is the shared typeface for the web app and documentation site. `--font-mono` intentionally aliases the same font; do not introduce another typeface for code or controls as incidental polish.
 - Logo-only mode uses the Logo asset. The title-and-icon header uses the Header icon asset. The saved brand title is still the logo’s accessible name and the browser title.
@@ -33,7 +33,7 @@ Reuse tokens rather than hardcoding these values in components. Check both theme
 ## Material and screen rules
 
 - Use `.glass-pill` for top navigation and launcher chrome, `.glass-chrome` for side navigation, and `.glass-popover` for menus and `.glass-dialog` for modal dialogs. They share the reflection, rim and blur rules in `frontend/src/dashboard.css`. Menus use a dense fill to protect readability. Dialogs use one translucent surface with a lit rim above a theme-aware dim layer.
-- Use `.material-content` for page bodies. Home widgets and their Appearance preview use a tunable `.glass-card` background layer that blurs the wallpaper beneath them. Sign-in and wizard cards keep the theme-based content fill. Avoid applying backdrop blur to nested content sections.
+- Use `.material-content` for page bodies and `.glass-card` for standalone cards (Home widgets, sign-in, wizard). Both draw their fill and backdrop blur on a `::before` layer driven by the Transparency and Blur sliders, so fixed-position children keep the viewport as their containing block. Page bodies stay slightly denser than chrome and never drop below 40% fill, protecting long text. Cards nested in a page body are unblurred sections of that glass. Do not hardcode fills or blur values for glass surfaces. Text scrims on artwork (poster badges, Now playing pills) are the exception and stay fixed for legibility. Photo wallpapers follow Wallpaper blur in the live UI and the Appearance preview. Drawn wallpapers stay crisp.
 - Raise active navigation with a neutral fill and shadow. Use the user accent for links and visible keyboard focus. Semantic status colours stay independent. The dock keeps its light and dark tile faces, coloured status dots and pointer-only hover magnification.
 - Catalog opens on My apps when installed apps exist. Discover remains available and owns the featured carousel. Keep search global and category and status navigation in one place, including the mobile filter control.
 - Settings separates its glass navigation from the form surface. Mobile uses the existing section picker. Administrator and media-account Appearance both preview the active theme, wallpaper and material using the same classes as the live UI.
