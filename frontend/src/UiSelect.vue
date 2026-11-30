@@ -13,6 +13,8 @@ const props = defineProps({
   searchable: { type: Boolean, default: false },
   searchPlaceholder: { type: String, default: 'Search' },
   emptyLabel: { type: String, default: 'No matches' },
+  /** Trigger text while no option is selected, e.g. a menu that acts on pick. */
+  placeholder: { type: String, default: '' },
 })
 
 const emit = defineEmits(['update:modelValue', 'change'])
@@ -31,7 +33,7 @@ const listId = `ui-select-${Math.random().toString(36).slice(2, 9)}`
 const current = computed(
   () => props.options.find((opt) => opt.value === props.modelValue) || null,
 )
-const currentLabel = computed(() => current.value?.label || '')
+const currentLabel = computed(() => current.value?.label || props.placeholder)
 const visible = computed(() => {
   const rows = props.options.map((opt, index) => ({ opt, index }))
   const q = query.value.trim().toLowerCase()

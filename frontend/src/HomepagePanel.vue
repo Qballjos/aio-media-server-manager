@@ -118,7 +118,8 @@ const searchPlaceholder = computed(() => {
 const downloadsFresh = ref(false)
 const otherDownloads = ref([])
 const downloadPause = ref({ paused: false, resume_at: null })
-const pauseFor = ref('60')
+// The pause menu acts on pick and then shows its placeholder again.
+const pauseFor = ref('')
 const pauseBusy = ref(false)
 const SORT_KEY = 'amm-downloads-sort'
 const downloadFilter = ref('all')
@@ -920,6 +921,13 @@ function mergeWidgetNotes(incoming) {
     ...incoming.filter((note) => note.widget !== 'downloads'),
     ...(snapshot.value.widgets || []).filter((note) => note.widget === 'downloads'),
   ]
+}
+
+async function pauseDownloadsFor(choice) {
+  if (!choice) return
+  pauseFor.value = choice
+  await setDownloadsPaused(true)
+  pauseFor.value = ''
 }
 
 async function setDownloadsPaused(pause) {
@@ -1856,20 +1864,21 @@ onUnmounted(() => {
               <button type="button" class="ui-btn ui-btn-ghost" :disabled="pauseBusy" @click="setDownloadsPaused(false)">{{ $t('Resume all') }}</button>
             </div>
             <div v-else-if="snapshot.downloads.length" class="home-pause">
+              <!-- One menu instead of a duration select beside a pause button: picking a duration pauses. -->
               <UiSelect
-                v-model="pauseFor"
+                :model-value="pauseFor"
                 variant="inline"
-                :aria-label="$t('Pause for')"
+                :disabled="pauseBusy"
+                :placeholder="$t('Pause for')"
+                :aria-label="$t('Pause all downloads')"
                 :options="[
                   { value: '30', label: $t('30 min') },
                   { value: '60', label: $t('1 hour') },
                   { value: '180', label: $t('3 hours') },
                   { value: 'until', label: $t('Until I resume') },
                 ]"
+                @change="pauseDownloadsFor"
               />
-              <button type="button" class="ui-btn ui-btn-ghost ui-btn-icon" :disabled="pauseBusy" :title="$t('Pause all downloads')" :aria-label="$t('Pause all downloads')" @click="setDownloadsPaused(true)">
-                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
-              </button>
             </div>
           </div>
           <div v-if="downloadFilter === 'all' && movingDownloads.length && !downloadPause.paused" class="home-dl-compact">
