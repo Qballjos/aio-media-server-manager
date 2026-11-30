@@ -9,6 +9,12 @@ const SETTINGS_SET = new Set(SETTINGS_SECTIONS)
 
 export const router = createRouter({
   history: createWebHashHistory(),
+  // A new page opens at the top; Back/Forward restores where the user was.
+  scrollBehavior(to, from, savedPosition) {
+    if (savedPosition) return savedPosition
+    if (to.path !== from.path) return { top: 0 }
+    return false
+  },
   routes: [
     { path: '/', redirect: '/home' },
     { path: '/home', name: 'home', component: emptyView },

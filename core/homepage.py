@@ -1085,7 +1085,7 @@ def _collect_radarr_calendar(
         notes,
         "calendar",
         "radarr",
-        _parse_radarr_calendar(data),
+        [item for item in _parse_radarr_calendar(data) if start.isoformat() <= item["when"][:10] <= end.isoformat()],
         error or (None if isinstance(data, list) else "unexpected calendar payload"),
         "calendar is empty in this window",
     )
@@ -1098,7 +1098,10 @@ def _parse_radarr_calendar(data: Any) -> list[dict[str, Any]]:
     for row in data:
         if not isinstance(row, dict):
             continue
-        when = row.get("digitalRelease") or row.get("physicalRelease") or row.get("inCinemas") or ""
+        # Only the digital release counts; cinema and physical dates are not shown.
+        when = row.get("digitalRelease")
+        if not when:
+            continue
         title = row.get("title") or "Movie"
         items.append(
             {
@@ -1600,6 +1603,8 @@ def _as_int(value: Any) -> int | None:
 def _season_label(season: int | None) -> str:
     if season is None:
         return "Season"
+    if int(season) == 0:
+        return "Specials"
     return f"Season {int(season):02d}"
 
 
@@ -1651,7 +1656,9 @@ def _series_tile(group: list[dict[str, Any]]) -> dict[str, Any]:
         return _public_recent(newest)  # one new episode keeps its S01E05 line
     tile = _public_recent(newest)
     seasons = sorted({season for item in group if (season := _as_int(item.get("_season"))) is not None})
+    # Numbers alongside the English detail let the dashboard translate the line.
     if len(seasons) > 1:
+        tile["seasonCount"] = len(seasons)
         tile["detail"] = f"{len(seasons)} seasons"
         tile["url"] = _relink(newest, str(newest.get("_series_id") or ""))
         return tile
@@ -1660,6 +1667,10 @@ def _series_tile(group: list[dict[str, Any]]) -> dict[str, Any]:
     count = len(_episode_numbers(episodes))
     whole = native is not None or _is_full_season_add(episodes)
     tile["detail"] = label if whole or count < 2 else f"{label} · {count} episodes"
+    if seasons:
+        tile["seasonNumber"] = seasons[0]
+    if not whole and count >= 2:
+        tile["episodeCount"] = count
     if native:
         tile["url"] = native.get("url") or tile["url"]
     else:
@@ -2207,13 +2218,26 @@ def seerr_catalog_details(base_url: str, headers: dict[str, str], media_type: st
     if not isinstance(data, dict):
         return {}
     poster = data.get("posterPath") or ""
+    title = data.get("title") or data.get("name") or ""
+    original = data.get("originalTitle") or data.get("originalName") or ""
+    if title and title == original and str(data.get("originalLanguage") or "en") != "en":
+        # TMDB had no translation for Seerr's language and fell back to the original
+        # (often Japanese or Korean); an English title is easier to recognise.
+        english, _error = _fetch_json(
+            f"{base_url}/{media_type}/{tmdb_id}",
+            headers=headers,
+            params={"language": "en"},
+            timeout=2.0,
+        )
+        if isinstance(english, dict):
+            title = english.get("title") or english.get("name") or title
     return {
         "seasonCounts": {
             row["seasonNumber"]: row.get("episodeCount")
             for row in (data.get("seasons") or [])
             if isinstance(row, dict) and type(row.get("seasonNumber")) is int and row["seasonNumber"] >= 0
         },
-        "title": data.get("title") or data.get("name") or "",
+        "title": title,
         "poster": f"https://image.tmdb.org/t/p/w185{poster}" if poster else "",
     }
 

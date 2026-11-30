@@ -876,8 +876,23 @@ function formatBytes(n) {
   return `${x >= 10 ? x.toFixed(0) : x.toFixed(1)} ${units[i]}`
 }
 
+const STORAGE_LABELS = { config_dir: 'Configuration', download_dir: 'Downloads', media_dir: 'Media' }
+const ARCH_NAMES = { x86_64: 'x86_64 (amd64)', amd64: 'x86_64 (amd64)', aarch64: 'aarch64 (arm64)', arm64: 'aarch64 (arm64)' }
+const LOG_LEVELS = [
+  { value: 'DEBUG', label: 'Debug' },
+  { value: 'INFO', label: 'Info' },
+  { value: 'WARNING', label: 'Warning' },
+  { value: 'ERROR', label: 'Error' },
+]
+
 function prettyLabel(key) {
-  return String(key || '').replace(/_/g, ' ')
+  const known = STORAGE_LABELS[key]
+  return known ? t(known) : String(key || '').replace(/_/g, ' ')
+}
+
+function archName(arch) {
+  const raw = String(arch || '').toLowerCase()
+  return ARCH_NAMES[raw] || raw || '—'
 }
 
 function applySettingsPayload(data) {
@@ -1830,12 +1845,7 @@ onBeforeUnmount(() => {
           <label class="ui-field">{{ $t('Log level') }}
             <UiSelect
               v-model="form.log_level"
-              :options="[
-                { value: 'DEBUG', label: 'DEBUG' },
-                { value: 'INFO', label: 'INFO' },
-                { value: 'WARNING', label: 'WARNING' },
-                { value: 'ERROR', label: 'ERROR' },
-              ]"
+              :options="LOG_LEVELS.map(level => ({ value: level.value, label: $t(level.label) }))"
             />
           </label>
           <button type="submit" class="ui-btn ui-btn-primary" :disabled="saving">{{ $t('Save') }}</button>
@@ -1870,7 +1880,7 @@ onBeforeUnmount(() => {
           </div>
           <div>
             <dt>{{ $t('Architecture') }}</dt>
-            <dd class="font-mono">{{ hostArch ? hostArch.toUpperCase() : '—' }}</dd>
+            <dd class="font-mono">{{ archName(hostArch) }}</dd>
           </div>
           <div>
             <dt>{{ $t('CPU') }}</dt>
@@ -1886,11 +1896,11 @@ onBeforeUnmount(() => {
             </dd>
           </div>
           <div>
-            <dt>{{ $t('Disk') }}</dt>
+            <dt :title="$t('The disk holding the manager itself. Your config, downloads and media are listed under Storage paths.')">{{ $t('System disk') }}</dt>
             <dd class="font-mono">
               <template v-if="metrics.disk?.total">
                 {{ formatBytes(metrics.disk.used) }} {{ $t('used ·') }} {{ formatBytes(diskRemaining) }} {{ $t('free /') }} {{ formatBytes(metrics.disk.total) }}
-                <span v-if="metrics.disk.percent != null"> ({{ Math.round(metrics.disk.percent) }}%)</span>
+                <span v-if="metrics.disk.percent != null"> ({{ metrics.disk.percent < 1 ? '<1' : Math.round(metrics.disk.percent) }}%)</span>
               </template>
               <template v-else>—</template>
             </dd>

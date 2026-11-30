@@ -17,6 +17,7 @@ AIO Media Server Manager is a self-hosted media appliance: one Docker container 
 - For environment variables, ports or Settings changes, check `.env.example`, Compose files, NAS templates and relevant documentation together, following `CONTRIBUTING.md`.
 - Do not upgrade intentional runtime pins just because newer majors exist. Consult the current pins and their reasons in `CONTRIBUTING.md` and the actual manifests.
 - A push to `main` triggers a stable release, including documentation-only pushes. Use `beta` for requested nightly work; promote to `main` only when the user explicitly requests a stable release. Do not infer publication authorization from a local edit request.
+- Make all changes and new code on `beta` (or a branch cut from `origin/beta`), never on `main`. Run tests and builds only on a `beta`-based checkout. The operator's appliance runs the beta image.
 
 ## Verification commands
 

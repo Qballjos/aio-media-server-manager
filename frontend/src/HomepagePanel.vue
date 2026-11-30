@@ -1408,6 +1408,14 @@ watch(recentRail, () => nextTick(loadMoreRecent))
 
 const MEDIA_LABELS = { tv: 'Series', movie: 'Movie' }
 
+// The server sends English detail text; numbers beside it let us translate the line.
+function recentDetail(item) {
+  if (item.seasonCount) return t('{count} seasons', { count: item.seasonCount })
+  if (item.seasonNumber == null) return item.detail || ''
+  const season = item.seasonNumber === 0 ? t('Specials') : t('Season {number}', { number: String(item.seasonNumber).padStart(2, '0') })
+  return item.episodeCount ? `${season} · ${t('{count} episodes', { count: item.episodeCount })}` : season
+}
+
 // Requests, trending and recent carry mediaType; calendar entries only kind and source.
 function mediaKind(item) {
   const kind = String(item?.mediaType || item?.kind || item?.source || '').toLowerCase()
@@ -1647,7 +1655,7 @@ onUnmounted(() => {
                 <span v-if="mediaKind(item)" class="media-badge">{{ $t(MEDIA_LABELS[mediaKind(item)]) }}</span>
               </span>
               <span class="home-tile-title">{{ item.title }}</span>
-              <span v-if="item.detail" class="home-tile-meta">{{ item.detail }}</span>
+              <span v-if="item.detail" class="home-tile-meta">{{ recentDetail(item) }}</span>
             </a>
           </div>
           <template v-else-if="isPending('recent')">

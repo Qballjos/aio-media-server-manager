@@ -395,7 +395,7 @@ def test_homepage_calendar_opens_downloaded_title_on_jellyfin(tmp_path):
                         "titleSlug": "dune-2021",
                         "tmdbId": 438631,
                         "hasFile": True,
-                        "digitalRelease": "2026-09-24T00:00:00Z",
+                        "digitalRelease": f"{date.today().isoformat()}T00:00:00Z",
                     }
                 ],
                 None,
@@ -1258,3 +1258,55 @@ def test_a_failing_source_keeps_the_last_good_items():
     assert fresh["recent"] == [{"title": "Friends"}]  # kept instead of "Nothing recently added"
     assert waiting == ["trending"]  # failed and nothing to fall back on: show it as loading
     assert fresh["requests"] == []  # really empty stays empty
+
+
+def test_radarr_calendar_uses_only_digital_release():
+    from core.homepage import _parse_radarr_calendar
+
+    rows = [
+        {"title": "Cinema Only", "inCinemas": "2026-09-20T00:00:00Z"},
+        {"title": "Physical Only", "physicalRelease": "2026-09-21T00:00:00Z"},
+        {"title": "Digital", "inCinemas": "2026-08-01T00:00:00Z", "digitalRelease": "2026-09-24T00:00:00Z"},
+    ]
+    items = _parse_radarr_calendar(rows)
+    assert [(item["title"], item["when"]) for item in items] == [("Digital", "2026-09-24T00:00:00Z")]
+
+
+def test_collapse_sends_season_numbers_for_translation():
+    rows = [_episode("Show", 0, n, f"2026-09-30T20:0{n}:00") for n in (1, 2)]
+    out = collapse_recent_series(rows)
+    assert out[0]["detail"] == "Specials · 2 episodes"
+    assert (out[0]["seasonNumber"], out[0]["episodeCount"]) == (0, 2)
+
+    rows = [_episode("Show", 1, 1, "2026-09-30T20:00:00"), _episode("Show", 2, 1, "2026-09-30T21:00:00")]
+    assert collapse_recent_series(rows)[0]["seasonCount"] == 2
+
+
+def test_seerr_details_fall_back_to_english_for_untranslated_titles():
+    import core.homepage as homepage
+
+    calls = []
+
+    def fake_fetch(url, *, headers=None, params=None, timeout=None):
+        calls.append(params)
+        if params == {"language": "en"}:
+            return {"name": "Devils' Crest"}, None
+        return {"name": "デモンズ・クレスト", "originalName": "デモンズ・クレスト", "originalLanguage": "ja"}, None
+
+    with patch.object(homepage, "_fetch_json", fake_fetch):
+        assert homepage.seerr_catalog_details("http://seerr/api/v1", {}, "tv", 1)["title"] == "Devils' Crest"
+    assert calls == [None, {"language": "en"}]
+
+
+def test_seerr_details_keep_translated_titles_without_extra_request():
+    import core.homepage as homepage
+
+    calls = []
+
+    def fake_fetch(url, *, headers=None, params=None, timeout=None):
+        calls.append(params)
+        return {"title": "Dune", "originalTitle": "Dune", "originalLanguage": "en"}, None
+
+    with patch.object(homepage, "_fetch_json", fake_fetch):
+        assert homepage.seerr_catalog_details("http://seerr/api/v1", {}, "movie", 1)["title"] == "Dune"
+    assert calls == [None]

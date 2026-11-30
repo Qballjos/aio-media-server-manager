@@ -1445,4 +1445,11 @@ export const TABLE = {
   "Plex Media Server for movies, TV, and music. Can use the same media library as Jellyfin.": ["Plex Media Server voor films, series en muziek. Kan dezelfde mediabibliotheek gebruiken als Jellyfin.", "Plex Media Server für Filme, Serien und Musik. Kann dieselbe Medienbibliothek wie Jellyfin verwenden.", "Plex Media Server pour films, séries et musique. Peut utiliser la même bibliothèque multimédia que Jellyfin."],
   "Request management UI that connects to Sonarr, Radarr, Jellyfin, and Plex.": ["Interface voor aanvraagbeheer die koppelt met Sonarr, Radarr, Jellyfin en Plex.", "Oberfläche zur Verwaltung von Anfragen mit Verbindung zu Sonarr, Radarr, Jellyfin und Plex.", "Interface de gestion des demandes connectée à Sonarr, Radarr, Jellyfin et Plex."],
   "TV series automation for Usenet and BitTorrent.": ["Automatiseert je seriecollectie via Usenet en BitTorrent.", "Automatisiert die Seriensammlung über Usenet und BitTorrent.", "Automatise votre collection de séries via Usenet et BitTorrent."],
+  "{count} seasons": ["{count} seizoenen", "{count} Staffeln", "{count} saisons"],
+  "Configuration": ["Configuratie", "Konfiguration", "Configuration"],
+  "Debug": ["Debug", "Debug", "Débogage"],
+  "Info": ["Info", "Info", "Info"],
+  "Error": ["Fout", "Fehler", "Erreur"],
+  "System disk": ["Systeemschijf", "Systemdatenträger", "Disque système"],
+  "The disk holding the manager itself. Your config, downloads and media are listed under Storage paths.": ["De schijf waarop de manager zelf staat. Je config, downloads en media staan onder Opslagpaden.", "Der Datenträger, auf dem der Manager selbst liegt. Konfiguration, Downloads und Medien stehen unter Speicherpfade.", "Le disque qui contient le gestionnaire. Votre config, vos téléchargements et vos médias figurent sous Chemins de stockage."],
 }
