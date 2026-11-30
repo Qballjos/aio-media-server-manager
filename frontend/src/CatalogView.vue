@@ -307,6 +307,23 @@ const installedAppCount = computed(() => {
   return combinedServices.value.filter(s => s.installed).length
 })
 
+// Line icons in the same 24px stroke style as the Settings sidebar.
+const NAV_ICONS = {
+  discover: 'M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z',
+  installed: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  active: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M10 8.5v7l5.5-3.5z',
+  available: 'M12 3v18M3 12h18',
+  media: 'M3 5h18v14H3zM10 9v6l5-3z',
+  automation: 'M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4',
+  downloading: 'M12 3v12M7 10l5 5 5-5M4 20h16',
+  indexers: 'M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12M15 15l5 5',
+  subtitles: 'M3 5h18v14H3zM7 11h4M13 11h4M7 15h10',
+  requests: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8v8M8 12h8',
+  optimization: 'M4 20h16M7 16V9M12 16V5M17 16v-4',
+  maintenance: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z',
+  other: 'M12 3l9 9-9 9-9-9z',
+}
+
 const availableAppCount = computed(() => {
   return combinedServices.value.filter(s => !s.installed).length
 })
@@ -553,16 +570,16 @@ onUnmounted(() => {
       <h2 class="catalog-sidebar-title">{{ $t('Catalog') }}</h2>
       <nav class="catalog-store-nav catalog-status-nav" :aria-label="$t('Catalog')">
         <button type="button" :aria-pressed="discoverSelected" @click="selectCatalogSection()">
-          <span aria-hidden="true">✧</span>{{ $t('Discover') }}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="NAV_ICONS.discover" /></svg>{{ $t('Discover') }}
         </button>
         <button type="button" :aria-pressed="catalogStatusFilters.includes('installed')" @click="selectCatalogSection('installed')">
-          <span aria-hidden="true">▦</span>{{ $t('My apps') }}<small>{{ installedAppCount }}</small>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="NAV_ICONS.installed" /></svg>{{ $t('My apps') }}<small>{{ installedAppCount }}</small>
         </button>
         <button type="button" :aria-pressed="catalogStatusFilters.includes('active')" @click="selectCatalogSection('active')">
-          <span aria-hidden="true">▷</span>{{ $t('Active') }}<small>{{ activeAppCount }}</small>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="NAV_ICONS.active" /></svg>{{ $t('Active') }}<small>{{ activeAppCount }}</small>
         </button>
         <button type="button" :aria-pressed="catalogStatusFilters.includes('available')" @click="selectCatalogSection('available')">
-          <span aria-hidden="true">＋</span>{{ $t('Available') }}<small>{{ availableAppCount }}</small>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="NAV_ICONS.available" /></svg>{{ $t('Available') }}<small>{{ availableAppCount }}</small>
         </button>
       </nav>
       <div class="catalog-category-filters">
@@ -577,7 +594,7 @@ onUnmounted(() => {
         <button class="catalog-all-categories" type="button" :aria-pressed="!catalogCategoriesSelected.length" @click="selectCatalogSection()">{{ $t('All categories') }}</button>
         <button v-for="category in catalogCategories" :key="category" type="button"
           :aria-pressed="catalogCategoriesSelected.includes(category)" @click="selectCatalogSection('', category)">
-          <span aria-hidden="true">{{ { media: '▷', automation: '✧', downloading: '↓', indexers: '⌕', subtitles: '≡', requests: '＋', optimization: '◇', maintenance: '⚙' }[category] || '◇' }}</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="NAV_ICONS[category] || NAV_ICONS.other" /></svg>
           {{ categoryLabel(category) }}
         </button>
         </nav>
@@ -714,7 +731,7 @@ onUnmounted(() => {
 .catalog-store-nav { display: grid; gap: 0.25rem; }
 .catalog-filters-toggle, .catalog-store-nav .catalog-all-categories { display: none; }
 .catalog-store-nav button { display: flex; align-items: center; gap: 0.6rem; width: 100%; border: 1px solid transparent; border-radius: 10px; padding: 0.65rem; background: transparent; color: var(--text-muted); font: inherit; font-size: var(--text-body); text-align: left; cursor: pointer; }
-.catalog-store-nav button > span { width: 1.1rem; color: var(--text-muted); text-align: center; flex-shrink: 0; }
+.catalog-store-nav button > svg { width: 1.1rem; height: 1.1rem; color: var(--text-muted); flex-shrink: 0; }
 .catalog-store-nav button > small { margin-left: auto; font-size: var(--text-kicker); }
 .catalog-store-nav button:hover { background: var(--bg-surface); }
 .catalog-store-nav button[aria-pressed='true'] { background: var(--material-selected); color: var(--text-heading); box-shadow: var(--material-lift); }
@@ -791,7 +808,7 @@ onUnmounted(() => {
   .catalog-filters-chevron { margin-left: auto; }
   .catalog-filters-chevron.is-expanded { transform: rotate(180deg); }
   .catalog-store-nav button { width: auto; padding: 0.5rem 0.65rem; font-size: var(--text-kicker); }
-  .catalog-store-nav button > span, .catalog-store-nav button > small { display: none; }
+  .catalog-store-nav button > svg, .catalog-store-nav button > small { display: none; }
   .catalog-store-main { padding: 1.25rem; }
   .catalog-feature { grid-template-columns: minmax(0, 1fr) 4rem; padding: 1.25rem 1.25rem 3.75rem; gap: 0.75rem; }
   .catalog-feature { touch-action: pan-y; }
