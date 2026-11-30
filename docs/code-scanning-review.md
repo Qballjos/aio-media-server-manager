@@ -15,7 +15,7 @@ Alert links use the repository's [code scanning dashboard](https://github.com/Qb
 ### User-controlled VPN configuration destination — alert #21
 
 - Alert: [#21](https://github.com/Qballjos/aio-media-server-manager/security/code-scanning/21).
-- Location: `api/routers/settings.py`, with the write in `core/vpn.py`.
+- Location: `api/routers/settings.py`, with the write in `core/vpn_config.py` (re-exported by `core/vpn.py`).
 - Finding: a user-provided VPN configuration path becomes a write destination.
 - Fix: restrict uploaded or pasted configurations to the managed VPN directory;
   resolve paths and enforce containment, including protection against symlink
