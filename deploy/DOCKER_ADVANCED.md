@@ -118,6 +118,16 @@ The image includes **jellyfin-ffmpeg** (with Intel iHD / VA-API drivers). Map th
 docker compose -f docker-compose.yml -f compose.gpu.yml up -d
 ```
 
+### Hardware transcoding (NVIDIA)
+
+Install the NVIDIA driver and the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) on the host, then add the NVIDIA override. In Jellyfin choose **NVIDIA NVENC** under Playback → Transcoding.
+
+```bash
+docker compose -f docker-compose.yml -f compose.nvidia.yml up -d
+```
+
+Plex uses the same devices: enable **Use hardware acceleration when available** under Settings → Transcoder (requires Plex Pass).
+
 ---
 
 ## 3. Plain `docker run` (alternative)

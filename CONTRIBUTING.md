@@ -32,7 +32,7 @@ cd frontend && npm ci && npm run dev
 
 Then use **http://127.0.0.1:5173**, not a host `poetry run` API.
 
-If you need Intel/AMD transcoding on a Linux host that has `/dev/dri`, add `compose.gpu.yml` to a production compose command (see [deploy/DOCKER.md](deploy/DOCKER.md)). The test script does not map `/dev/dri`.
+If you need Intel/AMD transcoding on a Linux host that has `/dev/dri`, add `compose.gpu.yml` (or `compose.nvidia.yml` for NVIDIA) to a production compose command (see [deploy/DOCKER.md](deploy/DOCKER.md)). The test script does not map `/dev/dri`.
 
 ## Unit tests and lint (host)
 
@@ -60,7 +60,7 @@ Do not use `poetry run python main.py` on macOS or Windows to exercise catalog i
 - Do not log or return secrets in API responses.
 - Never delete media libraries in uninstall or backup paths.
 - Shared form controls live in `frontend/src/style.css` (`.ui-input`, `.ui-btn`, `.ui-btn-primary`, `.ui-btn-ghost`, `.ui-switch`). Match the first-run wizard; do not restyle inputs only in a scoped SFC.
-- When you add env vars, ports, or Settings behaviour, update `.env.example`, Compose/templates (`docker-compose.yml`, `compose.test.yml`, `compose.gpu.yml`, `deploy/synology/`, `deploy/unraid.xml`), and `docs/` / `deploy/*.md` in the same change.
+- When you add env vars, ports, or Settings behaviour, update `.env.example`, Compose/templates (`docker-compose.yml`, `compose.test.yml`, `compose.gpu.yml`, `compose.nvidia.yml`, `deploy/synology/`, `deploy/unraid.xml`), and `docs/` / `deploy/*.md` in the same change.
 
 ## Updates and runtime pins
 

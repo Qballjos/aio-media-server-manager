@@ -2,6 +2,7 @@
 # Pull the published image, or pass --build to build locally from this repo.
 # Local checkout testing (Linux binaries, isolated volumes): ./scripts/test-env.sh up
 # Optional iGPU: docker compose -f docker-compose.yml -f compose.gpu.yml up -d
+# Optional NVIDIA GPU: docker compose -f docker-compose.yml -f compose.nvidia.yml up -d
 services:
   aio-media-manager:
     image: ghcr.io/qballjos/aio-media-server-manager:latest

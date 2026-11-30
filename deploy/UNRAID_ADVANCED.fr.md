@@ -41,7 +41,7 @@ Le script vérifie le pool avant de créer les dossiers et installe le modèle D
 3. Network : `bridge` (ou `host` si vous voulez chaque WebUI d’app sur l’IP Unraid).
 4. Privileged : **On** (nécessaire pour l’isolation VPN de qBittorrent / Prowlarr / Flaresolverr). Avec le VPN activé, ces apps attendent une poignée de main WireGuard live ; AIO met leur DNS en cache via le tunnel pour qu’un court trou ne coupe pas les indexeurs Prowlarr. Détails : [DOCKER.md](DOCKER_ADVANCED.md#vpn-facultatif).
 5. Extra parameters : `--cap-add=NET_ADMIN --cap-add=SYS_MODULE`
-6. Périphérique facultatif : `/dev/dri` pour le transcodage Intel/AMD (à omettre s’il manque).
+6. Périphérique facultatif : `/dev/dri` pour le transcodage Intel/AMD (à omettre s’il manque). Pour NVIDIA, installez le plugin Nvidia Driver, ajoutez `--runtime=nvidia` aux paramètres supplémentaires et définissez `NVIDIA_VISIBLE_DEVICES` sur l’UUID du GPU (ou `all`).
 7. Ports (TCP) : publiez **8080** pour le gestionnaire et les WebUI enfants installées (Sonarr **8989**, Radarr **7878**, qBittorrent **8081**, SABnzbd **8085**, Jellyfin **8096**, Prowlarr **9696**, Seerr **5055**, Plex **32400**, …). Liste complète : [INSTALL.md](../docs/REFERENCE.md#ports). Ou Network `host`.
 8. Chemins :
    - `/config` → `/mnt/user/appdata/aio-media-manager`

@@ -65,7 +65,7 @@ Without a pool, setup stops with instructions. For a deliberate HDD-only install
 3. Network: `bridge` (or `host` if you want every app WebUI on the Unraid IP).
 4. Privileged: **On** (needed for qBittorrent / Prowlarr / Flaresolverr VPN isolation). With VPN on, those apps wait for a live WireGuard handshake; AIO caches their DNS through the tunnel so short hiccups do not knock Prowlarr indexers offline. Details: [DOCKER.md](DOCKER_ADVANCED.md#optional-vpn).
 5. Extra parameters: `--cap-add=NET_ADMIN --cap-add=SYS_MODULE`
-6. Optional device: `/dev/dri` for Intel/AMD transcoding (skip if missing).
+6. Optional device: `/dev/dri` for Intel/AMD transcoding (skip if missing). For NVIDIA, install the Nvidia Driver plugin, add `--runtime=nvidia` to Extra parameters and set `NVIDIA_VISIBLE_DEVICES` to the GPU UUID (or `all`).
 7. Ports (TCP): publish **8080** for the manager and the child WebUIs you installed (Sonarr **8989**, Radarr **7878**, qBittorrent **8081**, SABnzbd **8085**, Jellyfin **8096**, Prowlarr **9696**, Seerr **5055**, Plex **32400**, …). Full list: [INSTALL.md](../docs/REFERENCE.md#ports). Or use Network `host`.
 8. Paths:
    - `/config` → `/mnt/user/appdata/aio-media-manager`
