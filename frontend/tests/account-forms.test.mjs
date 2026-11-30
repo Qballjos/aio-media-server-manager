@@ -4,8 +4,9 @@ import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 
 function accountForms() {
-  const source = readFileSync(new URL('../src/SettingsPanel.vue', import.meta.url), 'utf8')
-  const script = source.slice(source.indexOf('async function saveAccount()'), source.indexOf('async function runUpdateCheck()'))
+  const source = readFileSync(new URL('../src/composables/useSettingsAccount.js', import.meta.url), 'utf8')
+  const start = source.indexOf('async function saveAccount()')
+  const script = source.slice(start, source.indexOf('\n  return {', start))
   const requests = []
   const state = {
     saving: { value: false }, passwordSaving: { value: false },
