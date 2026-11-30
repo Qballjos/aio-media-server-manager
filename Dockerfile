@@ -80,7 +80,7 @@ RUN printf '%s\n' \
 #   Shelfmark: manager Python 3.14 (upstream requires >=3.14), python3-dev, build-essential
 #   Jellyfin: jellyfin-ffmpeg7 (bundled iHD/VAAPI; see next RUN), libfontconfig1,
 #     nginx-light (localhost CF origin: CF-Connecting-IP → X-Forwarded-For)
-#   Plex / tools: stock Debian ffmpeg
+#   Plex / tools: jellyfin-ffmpeg's ffmpeg/ffprobe linked onto PATH (Plex ships its own transcoder)
 #   Seerr: Node 22 (copied from nodebin)
 #   Grimmory: JRE 25 (copied from jre), mariadb-server
 #   Flaresolverr (x86_64 / amd64 image only): chromium, xvfb, fonts-liberation
@@ -104,7 +104,6 @@ RUN if [ -f /etc/apt/sources.list.d/debian.sources ]; then \
         ca-certificates \
         curl \
         git \
-        ffmpeg \
         iproute2 \
         util-linux \
         acl \
@@ -143,7 +142,8 @@ RUN if [ -f /etc/apt/sources.list.d/debian.sources ]; then \
     && chown 910:910 /tmp/ammvpn
 
 # jellyfin-ffmpeg ships its own libva + iHD/i965/radeonsi dri drivers (needed for Intel Arc QSV).
-# Stock Debian ffmpeg stays on PATH for Plex and diagnostics. Both amd64 and arm64.
+# It is the only ffmpeg in the image: ffmpeg/ffprobe on PATH link to it, so Debian's ffmpeg
+# and its libav* libraries (a second, unused copy) stay out. Both amd64 and arm64.
 ENV JELLYFIN_FFMPEG=/usr/lib/jellyfin-ffmpeg/ffmpeg
 RUN set -eux; \
     apt-get update; \
@@ -162,6 +162,12 @@ RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends jellyfin-ffmpeg7; \
     test -x /usr/lib/jellyfin-ffmpeg/ffmpeg; \
+    test -x /usr/lib/jellyfin-ffmpeg/ffprobe; \
+    ln -sf /usr/lib/jellyfin-ffmpeg/ffmpeg /usr/local/bin/ffmpeg; \
+    ln -sf /usr/lib/jellyfin-ffmpeg/ffprobe /usr/local/bin/ffprobe; \
+    ffmpeg -hide_banner -version >/dev/null; \
+    ffprobe -hide_banner -version >/dev/null; \
+    if dpkg -s ffmpeg >/dev/null 2>&1; then echo 'Debian ffmpeg must not be installed' >&2; exit 1; fi; \
     if [ "${TARGETARCH:-amd64}" = "amd64" ]; then \
       test -f /usr/lib/jellyfin-ffmpeg/lib/dri/iHD_drv_video.so; \
     fi; \

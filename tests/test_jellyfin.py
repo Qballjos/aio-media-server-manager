@@ -143,6 +143,14 @@ def test_dockerfile_installs_jellyfin_ffmpeg():
     }
 
 
+def test_dockerfile_uses_jellyfin_ffmpeg_as_the_only_ffmpeg():
+    text = (Path(__file__).resolve().parents[1] / "Dockerfile").read_text(encoding="utf-8")
+    assert "ln -sf /usr/lib/jellyfin-ffmpeg/ffmpeg /usr/local/bin/ffmpeg" in text
+    assert "ln -sf /usr/lib/jellyfin-ffmpeg/ffprobe /usr/local/bin/ffprobe" in text
+    apt_packages = {line.strip().rstrip("\\").strip() for line in text.splitlines()}
+    assert "ffmpeg" not in apt_packages
+
+
 def test_dockerfile_pins_cloudflared_version():
     dockerfile = Path(__file__).resolve().parents[1] / "Dockerfile"
     text = dockerfile.read_text(encoding="utf-8")
