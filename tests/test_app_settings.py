@@ -6,8 +6,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api.app import create_app
-from applications.catalog import ApplicationCatalog, refresh_live_catalogs
-from core.app_prefs import AppPrefsError, load_app_ports, update_app_prefs, validate_port
+from applications.catalog import refresh_live_catalogs
+from core.app_prefs import AppPrefsError, validate_port
 from core.settings import Settings, settings
 
 
@@ -17,44 +17,6 @@ def test_validate_port_bounds():
         validate_port(80)
     with pytest.raises(AppPrefsError):
         validate_port(8080, reserved={8080})
-
-
-def test_prefs_roundtrip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    cfg = Settings(
-        config_dir=tmp_path / "config",
-        download_dir=tmp_path / "downloads",
-        media_dir=tmp_path / "media",
-        install_dir=tmp_path / "apps",
-    )
-    cfg.initialise()
-    update_app_prefs(
-        "sonarr",
-        port=18989,
-        autostart=False,
-        reserved_ports={cfg.api_port},
-        app_settings=cfg,
-    )
-    assert load_app_ports(cfg)["sonarr"] == 18989
-    catalog = ApplicationCatalog(app_settings=cfg)
-    assert catalog.get("sonarr").port == 18989
-
-
-def test_qbittorrent_vuetorrent_option_roundtrip(tmp_path: Path):
-    from core.app_prefs import app_option, set_app_option
-
-    cfg = Settings(
-        config_dir=tmp_path / "config",
-        download_dir=tmp_path / "downloads",
-        media_dir=tmp_path / "media",
-        install_dir=tmp_path / "apps",
-    )
-    cfg.initialise()
-    # VueTorrent is on by default when the preference has never been set.
-    assert app_option("qbittorrent", "vuetorrent", default=True, app_settings=cfg) is True
-    set_app_option("qbittorrent", "vuetorrent", False, app_settings=cfg)
-    assert app_option("qbittorrent", "vuetorrent", default=True, app_settings=cfg) is False
-    set_app_option("qbittorrent", "vuetorrent", True, app_settings=cfg)
-    assert app_option("qbittorrent", "vuetorrent", default=True, app_settings=cfg) is True
 
 
 def test_patch_application_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):

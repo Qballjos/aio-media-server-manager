@@ -11,7 +11,6 @@ from applications.catalog import ApplicationCatalog
 from core.backup_manager import BackupManager
 from core.settings import Settings
 from core.uninstall import UninstallError, uninstall_application
-from core.updater import _is_newer
 
 
 @pytest.fixture
@@ -161,12 +160,6 @@ async def test_uninstall_continues_when_stop_fails(tmp_path: Path, catalog: Appl
     assert result["status"] == "uninstalled"
     assert forgotten == ["sonarr"]
     assert not plugin.install_dir.exists()
-
-
-def test_version_compare():
-    assert _is_newer("1.2.0", "1.1.0")
-    assert not _is_newer("1.1.0", "1.2.0")
-    assert _is_newer("v2.0.0", "1.9.9")
 
 
 def test_grimmory_runner_uses_supervised_identity(catalog: ApplicationCatalog):

@@ -63,6 +63,13 @@ def test_localhost_system_info_without_login():
     assert "storage" in data
     assert "metrics" in data
     assert "processes" in data
+    assert {"vpn", "transcoding", "library"} <= data.keys()
+    assert "tv" in data["library"]["libraries"]
+    assert {"puid", "pgid"} <= data["settings"].keys()
+    media = data["storage"].get("media_dir") or next(iter(data["storage"].values()), {})
+    assert {"fs_type", "disk_total"} <= media.keys()
+    assert "token_present" in data["cloudflare_tunnel"]
+    assert "token" not in data["cloudflare_tunnel"]
 
 
 def test_cloudflare_headers_are_not_treated_as_localhost():

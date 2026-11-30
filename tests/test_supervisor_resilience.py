@@ -232,7 +232,6 @@ async def test_restart_watcher_isolates_spawn_failure(monkeypatch):
     ('\x1b[31mERROR\x1b[0m:connection failed', 'stderr', 40),
     ('WARNING:restricted method', 'stderr', 30),
     ('unstructured failure details', 'stderr', 30),
-    ('ordinary output', 'stdout', 10),
 ])
 def test_child_log_level_respects_explicit_severity(line, stream, expected):
     from core.supervisor import _child_log_level

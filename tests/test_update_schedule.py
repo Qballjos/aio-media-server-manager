@@ -39,7 +39,8 @@ def test_schedule_due_weekly_and_off():
 
 
 def test_is_newer_versions():
-    assert _is_newer("2.0.0", "1.9.0") is True
+    assert _is_newer("v2.0.0", "1.9.0") is True
+    assert _is_newer("1.9.0", "2.0.0") is False
     assert _is_newer("1.0.0", "1.0.0") is False
 
 

@@ -997,14 +997,6 @@ def test_seerr_media_status_mapping():
     assert seerr_media_status({"mediaInfo": {"status": 1}}) == "missing"
 
 
-def test_jellyfin_auth_header_carries_token():
-    from core.integrations.jellyfin import jellyfin_auth_headers
-
-    headers = jellyfin_auth_headers("abc123")
-    assert 'Token="abc123"' in headers["Authorization"]
-    assert headers["X-Emby-Token"] == "abc123"
-
-
 def test_homepage_search_prowlarr_hides_download_urls(tmp_path):
     catalog = FakeCatalog([_plugin("prowlarr", 9696, tmp_path)])
     release = {

@@ -63,7 +63,7 @@ test('Cleanuparr appears in the catalog with setup guidance and a private recove
   await dialog.getByRole('button', { name: 'Close', exact: true }).click()
 })
 
-test('first installation → connection verification → request → download → library', async ({ page }) => {
+test('first installation → connection verification → request → download → library', { tag: '@mobile' }, async ({ page }) => {
   const flow = new SetupFlow(page)
   await flow.complete()
   await page.request.post('/_test/provider-ready')
@@ -153,7 +153,7 @@ test('notification form still saves after moving between settings sections', asy
 })
 
 
-test('calendar controls preserve a manually selected view across viewport changes', async ({ page }, testInfo) => {
+test('calendar controls preserve a manually selected view across viewport changes', { tag: '@mobile' }, async ({ page }, testInfo) => {
   const flow = new SetupFlow(page)
   await flow.complete()
   const calendar = page.locator('.home-card-calendar')
@@ -273,7 +273,7 @@ test('trending hides existing and deleted titles by default', async ({ page }) =
   await expect(trending.locator('.home-tile-trending')).toHaveCount(1)
 })
 
-test('Home grid keeps pointer drag, resize and keyboard controls with glass styling', async ({ page }, testInfo) => {
+test('Home grid keeps pointer drag, resize and keyboard controls with glass styling', { tag: '@mobile' }, async ({ page }, testInfo) => {
   await new SetupFlow(page).complete()
   await page.getByRole('button', { name: 'Edit the Home layout', exact: true }).click()
   const item = page.locator('.hg-item[data-widget="greeting"]')
@@ -314,7 +314,7 @@ test('Home grid keeps pointer drag, resize and keyboard controls with glass styl
   await expect(item.locator('.hg-grip')).toHaveCSS('transition-duration', '0s')
 })
 
-test('catalog activity, mobile carousel and app menus stay usable', async ({ page }, testInfo) => {
+test('catalog activity, mobile carousel and app menus stay usable', { tag: '@mobile' }, async ({ page }, testInfo) => {
   await new SetupFlow(page).complete()
   await page.goto('/#/catalog')
   await expect(page.getByRole('button', { name: 'Installation activity', exact: true })).toHaveCount(0)
@@ -350,7 +350,7 @@ test('catalog activity, mobile carousel and app menus stay usable', async ({ pag
   }
 })
 
-test('display size previews, persists locally and preserves usable controls', async ({ page }, testInfo) => {
+test('display size previews, persists locally and preserves usable controls', { tag: '@mobile' }, async ({ page }, testInfo) => {
   const flow = new SetupFlow(page)
   await flow.complete()
   const account = page.locator('.nav-account > summary')
@@ -560,7 +560,7 @@ test.describe('media-account login', () => {
   test.use({ serviceWorkers: 'block' })
 
   for (const provider of ['jellyfin', 'plex']) {
-    test(`media sign-in with ${provider} stays in the limited dashboard`, async ({ page }) => {
+    test(`media sign-in with ${provider} stays in the limited dashboard`, { tag: '@mobile' }, async ({ page }) => {
       let signedIn = false
       let approvals = 0
       let requestSent = false

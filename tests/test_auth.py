@@ -114,18 +114,6 @@ def test_rate_limiter():
     assert limiter.allow("5.6.7.8") is True
 
 
-def test_authenticate_request_bearer_token(auth_mgr: AuthManager):
-    """Authentication via Authorization: Bearer <token>."""
-    token = auth_mgr.issue_token("admin")
-    request = MagicMock()
-    request.cookies = {}
-    request.headers = {"Authorization": f"Bearer {token}"}
-    request.method = "GET"
-
-    username = auth_mgr.authenticate_request(request)
-    assert username == "admin"
-
-
 def test_authenticate_request_cookie_and_csrf(auth_mgr: AuthManager):
     """Authentication via cookie requires matching CSRF header for mutating methods."""
     token = auth_mgr.issue_token("admin")

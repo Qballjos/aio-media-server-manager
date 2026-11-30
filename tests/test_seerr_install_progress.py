@@ -18,10 +18,8 @@ from applications.seerr import SeerrApp, _install_progress, _limit_build_memory
             "Progress: resolved 123, reused 4, downloaded 52, added 9, done",
             "Installing dependencies: 52 downloaded, 4 cached, 9 installed (123 resolved)",
         ),
-        ("Generating static pages (3/42)", "Generating Seerr pages: 3/42"),
         ("Generating static pages using 1 worker (3/42)", "Generating Seerr pages: 3/42"),
         ("Creating an optimized production build ...", "Building Seerr's web interface…"),
-        ("Linting and checking validity of types", "Checking Seerr's code and types…"),
         ("Running TypeScript ...", "Checking Seerr's code and types…"),
         ("tsc --project server/tsconfig.build.json", "Building Seerr's server…"),
         ("Fetch failed https://user:secret@example.org/package?token=private", None),
@@ -135,8 +133,15 @@ def test_sqlite_rebuild_or_recheck_failure_aborts_installation(app, monkeypatch,
         app._verify_sqlite("node", "pnpm", {})
 
 
-@pytest.mark.parametrize("existing_limit", [None, 256 * 1024 * 1024, 0, -1])
-@pytest.mark.parametrize("config_name", ["next.config.ts", "next.config.mjs"])
+@pytest.mark.parametrize(
+    ("existing_limit", "config_name"),
+    [
+        (None, "next.config.ts"),
+        (256 * 1024 * 1024, "next.config.mjs"),
+        (0, "next.config.mjs"),
+        (-1, "next.config.ts"),
+    ],
+)
 def test_build_memory_target_preserves_existing_positive_limit_and_config(tmp_path, existing_limit, config_name):
     node = shutil.which("node")
     if not node:

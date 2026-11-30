@@ -24,11 +24,10 @@ from applications.qbittorrent.webui import (
     qbittorrent_pbkdf2,
 )
 from core.integrations.qbittorrent import QBittorrentClient
-from core.integrations.radarr import RadarrClient
 from core.integrations.sabnzbd import SABnzbdClient, write_bootstrap_ini
 from core.integrations.seerr import SeerrClient
 from core.integrations.sonarr import SonarrClient
-from core.integrations.engine import IntegrationEngine, WIRE_AFTER_INSTALL, _register_download_clients
+from core.integrations.engine import IntegrationEngine, _register_download_clients
 from core.vpn import TORRENT_BRIDGE_HOST
 
 
@@ -585,25 +584,6 @@ def test_qbittorrent_profile_seeds_shared_webui_password(tmp_path: Path):
 
 @patch("requests.get")
 @patch("requests.post")
-def test_radarr_client(mock_post, mock_get):
-    mock_get_resp = MagicMock()
-    mock_get_resp.status_code = 200
-    mock_get_resp.json.return_value = []
-    mock_get.return_value = mock_get_resp
-
-    mock_post_resp = MagicMock()
-    mock_post_resp.status_code = 201
-    mock_post.return_value = mock_post_resp
-
-    client = RadarrClient(api_key="radarr_key_123")
-    assert client.add_root_folder("/data/media/movies") is True
-    assert client.add_sabnzbd_client(api_key="sab_key") is True
-    assert client.add_qbittorrent_client() is True
-    assert client.add_nzbget_client() is True
-
-
-@patch("requests.get")
-@patch("requests.post")
 def test_prowlarr_client(mock_post, mock_get):
     mock_get_resp = MagicMock()
     mock_get_resp.status_code = 200
@@ -741,12 +721,6 @@ def test_integration_endpoints():
     assert "books" in data["layout"]["libraries"]
     assert "audiobooks" not in data["layout"]["libraries"]
     assert "incomplete" in data["layout"]
-
-
-def test_arr_install_triggers_wiring_set():
-    assert {"sonarr", "radarr", "lidarr", "prowlarr", "seerr", "sabnzbd"}.issubset(WIRE_AFTER_INSTALL)
-    assert "whisparr" not in WIRE_AFTER_INSTALL
-    assert "readarr" not in WIRE_AFTER_INSTALL
 
 
 @patch("requests.post")

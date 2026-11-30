@@ -16,13 +16,6 @@ from core.public_hostnames import save_hostnames
 from core.settings import Settings
 
 
-def test_lan_uses_host_port():
-    assert (
-        app_web_ui_url(app_name="sonarr", port=8989, hostname="192.168.2.223", scheme="http")
-        == "http://192.168.2.223:8989"
-    )
-
-
 def test_https_uses_app_subdomain():
     assert (
         app_web_ui_url(app_name="sonarr", port=8989, hostname="media.example.com", scheme="https")

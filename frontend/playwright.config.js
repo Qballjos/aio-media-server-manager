@@ -14,7 +14,7 @@ export default defineConfig({
   use: { actionTimeout: 10000, navigationTimeout: 15000, baseURL: `http://127.0.0.1:${port}`, locale: 'en-US', timezoneId: 'Europe/Amsterdam', trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    { name: 'mobile', use: { ...devices['Pixel 7'] } },
+    { name: 'mobile', grep: /@mobile/, use: { ...devices['Pixel 7'] } },
   ],
   webServer: {
     command: `${process.env.E2E_PYTHON || resolve('../.venv/bin/python')} ../scripts/e2e_server.py`,

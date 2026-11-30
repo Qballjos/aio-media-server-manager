@@ -21,10 +21,11 @@ suite continues to use its own synthetic responses and a static Vite preview.
 
 ## Local checks
 
-From the repository root:
+Run the relevant tests from the repository root. Give pytest the affected file or
+a specific test node. Use the full suite for broad changes or release acceptance.
 
 ```sh
-poetry run pytest -q
+poetry run pytest -q tests/test_settings_api.py
 poetry run ruff check core api applications tests scripts/e2e_server.py
 npm --prefix frontend test
 npm --prefix frontend run build
@@ -69,7 +70,7 @@ WebKit device emulation does not reproduce physical iPhone memory limits.
 
 `npm run test:webkit` also checks Home's title/filter layout and phone Day default,
 Catalog's collapsible category filters, and the Settings section picker at mobile,
-small-mobile and desktop sizes. These UI checks use Dutch and German labels and synthetic
+small-mobile and desktop sizes. These UI checks use Dutch labels and synthetic
 API responses; they do not exercise real media services.
 
 ## Repeatable desktop and mobile journeys
@@ -130,7 +131,9 @@ fixture. Do not deploy it as the manager.
 
 ### Covered journeys
 
-Each runs once in desktop Chromium and once with the Pixel 7 mobile viewport:
+All journeys run in desktop Chromium. The Pixel 7 project runs journeys tagged
+`@mobile` for setup, media sign-in, calendar, Home controls, display size and Catalog.
+Server-side recovery and administrator workflows run once on desktop. The main journeys cover the following.
 
 1. Create administrator → finish setup wizard → install synthetic apps → verify
    real configuration read-back → request a title → show queue → import a synthetic

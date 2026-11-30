@@ -4,18 +4,9 @@ from fastapi.testclient import TestClient
 
 from api.app import create_app
 from applications.catalog import ApplicationCatalog
-from applications.sonarr import SonarrApp
 from core.auth import auth_manager
 from core.diagnostics import diagnostics
 from core.settings import Settings, settings
-
-
-def test_is_installed_when_metadata_exists(tmp_path: Path):
-    app = SonarrApp(base_config_dir=tmp_path / "config", base_install_dir=tmp_path / "apps")
-    app.install_dir.mkdir(parents=True)
-    assert app.is_installed() is False
-    (app.install_dir / ".amm_installed.json").write_text('{"version": "1.0"}', encoding="utf-8")
-    assert app.is_installed() is True
 
 
 def test_catalog_counts_available_vs_installed(tmp_path: Path):
@@ -31,6 +22,7 @@ def test_catalog_counts_available_vs_installed(tmp_path: Path):
     assert counts["available"] == counts["catalog"]
     plugin = catalog.get("sonarr")
     plugin.install_dir.mkdir(parents=True)
+    assert not plugin.is_installed()
     (plugin.install_dir / ".amm_installed.json").write_text('{"version": "x"}', encoding="utf-8")
     counts = catalog.counts()
     assert counts["installed"] == 1

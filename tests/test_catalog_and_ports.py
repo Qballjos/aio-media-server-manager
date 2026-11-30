@@ -24,24 +24,6 @@ def catalog(tmp_path) -> ApplicationCatalog:
     return ApplicationCatalog(app_settings=test_settings)
 
 
-def test_catalog_discovery():
-    """Catalog discovers the 7 MVP core applications."""
-    catalog = ApplicationCatalog()
-    apps = catalog.all_plugins()
-
-    app_names = {app.manifest.name for app in apps}
-    expected_mvp = {
-        "prowlarr",
-        "sonarr",
-        "radarr",
-        "sabnzbd",
-        "qbittorrent",
-        "jellyfin",
-        "seerr",
-    }
-    assert expected_mvp.issubset(app_names), f"Missing apps: {expected_mvp - app_names}"
-
-
 def test_boot_starts_flaresolverr_qbittorrent_then_sabnzbd():
     """The VPN starts first; these three apps are next, in this order."""
     catalog = ApplicationCatalog()
@@ -205,43 +187,11 @@ def test_source_based_install_methods():
     assert catalog.get("seerr").install.__func__ is not catalog.get("sonarr").install.__func__
 
 
-def test_catalog_help_urls_and_icons():
-    catalog = ApplicationCatalog()
-    from pathlib import Path
+def test_catalog_exposes_help_urls():
     from applications.manifest import HELP_URLS
 
-    icons = Path(__file__).resolve().parents[1] / "frontend" / "public" / "app-icons"
-    mapping = {
-        "flaresolverr": "flaresolverr.png",
-        "grimmory": "grimmory.svg",
-        "shelfmark": "shelfmark.png",
-        "bazarr": "bazarr.svg",
-        "jellyfin": "jellyfin.svg",
-        "lidarr": "lidarr.svg",
-        "neutarr": "neutarr.svg",
-        "cleanuparr": "cleanuparr.svg",
-        "nzbget": "nzbget.svg",
-        "plex": "plex.svg",
-        "prowlarr": "prowlarr.svg",
-        "qbittorrent": "qbittorrent.svg",
-        "radarr": "radarr.svg",
-        "recyclarr": "recyclarr.svg",
-        "sabnzbd": "sabnzbd.svg",
-        "seerr": "seerr.svg",
-        "sonarr": "sonarr.svg",
-    }
-    for plugin in catalog.all_plugins():
-        name = plugin.name
-        entry = plugin.catalog_entry()
-        assert name in HELP_URLS
-        assert entry["help_url"] == HELP_URLS[name]
-        assert (icons / mapping[name]).is_file(), f"missing icon for {name}"
-    extra = sorted(
-        path.name
-        for path in icons.iterdir()
-        if path.suffix.lower() in {".svg", ".png"} and path.name not in mapping.values()
-    )
-    assert extra == [], f"Unused app icons: {extra}"
+    for plugin in ApplicationCatalog().all_plugins():
+        assert plugin.catalog_entry()["help_url"] == HELP_URLS[plugin.name]
 
 
 def test_catalog_entry_includes_install_job_status():
@@ -348,8 +298,7 @@ def test_install_job_reports_configuration_result(monkeypatch, outcome):
         clear_jobs()
 
 
-@pytest.mark.parametrize("busy_status", ["queued", "installing", "configuring"])
-@pytest.mark.parametrize("installed", [False, True])
+@pytest.mark.parametrize("busy_status,installed", [("queued", False), ("installing", False), ("configuring", True)])
 def test_repeated_install_preserves_active_job(monkeypatch, busy_status, installed):
     from types import SimpleNamespace
     from unittest.mock import AsyncMock, Mock

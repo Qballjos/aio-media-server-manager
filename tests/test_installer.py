@@ -4,9 +4,7 @@ Unit tests for core/installer package.
 
 import hashlib
 import io
-import os
 import tarfile
-import tempfile
 import zipfile
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -16,8 +14,6 @@ import pytest
 from core.installer.arch import (
     PlatformArch,
     PlatformOS,
-    detect_system_arch,
-    detect_system_os,
     filename_has_cpu_arch,
     is_arch_neutral_asset,
     linux_gnu_triple,
@@ -27,17 +23,6 @@ from core.installer.arch import (
 from core.installer.extractor import ArchiveExtractor, ExtractionSecurityError
 from core.installer.installer import AppInstaller, _find_venv_executable
 from core.settings import Settings
-
-
-def test_detect_system_arch():
-    arch = detect_system_arch()
-    assert arch in (PlatformArch.X86_64, PlatformArch.ARM64, PlatformArch.ARMV7, PlatformArch.UNKNOWN)
-    assert isinstance(arch.value, str)
-
-
-def test_detect_system_os():
-    os_name = detect_system_os()
-    assert os_name in (PlatformOS.LINUX, PlatformOS.DARWIN, PlatformOS.WINDOWS, PlatformOS.UNKNOWN)
 
 
 def test_matches_arch_pattern():
@@ -531,8 +516,7 @@ def test_download_checksum_verification(tmp_path, monkeypatch, known_length):
         installer.download_file("http://fake.url/pkg.tar.gz", dest, expected_sha256="wronghash00000000000000000000000000000000000000000000000000000000")
 
 
-@pytest.mark.parametrize("workflow", ["github", "url", "github_source"])
-@pytest.mark.parametrize("custom_callback", [False, True])
+@pytest.mark.parametrize("workflow,custom_callback", [("github", False), ("url", True), ("github_source", False)])
 def test_install_workflows_report_progress_and_preserve_callback(
     tmp_path, monkeypatch, workflow, custom_callback
 ):

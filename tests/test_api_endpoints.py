@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from api.app import create_app
 from core import two_factor
 from core.auth import auth_manager
-from core.settings import Settings, settings
+from core.settings import Settings
 
 
 @pytest.fixture(autouse=True)
@@ -145,13 +145,14 @@ def test_catalog_endpoints(client: TestClient):
     assert alloc_map.get("prowlarr") == 9696
 
 
-@pytest.mark.parametrize("path", ["/api/catalog", "/api/applications", "/api/homepage", "/api/homepage/request-options", "/api/logs"])
-def test_member_session_cannot_read_admin_endpoints(client: TestClient, path: str):
+def test_member_session_cannot_read_admin_endpoints(client: TestClient):
     auth_manager.create_admin("admin", "StrongPassword123!")
     auth_manager.media_users.grant("plex", "server-a", "42")
     token = auth_manager.issue_member_token("plex", "server-a", "42")
 
-    assert client.get(path, headers={"Authorization": f"Bearer {token}"}).status_code == 403
+    headers = {"Authorization": f"Bearer {token}"}
+    for path in ("/api/catalog", "/api/applications", "/api/homepage", "/api/homepage/request-options", "/api/logs"):
+        assert client.get(path, headers=headers).status_code == 403, path
 
 
 def test_applications_endpoints(client: TestClient):
@@ -167,25 +168,6 @@ def test_applications_endpoints(client: TestClient):
     assert resp.status_code == 200
     assert resp.json()["name"] == "prowlarr"
     assert isinstance(resp.json()["lines"], list)
-
-
-def test_system_info_endpoint(client: TestClient):
-    """Unauthenticated LAN clients cannot read the host dump."""
-    resp = client.get("/api/system/info")
-    assert resp.status_code == 401
-
-    local = TestClient(create_app(), base_url="http://127.0.0.1", client=("127.0.0.1", 50000))
-    resp = local.get("/api/system/info")
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data["debug"] is True
-    assert "storage" in data
-    assert "settings" in data
-    assert "puid" in data["settings"]
-    assert "pgid" in data["settings"]
-    media = data["storage"].get("media_dir") or next(iter(data["storage"].values()), {})
-    assert "fs_type" in media
-    assert "disk_total" in media
 
 
 def test_two_factor_enrollment_and_recovery(client: TestClient, monkeypatch: pytest.MonkeyPatch):
