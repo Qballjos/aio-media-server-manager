@@ -1267,7 +1267,10 @@ def test_house_interface_comes_from_the_main_default_route(tmp_path: Path, monke
     assert mgr._house_interface() is None
 
 
-@pytest.mark.parametrize('escape', ['absolute', 'traversal', 'symlink', 'root_symlink'])
+@pytest.mark.parametrize(
+    'escape',
+    ['absolute', 'traversal', 'symlink', 'root_symlink', 'file_symlink', 'root_itself', 'null_byte', 'backslash'],
+)
 def test_vpn_upload_rejects_destinations_outside_managed_directory(tmp_path, escape):
     cfg = Settings(config_dir=tmp_path / 'config')
     root = cfg.config_dir / 'vpn'
@@ -1284,9 +1287,30 @@ def test_vpn_upload_rejects_destinations_outside_managed_directory(tmp_path, esc
         root.rmdir()
         root.symlink_to(outside, target_is_directory=True)
         dest = None
+    if escape == 'file_symlink':
+        (root / 'wg0.conf').symlink_to(victim)
+        dest = 'wg0.conf'
+    if escape == 'root_itself':
+        dest = str(root)
+    if escape == 'null_byte':
+        dest = 'wg0.conf\x00../../outside/profile.conf'
+    if escape == 'backslash':
+        dest = '..\\outside\\profile.conf'
     original = cfg.vpn_config_path
     with pytest.raises(ValueError):
         save_vpn_config_text(cfg, '[Interface]\nPrivateKey = test\n', path=dest)
     assert victim.read_text() == 'preserve'
     assert cfg.vpn_config_path == original
     assert not (cfg.config_dir / 'outside').exists()
+
+
+def test_vpn_upload_accepts_paths_inside_managed_directory(tmp_path):
+    cfg = Settings(config_dir=tmp_path / 'config')
+    root = (cfg.config_dir / 'vpn').resolve()
+    profile = '[Interface]\nPrivateKey = test\n'
+    assert save_vpn_config_text(cfg, profile) == root / 'wg0.conf'
+    assert save_vpn_config_text(cfg, profile, path='nested/./home.conf') == root / 'nested' / 'home.conf'
+    absolute = root / 'abs.conf'
+    assert save_vpn_config_text(cfg, profile, path=str(absolute)) == absolute
+    assert absolute.read_text().startswith('[Interface]')
+    assert cfg.vpn_config_path == absolute

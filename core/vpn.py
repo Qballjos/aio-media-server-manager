@@ -131,17 +131,19 @@ def vpn_config_destination(app_settings: Settings, *, protocol: str | None = Non
     config_root = Path(app_settings.config_dir).resolve()
     if root.is_symlink() or not root.resolve().is_relative_to(config_root):
         raise ValueError("VPN uploads require a managed VPN directory, not a symlink.")
+    root_real = os.path.realpath(root)
     requested = (path or "").strip()
     proto = (protocol or app_settings.vpn_protocol or "wireguard").strip().lower()
-    candidate = Path(requested).expanduser() if requested else Path(default_vpn_config_filename(proto))
-    if ".." in candidate.parts:
+    name = os.path.expanduser(requested) if requested else default_vpn_config_filename(proto)
+    if ".." in name.replace("\\", "/").split("/"):
         raise ValueError("VPN upload paths cannot contain parent traversal.")
-    if not candidate.is_absolute():
-        candidate = root / candidate
-    dest = candidate.resolve()
-    if candidate.is_symlink() or dest == root.resolve() or not dest.is_relative_to(root.resolve()):
+    # Validate with string operations before touching the filesystem: the lexical
+    # path must equal its realpath (no symlinks) and stay strictly inside the root.
+    lexical = os.path.normpath(os.path.join(root_real, name))
+    dest = os.path.realpath(lexical)
+    if dest != lexical or not dest.startswith(root_real + os.sep):
         raise ValueError("VPN uploads must stay inside the managed VPN directory. External profiles are read-only.")
-    return dest
+    return Path(dest)
 
 
 def save_vpn_config_text(
