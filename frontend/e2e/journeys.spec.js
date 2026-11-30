@@ -316,7 +316,8 @@ test('Home grid keeps pointer drag, resize and keyboard controls with glass styl
 
 test('catalog activity, mobile carousel and app menus stay usable', { tag: '@mobile' }, async ({ page }, testInfo) => {
   await new SetupFlow(page).complete()
-  await page.goto('/#/catalog')
+  // With apps installed the catalog opens on My apps; the carousel lives on Discover.
+  await page.goto('/#/catalog?view=discover')
   await expect(page.getByRole('button', { name: 'Installation activity', exact: true })).toHaveCount(0)
   await page.setViewportSize({ width: 390, height: 850 })
   const carousel = page.locator('.catalog-feature')
@@ -768,6 +769,8 @@ test.describe('media-account login', () => {
       const dateHeading = await calendar.getByRole('heading').innerText()
       await surface.press('ArrowRight')
       await expect(calendar.getByRole('heading')).not.toHaveText(dateHeading)
+      // Wait for the outgoing day to slide away; it repeats the same titles.
+      await expect(surface.locator('[aria-hidden="true"]')).toHaveCount(0)
       // The next day can already be in the range cache.
       await expect(calendar.getByText('Shared future film')).toBeVisible()
       await calendar.getByRole('button', { name: 'Calendar releases' }).click()
