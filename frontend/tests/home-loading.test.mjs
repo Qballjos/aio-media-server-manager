@@ -1,6 +1,7 @@
 import { useHomeCalendar } from '../src/composables/useHomeCalendar.js'
 import { useHomeDownloads } from '../src/composables/useHomeDownloads.js'
 import { useHomeRequests } from '../src/composables/useHomeRequests.js'
+import { useHomeSearch } from '../src/composables/useHomeSearch.js'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
@@ -14,7 +15,7 @@ function panel(apiRequest, timers) {
   const source = readFileSync(new URL('../src/HomepagePanel.vue', import.meta.url), 'utf8')
   const script = source.match(/<script setup>([\s\S]*?)<\/script>/)[1].replace(/^import .*\n/gm, '')
   return runInNewContext(`${script}\n;({snapshot, loading, widgetsPending, loadSnapshot})`, {
-    computed, reactive, ref, apiRequest, useHomeCalendar, useHomeDownloads, useHomeRequests, homeSnapshotCache, partialRetryDelay, t, ...homeLayout,
+    computed, reactive, ref, apiRequest, useHomeCalendar, useHomeDownloads, useHomeRequests, useHomeSearch, homeSnapshotCache, partialRetryDelay, t, ...homeLayout,
     readJson: async (response) => response.data,
     defineEmits: () => () => {},
     defineProps: () => ({}),
