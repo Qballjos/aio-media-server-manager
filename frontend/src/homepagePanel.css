@@ -1073,15 +1073,22 @@ button.home-tile-link {
   font-size: var(--text-body);
   color: var(--text-muted);
 }
+/* Empty widgets stay quiet: the head's status pill carries the state, this line explains the tile. */
 .gh-empty {
-  flex: 1;
   display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 0.35rem;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0;
+  font-size: var(--text-body);
+  line-height: 1.4;
+  color: var(--text-muted);
 }
-.gh-empty .gh-big {
-  font-size: clamp(1.8rem, 10cqw, 2.8rem);
+.gh-empty svg {
+  flex: 0 0 auto;
+  width: 1.1em;
+  height: 1.1em;
+  margin-top: 0.12em;
+  color: var(--text-dim);
 }
 @container (max-width: 300px) {
   .at-kind {

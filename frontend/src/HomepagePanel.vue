@@ -1966,10 +1966,11 @@ onUnmounted(() => {
               <h3>{{ $t('Now playing') }}</h3>
               <span class="gh-status is-idle">{{ !statusLoaded ? $t('Checking who is watching…') : hasMediaServer ? $t('Nobody is watching') : $t('Install Jellyfin or Plex') }}</span>
             </div>
-            <div v-if="statusLoaded && hasMediaServer" class="gh-empty">
-              <span class="gh-big">{{ $t('Nothing on') }}</span>
-              <span class="gh-label">{{ $t('What plays on Jellyfin or Plex shows up here.') }}</span>
-            </div>
+            <!-- The status pill already says nobody is watching; this line only explains the tile. -->
+            <p v-if="statusLoaded && hasMediaServer" class="gh-empty">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
+              <span>{{ $t('What plays on Jellyfin or Plex shows up here.') }}</span>
+            </p>
           </template>
         </article>
       </template>
@@ -2075,10 +2076,10 @@ onUnmounted(() => {
                 </a>
               </li>
             </ol>
-            <div v-else-if="statusLoaded" class="gh-empty">
-              <span class="gh-big">{{ $t('All clear') }}</span>
-              <span class="gh-label">{{ $t('Apps, VPN, tunnel, updates and disks look fine.') }}</span>
-            </div>
+            <p v-else-if="statusLoaded" class="gh-empty">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+              <span>{{ $t('Apps, VPN, tunnel, updates and disks look fine.') }}</span>
+            </p>
           </div>
         </article>
       </template>
