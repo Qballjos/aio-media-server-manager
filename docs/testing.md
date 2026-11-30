@@ -98,7 +98,15 @@ Choose verification by risk, rather than running every suite for each edit:
 - Use the full suites for broad changes or release acceptance. Stop after the
   relevant checks pass unless new failures or changes justify another run.
 
-GitHub Actions runs Python tests and frontend unit/build checks, but not Playwright.
+GitHub Actions runs Python tests and frontend unit/build checks. The `Browser
+smoke` workflow (`.github/workflows/browser-smoke.yml`) also runs one Chromium
+journey on pushes and pull requests to `beta`: the desktop project's "first
+installation → connection verification → request → download → library" flow
+(`--project=desktop --grep "first installation"`). It covers sign-up, the setup
+wizard, synthetic installs, read-back verification, a request and an import into
+Home in one run. On failure the HTML report and traces are uploaded as the
+`playwright-report` artifact. All other journeys, the Pixel 7 project and WebKit
+remain local checks.
 
 The default Python executable is the repository's `.venv/bin/python`. If Poetry
 uses a different environment, set `E2E_PYTHON` to the absolute path returned by
@@ -156,7 +164,7 @@ artifacts. Avoid storing real credentials in these test fixtures or reports.
 
 ## Architecture and target acceptance
 
-Playwright browser journeys are no longer configured in CI. Previous native Linux
+CI runs only the single Chromium smoke journey above, on Linux amd64. Previous native Linux
 amd64 and arm64 runs are historical evidence only. A local macOS arm64 run proves
 the browser journeys and manager logic there, not real Linux catalog installs or
 NAS compatibility.
