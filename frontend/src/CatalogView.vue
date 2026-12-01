@@ -636,20 +636,24 @@ onUnmounted(() => {
           <button type="button" class="catalog-feature-arrow" :aria-label="$t('Previous app')" @click="moveFeatured(-1)">
             <svg viewBox="0 0 12 12" aria-hidden="true"><path d="m7.5 2-4 4 4 4" /></svg>
           </button>
-          <button v-for="(service, index) in combinedServices.slice(0, Math.ceil(combinedServices.length / 2))" :key="service.name"
-            type="button" class="catalog-feature-dot" :class="{ 'is-current': featuredPosition === index }"
-            :aria-label="$t('Explore {name}', { name: service.displayName })" :aria-pressed="featuredPosition === index"
-            @click="featuredIndex = index"><span aria-hidden="true"></span></button>
+          <span class="catalog-feature-dot-track">
+            <button v-for="(service, index) in combinedServices.slice(0, Math.ceil(combinedServices.length / 2))" :key="service.name"
+              type="button" class="catalog-feature-dot" :class="{ 'is-current': featuredPosition === index }"
+              :aria-label="$t('Explore {name}', { name: service.displayName })" :aria-pressed="featuredPosition === index"
+              @click="featuredIndex = index"><span aria-hidden="true"></span></button>
+          </span>
         </div>
         <button type="button" class="catalog-feature-pause" :aria-label="featuredPaused ? $t('Resume rotation') : $t('Pause rotation')"
           :aria-pressed="featuredPaused" @click="featuredPaused = !featuredPaused">
           <svg viewBox="0 0 12 12" aria-hidden="true"><path v-if="featuredPaused" d="M3 1.5 10 6 3 10.5Z" /><path v-else d="M2 1h3v10H2zM7 1h3v10H7z" /></svg>
         </button>
         <div class="catalog-feature-dots catalog-feature-dots-right">
-          <button v-for="(service, index) in combinedServices.slice(Math.ceil(combinedServices.length / 2))" :key="service.name"
-            type="button" class="catalog-feature-dot" :class="{ 'is-current': featuredPosition === index + Math.ceil(combinedServices.length / 2) }"
-            :aria-label="$t('Explore {name}', { name: service.displayName })" :aria-pressed="featuredPosition === index + Math.ceil(combinedServices.length / 2)"
-            @click="featuredIndex = index + Math.ceil(combinedServices.length / 2)"><span aria-hidden="true"></span></button>
+          <span class="catalog-feature-dot-track">
+            <button v-for="(service, index) in combinedServices.slice(Math.ceil(combinedServices.length / 2))" :key="service.name"
+              type="button" class="catalog-feature-dot" :class="{ 'is-current': featuredPosition === index + Math.ceil(combinedServices.length / 2) }"
+              :aria-label="$t('Explore {name}', { name: service.displayName })" :aria-pressed="featuredPosition === index + Math.ceil(combinedServices.length / 2)"
+              @click="featuredIndex = index + Math.ceil(combinedServices.length / 2)"><span aria-hidden="true"></span></button>
+          </span>
           <button type="button" class="catalog-feature-arrow" :aria-label="$t('Next app')" @click="moveFeatured(1)">
             <svg viewBox="0 0 12 12" aria-hidden="true"><path d="m4.5 2 4 4-4 4" /></svg>
           </button>
@@ -750,6 +754,7 @@ onUnmounted(() => {
 .catalog-feature-dots { display: flex; flex-wrap: wrap; align-items: center; }
 .catalog-feature-dots-left { justify-content: flex-end; }
 .catalog-feature-dots-right { justify-content: flex-start; }
+.catalog-feature-dot-track { display: contents; }
 .catalog-feature-dot, .catalog-feature-pause, .catalog-feature-arrow { display: inline-flex; justify-content: center; align-items: center; width: 1.5rem; height: 1.5rem; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--text-muted); cursor: pointer; }
 .catalog-feature-dot span { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: currentColor; opacity: 0.45; }
 .catalog-feature-dot.is-current { color: var(--text-heading); }
@@ -835,5 +840,5 @@ onUnmounted(() => {
   .catalog-store-icon .app-icon { width: 1.85rem; height: 1.85rem; }
   .catalog-get { min-width: 3.4rem; padding-inline: 0.5rem; }
 }
-@media (pointer: coarse) { .catalog-get, .catalog-app-more, .catalog-store-nav button { min-height: 44px; } .catalog-feature-dot { width: 44px; height: 44px; } .catalog-feature-dot, .catalog-feature-arrow { flex: 0 0 auto; } .catalog-feature-dots { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; } .catalog-feature-dots-left > :first-child { margin-left: auto; } .catalog-app-more, .catalog-feature-arrow, .catalog-feature-pause { width: 44px; } .catalog-feature-arrow, .catalog-feature-pause { height: 44px; } }
+@media (pointer: coarse) { .catalog-get, .catalog-app-more, .catalog-store-nav button { min-height: 44px; } .catalog-feature-dot { width: 44px; height: 44px; } .catalog-feature-dot, .catalog-feature-arrow { flex: 0 0 auto; } .catalog-feature-dots { flex-wrap: nowrap; } .catalog-feature-dot-track { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; } .catalog-app-more, .catalog-feature-arrow, .catalog-feature-pause { width: 44px; } .catalog-feature-arrow, .catalog-feature-pause { height: 44px; } }
 </style>
