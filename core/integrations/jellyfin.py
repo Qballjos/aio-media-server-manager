@@ -47,8 +47,8 @@ def _jellyfin_listen_port(config_dir: Path | None, fallback: int = 8096) -> int:
         stored = int(load_app_ports().get("jellyfin") or 0)
         if stored:
             return stored
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Could not read stored Jellyfin port (%s: %s)", type(exc).__name__, exc)
     if config_dir:
         xml = Path(config_dir) / "network.xml"
         if xml.is_file():

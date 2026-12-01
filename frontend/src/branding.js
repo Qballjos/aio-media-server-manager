@@ -136,7 +136,9 @@ export function applyAccentColor(hex) {
   brandAccent.value = accent.primary
   try {
     localStorage.setItem(ACCENT_CACHE_KEY, accent.primary)
-  } catch (_) {}
+  } catch (_) {
+    // Storage can be unavailable (private mode, quota); this cache is optional.
+  }
 
   if (typeof document === 'undefined') return accent.primary
   const root = document.documentElement
@@ -160,7 +162,9 @@ export function initAccentFromCache() {
   try {
     const cached = localStorage.getItem(ACCENT_CACHE_KEY)
     if (cached) applyAccentColor(cached)
-  } catch (_) {}
+  } catch (_) {
+    // Storage can be unavailable (private mode, quota); this cache is optional.
+  }
 }
 
 export function applyBranding(data) {

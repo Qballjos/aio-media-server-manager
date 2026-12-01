@@ -63,7 +63,9 @@ export function setLocale(code) {
   if (typeof document !== 'undefined') document.documentElement.lang = code
   try {
     localStorage.setItem(STORAGE_KEY, code)
-  } catch (_) {}
+  } catch (_) {
+    // Storage can be unavailable (private mode, quota); this cache is optional.
+  }
 }
 
 export function applyLocaleFromProfile(code) {

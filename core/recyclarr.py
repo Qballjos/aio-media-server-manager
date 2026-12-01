@@ -257,8 +257,8 @@ def load_prefs(config_dir: Path) -> dict[str, Any]:
                 data.update(loaded)
                 if "manual_override" not in loaded and loaded.get("user_edited"):
                     data["manual_override"] = True
-        except json.JSONDecodeError:
-            pass
+        except json.JSONDecodeError as exc:
+            logger.debug("Ignoring unreadable Recyclarr prefs %s (%s); using defaults", path.name, exc)
     return data
 
 

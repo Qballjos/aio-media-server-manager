@@ -21,7 +21,10 @@ async function choose(code) {
   if (!props.persist) return
   try {
     await saveLocaleToProfile(code)
-  } catch (_) {}
+  } catch (err) {
+    // The locale is already applied locally; saving it to the profile is best effort.
+    console.debug('Could not save locale to profile:', err?.message || err)
+  }
 }
 </script>
 

@@ -55,8 +55,8 @@ class SabnzbdApp(BaseApplication):
             from core.integrations.sabnzbd import ensure_sabnzbd_public_access
 
             ensure_sabnzbd_public_access(self.config_dir, port=self.port)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("SABnzbd public access sync failed (%s: %s)", type(exc).__name__, exc)
         self._ensure_runtime()
         self._write_runner()
         self._own_config()
@@ -193,8 +193,8 @@ class SabnzbdApp(BaseApplication):
             from core.integrations.sabnzbd import ensure_sabnzbd_public_access
 
             ensure_sabnzbd_public_access(self.config_dir, port=self.port)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("SABnzbd public access sync failed (%s: %s)", type(exc).__name__, exc)
         self._own_config()
 
     def _own_config(self) -> None:

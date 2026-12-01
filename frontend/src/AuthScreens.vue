@@ -67,7 +67,9 @@ async function loadMediaProvider() {
   try {
     const { res, data } = await apiJson('/api/media-login/options')
     if (res.ok && ['jellyfin', 'plex'].includes(data.provider)) mediaProvider.value = data.provider
-  } catch (_) {}
+  } catch (_) {
+    // Keep the default provider when options cannot be loaded.
+  }
 }
 
 async function startMediaSignIn() {

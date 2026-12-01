@@ -137,7 +137,9 @@ export function cacheWallpaperPreference(preference) {
   const pref = normalizePreference(preference)
   try {
     localStorage.setItem(PREF_KEY, pref)
-  } catch (_) {}
+  } catch (_) {
+    // Storage can be unavailable (private mode, quota); this cache is optional.
+  }
   return pref
 }
 
@@ -145,7 +147,9 @@ export function cacheWallpaperImageUrl(url) {
   try {
     if (url) localStorage.setItem(IMAGE_URL_KEY, url)
     else localStorage.removeItem(IMAGE_URL_KEY)
-  } catch (_) {}
+  } catch (_) {
+    // Storage can be unavailable (private mode, quota); this cache is optional.
+  }
   return url || ''
 }
 
@@ -170,7 +174,9 @@ export function clearWallpaperImage() {
   try {
     localStorage.removeItem(IMAGE_KEY)
     localStorage.removeItem(IMAGE_URL_KEY)
-  } catch (_) {}
+  } catch (_) {
+    // Storage can be unavailable (private mode, quota); this cache is optional.
+  }
   const pref = getWallpaperPreference() === 'personal' ? 'default' : getWallpaperPreference()
   cacheWallpaperPreference(pref)
   return applyWallpaper(pref, '')
@@ -253,12 +259,16 @@ export function applyVisualsFromProfile(payload = {}) {
     cacheWallpaperImageUrl(payload.wallpaper_url)
     try {
       localStorage.removeItem(IMAGE_KEY)
-    } catch (_) {}
+    } catch (_) {
+      // Storage can be unavailable (private mode, quota); this cache is optional.
+    }
   } else if (payload.has_wallpaper_image === false) {
     cacheWallpaperImageUrl('')
     try {
       localStorage.removeItem(IMAGE_KEY)
-    } catch (_) {}
+    } catch (_) {
+      // Storage can be unavailable (private mode, quota); this cache is optional.
+    }
   }
   applyWallpaper(getWallpaperPreference(), getWallpaperImage())
   applyGlassFromProfile(payload)

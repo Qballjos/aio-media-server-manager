@@ -50,7 +50,9 @@ export function useHomeRails({
       if (!response.ok) return
       const data = await readJson(response)
       if (!trendingFilterBusy.value && ['all', 'movie', 'tv'].includes(data.filter)) trendingFilter.value = data.filter
-    } catch (_) {}
+    } catch (_) {
+      // Keep the current filter when the saved one cannot be loaded.
+    }
   }
 
   async function setTrendingFilter(filter) {

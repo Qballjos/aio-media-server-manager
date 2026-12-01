@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from typing import Any
 
 from fastapi import APIRouter, Request
 
 from core.auth import auth_manager
 from core.vpn import vpn_manager
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/vpn", tags=["VPN"])
 
@@ -25,8 +28,8 @@ def _persist_vpn_policy(*, enabled: bool) -> None:
     settings.vpn_enforce = enabled
     try:
         settings.save()
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Could not save VPN policy to settings (%s: %s)", type(exc).__name__, exc)
 
 
 @router.get("/status")

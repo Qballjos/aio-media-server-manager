@@ -65,7 +65,9 @@ export function cacheThemePreference(preference) {
   const pref = normalizePreference(preference)
   try {
     localStorage.setItem(STORAGE_KEY, pref)
-  } catch (_) {}
+  } catch (_) {
+    // Storage can be unavailable (private mode, quota); this cache is optional.
+  }
   return pref
 }
 

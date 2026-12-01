@@ -38,7 +38,9 @@ export function readMemberLayouts(account) {
 export function saveMemberLayouts(account, layouts) {
   try {
     localStorage.setItem(storageKey(account), JSON.stringify(layouts))
-  } catch (_) {}
+  } catch (_) {
+    // Storage can be unavailable (private mode, quota); this cache is optional.
+  }
 }
 
 export function memberLayoutFor(layouts, bp) {

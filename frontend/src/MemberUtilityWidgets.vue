@@ -23,7 +23,9 @@ async function loadReports() {
   try {
     const { res, data } = await apiJson('/api/support')
     if (res.ok) openReports.value = data.reports.filter(report => report.status !== 'resolved').length
-  } catch (_) {}
+  } catch (_) {
+    // The open-reports badge is optional; the next load retries.
+  }
 }
 
 onMounted(() => {

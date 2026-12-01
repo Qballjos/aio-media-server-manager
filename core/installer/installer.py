@@ -339,8 +339,8 @@ class AppInstaller:
                 if line.lower().startswith("version:"):
                     version = line.split(":", 1)[1].strip()
                     break
-        except subprocess.CalledProcessError:
-            pass
+        except subprocess.CalledProcessError as exc:
+            logger.debug("pip show %s failed (exit %s); recording version as pypi", package, exc.returncode)
 
         metadata = {
             "app_name": app_name,

@@ -51,6 +51,7 @@ def redact_log_line(line: str, custom_secrets: Optional[list[str]] = None) -> st
             if secret_val in result:
                 result = result.replace(secret_val, "[REDACTED_SECRET]")
     except Exception:
+        # Runs inside log formatting; logging here would recurse. Pattern redaction below still applies.
         pass
 
     # 2. Redact custom passed secrets (e.g. during testing or wiring)

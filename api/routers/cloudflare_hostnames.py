@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any, Optional
 
 from fastapi import APIRouter, HTTPException, Request, status
@@ -23,6 +24,8 @@ from core.public_hostnames import ACCESS_GATE_APPS, PublicHostnameError, load_ho
 from core.cloudflare_tunnel import cloudflare_tunnel
 from core.settings import settings
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/api/cloudflare/hostnames", tags=["Cloudflare Hostnames"])
 
 
@@ -32,14 +35,14 @@ def _sync_after_hostname_change() -> None:
         from applications.shelfmark_mirrors import sync_shelfmark_audiobook_library_url
 
         sync_shelfmark_audiobook_library_url(settings.config_dir / "shelfmark")
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Shelfmark library URL sync after hostname change failed (%s: %s)", type(exc).__name__, exc)
     try:
         from core.integrations.sabnzbd import ensure_sabnzbd_public_access
 
         ensure_sabnzbd_public_access(settings.config_dir / "sabnzbd")
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("SABnzbd public access sync after hostname change failed (%s: %s)", type(exc).__name__, exc)
 
 
 async def _apply_access_for_published(result: dict[str, Any], host_map: dict[str, Any] | None) -> dict[str, Any]:

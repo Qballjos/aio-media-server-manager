@@ -443,8 +443,8 @@ def _sabnzbd_public_hostnames() -> list[str]:
         # Also accept bare LAN-style names operators may use.
         if sub:
             hosts.append(sub)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Could not read SABnzbd public hostnames (%s: %s)", type(exc).__name__, exc)
     # Preserve order, drop empties/dupes.
     seen: set[str] = set()
     out: list[str] = []

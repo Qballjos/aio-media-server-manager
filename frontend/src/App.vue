@@ -118,7 +118,9 @@ function maybeNotifyUpdates(status) {
   try {
     if (sessionStorage.getItem(UPDATE_TOAST_KEY) === fingerprint) return
     sessionStorage.setItem(UPDATE_TOAST_KEY, fingerprint)
-  } catch (_) {}
+  } catch (_) {
+    // Without sessionStorage the toast may repeat; that is harmless.
+  }
   const appliance = items.some((row) => row.kind === 'appliance')
   const catalog = items.filter((row) => row.kind !== 'appliance')
   let message = t('Updates available')
@@ -180,7 +182,9 @@ async function onAuthSession(data) {
 async function handleLogout() {
   try {
     await apiRequest(isMember.value ? '/api/media-login/logout' : '/api/auth/logout', { method: 'POST' })
-  } catch (_) {}
+  } catch (_) {
+    // Local sign-out proceeds even if the server session is already gone.
+  }
   clearSession()
   authStatus.value.authenticated = false
   authStatus.value.username = null

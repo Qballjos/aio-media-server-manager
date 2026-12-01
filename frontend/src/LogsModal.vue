@@ -68,7 +68,9 @@ function startLiveWebSocket(name) {
             })
           }
         }
-      } catch (e) {}
+      } catch (e) {
+        // Skip malformed frames; the stream continues with the next line.
+      }
     }
     logWs.onerror = () => {
       startLogPolling(name)

@@ -44,6 +44,7 @@ class DiagnosticsLogHandler(logging.Handler):
                 level=record.levelname,
             )
         except Exception:
+            # A logging handler must never raise or log (that would recurse).
             pass
 
 

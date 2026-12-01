@@ -311,8 +311,8 @@ async def patch_settings(body: SettingsPatch, request: Request) -> dict[str, Any
             from applications.shelfmark_mirrors import sync_shelfmark_audiobook_library_url
 
             sync_shelfmark_audiobook_library_url(settings.config_dir / "shelfmark")
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Shelfmark library URL sync after domain change failed (%s: %s)", type(exc).__name__, exc)
         notes.append(
             "Public app domain saved. Home and Catalog Open UI links use https://<app>."
             + (domain or "<derived-host>")

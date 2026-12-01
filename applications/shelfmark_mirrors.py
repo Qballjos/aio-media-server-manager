@@ -289,8 +289,8 @@ def _app_port(name: str, default: int) -> int:
         cat = ApplicationCatalog()
         if cat.has(name):
             return int(cat.get(name).port or default)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Could not read catalog port for %s (%s: %s)", name, type(exc).__name__, exc)
     return int(default)
 
 
