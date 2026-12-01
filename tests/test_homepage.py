@@ -524,6 +524,8 @@ def test_collapse_folds_a_partial_season_and_keeps_a_lone_episode():
         ("Show", "Season 01 · 3 episodes"),
         ("Other", "S02E01"),
     ]
+    assert (out[0]["seasonNumber"], out[0]["episodeFrom"], out[0]["episodeTo"]) == (1, 4, 6)
+    assert (out[1]["seasonNumber"], out[1]["episodeFrom"], out[1]["episodeTo"]) == (2, 1, 1)
     assert out[0]["when"] == "2026-09-30T20:01:00"
 
 

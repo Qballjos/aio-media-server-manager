@@ -59,3 +59,12 @@ test('home shows the cached snapshot at once and refetches a partial one without
   assert.equal(again.loading.value, false)
   assert.equal(again.snapshot.value.apps[0].name, 'seerr')
 })
+
+test('recently added series tiles show the episode code under the series name', () => {
+  const { recentDetail } = useHomeRails({ snapshot: ref({ trending: [], recent: [] }), withPublicUrls: x => x, mediaTypeMatches: () => true })
+  const single = { detail: 'S02E05 The Hunt', seasonNumber: 2, episodeFrom: 5, episodeTo: 5 }
+  assert.equal(recentDetail(single), 'S02E05')
+  assert.equal(recentDetail(single, true), 'S02E05 The Hunt')
+  assert.equal(recentDetail({ detail: 'Season 01 · 3 episodes', seasonNumber: 1, episodeCount: 3, episodeFrom: 4, episodeTo: 6 }), 'S01E04–E06')
+  assert.equal(recentDetail({ detail: 'Season 01', seasonNumber: 1 }), 'S01')
+})

@@ -25,11 +25,17 @@ function trendingSeed(item) {
 }
 
 // The server sends English detail text; numbers beside it let us translate the line.
-// The tile shows the compact form ("S02 · 5 ep."); `full` gives the long form for its title.
+// The tile shows the compact form ("S02E05", "S02E03–E07"); `full` gives the long form for its title.
 function recentDetail(item, full = false) {
   if (item.seasonCount) return t('{count} seasons', { count: item.seasonCount })
   if (item.seasonNumber == null) return item.detail || ''
   const number = String(item.seasonNumber).padStart(2, '0')
+  if (item.episodeFrom != null && !full) {
+    const episode = value => `E${String(value).padStart(2, '0')}`
+    const range = item.episodeTo > item.episodeFrom ? `${episode(item.episodeFrom)}–${episode(item.episodeTo)}` : episode(item.episodeFrom)
+    return `S${number}${range}`
+  }
+  if (item.episodeFrom != null && item.episodeFrom === item.episodeTo) return item.detail || ''
   const season = item.seasonNumber === 0 ? t('Specials') : t(full ? 'Season {number}' : 'S{number}', { number })
   if (!item.episodeCount) return season
   return `${season} · ${t(full ? '{count} episodes' : '{count} ep.', { count: item.episodeCount })}`

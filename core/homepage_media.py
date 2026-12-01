@@ -119,7 +119,11 @@ def _series_tile(group: list[dict[str, Any]]) -> dict[str, Any]:
     newest = max(group, key=_when_sort_key)
     episodes = [item for item in group if item.get("_kind") == "episode"]
     if len(group) == 1 and episodes:
-        return _public_recent(newest)  # one new episode keeps its S01E05 line
+        tile = _public_recent(newest)  # one new episode keeps its "S01E05 Name" detail for the tooltip
+        season, episode = _as_int(newest.get("_season")), _as_int(newest.get("_episode"))
+        if season is not None and episode is not None:
+            tile["seasonNumber"], tile["episodeFrom"], tile["episodeTo"] = season, episode, episode
+        return tile
     tile = _public_recent(newest)
     seasons = sorted({season for item in group if (season := _as_int(item.get("_season"))) is not None})
     # Numbers alongside the English detail let the dashboard translate the line.
@@ -136,7 +140,9 @@ def _series_tile(group: list[dict[str, Any]]) -> dict[str, Any]:
     if seasons:
         tile["seasonNumber"] = seasons[0]
     if not whole and count >= 2:
+        numbers = _episode_numbers(episodes)
         tile["episodeCount"] = count
+        tile["episodeFrom"], tile["episodeTo"] = numbers[0], numbers[-1]
     if native:
         tile["url"] = native.get("url") or tile["url"]
     else:
