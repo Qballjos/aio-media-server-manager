@@ -72,7 +72,8 @@ async def list_backups(request: Request) -> dict[str, Any]:
         "retention": settings.backup_retention,
         "schedule": backup_jobs.public_status(),
         "job": backup_jobs.job_status(),
-        "backups": manager.list_backups(),
+        # Off the event loop: other requests must not wait for the backup folder.
+        "backups": await asyncio.to_thread(manager.list_backups),
     }
 
 
@@ -123,7 +124,7 @@ async def upload_backup(request: Request, filename: str = "") -> dict[str, Any]:
     finally:
         partial.unlink(missing_ok=True)
     await asyncio.to_thread(manager.ensure_sidecar, target)
-    item = next((row for row in manager.list_backups() if row["name"] == target.name), None)
+    item = next((row for row in await asyncio.to_thread(manager.list_backups) if row["name"] == target.name), None)
     return {"status": "uploaded", "backup": item}
 
 
@@ -134,7 +135,7 @@ async def backup_details(name: str, request: Request) -> dict[str, Any]:
         sections = await asyncio.to_thread(manager.backup_sections, name)
     except FileNotFoundError as exc:
         raise _not_found() from exc
-    item = next((row for row in manager.list_backups() if row["name"] == name), None)
+    item = next((row for row in await asyncio.to_thread(manager.list_backups) if row["name"] == name), None)
     return {"backup": item, "sections": sections}
 
 

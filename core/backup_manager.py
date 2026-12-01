@@ -24,6 +24,7 @@ import sqlite3
 import stat
 import tarfile
 import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, Optional
@@ -314,15 +315,42 @@ class BackupManager:
 
     def list_backups(self) -> list[dict[str, Any]]:
         items: list[dict[str, Any]] = []
+        seen: set[str] = set()
         for location, root in self._roots():
             if not root.is_dir():
                 continue
             for path in root.glob("amm-*.tar.gz"):
                 if not _NAME_RE.match(path.name):
                     continue
-                items.append(self._describe(path, _read_sidecar(path), location))
+                seen.add(str(path))
+                items.append(self._cached_description(path, location))
+        with _SUMMARY_LOCK:
+            for stale in set(_SUMMARY_CACHE) - seen:
+                del _SUMMARY_CACHE[stale]
         items.sort(key=lambda item: item.get("created_at") or 0, reverse=True)
         return items
+
+    def _cached_description(self, path: Path, location: str) -> dict[str, Any]:
+        """Describe a backup, reusing the summary until the archive or its sidecar changes.
+
+        Sidecars list every backed-up file and can be tens of MB, so parsing all of
+        them on each list call made the Backups list take about a second.
+        """
+        archive = path.stat()
+        try:
+            sidecar = _sidecar_path(path).stat()
+            sidecar_key: tuple[int, int] | None = (sidecar.st_mtime_ns, sidecar.st_size)
+        except OSError:
+            sidecar_key = None
+        key = (location, archive.st_mtime_ns, archive.st_size, sidecar_key)
+        with _SUMMARY_LOCK:
+            cached = _SUMMARY_CACHE.get(str(path))
+        if cached and cached[0] == key:
+            return dict(cached[1])
+        described = self._describe(path, _read_sidecar(path), location)
+        with _SUMMARY_LOCK:
+            _SUMMARY_CACHE[str(path)] = (key, described)
+        return dict(described)
 
     def _describe(self, path: Path, manifest: dict[str, Any] | None, location: str) -> dict[str, Any]:
         stat = path.stat()
@@ -622,6 +650,11 @@ def _extract_member(tar: tarfile.TarFile, member: tarfile.TarInfo, dest: Path) -
         tar.extract(member, dest, filter="data")
     else:
         tar.extract(member, dest)
+
+
+# Backup list summaries keyed by archive path; see BackupManager._cached_description.
+_SUMMARY_CACHE: dict[str, tuple[tuple[Any, ...], dict[str, Any]]] = {}
+_SUMMARY_LOCK = threading.Lock()
 
 
 def _sidecar_path(archive: Path) -> Path:

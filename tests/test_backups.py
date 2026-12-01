@@ -303,3 +303,41 @@ def test_backup_api_download_upload_roundtrip(tmp_path: Path, monkeypatch):
     assert details.status_code == 200
     assert "sonarr" in details.json()["sections"]
     assert client.get("/api/backups/amm-missing.tar.gz/download", headers=headers).status_code == 404
+
+
+def test_backup_list_reuses_sidecar_summary_until_it_changes(tmp_path: Path, monkeypatch):
+    import core.backup_manager as backup_manager
+
+    cfg = _settings(tmp_path)
+    (cfg.config_dir / "amm_config.json").write_text("{}", encoding="utf-8")
+    manager = BackupManager(cfg)
+    info = manager.create_backup(label="cached")
+    reads: list[str] = []
+    real_read = backup_manager._read_sidecar
+    monkeypatch.setattr(backup_manager, "_read_sidecar", lambda path: reads.append(path.name) or real_read(path))
+
+    first = manager.list_backups()
+    second = manager.list_backups()
+    assert first == second and second[0]["label"] == "cached"
+    assert reads == [Path(info["path"]).name]  # parsed once, then served from the cache
+
+    sidecar = backup_manager._sidecar_path(Path(info["path"]))
+    data = json.loads(sidecar.read_text(encoding="utf-8"))
+    data["label"] = "renamed"
+    sidecar.write_text(json.dumps(data), encoding="utf-8")
+    os.utime(sidecar, ns=(1, 1))  # different mtime even on coarse filesystems
+    assert manager.list_backups()[0]["label"] == "renamed"
+    assert len(reads) == 2
+
+
+def test_hashed_assets_are_cached_as_immutable(tmp_path: Path):
+    from api.app import create_app
+
+    client = TestClient(create_app())
+    missing = client.get("/assets/does-not-exist-123.js")
+    assert "immutable" not in missing.headers.get("cache-control", "")
+    built = sorted((Path(__file__).resolve().parents[1] / "frontend" / "dist" / "assets").glob("*.js"))
+    if built:  # only when the frontend has been built, as the app serves dist then
+        response = client.get(f"/assets/{built[0].name}")
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "public, max-age=31536000, immutable"

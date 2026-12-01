@@ -266,6 +266,9 @@ def create_app() -> FastAPI:
         if path == "/" or path.endswith(".html") or path in ("/sw.js", "/manifest.json") or "text/html" in content_type:
             response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
             response.headers["Pragma"] = "no-cache"
+        elif path.startswith("/assets/") and response.status_code == 200:
+            # Vite puts a content hash in every asset name, so a file never changes under its name.
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         return response
 
     @app.get("/favicon.ico", include_in_schema=False)
