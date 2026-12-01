@@ -150,7 +150,7 @@ def test_notify_skips_switched_off_events_and_never_raises(tmp_path: Path, monke
     notifications.save_config(discord_enabled=True, webhook_url=WEBHOOK, email={}, smtp_password=None, events={"disk": False})
 
     calls = []
-    monkeypatch.setattr(notifications, "send_discord", lambda *a: calls.append(a) or (_ for _ in ()).throw(RuntimeError("down")))
+    monkeypatch.setattr(notifications, "send_discord", lambda *a, **_kw: calls.append(a) or (_ for _ in ()).throw(RuntimeError("down")))
     assert notifications.notify("disk", "x", "y") == []
     assert calls == []
     assert notifications.notify("apps", "x", "y") == ["Discord: down"]
@@ -197,7 +197,7 @@ def test_watcher_missing_disk_resources_and_self_stopped_app():
 def test_routing_per_channel_quiet_hours_and_digest(tmp_path: Path, monkeypatch):
     _cfg(tmp_path, monkeypatch)
     sent: list[tuple[str, str, str]] = []
-    monkeypatch.setattr(notifications, "send_discord", lambda s, b, lvl, url: sent.append(("discord", s, lvl)))
+    monkeypatch.setattr(notifications, "send_discord", lambda s, b, lvl, url, event="": sent.append(("discord", s, lvl)))
     monkeypatch.setattr(notifications, "send_ntfy", lambda c, s, b, lvl, e: sent.append(("ntfy", s, lvl)))
     notifications.save_config(
         channels={
@@ -277,3 +277,44 @@ def test_new_channel_secrets_and_test_with_unsaved_values(tmp_path: Path, monkey
     monkeypatch.setattr(notifications.requests, "post", failing_post)
     res = client.post("/api/notifications/test", json={"channel": "telegram", "settings": {"bot_token": "123456:" + "A" * 35, "chat_id": "42"}}, headers=headers)
     assert res.status_code == 422 and "AAAA" not in res.text
+
+
+def test_messages_are_formatted_per_channel(monkeypatch):
+    monkeypatch.setattr(notifications, "_instance_name", lambda: "Media <Box>")
+    posted: list[dict] = []
+
+    class _Res:
+        status_code = 200
+
+    monkeypatch.setattr(notifications.requests, "post", lambda url, timeout, allow_redirects, **kw: posted.append(kw) or _Res())
+
+    notifications.send_discord("sonarr keeps crashing", "Open Catalog.", "problem", WEBHOOK, event="apps")
+    embed = posted[-1]["json"]["embeds"][0]
+    assert embed["author"]["name"] == "Media <Box>" and embed["footer"]["text"] == "Action needed · Applications"
+    assert embed["timestamp"] and posted[-1]["json"]["allowed_mentions"] == {"parse": []}
+
+    notifications.send_telegram({"bot_token": "1:x", "chat_id": "1"}, "a < b", "x & y", "ok", "disk")
+    text = posted[-1]["json"]["text"]
+    assert posted[-1]["json"]["parse_mode"] == "HTML"
+    assert "<b>a &lt; b</b>" in text and "x &amp; y" in text and "<i>Media &lt;Box&gt; · Resolved · Storage</i>" in text
+
+    sent = []
+
+    class _SMTP:
+        def __init__(self, *a, **kw): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def starttls(self, **kw): pass
+        def login(self, *a): pass
+        def send_message(self, message): sent.append(message)
+
+    monkeypatch.setattr(notifications.smtplib, "SMTP", _SMTP)
+    cfg = {"email": {"host": "smtp.lan", "port": 587, "security": "starttls", "username": "", "sender": "amm@example.com", "recipients": ["me@example.com"]}}
+    notifications.send_email("Disk <full>", "Free space.\n\nhttps://amm.example.com/settings", cfg, "", level="problem", event="disk")
+    message = sent[0]
+    assert message["Date"] and message["Message-ID"].endswith("@example.com>")
+    plain = message.get_body(("plain",)).get_content()
+    page = message.get_body(("html",)).get_content()
+    assert plain.startswith("Disk <full>\n\nFree space.") and "Sent by Media <Box>" in plain
+    assert "Disk &lt;full&gt;" in page and "Action needed · Storage" in page and "#e5484d" in page
+    assert '<a href="https://amm.example.com/settings"' in page

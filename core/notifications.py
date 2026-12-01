@@ -24,6 +24,7 @@ update appears, backups go stale, the CPU runs hot), and again when it recovers.
 from __future__ import annotations
 
 import asyncio
+import html
 import json
 import logging
 import re
@@ -34,6 +35,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
+from email.utils import formatdate, make_msgid
 from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urlsplit
@@ -96,6 +98,15 @@ _PUSHOVER_KEY = re.compile(r"^[A-Za-z0-9]{30}$")
 _TELEGRAM_TOKEN = re.compile(r"^\d{3,20}:[A-Za-z0-9_-]{20,80}$")
 _TELEGRAM_CHAT = re.compile(r"^(-?\d{1,20}|@[A-Za-z][A-Za-z0-9_]{4,31})$")
 _COLORS = {"problem": 0xE5484D, "ok": 0x30A46C, "info": 0x0A6CFF}
+_STATUS = {"problem": "Action needed", "ok": "Resolved", "info": "Information"}
+_STATUS_DOT = {"problem": "\U0001F534", "ok": "\U0001F7E2", "info": "\U0001F535"}
+_CATEGORIES = {
+    "apps": "Applications", "vpn": "VPN", "tunnel": "Cloudflare tunnel", "updates": "Updates",
+    "update_success": "Updates", "update_failures": "Updates", "disk": "Storage", "backups": "Backups",
+    "backup_stale": "Backups", "security": "Security", "resources": "System resources",
+    "test": "Test", "digest": "Digest",
+}
+_URL = re.compile(r"https?://[^\s<>\"']+")
 _NTFY_PRIORITY = {"problem": 4, "ok": 3, "info": 2}
 _GOTIFY_PRIORITY = {"problem": 8, "ok": 5, "info": 3}
 _PUSHOVER_PRIORITY = {"problem": 1, "ok": 0, "info": -1}
@@ -255,7 +266,7 @@ CHANNELS: dict[str, Channel] = {
         defaults={},
         clean=_no_fields,
         require=_needs(("webhook_url", "Add a Discord webhook URL to turn Discord on.")),
-        send=lambda c, s, b, lvl, _e: send_discord(s, b, lvl, c.get("webhook_url")),
+        send=lambda c, s, b, lvl, e: send_discord(s, b, lvl, c.get("webhook_url"), event=e),
         secrets=(Secret("webhook_url", DISCORD_SECRET, "webhook_saved", validate_webhook),),
     ),
     "email": Channel(
@@ -263,7 +274,7 @@ CHANNELS: dict[str, Channel] = {
         defaults={"host": "", "port": 587, "security": "starttls", "username": "", "sender": "", "recipients": []},
         clean=_clean_email,
         require=_require_email,
-        send=lambda c, s, b, _lvl, _e: send_email(s, b, {"email": c}, c.get("password")),
+        send=lambda c, s, b, lvl, e: send_email(s, b, {"email": c}, c.get("password"), level=lvl, event=e),
         secrets=(Secret("password", SMTP_PASSWORD_SECRET, "password_saved", lambda v: str(v)[:300]),),
     ),
     "webhook": Channel(
@@ -579,19 +590,91 @@ def _post(label: str, url: str, **kwargs: Any) -> requests.Response:
     return res
 
 
-def send_discord(subject: str, body: str, level: str = "info", url: str | None = None) -> None:
+def _status(level: str) -> str:
+    return _STATUS.get(level, _STATUS["info"])
+
+
+def _category(event: str) -> str:
+    return _CATEGORIES.get(event, event.replace("_", " ").capitalize())
+
+
+def _footer(level: str, event: str) -> str:
+    parts = [_status(level)]
+    if event:
+        parts.append(_category(event))
+    return " · ".join(parts)
+
+
+def _sent_at() -> str:
+    try:
+        return _local_now().strftime("%a %d %b %Y, %H:%M %Z").strip()
+    except Exception:
+        return datetime.now(timezone.utc).strftime("%a %d %b %Y, %H:%M UTC")
+
+
+def _html_text(text: str) -> str:
+    """Escaped text with clickable links and line breaks kept."""
+    escaped = html.escape(text)
+    linked = _URL.sub(lambda m: f'<a href="{m.group(0)}" style="color:#0a6cff;text-decoration:none">{m.group(0)}</a>', escaped)
+    return linked.replace("\n", "<br>")
+
+
+def _email_html(subject: str, body: str, level: str, event: str) -> str:
+    color = f"#{_COLORS.get(level, _COLORS['info']):06x}"
+    instance = html.escape(_instance_name())
+    paragraphs = "".join(
+        f'<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:#30343b">{_html_text(chunk.strip())}</p>'
+        for chunk in body.split("\n\n")
+        if chunk.strip()
+    )
+    meta = html.escape(_footer(level, event))
+    return f"""<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{html.escape(subject)}</title></head>
+<body style="margin:0;padding:0;background:#f4f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7;padding:32px 16px">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
+<tr><td style="padding:0 4px 12px;font-size:13px;font-weight:600;letter-spacing:.02em;color:#5f6670">{instance}</td></tr>
+<tr><td style="background:#ffffff;border:1px solid #e3e5e8;border-top:4px solid {color};border-radius:8px;padding:28px 28px 14px">
+<div style="margin:0 0 10px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:{color}">{meta}</div>
+<h1 style="margin:0 0 16px;font-size:20px;line-height:1.3;font-weight:600;color:#111418">{html.escape(subject)}</h1>
+{paragraphs}
+</td></tr>
+<tr><td style="padding:14px 4px 0;font-size:12px;line-height:1.5;color:#8a9099">Sent by {instance} on {html.escape(_sent_at())}.</td></tr>
+</table>
+</td></tr>
+</table>
+</body></html>"""
+
+
+def send_discord(
+    subject: str, body: str, level: str = "info", url: str | None = None, *, event: str = ""
+) -> None:
     url = url or _webhook()
     if not url:
         raise ValueError("No Discord webhook saved.")
-    payload = {
-        "username": _instance_name()[:80],
-        "embeds": [{"title": subject[:256], "description": body[:4000], "color": _COLORS.get(level, _COLORS["info"])}],
+    embed = {
+        "author": {"name": _instance_name()[:256]},
+        "title": subject[:256],
+        "description": body[:4000],
+        "color": _COLORS.get(level, _COLORS["info"]),
+        "footer": {"text": _footer(level, event)[:2048]},
+        "timestamp": datetime.now(timezone.utc).isoformat(),
     }
+    payload = {"username": _instance_name()[:80], "embeds": [embed], "allowed_mentions": {"parse": []}}
     # ponytail: no redirects — the URL is pinned to Discord by validate_webhook.
     _post("Discord", url, json=payload)
 
 
-def send_email(subject: str, body: str, config: dict[str, Any] | None = None, password: str | None = None) -> None:
+def send_email(
+    subject: str,
+    body: str,
+    config: dict[str, Any] | None = None,
+    password: str | None = None,
+    *,
+    level: str = "info",
+    event: str = "",
+) -> None:
     email = (config or load_config())["email"]
     if not email["host"] or not email["recipients"]:
         raise ValueError("Set the SMTP server and at least one recipient first.")
@@ -599,7 +682,10 @@ def send_email(subject: str, body: str, config: dict[str, Any] | None = None, pa
     message["Subject"] = f"[{_instance_name()}] {subject}"
     message["From"] = email["sender"] or email["username"] or email["recipients"][0]
     message["To"] = ", ".join(email["recipients"])
-    message.set_content(body)
+    message["Date"] = formatdate(localtime=True)
+    message["Message-ID"] = make_msgid(domain=str(message["From"]).rpartition("@")[2].strip("> ") or None)
+    message.set_content(f"{subject}\n\n{body}\n\n--\nSent by {_instance_name()} on {_sent_at()}.\n")
+    message.add_alternative(_email_html(subject, body, level, event), subtype="html")
     if password is None or password == "":
         password = secret_store.get_secret(SMTP_PASSWORD_SECRET) or ""
     context = ssl.create_default_context()
@@ -618,7 +704,14 @@ def send_email(subject: str, body: str, config: dict[str, Any] | None = None, pa
 def send_webhook(cfg: dict[str, Any], subject: str, body: str, level: str, event: str) -> None:
     if not cfg.get("url"):
         raise ValueError("No webhook URL saved.")
-    payload = {"title": subject[:256], "message": body[:4000], "level": level, "event": event, "instance": _instance_name()}
+    payload = {
+        "title": subject[:256],
+        "message": body[:4000],
+        "level": level,
+        "event": event,
+        "instance": _instance_name(),
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
     _post("The webhook", cfg["url"], json=payload)
 
 
@@ -653,15 +746,20 @@ def send_pushover(cfg: dict[str, Any], subject: str, body: str, level: str, _eve
         "title": subject[:250],
         "message": body[:1024],
         "priority": _PUSHOVER_PRIORITY.get(level, 0),
+        "timestamp": int(time.time()),
     }
     _post("Pushover", "https://api.pushover.net/1/messages.json", data=data)
 
 
-def send_telegram(cfg: dict[str, Any], subject: str, body: str, _level: str, _event: str) -> None:
+def send_telegram(cfg: dict[str, Any], subject: str, body: str, level: str, event: str) -> None:
     if not cfg.get("bot_token") or not cfg.get("chat_id"):
         raise ValueError("Set the Telegram bot token and chat ID first.")
-    text = f"{subject}\n\n{body}"[:4000]
-    _post("Telegram", f"https://api.telegram.org/bot{cfg['bot_token']}/sendMessage", json={"chat_id": cfg["chat_id"], "text": text})
+    dot = _STATUS_DOT.get(level, _STATUS_DOT["info"])
+    footer = html.escape(f"{_instance_name()} · {_footer(level, event)}")
+    # Trim the body before escaping so the cut never splits an HTML entity.
+    text = f"{dot} <b>{html.escape(subject[:250])}</b>\n\n{html.escape(body[:3500])}\n\n<i>{footer}</i>"
+    payload = {"chat_id": cfg["chat_id"], "text": text, "parse_mode": "HTML", "link_preview_options": {"is_disabled": True}}
+    _post("Telegram", f"https://api.telegram.org/bot{cfg['bot_token']}/sendMessage", json=payload)
 
 
 def send_webpush(subject: str, body: str, level: str) -> None:
