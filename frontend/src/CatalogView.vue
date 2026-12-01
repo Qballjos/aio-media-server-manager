@@ -811,6 +811,9 @@ onUnmounted(() => {
   .catalog-filters-chevron.is-expanded { transform: rotate(180deg); }
   .catalog-store-nav button { width: auto; padding: 0.5rem 0.65rem; font-size: var(--text-kicker); }
   .catalog-store-nav button > svg, .catalog-store-nav button > small { display: none; }
+  /* Status tabs keep body text and their counts; the row scrolls sideways instead of shrinking. */
+  .catalog-status-nav button { gap: 0.4rem; font-size: var(--text-body); }
+  .catalog-status-nav button > small { display: inline; margin-left: 0; color: var(--text-dim); }
   .catalog-store-main { padding: 1.25rem; }
   .catalog-feature { grid-template-columns: minmax(0, 1fr) 4rem; padding: 1.25rem 1.25rem 3.75rem; gap: 0.75rem; }
   .catalog-feature { touch-action: pan-y; }
@@ -832,5 +835,5 @@ onUnmounted(() => {
   .catalog-store-icon .app-icon { width: 1.85rem; height: 1.85rem; }
   .catalog-get { min-width: 3.4rem; padding-inline: 0.5rem; }
 }
-@media (pointer: coarse) { .catalog-get, .catalog-app-more, .catalog-store-nav button { min-height: 44px; } .catalog-app-more, .catalog-feature-arrow, .catalog-feature-pause { width: 44px; } .catalog-feature-arrow, .catalog-feature-pause { height: 44px; } }
+@media (pointer: coarse) { .catalog-get, .catalog-app-more, .catalog-store-nav button { min-height: 44px; } .catalog-feature-dot { width: 44px; height: 44px; } .catalog-feature-dot, .catalog-feature-arrow { flex: 0 0 auto; } .catalog-feature-dots { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; } .catalog-feature-dots-left > :first-child { margin-left: auto; } .catalog-app-more, .catalog-feature-arrow, .catalog-feature-pause { width: 44px; } .catalog-feature-arrow, .catalog-feature-pause { height: 44px; } }
 </style>

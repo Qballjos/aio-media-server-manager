@@ -582,15 +582,21 @@
   width: 0.9rem;
   height: 0.9rem;
 }
-/* The visible circle stays small; the touch area reaches 44px tall without covering the field beside it. */
+/* The visible circle stays small; a centred 44px touch area sits over it, and the
+   extra side margin keeps that area out of the input text beside it. */
 @media (pointer: coarse) {
   .home-search-clear {
     position: relative;
+    margin-inline: 5px;
   }
   .home-search-clear::before {
     content: '';
     position: absolute;
-    inset: -11px -6px;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    translate: -50% -50%;
   }
 }
 .home-search-pill:has(.home-search-clear) {

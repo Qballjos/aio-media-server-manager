@@ -25,11 +25,14 @@ function trendingSeed(item) {
 }
 
 // The server sends English detail text; numbers beside it let us translate the line.
-function recentDetail(item) {
+// The tile shows the compact form ("S02 · 5 ep."); `full` gives the long form for its title.
+function recentDetail(item, full = false) {
   if (item.seasonCount) return t('{count} seasons', { count: item.seasonCount })
   if (item.seasonNumber == null) return item.detail || ''
-  const season = item.seasonNumber === 0 ? t('Specials') : t('Season {number}', { number: String(item.seasonNumber).padStart(2, '0') })
-  return item.episodeCount ? `${season} · ${t('{count} episodes', { count: item.episodeCount })}` : season
+  const number = String(item.seasonNumber).padStart(2, '0')
+  const season = item.seasonNumber === 0 ? t('Specials') : t(full ? 'Season {number}' : 'S{number}', { number })
+  if (!item.episodeCount) return season
+  return `${season} · ${t(full ? '{count} episodes' : '{count} ep.', { count: item.episodeCount })}`
 }
 
 /** Trending and Recently added rails for Home: shared filter, paging, and the title and trailer dialogs. */

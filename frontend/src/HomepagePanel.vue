@@ -975,7 +975,7 @@ onUnmounted(() => {
                 <span v-if="mediaKind(item)" class="media-badge">{{ $t(MEDIA_LABELS[mediaKind(item)]) }}</span>
               </span>
               <span class="home-tile-title">{{ item.title }}</span>
-              <span v-if="item.detail" class="home-tile-meta">{{ recentDetail(item) }}</span>
+              <span v-if="item.detail" class="home-tile-meta" :title="recentDetail(item, true)">{{ recentDetail(item) }}</span>
             </a>
           </div>
           <template v-else-if="isPending('recent')">

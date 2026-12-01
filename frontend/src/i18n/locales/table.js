@@ -101,6 +101,8 @@ export const TABLE = {
   "Select seasons": ["Seizoenen selecteren", "Staffeln auswählen", "Sélectionner les saisons"],
   "Specials": ["Specials", "Specials", "Épisodes spéciaux"],
   "Season {number}": ["Seizoen {number}", "Staffel {number}", "Saison {number}"],
+  "S{number}": ["S{number}", "St. {number}", "S{number}"],
+  "{count} ep.": ["{count} afl.", "{count} F.", "{count} ép."],
   "No seasons found.": ["Geen seizoenen gevonden.", "Keine Staffeln gefunden.", "Aucune saison trouvée."],
   "Could not load seasons.": ["De seizoenen konden niet worden geladen.", "Staffeln konnten nicht geladen werden.", "Impossible de charger les saisons."],
   "Send request": ["Aanvraag versturen", "Anfrage senden", "Envoyer la demande"],
