@@ -134,6 +134,23 @@ class UpdateScheduler:
         self.state_file.parent.mkdir(parents=True, exist_ok=True)
         self.state_file.write_text(json.dumps(data, indent=2), encoding="utf-8")
 
+    def note_appliance_image(self) -> bool:
+        """After the host recreated the container on a new image, report it once."""
+        if not self.state_file.is_file():
+            return False
+        state = self.load_state()
+        stored = state.get("appliance") if isinstance(state.get("appliance"), dict) else {}
+        previous = str(stored.get("running_sha") or "")
+        current = running_appliance_identity()
+        running = str(current.get("running_sha") or "")
+        if not previous or not running or _same_commit(previous, running):
+            return False
+        state["appliance"] = {**stored, **{k: current[k] for k in ("installed_version", "running_sha", "channel")}}
+        self.save_state(state)
+        from core.notifications import notify
+        notify("update_success", "Appliance updated", f"Now running {current['installed_version']}.", "info")
+        return True
+
     @staticmethod
     def _applied(outcome: dict[str, Any] | None) -> bool:
         """Updated, or found already current: either way the app no longer belongs in the update list."""
@@ -379,6 +396,10 @@ async def scheduler_loop() -> None:
 
     from core.backup_jobs import backup_jobs
 
+    try:
+        await asyncio.to_thread(scheduler.note_appliance_image)
+    except Exception:
+        logger.exception("Appliance image change check failed")
     while True:
         await asyncio.sleep(60)
         try:

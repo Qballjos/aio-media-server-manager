@@ -47,7 +47,8 @@ def test_settings_keep_secrets_out_of_responses_and_validate(tmp_path: Path, mon
     headers = _headers(client)
 
     body = client.get("/api/notifications", headers=headers).json()
-    assert body["discord"] == {"enabled": False, "webhook_saved": False}
+    assert body["discord"]["enabled"] is False and body["discord"]["webhook_saved"] is False
+    assert body["discord"]["events"] == list(notifications.EVENTS) and body["discord"]["min_level"] == "all"
     assert set(body["events"]) == set(notifications.EVENTS)
 
     # Only Discord webhooks are accepted (no requests to other hosts).
@@ -95,7 +96,7 @@ def test_test_endpoint_reports_send_errors(tmp_path: Path, monkeypatch):
     client = _client(tmp_path, monkeypatch)
     headers = _headers(client)
     res = client.post("/api/notifications/test", json={"channel": "discord"}, headers=headers)
-    assert res.status_code == 422 and "No Discord webhook" in res.json()["detail"]
+    assert res.status_code == 422 and "Discord webhook" in res.json()["detail"]
 
     sent = {}
     client.put("/api/notifications", json={"discord": {"enabled": True, "webhook_url": WEBHOOK}}, headers=headers)
@@ -153,3 +154,126 @@ def test_notify_skips_switched_off_events_and_never_raises(tmp_path: Path, monke
     assert notifications.notify("disk", "x", "y") == []
     assert calls == []
     assert notifications.notify("apps", "x", "y") == ["Discord: down"]
+
+
+def _cfg(tmp_path: Path, monkeypatch):
+    cfg = Settings(config_dir=tmp_path / "config", download_dir=tmp_path / "d", media_dir=tmp_path / "m", install_dir=tmp_path / "a")
+    cfg.initialise()
+    monkeypatch.setattr(notifications, "settings", cfg)
+    monkeypatch.setattr(notifications, "secret_store", SecretStore(cfg=cfg))
+    return cfg
+
+
+def test_watcher_missing_disk_resources_and_self_stopped_app():
+    watcher = notifications.Watcher()
+    base = {"running_apps": ["sonarr"], "stopped_apps": [], "missing_disks": [], "cpu_percent": 10.0}
+    assert watcher.messages(base) == []
+
+    # Running → stopped on its own is reported once; it recovers when it runs again.
+    stopped = dict(base, running_apps=[], stopped_apps=["sonarr"])
+    assert [m[1] for m in watcher.messages(stopped)] == ["sonarr stopped unexpectedly"]
+    assert watcher.messages(stopped) == []
+    assert [m[1] for m in watcher.messages(base)] == ["sonarr is running again"]
+    # An app already stopped when watching starts is not reported.
+    assert notifications.Watcher().messages(stopped) == []
+
+    missing = dict(base, missing_disks=["Media"])
+    assert [m[1] for m in watcher.messages(missing)] == ["Media storage is missing — is the share mounted?"]
+    assert watcher.messages(missing) == []
+    assert [m[3] for m in watcher.messages(base)] == ["ok"]
+
+    hot = dict(base, cpu_percent=97.0)
+    assert all(watcher.messages(hot) == [] for _ in range(notifications.RESOURCE_CHECKS - 1))
+    assert [m[0] for m in watcher.messages(hot)] == ["resources"]
+    assert watcher.messages(hot) == []
+    assert [m[1] for m in watcher.messages(base)] == ["CPU is back to normal"]
+
+    # Backups: stale once, then up to date again; down delay follows down_checks.
+    assert [m[0] for m in watcher.messages(dict(base, backup_stale_days=7, backup_age_days=8.0))] == ["backup_stale"]
+    assert [m[3] for m in watcher.messages(dict(base, backup_stale_days=7, backup_age_days=0.1))] == ["ok"]
+    assert [m[1] for m in watcher.messages(dict(base, vpn_up=False, down_checks=1))] == ["VPN is down"]
+
+
+def test_routing_per_channel_quiet_hours_and_digest(tmp_path: Path, monkeypatch):
+    _cfg(tmp_path, monkeypatch)
+    sent: list[tuple[str, str, str]] = []
+    monkeypatch.setattr(notifications, "send_discord", lambda s, b, lvl, url: sent.append(("discord", s, lvl)))
+    monkeypatch.setattr(notifications, "send_ntfy", lambda c, s, b, lvl, e: sent.append(("ntfy", s, lvl)))
+    notifications.save_config(
+        channels={
+            "discord": {"enabled": True, "webhook_url": WEBHOOK, "events": ["apps"], "min_level": "problems"},
+            "ntfy": {"enabled": True, "topic": "my-appliance"},
+        },
+    )
+    notifications.notify("disk", "Disk full", "x", "problem")
+    notifications.notify("apps", "Updates", "x", "info")
+    notifications.notify("apps", "sonarr crashed", "x", "problem")
+    assert sent == [("ntfy", "Disk full", "problem"), ("ntfy", "Updates", "info"), ("discord", "sonarr crashed", "problem"), ("ntfy", "sonarr crashed", "problem")]
+
+    # Quiet hours: problems still go out, the rest waits and is sent once they end.
+    sent.clear()
+    notifications.save_config(quiet_hours={"enabled": True, "start": "22:00", "end": "07:00"})
+    night = notifications.datetime(2026, 12, 1, 23, 30, tzinfo=notifications.timezone.utc)
+    monkeypatch.setattr(notifications, "_local_now", lambda now=None: now or night)
+    notifications.notify("apps", "sonarr is running again", "x", "ok")
+    notifications.notify("vpn", "VPN is down", "x", "problem")
+    assert sent == [("ntfy", "VPN is down", "problem")]  # Discord only takes apps
+    assert notifications.digest_tick(night) is False
+    sent.clear()
+    assert notifications.digest_tick(night.replace(hour=7, minute=5)) is True
+    assert sent == [("discord", "While quiet hours were on: 1 message", "info"), ("ntfy", "While quiet hours were on: 1 message", "info")]
+
+    # Daily digest: info waits until the digest time, once per day.
+    sent.clear()
+    notifications.save_config(quiet_hours={"enabled": False, "start": "22:00", "end": "07:00"}, digest="daily", digest_time="08:00")
+    morning = night.replace(day=2, hour=7, minute=0)
+    assert notifications.digest_tick(morning) is False  # first run only starts the clock
+    notifications.notify("updates", "Updates available", "x", "info")
+    assert sent == []
+    assert notifications.digest_tick(morning.replace(hour=8, minute=1)) is True
+    assert sent == [("ntfy", "Notification digest: 1 message", "info")]  # Discord does not take updates
+    assert notifications.digest_tick(morning.replace(hour=9)) is False
+
+
+def test_new_channel_secrets_and_test_with_unsaved_values(tmp_path: Path, monkeypatch):
+    client = _client(tmp_path, monkeypatch)
+    headers = _headers(client)
+    hook = "https://hooks.example.com/notify?token=abc123"
+    assert client.put("/api/notifications", json={"webhook": {"enabled": True, "url": "ftp://x"}}, headers=headers).status_code == 422
+    saved = client.put(
+        "/api/notifications",
+        json={"webhook": {"enabled": True, "url": hook}, "telegram": {"chat_id": "123456789"}, "down_checks": 3, "digest": "weekly"},
+        headers=headers,
+    )
+    assert saved.status_code == 200, saved.text
+    data = saved.json()
+    assert data["webhook"]["url_saved"] is True and "abc123" not in saved.text
+    assert data["telegram"]["bot_token_saved"] is False and data["down_checks"] == 3 and data["digest"] == "weekly"
+
+    posted = {}
+
+    class _Res:
+        status_code = 200
+
+    def fake_post(url, timeout, allow_redirects, **kwargs):
+        posted.update(url=url, **kwargs)
+        return _Res()
+
+    monkeypatch.setattr(notifications.requests, "post", fake_post)
+    # Unsaved values are used; a blank secret falls back to the saved one.
+    res = client.post("/api/notifications/test", json={"channel": "webhook", "settings": {"url": ""}}, headers=headers)
+    assert res.status_code == 200 and posted["url"] == hook and posted["json"]["event"] == "test"
+    res = client.post(
+        "/api/notifications/test",
+        json={"channel": "ntfy", "settings": {"server": "http://ntfy.lan:8080/", "topic": "alerts", "token": ""}},
+        headers=headers,
+    )
+    assert res.status_code == 200 and posted["url"] == "http://ntfy.lan:8080" and posted["json"]["topic"] == "alerts"
+    assert client.get("/api/notifications", headers=headers).json()["ntfy"]["enabled"] is False  # the test saved nothing
+
+    def failing_post(url, **_kwargs):
+        raise notifications.requests.ConnectionError(f"cannot reach {url}")
+
+    monkeypatch.setattr(notifications.requests, "post", failing_post)
+    res = client.post("/api/notifications/test", json={"channel": "telegram", "settings": {"bot_token": "123456:" + "A" * 35, "chat_id": "42"}}, headers=headers)
+    assert res.status_code == 422 and "AAAA" not in res.text

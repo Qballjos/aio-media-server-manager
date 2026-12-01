@@ -110,10 +110,21 @@ function updateFingerprint(status) {
     .join('|')
 }
 
-function maybeNotifyUpdates(status) {
+async function hasPushSubscription() {
+  try {
+    const registration = await navigator.serviceWorker?.getRegistration()
+    return !!(await registration?.pushManager?.getSubscription())
+  } catch (_) {
+    return false
+  }
+}
+
+async function maybeNotifyUpdates(status) {
   if (!status?.notify_enabled) return
   const items = status.available || []
   if (!items.length) return
+  // A device subscribed to Web Push already gets update alerts from Settings → Notifications.
+  if (await hasPushSubscription()) return
   const fingerprint = updateFingerprint(status)
   try {
     if (sessionStorage.getItem(UPDATE_TOAST_KEY) === fingerprint) return

@@ -1,10 +1,24 @@
-"""Notifications: the manager's own events (apps, VPN, Cloudflare tunnel, updates, disk) sent to
-Discord and e-mail.
+"""Notifications: the manager's own events (apps, VPN, Cloudflare tunnel, updates, disk, backups,
+security, resources) sent to Discord, e-mail, a generic webhook, ntfy, Gotify, Pushover, Telegram
+and browser push.
 
-Settings live in ``config/notifications.json``; the Discord webhook and the SMTP password live
-in the encrypted secret store. A loop compares the appliance state every minute and sends a
-message when something changes (an app starts crash-looping, the VPN drops, a disk fills up,
-an update appears), and again when it recovers.
+Settings live in ``config/notifications.json``; every token, password or URL that embeds a token
+lives in the encrypted secret store and is only reported to the UI as ``<field>_saved``.
+
+Routing, in order:
+
+* ``events`` (global) switches an event off for every channel.
+* Each channel has its own ``events`` list (default: all) and a ``min_level``:
+  ``"all"`` sends info, problems and recoveries; ``"problems"`` sends only problems and their
+  ``"ok"`` recoveries (every ``ok`` message is a recovery), dropping plain ``info``.
+* Problems always go out immediately. Info and recoveries are held in the digest queue
+  (``notifications_digest.json``) while quiet hours are on, or always when a daily/weekly digest is
+  chosen. The queue is sent as one message per channel at the digest time (weekly: Mondays), or —
+  with the digest off — as soon as quiet hours end.
+
+A loop compares the appliance state every minute and sends a message when something changes (an
+app starts crash-looping or stops on its own, the VPN drops, a disk fills up or goes missing, an
+update appears, backups go stale, the CPU runs hot), and again when it recovers.
 """
 
 from __future__ import annotations
@@ -15,11 +29,14 @@ import logging
 import re
 import smtplib
 import ssl
-import time
 import threading
+import time
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
+from urllib.parse import urlsplit
 
 import requests
 
@@ -30,85 +47,60 @@ logger = logging.getLogger(__name__)
 
 CONFIG_NAME = "notifications.json"
 STATE_NAME = "notifications_state.json"
+DIGEST_NAME = "notifications_digest.json"
 DISCORD_SECRET = "notify_discord_webhook"
 SMTP_PASSWORD_SECRET = "notify_smtp_password"
 
 EVENTS = {
-    "apps": "An app keeps crashing or fails to start, and when it recovers",
+    "apps": "An app keeps crashing, fails to start or stops on its own, and when it recovers",
     "vpn": "The VPN tunnel goes down or comes back",
     "tunnel": "The Cloudflare tunnel disconnects or reconnects",
     "updates": "A new appliance image or app update is available",
-    "disk": "A storage volume crosses the configured threshold",
-    "backups": "A backup, transfer or restore test fails",
+    "update_success": "An app or the appliance was updated, or a restore completed",
     "update_failures": "An application update or update check fails",
+    "disk": "A storage volume crosses the configured threshold or goes missing",
+    "backups": "A backup, transfer or restore test fails",
+    "backup_stale": "No backup has succeeded for the configured number of days",
+    "security": "Failed sign-ins and lockouts, a new passkey, or two-factor sign-in turned off",
+    "resources": "CPU or memory stays above 90%, or the system runs hotter than 85 °C",
 }
+LEVELS = ("info", "ok", "problem")
+MIN_LEVELS = ("all", "problems")
+DIGEST_MODES = ("off", "daily", "weekly")
 SECURITY = ("starttls", "ssl", "none")
 DISK_ALERT_PERCENT = 90.0
 DISK_CLEAR_PERCENT = 85.0
 CHECK_SECONDS = 60
-# A VPN or tunnel must be down for this many checks in a row before it is reported (reconnects are normal).
+# A VPN or tunnel must be down for this many checks in a row before it is reported (reconnects are
+# normal). Configurable as ``down_checks``; this is the default.
 DOWN_CHECKS = 2
+# CPU/memory/temperature must stay over the limit this many checks in a row (5 minutes).
+RESOURCE_CHECKS = 5
+RESOURCE_LIMITS = {  # key: (label, alert at, recovered below, unit)
+    "cpu_percent": ("CPU", 90.0, 80.0, "%"),
+    "memory_percent": ("Memory", 90.0, 80.0, "%"),
+    "temperature": ("Temperature", 85.0, 80.0, " °C"),
+}
+DIGEST_MAX_ITEMS = 200
+_STORAGE_LABELS = {"config_dir": "Config", "download_dir": "Downloads", "media_dir": "Media"}
 
 _DISCORD_WEBHOOK = re.compile(
     r"^https://(?:(?:ptb|canary)\.)?(?:discord\.com|discordapp\.com)/api/webhooks/\d+/[A-Za-z0-9_-]+$"
 )
 _EMAIL = re.compile(r"^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$")
+_HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+_NTFY_TOPIC = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+_TOKEN = re.compile(r"^[A-Za-z0-9._-]{6,200}$")
+_PUSHOVER_KEY = re.compile(r"^[A-Za-z0-9]{30}$")
+_TELEGRAM_TOKEN = re.compile(r"^\d{3,20}:[A-Za-z0-9_-]{20,80}$")
+_TELEGRAM_CHAT = re.compile(r"^(-?\d{1,20}|@[A-Za-z][A-Za-z0-9_]{4,31})$")
 _COLORS = {"problem": 0xE5484D, "ok": 0x30A46C, "info": 0x0A6CFF}
+_NTFY_PRIORITY = {"problem": 4, "ok": 3, "info": 2}
+_GOTIFY_PRIORITY = {"problem": 8, "ok": 5, "info": 3}
+_PUSHOVER_PRIORITY = {"problem": 1, "ok": 0, "info": -1}
 
 
-# --------------------------------------------------------------------------- settings
-
-
-def _config_path() -> Path:
-    return Path(settings.config_dir) / CONFIG_NAME
-
-
-def _default_config() -> dict[str, Any]:
-    return {
-        "discord": {"enabled": False},
-        "email": {
-            "enabled": False,
-            "host": "",
-            "port": 587,
-            "security": "starttls",
-            "username": "",
-            "sender": "",
-            "recipients": [],
-        },
-        "disk_alert_percent": 90,
-        "disk_clear_percent": 85,
-        "events": {key: True for key in EVENTS},
-    }
-
-
-def load_config() -> dict[str, Any]:
-    config = _default_config()
-    try:
-        data = json.loads(_config_path().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return config
-    if not isinstance(data, dict):
-        return config
-    config["discord"]["enabled"] = bool((data.get("discord") or {}).get("enabled"))
-    email = data.get("email") or {}
-    config["email"].update(
-        {
-            "enabled": bool(email.get("enabled")),
-            "host": str(email.get("host") or "")[:253],
-            "port": _port(email.get("port")),
-            "security": email.get("security") if email.get("security") in SECURITY else "starttls",
-            "username": str(email.get("username") or "")[:200],
-            "sender": str(email.get("sender") or "")[:200],
-            "recipients": [r for r in (email.get("recipients") or []) if isinstance(r, str) and _EMAIL.match(r)][:10],
-        }
-    )
-    events = data.get("events") or {}
-    config["events"] = {key: bool(events.get(key, True)) for key in EVENTS}
-    alert = data.get("disk_alert_percent", 90)
-    clear = data.get("disk_clear_percent", 85)
-    if isinstance(alert, (int, float)) and isinstance(clear, (int, float)) and 1 <= clear < alert <= 99:
-        config.update(disk_alert_percent=alert, disk_clear_percent=clear)
-    return config
+# --------------------------------------------------------------------------- validation helpers
 
 
 def _port(value: Any) -> int:
@@ -142,60 +134,387 @@ def validate_webhook(url: str) -> str:
     return url
 
 
-def save_config(
-    *,
-    discord_enabled: bool,
-    webhook_url: str | None,
-    email: dict[str, Any],
-    smtp_password: str | None,
-    events: dict[str, bool],
-    disk_alert_percent: float = 90,
-    disk_clear_percent: float = 85,
-) -> dict[str, Any]:
-    """Validate and store. ``None`` for a secret keeps the saved one, ``""`` removes it."""
-    if not 1 <= disk_clear_percent < disk_alert_percent <= 99:
-        raise ValueError("Recovery threshold must be lower than the warning threshold (1–99%).")
-    if webhook_url is not None:
-        if webhook_url.strip():
-            secret_store.save_secret(DISCORD_SECRET, validate_webhook(webhook_url))
-        else:
-            secret_store.delete_secret(DISCORD_SECRET)
-    if discord_enabled and not _webhook():
-        raise ValueError("Add a Discord webhook URL to turn Discord on.")
+def _http_url(value: Any, what: str) -> str:
+    """An http(s) URL with a host. LAN addresses are allowed: Gotify/ntfy/webhooks often run at home."""
+    url = str(value or "").strip()
+    parts = urlsplit(url)
+    if len(url) > 500 or parts.scheme not in ("http", "https") or not parts.hostname or re.search(r"\s", url):
+        raise ValueError(f"{what} must be an http:// or https:// address.")
+    return url
 
-    security = email.get("security") or "starttls"
+
+def _server_url(value: Any, what: str) -> str:
+    return _http_url(value, what).rstrip("/")
+
+
+def _matching(pattern: re.Pattern[str], message: str) -> Callable[[Any], str]:
+    def check(value: Any) -> str:
+        text = str(value or "").strip()
+        if not pattern.match(text):
+            raise ValueError(message)
+        return text
+
+    return check
+
+
+def _hhmm(value: Any, default: str) -> str:
+    text = str(value or "").strip()
+    return text if _HHMM.match(text) else default
+
+
+def _event_list(value: Any) -> list[str]:
+    if not isinstance(value, (list, tuple)):
+        return list(EVENTS)
+    return [key for key in EVENTS if key in value]
+
+
+# --------------------------------------------------------------------------- channel registry
+
+
+@dataclass(frozen=True)
+class Secret:
+    field: str  # name in the form / channel config handed to send()
+    key: str  # secret store key
+    saved: str  # flag reported to the UI
+    validate: Callable[[Any], str]
+
+
+@dataclass(frozen=True)
+class Channel:
+    label: str
+    defaults: dict[str, Any]
+    # clean(raw) -> validated plain (non-secret) fields; raises ValueError.
+    clean: Callable[[dict[str, Any]], dict[str, Any]]
+    # require(cfg incl. resolved secrets) -> raises ValueError when it cannot be switched on.
+    require: Callable[[dict[str, Any]], None]
+    # send(cfg incl. resolved secrets, subject, body, level, event); raises on failure.
+    send: Callable[[dict[str, Any], str, str, str, str], None]
+    secrets: tuple[Secret, ...] = field(default_factory=tuple)
+
+
+def _clean_email(raw: dict[str, Any]) -> dict[str, Any]:
+    security = raw.get("security") or "starttls"
     if security not in SECURITY:
         raise ValueError("Security must be STARTTLS, SSL/TLS or none.")
-    recipients = parse_recipients(email.get("recipients") or [])
-    sender = str(email.get("sender") or "").strip()
-    host = str(email.get("host") or "").strip()
-    if smtp_password is not None:
-        if smtp_password:
-            secret_store.save_secret(SMTP_PASSWORD_SECRET, smtp_password)
-        else:
-            secret_store.delete_secret(SMTP_PASSWORD_SECRET)
-    if email.get("enabled"):
-        if not host:
-            raise ValueError("Add the SMTP server to turn e-mail on.")
-        if not recipients:
-            raise ValueError("Add at least one recipient to turn e-mail on.")
-        if sender and not _EMAIL.match(sender):
-            raise ValueError("The sender must be an e-mail address.")
-
-    config = {
-        "discord": {"enabled": bool(discord_enabled)},
-        "email": {
-            "enabled": bool(email.get("enabled")),
-            "host": host,
-            "port": _port(email.get("port")),
-            "security": security,
-            "username": str(email.get("username") or "").strip(),
-            "sender": sender,
-            "recipients": recipients,
-        },
-        "events": {key: bool(events.get(key, True)) for key in EVENTS},
+    sender = str(raw.get("sender") or "").strip()[:200]
+    if sender and not _EMAIL.match(sender):
+        raise ValueError("The sender must be an e-mail address.")
+    return {
+        "host": str(raw.get("host") or "").strip()[:253],
+        "port": _port(raw.get("port", 587)),
+        "security": security,
+        "username": str(raw.get("username") or "").strip()[:200],
+        "sender": sender,
+        "recipients": parse_recipients(raw.get("recipients") or []),
     }
+
+
+def _require_email(cfg: dict[str, Any]) -> None:
+    if not cfg.get("host"):
+        raise ValueError("Add the SMTP server to turn e-mail on.")
+    if not cfg.get("recipients"):
+        raise ValueError("Add at least one recipient to turn e-mail on.")
+
+
+def _clean_ntfy(raw: dict[str, Any]) -> dict[str, Any]:
+    topic = str(raw.get("topic") or "").strip()
+    if topic and not _NTFY_TOPIC.match(topic):
+        raise ValueError("An ntfy topic uses letters, numbers, - and _ only (up to 64).")
+    return {"server": _server_url(raw.get("server") or "https://ntfy.sh", "The ntfy server"), "topic": topic}
+
+
+def _clean_gotify(raw: dict[str, Any]) -> dict[str, Any]:
+    server = str(raw.get("server") or "").strip()
+    return {"server": _server_url(server, "The Gotify server") if server else ""}
+
+
+def _clean_telegram(raw: dict[str, Any]) -> dict[str, Any]:
+    chat = str(raw.get("chat_id") or "").strip()
+    if chat and not _TELEGRAM_CHAT.match(chat):
+        raise ValueError("Use a numeric Telegram chat ID (for example 123456789 or -1001234567890) or @channelname.")
+    return {"chat_id": chat}
+
+
+def _needs(*fields: tuple[str, str]) -> Callable[[dict[str, Any]], None]:
+    def check(cfg: dict[str, Any]) -> None:
+        for name, message in fields:
+            if not cfg.get(name):
+                raise ValueError(message)
+
+    return check
+
+
+def _no_fields(_raw: dict[str, Any]) -> dict[str, Any]:
+    return {}
+
+
+CHANNELS: dict[str, Channel] = {
+    "discord": Channel(
+        label="Discord",
+        defaults={},
+        clean=_no_fields,
+        require=_needs(("webhook_url", "Add a Discord webhook URL to turn Discord on.")),
+        send=lambda c, s, b, lvl, _e: send_discord(s, b, lvl, c.get("webhook_url")),
+        secrets=(Secret("webhook_url", DISCORD_SECRET, "webhook_saved", validate_webhook),),
+    ),
+    "email": Channel(
+        label="E-mail",
+        defaults={"host": "", "port": 587, "security": "starttls", "username": "", "sender": "", "recipients": []},
+        clean=_clean_email,
+        require=_require_email,
+        send=lambda c, s, b, _lvl, _e: send_email(s, b, {"email": c}, c.get("password")),
+        secrets=(Secret("password", SMTP_PASSWORD_SECRET, "password_saved", lambda v: str(v)[:300]),),
+    ),
+    "webhook": Channel(
+        label="Webhook",
+        defaults={},
+        clean=_no_fields,
+        require=_needs(("url", "Add a webhook URL to turn the webhook on.")),
+        send=lambda c, s, b, lvl, e: send_webhook(c, s, b, lvl, e),
+        secrets=(Secret("url", "notify_webhook_url", "url_saved", lambda v: _http_url(v, "The webhook URL")),),
+    ),
+    "ntfy": Channel(
+        label="ntfy",
+        defaults={"server": "https://ntfy.sh", "topic": ""},
+        clean=_clean_ntfy,
+        require=_needs(("topic", "Add an ntfy topic to turn ntfy on.")),
+        send=lambda c, s, b, lvl, e: send_ntfy(c, s, b, lvl, e),
+        secrets=(Secret("token", "notify_ntfy_token", "token_saved", _matching(_TOKEN, "That does not look like an ntfy access token.")),),
+    ),
+    "gotify": Channel(
+        label="Gotify",
+        defaults={"server": ""},
+        clean=_clean_gotify,
+        require=_needs(("server", "Add the Gotify server to turn Gotify on."), ("token", "Add a Gotify app token to turn Gotify on.")),
+        send=lambda c, s, b, lvl, e: send_gotify(c, s, b, lvl, e),
+        secrets=(Secret("token", "notify_gotify_token", "token_saved", _matching(_TOKEN, "That does not look like a Gotify app token.")),),
+    ),
+    "pushover": Channel(
+        label="Pushover",
+        defaults={},
+        clean=_no_fields,
+        require=_needs(("user_key", "Add your Pushover user key to turn Pushover on."), ("app_token", "Add a Pushover app token to turn Pushover on.")),
+        send=lambda c, s, b, lvl, e: send_pushover(c, s, b, lvl, e),
+        secrets=(
+            Secret("user_key", "notify_pushover_user", "user_key_saved", _matching(_PUSHOVER_KEY, "A Pushover user key is 30 letters and numbers.")),
+            Secret("app_token", "notify_pushover_token", "app_token_saved", _matching(_PUSHOVER_KEY, "A Pushover app token is 30 letters and numbers.")),
+        ),
+    ),
+    "telegram": Channel(
+        label="Telegram",
+        defaults={"chat_id": ""},
+        clean=_clean_telegram,
+        require=_needs(("bot_token", "Add a Telegram bot token to turn Telegram on."), ("chat_id", "Add a Telegram chat ID to turn Telegram on.")),
+        send=lambda c, s, b, lvl, e: send_telegram(c, s, b, lvl, e),
+        secrets=(Secret("bot_token", "notify_telegram_token", "bot_token_saved", _matching(_TELEGRAM_TOKEN, "That does not look like a Telegram bot token (123456:ABC…).")),),
+    ),
+    "webpush": Channel(
+        label="Browser push",
+        defaults={},
+        clean=_no_fields,
+        require=lambda _c: None,
+        send=lambda _c, s, b, lvl, _e: send_webpush(s, b, lvl),
+    ),
+}
+
+
+# --------------------------------------------------------------------------- settings
+
+
+def _config_path() -> Path:
+    return Path(settings.config_dir) / CONFIG_NAME
+
+
+def _channel_default(name: str) -> dict[str, Any]:
+    base = {"enabled": False, "events": list(EVENTS), "min_level": "all"}
+    base.update(json.loads(json.dumps(CHANNELS[name].defaults)))
+    return base
+
+
+def _default_config() -> dict[str, Any]:
+    config: dict[str, Any] = {name: _channel_default(name) for name in CHANNELS}
+    config.update(
+        {
+            "disk_alert_percent": 90,
+            "disk_clear_percent": 85,
+            "events": {key: True for key in EVENTS},
+            "quiet_hours": {"enabled": False, "start": "22:00", "end": "07:00"},
+            "digest": "off",
+            "digest_time": "08:00",
+            "down_checks": DOWN_CHECKS,
+            "backup_stale_days": 7,
+        }
+    )
+    return config
+
+
+def _webpush_active() -> bool:
+    try:
+        from core import web_push
+
+        return bool(web_push.list_subscriptions())
+    except Exception:
+        return False
+
+
+def _load_channel(name: str, raw: Any) -> dict[str, Any]:
+    out = _channel_default(name)
+    if not isinstance(raw, dict):
+        return out
+    out["enabled"] = bool(raw.get("enabled"))
+    out["events"] = _event_list(raw.get("events"))
+    out["min_level"] = raw.get("min_level") if raw.get("min_level") in MIN_LEVELS else "all"
+    if name == "email":  # older files may hold addresses that no longer validate: drop just those
+        raw = {**raw, "recipients": [r for r in (raw.get("recipients") or []) if isinstance(r, str) and _EMAIL.match(r)][:10]}
+    try:
+        out.update(CHANNELS[name].clean(raw))
+    except ValueError:
+        # A hand-edited or older file with one bad field: keep what is valid, never fail to load.
+        for key, default in CHANNELS[name].defaults.items():
+            try:
+                out[key] = CHANNELS[name].clean({**CHANNELS[name].defaults, key: raw.get(key, default)})[key]
+            except (ValueError, KeyError):
+                out[key] = default
+    return out
+
+
+def load_config() -> dict[str, Any]:
+    config = _default_config()
+    try:
+        data = json.loads(_config_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    for name in CHANNELS:
+        config[name] = _load_channel(name, data.get(name))
+    # Browser push is on exactly when a device is subscribed (managed in WebPushSettings.vue).
+    config["webpush"]["enabled"] = _webpush_active()
+    events = data.get("events") or {}
+    config["events"] = {key: bool(events.get(key, True)) for key in EVENTS}
+    alert = data.get("disk_alert_percent", 90)
+    clear = data.get("disk_clear_percent", 85)
+    if isinstance(alert, (int, float)) and isinstance(clear, (int, float)) and 1 <= clear < alert <= 99:
+        config.update(disk_alert_percent=alert, disk_clear_percent=clear)
+    quiet = data.get("quiet_hours") if isinstance(data.get("quiet_hours"), dict) else {}
+    config["quiet_hours"] = {
+        "enabled": bool(quiet.get("enabled")),
+        "start": _hhmm(quiet.get("start"), "22:00"),
+        "end": _hhmm(quiet.get("end"), "07:00"),
+    }
+    config["digest"] = data.get("digest") if data.get("digest") in DIGEST_MODES else "off"
+    config["digest_time"] = _hhmm(data.get("digest_time"), "08:00")
+    down = data.get("down_checks", DOWN_CHECKS)
+    config["down_checks"] = down if isinstance(down, int) and 1 <= down <= 30 else DOWN_CHECKS
+    stale = data.get("backup_stale_days", 7)
+    config["backup_stale_days"] = stale if isinstance(stale, int) and 0 <= stale <= 365 else 7
+    return config
+
+
+def _saved_secret(secret: Secret) -> str:
+    return (secret_store.get_secret(secret.key) or "").strip()
+
+
+def _secret_change(secret: Secret, value: Any) -> str | None:
+    """``None`` keeps the saved secret (returns None), ``""`` removes it (returns ""), else the validated value."""
+    if value is None:
+        return None
+    return secret.validate(value) if str(value).strip() else ""
+
+
+def _resolved(name: str, cfg: dict[str, Any], overrides: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Channel config with its secrets filled in: a non-blank override wins over the saved value."""
+    out = dict(cfg)
+    for secret in CHANNELS[name].secrets:
+        given = (overrides or {}).get(secret.field)
+        out[secret.field] = secret.validate(given) if given not in (None, "") and str(given).strip() else _saved_secret(secret)
+    return out
+
+
+def _clean_channel_settings(name: str, raw: dict[str, Any]) -> dict[str, Any]:
+    min_level = raw.get("min_level") or "all"
+    if min_level not in MIN_LEVELS:
+        raise ValueError("Choose all messages or problems only.")
+    out = {"enabled": bool(raw.get("enabled")), "events": _event_list(raw.get("events")), "min_level": min_level}
+    out.update(CHANNELS[name].clean(raw))
+    return out
+
+
+def save_config(
+    *,
+    discord_enabled: bool | None = None,
+    webhook_url: str | None = None,
+    email: dict[str, Any] | None = None,
+    smtp_password: str | None = None,
+    events: dict[str, bool] | None = None,
+    disk_alert_percent: float = 90,
+    disk_clear_percent: float = 85,
+    channels: dict[str, dict[str, Any]] | None = None,
+    quiet_hours: dict[str, Any] | None = None,
+    digest: str | None = None,
+    digest_time: str | None = None,
+    down_checks: int | None = None,
+    backup_stale_days: int | None = None,
+) -> dict[str, Any]:
+    """Validate and store.
+
+    ``channels`` maps a channel name to its settings (plain fields plus its secret fields). Channels
+    that are not given keep what is saved. For a secret ``None`` keeps the saved one and ``""``
+    removes it. The older ``discord_enabled``/``webhook_url``/``email``/``smtp_password`` keywords
+    still set Discord and e-mail. ``None`` for the global options keeps them.
+    """
+    if not 1 <= disk_clear_percent < disk_alert_percent <= 99:
+        raise ValueError("Recovery threshold must be lower than the warning threshold (1–99%).")
+    given: dict[str, dict[str, Any]] = {k: dict(v) for k, v in (channels or {}).items() if k in CHANNELS}
+    if discord_enabled is not None or webhook_url is not None:
+        given.setdefault("discord", {}).update(enabled=bool(discord_enabled), webhook_url=webhook_url)
+    if email is not None or smtp_password is not None:
+        given.setdefault("email", {}).update(email or {})
+        given["email"].setdefault("password", smtp_password)
+
+    config = load_config()
+    cleaned: dict[str, dict[str, Any]] = {}
+    for name, raw in given.items():
+        cleaned[name] = _clean_channel_settings(name, raw)
+        if "events" not in raw:
+            cleaned[name]["events"] = config[name]["events"]
+    # Validate every secret before storing any, then check what each enabled channel needs.
+    changes = [(s, _secret_change(s, raw.get(s.field))) for name, raw in given.items() for s in CHANNELS[name].secrets]
+    for secret, value in changes:
+        if value:
+            secret_store.save_secret(secret.key, value)
+        elif value == "":
+            secret_store.delete_secret(secret.key)
+    for name, cfg in cleaned.items():
+        if cfg["enabled"]:
+            CHANNELS[name].require(_resolved(name, cfg))
+        config[name] = cfg
+
+    if events is not None:
+        config["events"] = {key: bool(events.get(key, True)) for key in EVENTS}
     config.update(disk_alert_percent=disk_alert_percent, disk_clear_percent=disk_clear_percent)
+    if quiet_hours is not None:
+        start, end = str(quiet_hours.get("start") or ""), str(quiet_hours.get("end") or "")
+        if not (_HHMM.match(start) and _HHMM.match(end)):
+            raise ValueError("Use HH:MM for the quiet hours.")
+        config["quiet_hours"] = {"enabled": bool(quiet_hours.get("enabled")), "start": start, "end": end}
+    if digest is not None:
+        if digest not in DIGEST_MODES:
+            raise ValueError("The digest is off, daily or weekly.")
+        config["digest"] = digest
+    if digest_time is not None:
+        if not _HHMM.match(digest_time):
+            raise ValueError("Use HH:MM for the digest time.")
+        config["digest_time"] = digest_time
+    if down_checks is not None:
+        if not 1 <= int(down_checks) <= 30:
+            raise ValueError("The down delay is 1 to 30 minutes.")
+        config["down_checks"] = int(down_checks)
+    if backup_stale_days is not None:
+        if not 0 <= int(backup_stale_days) <= 365:
+            raise ValueError("Backup age is 0 (off) to 365 days.")
+        config["backup_stale_days"] = int(backup_stale_days)
+
     path = _config_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(config, indent=2), encoding="utf-8")
@@ -209,15 +528,16 @@ def _webhook() -> str:
 def public_config() -> dict[str, Any]:
     """The settings for the UI: secrets are only reported as present, never returned."""
     config = load_config()
-    config["discord"]["webhook_saved"] = bool(_webhook())
-    config["email"]["password_saved"] = bool(secret_store.get_secret(SMTP_PASSWORD_SECRET))
+    for name, channel in CHANNELS.items():
+        for secret in channel.secrets:
+            config[name][secret.saved] = bool(_saved_secret(secret))
     config["event_labels"] = EVENTS
     return config
 
 
 def any_channel_enabled(config: dict[str, Any] | None = None) -> bool:
     config = config or load_config()
-    return bool(config["discord"]["enabled"] or config["email"]["enabled"])
+    return any(config[name]["enabled"] for name in CHANNELS)
 
 
 # --------------------------------------------------------------------------- sending
@@ -232,8 +552,19 @@ def _instance_name() -> str:
         return "AIO Media Server Manager"
 
 
-def send_discord(subject: str, body: str, level: str = "info") -> None:
-    url = _webhook()
+def _post(label: str, url: str, **kwargs: Any) -> requests.Response:
+    """POST without redirects. Errors never include the URL: several channels carry a token in it."""
+    try:
+        res = requests.post(url, timeout=10, allow_redirects=False, **kwargs)
+    except requests.RequestException as exc:
+        raise RuntimeError(f"Could not reach {label} ({type(exc).__name__}).") from None
+    if res.status_code >= 300:
+        raise RuntimeError(f"{label} answered HTTP {res.status_code}.")
+    return res
+
+
+def send_discord(subject: str, body: str, level: str = "info", url: str | None = None) -> None:
+    url = url or _webhook()
     if not url:
         raise ValueError("No Discord webhook saved.")
     payload = {
@@ -241,12 +572,10 @@ def send_discord(subject: str, body: str, level: str = "info") -> None:
         "embeds": [{"title": subject[:256], "description": body[:4000], "color": _COLORS.get(level, _COLORS["info"])}],
     }
     # ponytail: no redirects — the URL is pinned to Discord by validate_webhook.
-    res = requests.post(url, json=payload, timeout=10, allow_redirects=False)
-    if res.status_code >= 300:
-        raise RuntimeError(f"Discord answered HTTP {res.status_code}.")
+    _post("Discord", url, json=payload)
 
 
-def send_email(subject: str, body: str, config: dict[str, Any] | None = None) -> None:
+def send_email(subject: str, body: str, config: dict[str, Any] | None = None, password: str | None = None) -> None:
     email = (config or load_config())["email"]
     if not email["host"] or not email["recipients"]:
         raise ValueError("Set the SMTP server and at least one recipient first.")
@@ -255,7 +584,8 @@ def send_email(subject: str, body: str, config: dict[str, Any] | None = None) ->
     message["From"] = email["sender"] or email["username"] or email["recipients"][0]
     message["To"] = ", ".join(email["recipients"])
     message.set_content(body)
-    password = secret_store.get_secret(SMTP_PASSWORD_SECRET) or ""
+    if password is None or password == "":
+        password = secret_store.get_secret(SMTP_PASSWORD_SECRET) or ""
     context = ssl.create_default_context()
     if email["security"] == "ssl":
         client: smtplib.SMTP = smtplib.SMTP_SSL(email["host"], email["port"], timeout=15, context=context)
@@ -269,37 +599,118 @@ def send_email(subject: str, body: str, config: dict[str, Any] | None = None) ->
         client.send_message(message)
 
 
-def notify(event: str, subject: str, body: str, level: str = "info") -> list[str]:
-    """Send to every enabled channel if ``event`` is switched on. Never raises; returns the failures."""
-    record_incident(event, subject, body, level)
-    config = load_config()
-    if not config["events"].get(event, False):
-        return []
+def send_webhook(cfg: dict[str, Any], subject: str, body: str, level: str, event: str) -> None:
+    if not cfg.get("url"):
+        raise ValueError("No webhook URL saved.")
+    payload = {"title": subject[:256], "message": body[:4000], "level": level, "event": event, "instance": _instance_name()}
+    _post("The webhook", cfg["url"], json=payload)
+
+
+def send_ntfy(cfg: dict[str, Any], subject: str, body: str, level: str, event: str) -> None:
+    if not cfg.get("topic"):
+        raise ValueError("No ntfy topic set.")
+    # JSON publishing keeps non-ASCII titles out of HTTP headers.
+    payload = {
+        "topic": cfg["topic"],
+        "title": f"{_instance_name()}: {subject}"[:250],
+        "message": body[:4000],
+        "priority": _NTFY_PRIORITY.get(level, 3),
+        "tags": [{"problem": "warning", "ok": "white_check_mark"}.get(level, "information_source"), event],
+    }
+    headers = {"Authorization": f"Bearer {cfg['token']}"} if cfg.get("token") else {}
+    _post("ntfy", cfg.get("server") or "https://ntfy.sh", json=payload, headers=headers)
+
+
+def send_gotify(cfg: dict[str, Any], subject: str, body: str, level: str, _event: str) -> None:
+    if not cfg.get("server") or not cfg.get("token"):
+        raise ValueError("Set the Gotify server and app token first.")
+    payload = {"title": subject[:250], "message": body[:4000], "priority": _GOTIFY_PRIORITY.get(level, 5)}
+    _post("Gotify", f"{cfg['server']}/message", json=payload, headers={"X-Gotify-Key": cfg["token"]})
+
+
+def send_pushover(cfg: dict[str, Any], subject: str, body: str, level: str, _event: str) -> None:
+    if not cfg.get("user_key") or not cfg.get("app_token"):
+        raise ValueError("Set the Pushover user key and app token first.")
+    data = {
+        "token": cfg["app_token"],
+        "user": cfg["user_key"],
+        "title": subject[:250],
+        "message": body[:1024],
+        "priority": _PUSHOVER_PRIORITY.get(level, 0),
+    }
+    _post("Pushover", "https://api.pushover.net/1/messages.json", data=data)
+
+
+def send_telegram(cfg: dict[str, Any], subject: str, body: str, _level: str, _event: str) -> None:
+    if not cfg.get("bot_token") or not cfg.get("chat_id"):
+        raise ValueError("Set the Telegram bot token and chat ID first.")
+    text = f"{subject}\n\n{body}"[:4000]
+    _post("Telegram", f"https://api.telegram.org/bot{cfg['bot_token']}/sendMessage", json={"chat_id": cfg["chat_id"], "text": text})
+
+
+def send_webpush(subject: str, body: str, level: str) -> None:
+    """Browser push lives in ``core.web_push``: ``send_all(subject, body, level)`` to every subscription."""
+    try:
+        from core import web_push
+    except ImportError:
+        raise RuntimeError("Browser push is not available in this version.") from None
+    web_push.send_all(subject, body, level)
+
+
+def _wants(cfg: dict[str, Any], event: str, level: str) -> bool:
+    if event not in cfg.get("events", EVENTS):
+        return False
+    return not (cfg.get("min_level") == "problems" and level == "info")
+
+
+def _dispatch(config: dict[str, Any], event: str, subject: str, body: str, level: str) -> list[str]:
     failures: list[str] = []
-    if config["discord"]["enabled"]:
+    for name, channel in CHANNELS.items():
+        cfg = config[name]
+        if not cfg.get("enabled") or not _wants(cfg, event, level):
+            continue
         try:
-            send_discord(subject, body, level)
+            channel.send(_resolved(name, cfg), subject, body, level, event)
         except Exception as exc:
-            failures.append(f"Discord: {exc}")
-    if config["email"]["enabled"]:
-        try:
-            send_email(subject, body, config)
-        except Exception as exc:
-            failures.append(f"E-mail: {exc}")
+            failures.append(f"{channel.label}: {exc}")
     for failure in failures:
         logger.warning("Notification '%s' not sent — %s", subject, failure)
     return failures
 
 
-def send_test(channel: str) -> None:
+def notify(event: str, subject: str, body: str, level: str = "info") -> list[str]:
+    """Send to every enabled channel that wants ``event``. Never raises; returns the failures.
+
+    Problems go out immediately. Info and recoveries wait in the digest during quiet hours or when
+    a digest is chosen.
+    """
+    try:
+        record_incident(event, subject, body, level)
+        config = load_config()
+        if not config["events"].get(event, False):
+            return []
+        if level != "problem" and _hold_for_digest(config, _local_now()):
+            _queue_digest(event, subject, body, level)
+            return []
+        return _dispatch(config, event, subject, body, level)
+    except Exception as exc:  # callers rely on this never raising
+        logger.warning("Notification '%s' failed: %s", subject, exc)
+        return [str(exc)]
+
+
+def send_test(channel: str, form: dict[str, Any] | None = None) -> None:
+    """Send a test through ``channel`` using the form's unsaved values; blank secrets use the saved ones."""
+    if channel not in CHANNELS:
+        raise ValueError("Unknown channel.")
+    if form is None:
+        cfg = load_config()[channel]
+    else:
+        cfg = _clean_channel_settings(channel, {**form, "enabled": True})
+    resolved = _resolved(channel, cfg, form)
+    CHANNELS[channel].require(resolved)
     subject = "Test notification"
     body = "Notifications from this appliance arrive here. You can change what is sent in Settings → Notifications."
-    if channel == "discord":
-        send_discord(subject, body, "info")
-    elif channel == "email":
-        send_email(subject, body)
-    else:
-        raise ValueError("Unknown channel.")
+    CHANNELS[channel].send(resolved, subject, body, "info", "test")
 
 
 _history_lock = threading.RLock()
@@ -330,20 +741,203 @@ def record_incident(event: str, subject: str, body: str, level: str) -> None:
             logger.warning("Could not store incident history")
 
 
+# --------------------------------------------------------------------------- quiet hours + digest
+
+
+_digest_lock = threading.RLock()
+
+
+def _local_now(now: datetime | None = None) -> datetime:
+    from core.update_schedule import local_now
+
+    return local_now(getattr(settings, "timezone", "") or "UTC", now=now)
+
+
+def _minutes(hhmm: str) -> int:
+    hour, minute = hhmm.split(":")
+    return int(hour) * 60 + int(minute)
+
+
+def in_quiet_hours(quiet: dict[str, Any], local: datetime) -> bool:
+    """True inside [start, end) local time; a window like 22:00–07:00 wraps midnight. start == end is off."""
+    if not quiet.get("enabled"):
+        return False
+    start, end, now = _minutes(quiet["start"]), _minutes(quiet["end"]), local.hour * 60 + local.minute
+    if start == end:
+        return False
+    return start <= now < end if start < end else now >= start or now < end
+
+
+def _hold_for_digest(config: dict[str, Any], local: datetime) -> bool:
+    return config["digest"] != "off" or in_quiet_hours(config["quiet_hours"], local)
+
+
+def _digest_path() -> Path:
+    return Path(settings.config_dir) / DIGEST_NAME
+
+
+def _load_digest() -> dict[str, Any]:
+    try:
+        data = json.loads(_digest_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    items = data.get("items")
+    return {"items": items if isinstance(items, list) else [], "last_sent_at": data.get("last_sent_at")}
+
+
+def _save_digest(state: dict[str, Any]) -> None:
+    path = _digest_path()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(".tmp")
+        temporary.write_text(json.dumps(state), encoding="utf-8")
+        temporary.replace(path)
+    except OSError as exc:
+        logger.warning("Could not store the notification digest: %s", exc)
+
+
+def _queue_digest(event: str, subject: str, body: str, level: str) -> None:
+    with _digest_lock:
+        state = _load_digest()
+        state["items"] = (state["items"] + [{"at": time.time(), "event": event, "level": level, "subject": subject[:200], "body": body[:1000]}])[-DIGEST_MAX_ITEMS:]
+        _save_digest(state)
+
+
+def _last_due(config: dict[str, Any], local: datetime) -> datetime:
+    """The latest scheduled digest moment at or before ``local`` (weekly digests go out on Mondays)."""
+    hour, minute = (int(x) for x in config["digest_time"].split(":"))
+    due = local.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if due > local:
+        due -= timedelta(days=1)
+    if config["digest"] == "weekly":
+        due -= timedelta(days=due.weekday())
+    return due
+
+
+def _digest_message(items: list[dict[str, Any]], *, quiet: bool) -> tuple[str, str]:
+    lines = []
+    for item in items:
+        stamp = _local_now(datetime.fromtimestamp(float(item.get("at") or 0), tz=timezone.utc)).strftime("%a %H:%M")
+        lines.append(f"• {stamp} — {item.get('subject', '')}")
+    title = "While quiet hours were on" if quiet else "Notification digest"
+    count = f"{len(items)} message{'s' if len(items) != 1 else ''}"
+    return f"{title}: {count}", "\n".join(lines)[:3800]
+
+
+def _send_digest(config: dict[str, Any], items: list[dict[str, Any]], *, quiet: bool) -> list[str]:
+    failures: list[str] = []
+    for name, channel in CHANNELS.items():
+        cfg = config[name]
+        if not cfg.get("enabled"):
+            continue
+        mine = [i for i in items if config["events"].get(i.get("event"), False) and _wants(cfg, i.get("event", ""), i.get("level", "info"))]
+        if not mine:
+            continue
+        subject, body = _digest_message(mine, quiet=quiet)
+        try:
+            channel.send(_resolved(name, cfg), subject, body, "info", "digest")
+        except Exception as exc:
+            failures.append(f"{channel.label}: {exc}")
+    for failure in failures:
+        logger.warning("Notification digest not sent — %s", failure)
+    return failures
+
+
+def digest_tick(now: datetime | None = None) -> bool:
+    """Send the queued messages when due. Returns True when a digest went out."""
+    config = load_config()
+    local = _local_now(now)
+    with _digest_lock:
+        state = _load_digest()
+        items = state["items"]
+        if config["digest"] == "off":
+            # Only quiet hours queue anything: send it once they end.
+            if not items or in_quiet_hours(config["quiet_hours"], local):
+                return False
+            _save_digest({"items": [], "last_sent_at": local.timestamp()})
+            _send_digest(config, items, quiet=True)
+            return True
+        last = state.get("last_sent_at")
+        if not isinstance(last, (int, float)):
+            _save_digest({"items": items, "last_sent_at": local.timestamp()})
+            return False
+        if last >= _last_due(config, local).timestamp():
+            return False
+        _save_digest({"items": [], "last_sent_at": local.timestamp()})
+    if not items:
+        return False
+    _send_digest(config, items, quiet=False)
+    return True
+
+
 # --------------------------------------------------------------------------- watching
 
 
+def _temperature() -> float | None:
+    try:
+        import psutil
+
+        readings = psutil.sensors_temperatures()  # Linux/FreeBSD only
+    except (AttributeError, OSError, ImportError, RuntimeError):
+        return None
+    values = [r.current for entries in (readings or {}).values() for r in entries if r.current and 0 < r.current < 150]
+    return max(values) if values else None
+
+
+def _last_backup_at() -> float | None:
+    """Newest successful backup: the backup job state or the newest archive, whichever is later."""
+    from core.backup_jobs import backup_jobs
+
+    times: list[float] = []
+    try:
+        last = backup_jobs.public_status().get("last_backup_at")
+        if isinstance(last, (int, float)):
+            times.append(float(last))
+    except Exception as exc:
+        logger.debug("notifications: backup status failed: %s", exc)
+    try:
+        newest = backup_jobs.manager.list_backups()[:1]
+        if newest and isinstance(newest[0].get("created_at"), (int, float)):
+            times.append(float(newest[0]["created_at"]))
+    except Exception as exc:
+        logger.debug("notifications: backup list failed: %s", exc)
+    if times:
+        return max(times)
+    try:  # never backed up: count from the end of setup
+        from core.wizard import wizard_engine
+
+        return wizard_engine.completed_at()
+    except Exception:
+        return None
+
+
 def snapshot(*, disks: bool = True) -> dict[str, Any]:
-    """The facts the loop compares: sick apps, VPN/tunnel up, pending updates, full disks (a test write per data path; skip with disks=False)."""
+    """The facts the loop compares: sick, running and self-stopped apps, VPN/tunnel up, pending
+    updates; with ``disks`` (the full check) also full and missing disks (a test write per data
+    path), CPU/memory/temperature and backup age."""
     from core.cloudflare_tunnel import cloudflare_tunnel
     from core.supervisor import ProcessSupervisor
     from core.vpn import vpn_manager
 
-    snap: dict[str, Any] = {"sick_apps": {}, "vpn_up": None, "tunnel_up": None, "updates": [], "full_disks": {}}
+    config = load_config()
+    snap: dict[str, Any] = {
+        "sick_apps": {}, "running_apps": [], "stopped_apps": [], "vpn_up": None, "tunnel_up": None,
+        "updates": [], "full_disks": {}, "missing_disks": [],
+    }
     try:
         for item in ProcessSupervisor.get().list_processes():
-            if item.get("state") in {"crash_loop", "failed"}:
-                snap["sick_apps"][item["name"]] = item.get("state")
+            state = item.get("state")
+            if state in {"crash_loop", "failed"}:
+                snap["sick_apps"][item["name"]] = state
+            elif state == "running":
+                snap["running_apps"].append(item["name"])
+            elif state == "stopped" and item.get("pid") is not None:
+                # The supervisor drops the process handle (pid None) when it stops an app itself
+                # (user stop, uninstall, shutdown). A stopped app that still reports a pid exited on
+                # its own and was not restarted (for example a clean exit under "on_failure").
+                snap["stopped_apps"].append(item["name"])
     except Exception as exc:
         logger.debug("notifications: process list failed: %s", exc)
     if settings.vpn_enabled:
@@ -367,7 +961,7 @@ def snapshot(*, disks: bool = True) -> dict[str, Any]:
         snap["updates"] = sorted(names)
     except Exception as exc:
         logger.debug("notifications: update status failed: %s", exc)
-    snap.update({key: load_config()[key] for key in ("disk_alert_percent", "disk_clear_percent")})
+    snap.update({key: config[key] for key in ("disk_alert_percent", "disk_clear_percent", "down_checks", "backup_stale_days")})
     if not disks:
         return snap
     try:
@@ -375,11 +969,25 @@ def snapshot(*, disks: bool = True) -> dict[str, Any]:
 
         from core.storage import StorageManager
 
-        for label, info in StorageManager(settings).validate_all().items():
+        for key, info in StorageManager(settings).validate_all().items():
+            label = _STORAGE_LABELS.get(key, key)
             if info.exists:
                 snap["full_disks"][label] = psutil.disk_usage(str(info.path)).percent
+            else:
+                snap["missing_disks"].append(label)
     except Exception as exc:
         logger.debug("notifications: disk check failed: %s", exc)
+    try:
+        import psutil
+
+        snap["cpu_percent"] = psutil.cpu_percent(interval=None)  # since the previous check
+        snap["memory_percent"] = psutil.virtual_memory().percent
+    except Exception as exc:
+        logger.debug("notifications: resource check failed: %s", exc)
+    snap["temperature"] = _temperature()
+    if config["backup_stale_days"]:
+        last = _last_backup_at()
+        snap["backup_age_days"] = None if last is None else max(0.0, (time.time() - last) / 86400)
     return snap
 
 
@@ -388,21 +996,57 @@ class Watcher:
 
     def __init__(self, notified_updates: list[str] | None = None) -> None:
         self.sick: set[str] = set()
+        self.running: set[str] = set()
+        self.stopped: set[str] = set()
         self.down_counts = {"vpn": 0, "tunnel": 0}
         self.reported_down = {"vpn": False, "tunnel": False}
         self.full: set[str] = set()
+        self.missing: set[str] = set()
+        self.hot_counts = {key: 0 for key in RESOURCE_LIMITS}
+        self.hot: set[str] = set()
+        self.backup_stale = False
         self.notified_updates = list(notified_updates or [])
 
     def messages(self, snap: dict[str, Any]) -> list[tuple[str, str, str, str]]:
         out: list[tuple[str, str, str, str]] = []
+        self._apps(snap, out)
+        self._links(snap, out)
+
+        updates = list(snap.get("updates") or [])
+        new = [u for u in updates if u not in self.notified_updates]
+        if new:
+            out.append(("updates", "Updates available", "New versions are ready:\n" + "\n".join(f"• {u}" for u in new) + "\nSee Settings → Updates.", "info"))
+        self.notified_updates = updates
+
+        self._disks(snap, out)
+        self._resources(snap, out)
+        self._backups(snap, out)
+        return out
+
+    def _apps(self, snap: dict[str, Any], out: list[tuple[str, str, str, str]]) -> None:
         sick_now = dict(snap.get("sick_apps") or {})
+        has_running = "running_apps" in snap
+        running_now = set(snap.get("running_apps") or [])
         for name in sorted(set(sick_now) - self.sick):
             what = "keeps crashing" if sick_now[name] == "crash_loop" else "failed to start"
             out.append(("apps", f"{name} {what}", f"{name} {what}. Open Catalog for its logs, or restart it there.", "problem"))
         for name in sorted(self.sick - set(sick_now)):
-            out.append(("apps", f"{name} is running again", f"{name} recovered and is running.", "ok"))
+            if not has_running or name in running_now:
+                out.append(("apps", f"{name} is running again", f"{name} recovered and is running.", "ok"))
         self.sick = set(sick_now)
 
+        # Only a running → stopped-on-its-own change is reported, never an app found stopped at start.
+        stopped_now = set(snap.get("stopped_apps") or [])
+        for name in sorted((stopped_now - self.stopped) & self.running):
+            out.append(("apps", f"{name} stopped unexpectedly", f"{name} exited on its own and was not restarted. Start it again from Catalog.", "problem"))
+        for name in sorted(self.stopped - stopped_now):
+            if name in running_now:
+                out.append(("apps", f"{name} is running again", f"{name} recovered and is running.", "ok"))
+        self.stopped = (self.stopped | (stopped_now & self.running)) & stopped_now
+        self.running = running_now
+
+    def _links(self, snap: dict[str, Any], out: list[tuple[str, str, str, str]]) -> None:
+        down_checks = snap.get("down_checks") or DOWN_CHECKS
         for key, label, event in (("vpn_up", "VPN", "vpn"), ("tunnel_up", "Cloudflare tunnel", "tunnel")):
             up = snap.get(key)
             if up is None:
@@ -414,7 +1058,7 @@ class Watcher:
                 self.reported_down[event] = False
                 continue
             self.down_counts[event] += 1
-            if self.down_counts[event] >= DOWN_CHECKS and not self.reported_down[event]:
+            if self.down_counts[event] >= down_checks and not self.reported_down[event]:
                 body = (
                     "The VPN tunnel is down, so the apps that only download through it are stopped until it reconnects."
                     if event == "vpn"
@@ -423,11 +1067,13 @@ class Watcher:
                 out.append((event, f"{label} is down", body, "problem"))
                 self.reported_down[event] = True
 
-        updates = list(snap.get("updates") or [])
-        new = [u for u in updates if u not in self.notified_updates]
-        if new:
-            out.append(("updates", "Updates available", "New versions are ready:\n" + "\n".join(f"• {u}" for u in new) + "\nSee Settings → Updates.", "info"))
-        self.notified_updates = updates
+    def _disks(self, snap: dict[str, Any], out: list[tuple[str, str, str, str]]) -> None:
+        missing_now = set(snap.get("missing_disks") or [])
+        for label in sorted(missing_now - self.missing):
+            out.append(("disk", f"{label} storage is missing — is the share mounted?", f"The {label} folder cannot be found. If it lives on a network share or another disk, check that it is mounted.", "problem"))
+        for label in sorted(self.missing - missing_now):
+            out.append(("disk", f"{label} storage is back", f"The {label} folder is available again.", "ok"))
+        self.missing = missing_now
 
         for label, percent in sorted((snap.get("full_disks") or {}).items()):
             if percent >= snap.get("disk_alert_percent", DISK_ALERT_PERCENT) and label not in self.full:
@@ -436,7 +1082,34 @@ class Watcher:
             elif percent < snap.get("disk_clear_percent", DISK_CLEAR_PERCENT) and label in self.full:
                 self.full.discard(label)
                 out.append(("disk", f"{label} storage recovered", f"The {label} volume is now {percent:.0f}% full.", "ok"))
-        return out
+
+    def _resources(self, snap: dict[str, Any], out: list[tuple[str, str, str, str]]) -> None:
+        for key, (label, alert, clear, unit) in RESOURCE_LIMITS.items():
+            value = snap.get(key)
+            if not isinstance(value, (int, float)):
+                continue
+            if value > alert:
+                self.hot_counts[key] += 1
+                if self.hot_counts[key] >= RESOURCE_CHECKS and key not in self.hot:
+                    self.hot.add(key)
+                    out.append(("resources", f"{label} is high: {value:.0f}{unit}", f"{label} has stayed above {alert:.0f}{unit} for {RESOURCE_CHECKS} minutes (now {value:.0f}{unit}). Check Home for the app using it.", "problem"))
+                continue
+            self.hot_counts[key] = 0
+            if key in self.hot and value < clear:
+                self.hot.discard(key)
+                out.append(("resources", f"{label} is back to normal", f"{label} is now {value:.0f}{unit}.", "ok"))
+
+    def _backups(self, snap: dict[str, Any], out: list[tuple[str, str, str, str]]) -> None:
+        days = snap.get("backup_stale_days") or 0
+        age = snap.get("backup_age_days")
+        if not days or not isinstance(age, (int, float)):
+            return
+        if age >= days and not self.backup_stale:
+            self.backup_stale = True
+            out.append(("backup_stale", f"No backup for {age:.0f} days", f"The last successful backup is {age:.0f} days old. Run one from Settings → Backups, or check why scheduled backups fail.", "problem"))
+        elif age < days and self.backup_stale:
+            self.backup_stale = False
+            out.append(("backup_stale", "Backups are up to date", "A backup succeeded again.", "ok"))
 
 
 def _state_path() -> Path:
@@ -459,7 +1132,7 @@ def _save_notified_updates(updates: list[str]) -> None:
 
 
 async def notifications_loop() -> None:
-    """Every minute: compare the appliance state and send what changed."""
+    """Every minute: compare the appliance state, send what changed, and send the digest when due."""
     watcher = Watcher(_load_notified_updates())
     await asyncio.sleep(CHECK_SECONDS)  # let apps, VPN and tunnel come up first
     while True:
@@ -472,4 +1145,8 @@ async def notifications_loop() -> None:
                 await asyncio.to_thread(_save_notified_updates, watcher.notified_updates)
         except Exception as exc:  # the loop must survive anything
             logger.warning("Notifications check failed: %s", exc)
+        try:
+            await asyncio.to_thread(digest_tick)
+        except Exception as exc:
+            logger.warning("Notification digest failed: %s", exc)
         await asyncio.sleep(CHECK_SECONDS)

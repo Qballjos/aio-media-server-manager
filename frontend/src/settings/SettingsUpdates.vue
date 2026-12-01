@@ -12,6 +12,7 @@ const { updatingApp, updateAllProgress, updateStep, updateElapsed, catalogUpdate
       <h3>{{ $t('Updates') }}</h3>
       <p>{{ $t('Check GitHub in the host timezone (System). Apply can stay off (header notice only) or match the check schedule. Catalog apps can be applied in-place. A newer appliance image is notified only — pull and recreate on the host.') }}</p>
     </div>
+    <p class="share-meta">{{ $t('Update alerts by push, Discord or e-mail are set in Settings → Notifications.') }}</p>
     <p class="share-meta" v-if="snapshot.updates">
       {{ $t('Last check') }} {{ formatWhen(snapshot.updates.last_check_at) }}
       {{ $t('· last apply') }} {{ formatWhen(snapshot.updates.last_apply_at) }}

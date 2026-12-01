@@ -76,6 +76,10 @@ class BackupJobs:
             try:
                 job["result"] = await work()
                 job["status"] = "done"
+                done = {"backup": "Backup completed", "restore": "Restore completed"}.get(job["kind"])
+                if done:
+                    from core.notifications import notify
+                    await asyncio.to_thread(notify, "backups", done, f"{job.get('name') or 'The backup'} finished without errors.", "ok")
             except Exception as exc:
                 logger.error("Backup %s failed (%s)", job["kind"], type(exc).__name__)
                 job["status"] = "error"

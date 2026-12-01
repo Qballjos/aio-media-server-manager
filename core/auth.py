@@ -44,6 +44,7 @@ MAX_PASSWORD_BYTES = 72
 MAX_PERSON_NAME = 80
 LOGIN_WINDOW_SECONDS = 15 * 60
 LOGIN_MAX_ATTEMPTS = 10
+FAILED_LOGIN_ALERT = 5
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS", "TRACE"}
 
 
@@ -97,6 +98,14 @@ class RateLimiter:
         return max(0, self.max_attempts - len(stamps))
 
 
+def _notify_security(subject: str, body: str, level: str = "problem") -> None:
+    """Send off the request thread; notify() never raises but channels can be slow."""
+    import threading
+
+    from core.notifications import notify
+    threading.Thread(target=notify, args=("security", subject, body, level), daemon=True).start()
+
+
 class AuthManager:
     """Filesystem-backed admin password and JWT/CSRF helpers."""
 
@@ -104,6 +113,8 @@ class AuthManager:
         self._settings = app_settings
         self._rate = RateLimiter()
         self._factor_rate = RateLimiter()
+        self._failed_logins = RateLimiter(max_attempts=FAILED_LOGIN_ALERT)
+        self._alerted: dict[str, float] = {}
         self.passkey_challenges = PasskeyChallenges()
         self.tv_devices = TvDevices(app_settings.config_dir)
         self.homey_connections = HomeyConnections(app_settings.config_dir)
@@ -194,15 +205,30 @@ class AuthManager:
         data = self._read_auth()
         stored_user = data.get("username") or "admin"
         stored_hash = data.get("password_hash")
-        if not stored_hash or username != stored_user:
-            return False
-        try:
-            return bcrypt.checkpw(
-                password.encode("utf-8"),
-                stored_hash.encode("utf-8"),
+        ok = False
+        if stored_hash and username == stored_user:
+            try:
+                ok = bcrypt.checkpw(password.encode("utf-8"), stored_hash.encode("utf-8"))
+            except ValueError:
+                ok = False
+        if not ok and stored_hash:
+            self._failed_logins.allow("admin")
+        if not ok and stored_hash and self._failed_logins.remaining("admin") == 0:
+            self._security_alert(
+                "failed_logins",
+                "Repeated failed sign-ins",
+                f"{FAILED_LOGIN_ALERT} or more sign-ins failed within {LOGIN_WINDOW_SECONDS // 60} minutes.",
             )
-        except ValueError:
-            return False
+        return ok
+
+    def _security_alert(self, key: str, subject: str, body: str) -> None:
+        """At most one alert per key per rate-limit window."""
+        now = time.time()
+        if now - self._alerted.get(key, 0.0) < LOGIN_WINDOW_SECONDS:
+            return
+        self._alerted = {k: ts for k, ts in self._alerted.items() if now - ts < LOGIN_WINDOW_SECONDS}
+        self._alerted[key] = now
+        _notify_security(subject, body)
 
     def two_factor_enabled(self) -> bool:
         return "two_factor" in self._read_auth()
@@ -241,6 +267,7 @@ class AuthManager:
         }
         data["session_version"] = secrets.token_urlsafe(32)
         self._write_auth(data)
+        _notify_security("Two-factor authentication turned on", "Sign-in now requires an authenticator code.", "info")
         return codes
 
     def verify_two_factor(self, code: str, *, disable: bool = False) -> bool:
@@ -250,6 +277,11 @@ class AuthManager:
 
         # One administrator account. Limit guesses across source addresses.
         if not self._factor_rate.allow("admin"):
+            self._security_alert(
+                "factor_lockout",
+                "Two-factor verification locked",
+                "Too many verification codes were rejected. Codes are refused until the window passes.",
+            )
             raise HTTPException(status_code=429, detail="Too many verification attempts. Try again later.")
 
         factor = data["two_factor"]
@@ -273,6 +305,8 @@ class AuthManager:
             data["session_version"] = secrets.token_urlsafe(32)
         self._write_auth(data)
         self._factor_rate._hits.pop("admin", None)
+        if disable:
+            _notify_security("Two-factor authentication turned off", "Sign-in no longer requires an authenticator code.")
         return True
 
     def passkey(self) -> dict[str, Any] | None:
@@ -280,11 +314,14 @@ class AuthManager:
 
     def save_passkey(self, credential: dict[str, Any] | None) -> None:
         data = self._read_auth()
+        previous = (data.get("passkey") or {}).get("id")
         if credential is None:
             data.pop("passkey", None)
         else:
             data["passkey"] = credential
         self._write_auth(data)
+        if credential is not None and credential.get("id") != previous:
+            _notify_security("New passkey registered", "A passkey was added for the administrator account.", "info")
 
     def passkey_session_version(self) -> str:
         return self._session_version()
@@ -478,6 +515,11 @@ class AuthManager:
     def check_login_rate(self, request: Request) -> None:
         key = request.client.host if request.client else "unknown"
         if not self._rate.allow(key):
+            self._security_alert(
+                f"lockout:{key}",
+                "Sign-in locked",
+                f"Too many sign-in attempts from {key}. Sign-in from this address is refused until the window passes.",
+            )
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail="Too many login attempts. Try again later.",

@@ -121,6 +121,8 @@ class ApplicationUpdater:
                     logger.warning("Updated '%s' but left it stopped: %s", plugin.name, exc)
                     discard_previous = True
                     set_job(plugin.name, "updated", f"Updated to {result.version}, but stopped: {exc}")
+                    from core.notifications import notify
+                    await asyncio.to_thread(notify, "update_success", f"Updated: {plugin.name}", f"Now on {result.version}, but left stopped: {exc}", "info")
                     return {
                         "status": "updated",
                         "name": plugin.name,
@@ -135,6 +137,8 @@ class ApplicationUpdater:
                     raise RuntimeError("Post-update health check failed.")
             discard_previous = True
             set_job(plugin.name, "updated", f"Updated to {result.version}")
+            from core.notifications import notify
+            await asyncio.to_thread(notify, "update_success", f"Updated: {plugin.name}", f"Now on {result.version}.", "info")
             return {
                 "status": "updated",
                 "name": plugin.name,
@@ -183,7 +187,10 @@ class ApplicationUpdater:
             message = f"Update failed; previous version restored: {exc}" if outcome == "rolled_back" else f"Update failed; recovery incomplete: {exc}. {errors}"
             set_job(plugin.name, outcome, message)
             from core.notifications import notify
-            await asyncio.to_thread(notify, "update_failures", f"Update failed: {plugin.name}", "Open Catalog for the recovery status and details.", "problem")
+            if outcome == "rolled_back":
+                await asyncio.to_thread(notify, "update_failures", f"Update rolled back: {plugin.name}", "The update failed and the previous version was restored.", "problem")
+            else:
+                await asyncio.to_thread(notify, "update_failures", f"Update failed: {plugin.name}", "Open Catalog for the recovery status and details.", "problem")
             return {
                 "status": outcome, "name": plugin.name, "error": str(exc), "detail": message,
                 "snapshot": str(snapshot), "recovery": recovery, "recovery_errors": errors,
