@@ -17,7 +17,7 @@ const emit = defineEmits(['range', 'retry'])
 const { locale } = useI18n()
 const {
   dayKey, calendarRange, nextCalendarRange, formatEventTime, weekdayLabels, calView, calFilter,
-  selectedDayKey, setCalView, selectCalDay, eventKind, calendarTarget, calendarLinkTitle,
+  selectedDayKey, setCalView, selectCalDay, moveCalDay, eventKind, calendarTarget, calendarLinkTitle,
   openCalendarItem, calendarRangeLabel, calendarDays, calendarWeeks, calendarList,
   calOnToday, shiftCalendar, goToday,
 } = useHomeCalendar({ snapshot: toRef(props, 'snapshot'), calendarWide: toRef(props, 'wide'), calendarPhone: toRef(props, 'phone') })
@@ -201,6 +201,36 @@ function suppressSwipeClick(event) {
   }
 }
 
+const DAY_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'])
+
+/** Roving tabindex: the selected day, else today, else the first day of the visible period. */
+const tabbableDayKey = computed(() => {
+  const days = calendarDays.value
+  const pick = days.find((day) => day.key === selectedDayKey.value)
+    || days.find((day) => day.isToday)
+    || days.find((day) => day.inMonth)
+  return pick?.key
+})
+
+const dayNameFormat = computed(() => new Intl.DateTimeFormat(locale.value, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))
+function dayLabel(day) {
+  const [y, m, d] = day.key.split('-').map(Number)
+  return dayNameFormat.value.format(new Date(y, m - 1, d))
+}
+
+async function moveDayFocus(event, day) {
+  if (!DAY_KEYS.has(event.key) || event.altKey || event.ctrlKey || event.metaKey) return
+  event.preventDefault()
+  if (leaving) stopMotion()
+  const key = moveCalDay(day.key, event.key)
+  if (!key) return
+  await nextTick()
+  const button = page.value?.querySelector(`[data-day-key="${key}"]`)
+  if (!button) return
+  button.focus({ preventScroll: true })
+  button.closest('.cal-day')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' })
+}
+
 function chipDay(dt) {
   return dt.toLocaleDateString(locale.value, { weekday: 'short' }).replace('.', '').toUpperCase()
 }
@@ -325,7 +355,18 @@ function mediaLabel(item) {
                   }"
                   @click="selectCalDay(day)"
                 >
-                  <span class="cal-num">{{ calView === 'week' ? day.weekday + ' ' + day.date : day.date }}</span>
+                  <span v-if="calView === 'day'" class="cal-num">{{ day.date }}</span>
+                  <button
+                    v-else
+                    type="button"
+                    class="cal-num"
+                    :data-day-key="day.key"
+                    :tabindex="day.key === tabbableDayKey ? 0 : -1"
+                    :aria-label="dayLabel(day)"
+                    :aria-pressed="day.key === selectedDayKey ? 'true' : 'false'"
+                    :aria-current="day.isToday ? 'date' : undefined"
+                    @keydown="moveDayFocus($event, day)"
+                  >{{ calView === 'week' ? day.weekday + ' ' + day.date : day.date }}</button>
                   <ul v-if="day.events.length" class="cal-events">
                     <li v-for="(item, idx) in day.events" :key="idx">
                       <component

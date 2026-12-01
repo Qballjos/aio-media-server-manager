@@ -2,6 +2,41 @@ import { computed, ref, watch } from 'vue'
 import { openApp } from '../appOpen.js'
 import { i18n, t } from '../i18n/index.js'
 
+function keyDate(key) {
+  const [y, m, d] = String(key).split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+
+function keyOf(dt) {
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
+}
+
+/**
+ * Keyboard target for a calendar day ('YYYY-MM-DD'), or null when the key does nothing in this view.
+ * Weeks start on Monday. PageUp/PageDown move a month in month view and a week in week view.
+ */
+export function moveCalendarDayKey(key, action, view) {
+  const dt = keyDate(key)
+  if (Number.isNaN(dt.getTime()) || (view !== 'week' && view !== 'month')) return null
+  const weekday = (dt.getDay() + 6) % 7
+  const days = {
+    ArrowLeft: -1,
+    ArrowRight: 1,
+    ArrowUp: view === 'month' ? -7 : null,
+    ArrowDown: view === 'month' ? 7 : null,
+    Home: -weekday,
+    End: 6 - weekday,
+  }
+  if (action === 'PageUp' || action === 'PageDown') {
+    const step = action === 'PageUp' ? -1 : 1
+    if (view === 'week') return keyOf(new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + step * 7))
+    const last = new Date(dt.getFullYear(), dt.getMonth() + step + 1, 0).getDate()
+    return keyOf(new Date(dt.getFullYear(), dt.getMonth() + step, Math.min(dt.getDate(), last)))
+  }
+  if (days[action] == null) return null
+  return keyOf(new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + days[action]))
+}
+
 /** Calendar state stays with the Home page, including a manually chosen view. */
 export function useHomeCalendar({ snapshot, calendarWide, calendarPhone = ref(false) }) {
   function defaultCalView() {
@@ -58,6 +93,14 @@ export function useHomeCalendar({ snapshot, calendarWide, calendarPhone = ref(fa
         calCursor.value = new Date(parts[0], parts[1] - 1, parts[2])
       }
     }
+  }
+
+  /** Moves the selection by keyboard; returns the new day key, or null when nothing moved. */
+  function moveCalDay(fromKey, action) {
+    const key = moveCalendarDayKey(fromKey, action, calView.value)
+    if (!key || key > dayKey(lastCalendarDay())) return null
+    selectCalDay({ key })
+    return key
   }
 
   function syncCalViewToViewport() {
@@ -350,5 +393,5 @@ export function useHomeCalendar({ snapshot, calendarWide, calendarPhone = ref(fa
     }
   }, { immediate: true })
 
-  return { parseWhen, dayKey, formatEventTime, weekdayLabels, calViewPicked, calView, calFilter, selectedDayKey, calCursor, setCalView, selectCalDay, syncCalViewToViewport, eventKind, calendarTarget, calendarLinkTitle, openCalendarItem, calendarRangeLabel, calendarDays, calendarWeeks, calendarListInfo, calendarList, calOnToday, shiftCalendar, goToday, groupSameDay, startOfWeek, calendarRange, nextCalendarRange }
+  return { parseWhen, dayKey, formatEventTime, weekdayLabels, calViewPicked, calView, calFilter, selectedDayKey, calCursor, setCalView, selectCalDay, moveCalDay, syncCalViewToViewport, eventKind, calendarTarget, calendarLinkTitle, openCalendarItem, calendarRangeLabel, calendarDays, calendarWeeks, calendarListInfo, calendarList, calOnToday, shiftCalendar, goToday, groupSameDay, startOfWeek, calendarRange, nextCalendarRange }
 }

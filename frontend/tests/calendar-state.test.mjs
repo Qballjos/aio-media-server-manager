@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { effectScope, nextTick, ref } from 'vue'
-import { useHomeCalendar } from '../src/composables/useHomeCalendar.js'
+import { moveCalendarDayKey, useHomeCalendar } from '../src/composables/useHomeCalendar.js'
 import { setLocale } from '../src/i18n/index.js'
 
 test('calendar dates, weekdays and episode counts follow the selected language', () => {
@@ -116,5 +116,42 @@ test('calendar stops requesting pages after the rolling three-month horizon', as
     const last = new Date(`${start}T00:00:00`)
     last.setDate(last.getDate() + days - 1)
     assert.equal(state.dayKey(last), state.dayKey(end))
+  } finally { state.dispose() }
+})
+
+test('keyboard moves days, weeks, week edges and periods', () => {
+  // 2026-01-31 is a Saturday.
+  const move = (key, action, view = 'month') => moveCalendarDayKey(key, action, view)
+  assert.equal(move('2026-01-31', 'ArrowRight'), '2026-02-01')
+  assert.equal(move('2026-03-01', 'ArrowLeft'), '2026-02-28')
+  assert.equal(move('2026-01-31', 'ArrowDown'), '2026-02-07')
+  assert.equal(move('2026-01-03', 'ArrowUp'), '2025-12-27')
+  assert.equal(move('2026-01-31', 'Home'), '2026-01-26')
+  assert.equal(move('2026-01-31', 'End'), '2026-02-01')
+  assert.equal(move('2026-01-31', 'PageDown'), '2026-02-28')
+  assert.equal(move('2024-03-31', 'PageUp'), '2024-02-29')
+  assert.equal(move('2026-12-15', 'PageDown'), '2027-01-15')
+  assert.equal(move('2026-01-31', 'PageDown', 'week'), '2026-02-07')
+  assert.equal(move('2026-01-31', 'PageUp', 'week'), '2026-01-24')
+  assert.equal(move('2026-01-31', 'ArrowDown', 'week'), null)
+  assert.equal(move('2026-01-31', 'ArrowRight', 'day'), null)
+  assert.equal(move('2026-01-31', 'Enter'), null)
+})
+
+test('keyboard selection moves the visible range and stops at the last loaded day', () => {
+  const state = calendar()
+  try {
+    state.setCalView('month')
+    state.goToday()
+    const today = state.selectedDayKey.value
+    const next = state.moveCalDay(today, 'PageDown')
+    assert.equal(state.selectedDayKey.value, next)
+    assert.equal(state.calendarDays.value.some((day) => day.key === next && day.inMonth), true)
+    state.setCalView('week')
+    let key = state.selectedDayKey.value
+    for (let i = 0; i < 40; i += 1) key = state.moveCalDay(key, 'PageDown') || key
+    assert.equal(state.moveCalDay(key, 'PageDown'), null)
+    assert.equal(state.selectedDayKey.value, key)
+    assert.equal(state.calendarDays.value.some((day) => day.key === key), true)
   } finally { state.dispose() }
 })
