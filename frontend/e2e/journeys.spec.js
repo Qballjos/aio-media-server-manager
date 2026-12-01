@@ -158,7 +158,7 @@ test('calendar controls preserve a manually selected view across viewport change
   await flow.complete()
   const calendar = page.locator('.home-card-calendar')
   await expect(calendar).toBeVisible()
-  await calendar.getByRole('button', { name: 'Calendar view', exact: true }).click()
+  await calendar.getByRole('combobox', { name: 'Calendar view', exact: true }).click()
   await page.getByRole('option', { name: 'Month', exact: true }).click()
   await expect(calendar.locator('.cal-mode-month')).toBeVisible()
   const today = calendar.getByRole('button', { name: 'Today', exact: true })
@@ -727,7 +727,7 @@ test.describe('media-account login', () => {
       const searchWidget = page.getByRole('region', { name: 'Search', exact: true })
       await expect(greeting).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
       await expect(searchWidget).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-      await expect(searchWidget.getByRole('button', { name: 'Search in' })).toHaveCount(0)
+      await expect(searchWidget.getByRole('combobox', { name: 'Search in' })).toHaveCount(0)
       await expect(page.getByText('Trending title', { exact: true })).toBeVisible()
       for (const [railName, secondPageTitle] of [
         ['Trending', 'More trending'], ['My requests', 'Older request'], ['Newly available', 'Older library title'],
@@ -753,7 +753,7 @@ test.describe('media-account login', () => {
         await rail.evaluate(node => { node.scrollLeft = 0 })
       }
       const calendar = page.getByRole('region', { name: 'Calendar', exact: true })
-      await calendar.getByRole('button', { name: 'Calendar view' }).click()
+      await calendar.getByRole('combobox', { name: 'Calendar view' }).click()
       const monthResponse = page.waitForResponse(response => {
         const params = new URL(response.url()).searchParams
         return response.url().includes('/api/media-discovery/calendar?') && Number(params.get('days')) >= 28
@@ -761,7 +761,7 @@ test.describe('media-account login', () => {
       await page.getByRole('option', { name: 'Month' }).click()
       await monthResponse
       await expect(calendar.locator('.cal-mode-month .cal-day')).not.toHaveCount(0)
-      await calendar.getByRole('button', { name: 'Calendar view' }).click()
+      await calendar.getByRole('combobox', { name: 'Calendar view' }).click()
       await page.getByRole('option', { name: 'Day', exact: true }).click()
       await expect(calendar.getByText('Shared future film')).toBeVisible()
       await expect(calendar.getByRole('img', { name: 'Season finale' })).toBeVisible()
@@ -774,7 +774,7 @@ test.describe('media-account login', () => {
       await expect(surface.locator('[aria-hidden="true"]')).toHaveCount(0)
       // The next day can already be in the range cache.
       await expect(calendar.getByText('Shared future film')).toBeVisible()
-      await calendar.getByRole('button', { name: 'Calendar releases' }).click()
+      await calendar.getByRole('combobox', { name: 'Calendar releases' }).click()
       await page.getByRole('option', { name: 'My requests', exact: true }).click()
       await expect(calendar.getByText('My future film')).toBeVisible()
       await expect(calendar.getByText('Shared future film')).toHaveCount(0)
@@ -1058,7 +1058,7 @@ test.describe('request review', () => {
     await dialog.getByRole('button', { name: 'Decline', exact: true }).click()
     await expect(page.getByText('Request declined.', { exact: true })).toBeVisible()
     await expect(approvals).toHaveCount(0)
-    await page.getByRole('button', { name: 'Filter request availability' }).click()
+    await page.getByRole('combobox', { name: 'Filter request availability' }).click()
     await page.getByRole('option', { name: 'Approved, awaiting availability' }).click()
     const requests = page.locator('[data-widget="requests"]')
     await expect(requests.getByText('Fixture Film 4')).toBeVisible()
@@ -1066,7 +1066,7 @@ test.describe('request review', () => {
     await expect(requests.getByText('Fixture Film 6')).toHaveCount(0)
     const downloads = page.locator('.home-card-downloads')
     await expect(downloads.getByText('Problem transfer')).toBeVisible()
-    await downloads.getByRole('button', { name: 'Filter downloads' }).click()
+    await downloads.getByRole('combobox', { name: 'Filter downloads' }).click()
     await page.getByRole('option', { name: 'Problems', exact: true }).click()
     await expect(downloads.getByText('Problem transfer')).toBeVisible()
     await expect(downloads.getByText('Healthy transfer')).toHaveCount(0)
@@ -1094,7 +1094,7 @@ test('regional streaming subscriptions reach the Trending popup', async ({ page 
   const initialDialog = await openTrending()
   await initialDialog.getByRole('link', { name: 'Set up streaming subscriptions' }).click()
   const settings = page.getByRole('region', { name: 'Streaming subscriptions' })
-  await expect(settings.getByRole('button', { name: 'Streaming country' })).toHaveText('Netherlands')
+  await expect(settings.getByRole('combobox', { name: 'Streaming country' })).toHaveText('Netherlands')
   await settings.getByRole('searchbox').fill('video')
   await expect(settings.getByRole('checkbox', { name: 'Netflix' })).toHaveCount(0)
   await settings.getByRole('checkbox', { name: 'Videoland' }).check()
@@ -1114,12 +1114,12 @@ test('regional streaming subscriptions reach the Trending popup', async ({ page 
   await dialog.screenshot({ path: testInfo.outputPath('streaming-popup.png') })
 
   await flow.settings('account')
-  await settings.getByRole('button', { name: 'Streaming country' }).click()
+  await settings.getByRole('combobox', { name: 'Streaming country' }).click()
   await page.getByRole('option', { name: 'United States', exact: true }).click()
   await expect(settings.getByRole('status')).toContainText('Videoland')
   await settings.getByRole('button', { name: 'Save subscriptions' }).click()
   await expect(settings.getByRole('status')).toHaveText('Subscriptions saved.')
   await page.reload()
-  await expect(settings.getByRole('button', { name: 'Streaming country' })).toHaveText('United States')
+  await expect(settings.getByRole('combobox', { name: 'Streaming country' })).toHaveText('United States')
   await expect(settings.getByRole('checkbox', { name: 'Videoland' })).toHaveCount(0)
 })

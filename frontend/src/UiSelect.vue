@@ -111,18 +111,50 @@ function choose(opt) {
   button.value?.focus()
 }
 
-function move(delta) {
+function setActive(index) {
+  activeIndex.value = index
+  list.value?.querySelector(`#${optionId(index)}`)?.scrollIntoView({ block: 'nearest' })
+}
+
+function move(delta, from = activeIndex.value) {
   const count = visible.value.length
   if (!count) return
-  let index = activeIndex.value
+  let index = from
   for (let step = 0; step < count; step += 1) {
     index = (index + delta + count) % count
     if (!visible.value[index].opt.disabled) {
-      activeIndex.value = index
-      list.value?.querySelector(`#${optionId(index)}`)?.scrollIntoView({ block: 'nearest' })
+      setActive(index)
       return
     }
   }
+}
+
+// Type-ahead: printable keys jump to the next option whose label starts with what was typed.
+let typed = ''
+let typedTimer = 0
+
+function typeAhead(char) {
+  window.clearTimeout(typedTimer)
+  typedTimer = window.setTimeout(() => { typed = '' }, 500)
+  typed += char.toLowerCase()
+  const rows = visible.value
+  const count = rows.length
+  if (!count) return
+  const repeat = [...typed].every((c) => c === typed[0])
+  const needle = repeat ? typed[0] : typed
+  const start = repeat ? activeIndex.value + 1 : Math.max(activeIndex.value, 0)
+  for (let step = 0; step < count; step += 1) {
+    const index = (start + step) % count
+    const { opt } = rows[index]
+    if (!opt.disabled && String(opt.label ?? opt.value).toLowerCase().startsWith(needle)) {
+      setActive(index)
+      return
+    }
+  }
+}
+
+function isPrintable(event) {
+  return event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey
 }
 
 function onKey(event) {
@@ -132,11 +164,21 @@ function onKey(event) {
     query.value = ''
     return
   }
+  const typing = !props.searchable && isPrintable(event) && (event.key !== ' ' || typed)
   if (!open.value) {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
       setOpen(true)
+    } else if (typing) {
+      event.preventDefault()
+      setOpen(true)
+      typeAhead(event.key)
     }
+    return
+  }
+  if (typing) {
+    event.preventDefault()
+    typeAhead(event.key)
     return
   }
   if (event.key === 'Escape') {
@@ -157,10 +199,10 @@ function onKey(event) {
     choose(visible.value[activeIndex.value]?.opt)
   } else if (event.key === 'Home') {
     event.preventDefault()
-    activeIndex.value = 0
+    move(1, -1)
   } else if (event.key === 'End') {
     event.preventDefault()
-    activeIndex.value = Math.max(0, visible.value.length - 1)
+    move(-1, 0)
   }
 }
 
@@ -181,6 +223,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  window.clearTimeout(typedTimer)
   document.removeEventListener('pointerdown', onPointerDown)
   window.removeEventListener('resize', onPlace)
   window.removeEventListener('scroll', onPlace, true)
@@ -206,11 +249,13 @@ watch(query, () => {
     class="ui-select"
     :class="[`is-${variant}`, { 'is-open': open, 'is-disabled': disabled }]"
   >
+    <!-- APG select-only combobox: focus stays here and aria-activedescendant tracks the highlighted option. -->
     <button
       :id="id || undefined"
       ref="button"
       type="button"
       class="ui-select-btn"
+      role="combobox"
       :disabled="disabled"
       :aria-label="ariaLabel || undefined"
       aria-haspopup="listbox"
@@ -240,8 +285,12 @@ watch(query, () => {
             type="search"
             autocomplete="off"
             :placeholder="$t(searchPlaceholder)"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded="true"
             :aria-label="$t(searchPlaceholder)"
             :aria-controls="listId"
+            :aria-activedescendant="activeIndex >= 0 ? optionId(activeIndex) : undefined"
             @keydown="onSearchKey"
           />
         </div>
@@ -251,24 +300,24 @@ watch(query, () => {
           class="ui-select-list"
           role="listbox"
           :aria-label="ariaLabel || undefined"
+          @mousedown.prevent
         >
           <p v-if="!visible.length" class="ui-select-empty">{{ $t(emptyLabel) }}</p>
-          <button
+          <div
             v-for="(row, index) in visible"
             :id="optionId(index)"
             :key="`${row.index}-${row.opt.value}`"
-            type="button"
             class="ui-select-option"
             role="option"
             :aria-selected="row.opt.value === modelValue ? 'true' : 'false'"
-            :disabled="!!row.opt.disabled"
+            :aria-disabled="row.opt.disabled ? 'true' : undefined"
             :class="{ 'is-selected': row.opt.value === modelValue, 'is-active': index === activeIndex }"
             :title="row.opt.label"
             @mouseenter="activeIndex = index"
             @click="choose(row.opt)"
           >
             <span>{{ row.opt.label }}</span>
-          </button>
+          </div>
         </div>
       </div>
     </Teleport>
@@ -479,8 +528,8 @@ watch(query, () => {
   white-space: normal;
 }
 
-.ui-select-option:hover:not(:disabled),
-.ui-select-option.is-active:not(:disabled) {
+.ui-select-option:hover:not([aria-disabled='true']),
+.ui-select-option.is-active:not([aria-disabled='true']) {
   background: var(--pill-active);
   color: var(--text-heading);
 }
@@ -492,7 +541,7 @@ watch(query, () => {
   box-shadow: var(--material-lift);
 }
 
-.ui-select-option:disabled {
+.ui-select-option[aria-disabled='true'] {
   opacity: 0.45;
   cursor: not-allowed;
 }
