@@ -12,7 +12,7 @@ import { initGlass } from './glass.js'
 import { initDisplaySize } from './displaySize.js'
 import { initAccentFromCache, loadBranding } from './branding.js'
 
-initLocale()
+const localeReady = initLocale()
 initTheme()
 initGlass()
 initDisplaySize()
@@ -27,4 +27,5 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
   })
 }
 
-createApp(App).use(router).use(i18n).mount('#app')
+// A stored non-English language is loaded before the first render.
+localeReady.finally(() => createApp(App).use(router).use(i18n).mount('#app'))
