@@ -1,4 +1,4 @@
-import { startAuthentication, startRegistration } from '@simplewebauthn/browser'
+import { browserSupportsWebAuthnAutofill, startAuthentication, startRegistration } from '@simplewebauthn/browser'
 import { apiError, apiJson } from './api.js'
 import { t } from './i18n/index.js'
 
@@ -28,6 +28,23 @@ export async function usePasskey(action, body = {}) {
     throw new Error(t('Passkey prompt cancelled or unavailable.'))
   }
   return requestPasskey(`/${action}`, {
+    challenge: optionsJSON.challenge,
+    credential: JSON.stringify(credential),
+  })
+}
+
+// Offers the passkey in the username field's autofill. Resolves to null when the
+// browser lacks support or the ceremony is cancelled (for example by the passkey button).
+export async function autofillPasskey() {
+  if (!await browserSupportsWebAuthnAutofill()) return null
+  const optionsJSON = await requestPasskey('/login/options', { conditional: true })
+  let credential
+  try {
+    credential = await startAuthentication({ optionsJSON, useBrowserAutofill: true })
+  } catch {
+    return null
+  }
+  return requestPasskey('/login', {
     challenge: optionsJSON.challenge,
     credential: JSON.stringify(credential),
   })

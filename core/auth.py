@@ -28,7 +28,7 @@ from core.media_users import MediaUsers
 from core.settings import Settings, settings
 from core.tv_devices import TvDevices
 from core.homey_connections import HomeyConnections
-from core.passkeys import PasskeyChallenges
+from core.passkeys import MAX_PASSKEYS, PasskeyChallenges
 
 logger = logging.getLogger(__name__)
 
@@ -309,19 +309,51 @@ class AuthManager:
             _notify_security("Two-factor authentication turned off", "Sign-in no longer requires an authenticator code.")
         return True
 
-    def passkey(self) -> dict[str, Any] | None:
-        return self._read_auth().get("passkey")
+    @staticmethod
+    def _stored_passkeys(data: dict[str, Any]) -> list[dict[str, Any]]:
+        """Return the passkey list, migrating the earlier single-passkey record."""
+        items = [item for item in data.get("passkeys") or [] if isinstance(item, dict) and item.get("id")]
+        legacy = data.get("passkey")
+        if isinstance(legacy, dict) and legacy.get("id") and all(item["id"] != legacy["id"] for item in items):
+            items.insert(0, {"name": "Passkey", "created": 0, **legacy})
+        return items
 
-    def save_passkey(self, credential: dict[str, Any] | None) -> None:
-        data = self._read_auth()
-        previous = (data.get("passkey") or {}).get("id")
-        if credential is None:
-            data.pop("passkey", None)
+    def passkeys(self) -> list[dict[str, Any]]:
+        return self._stored_passkeys(self._read_auth())
+
+    def _save_passkeys(self, data: dict[str, Any], items: list[dict[str, Any]]) -> None:
+        data.pop("passkey", None)
+        if items:
+            data["passkeys"] = items
         else:
-            data["passkey"] = credential
+            data.pop("passkeys", None)
         self._write_auth(data)
-        if credential is not None and credential.get("id") != previous:
-            _notify_security("New passkey registered", "A passkey was added for the administrator account.", "info")
+
+    def add_passkey(self, credential: dict[str, Any]) -> bool:
+        data = self._read_auth()
+        items = self._stored_passkeys(data)
+        if len(items) >= MAX_PASSKEYS or any(item["id"] == credential["id"] for item in items):
+            return False
+        self._save_passkeys(data, [*items, {**credential, "created": int(time.time())}])
+        _notify_security("New passkey registered", "A passkey was added for the administrator account.", "info")
+        return True
+
+    def remove_passkey(self, credential_id: str) -> bool:
+        data = self._read_auth()
+        items = self._stored_passkeys(data)
+        remaining = [item for item in items if item["id"] != credential_id]
+        if len(remaining) == len(items):
+            return False
+        self._save_passkeys(data, remaining)
+        return True
+
+    def update_passkey_sign_count(self, credential_id: str, sign_count: int) -> None:
+        data = self._read_auth()
+        items = self._stored_passkeys(data)
+        for item in items:
+            if item["id"] == credential_id:
+                item["sign_count"] = sign_count
+        self._save_passkeys(data, items)
 
     def passkey_session_version(self) -> str:
         return self._session_version()

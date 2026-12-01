@@ -279,12 +279,67 @@ def test_passkey_registration_requires_second_factor_when_enabled(client, monkey
     assert client.post(endpoint, headers=headers, json={"password": password, "code": next_code}).status_code == 200
     assert client.post(endpoint, headers=headers, json={"password": password, "code": next_code}).status_code == 400
 
-    auth_manager.save_passkey({"origin": "https://testserver"})
+    for index in range(10):
+        assert auth_manager.add_passkey({"id": f"key-{index}", "name": "Key", "origin": "https://testserver"})
     assert client.post(endpoint, headers=headers, json={"password": password, "code": recovery[0]}).status_code == 409
     removed = client.post("/api/auth/passkeys/remove", headers={"Authorization": f"Bearer {token}"},
-                          json={"password": password, "code": recovery[0]})
-    assert removed.json() == {"origin": None}
-    assert auth_manager.passkey() is None
+                          json={"password": password, "code": recovery[0], "id": "key-3"})
+    assert removed.json() == {"id": "key-3"}
+    assert "key-3" not in [item["id"] for item in auth_manager.passkeys()]
+    assert len(auth_manager.passkeys()) == 9
+
+
+def test_multiple_passkeys_migration_lookup_and_availability(client, monkeypatch):
+    from api.routers import auth as auth_router
+
+    auth_manager.create_admin("admin", "FixturePasskeyPassword123!", email="admin@example.test")
+    origin = "https://testserver"
+    stored = auth_manager._read_auth()
+    stored["passkey"] = {"origin": origin, "id": "bGVnYWN5", "public_key": "bGVnYWN5", "sign_count": 4}
+    auth_manager._write_auth(stored)
+
+    assert auth_manager.passkeys() == [{
+        "name": "Passkey", "created": 0, "origin": origin, "id": "bGVnYWN5", "public_key": "bGVnYWN5", "sign_count": 4,
+    }]
+    assert auth_manager.add_passkey({
+        "id": "c2Vjb25k", "name": "Phone", "origin": origin, "public_key": "c2Vjb25k", "sign_count": 0,
+    })
+    assert "passkey" not in auth_manager._read_auth()
+    assert [item["id"] for item in auth_manager.passkeys()] == ["bGVnYWN5", "c2Vjb25k"]
+
+    status_url = "https://testserver/api/auth/status"
+    assert client.get(status_url).json()["passkey_available"] is True
+    assert client.get(status_url, headers={"Origin": origin}).json()["passkey_available"] is True
+    assert client.get(status_url, headers={"Origin": "https://other.example"}).json()["passkey_available"] is False
+    assert client.get("/api/auth/status").json()["passkey_available"] is False
+
+    token = auth_manager.issue_token("admin")
+    listing = client.get("/api/auth/passkeys", headers={"Authorization": f"Bearer {token}"}).json()
+    assert listing["passkeys"][1] == {"id": "c2Vjb25k", "name": "Phone", "origin": origin, "created": listing["passkeys"][1]["created"]}
+    assert "public_key" not in str(listing)
+    signed_in = client.get(status_url, headers={"Authorization": f"Bearer {token}"}).json()
+    assert signed_in["authenticated"] is True and signed_in["passkey_available"] is None
+
+    options_url = "/api/auth/passkeys/login/options"
+    options = client.post(options_url, headers={"Origin": origin}).json()
+    assert [item["id"] for item in options["allowCredentials"]] == ["bGVnYWN5", "c2Vjb25k"]
+    conditional = client.post(options_url, headers={"Origin": origin}, json={"conditional": True}).json()
+    assert conditional["allowCredentials"] == []
+
+    seen = {}
+
+    def verify(**kwargs):
+        seen["key"] = kwargs["credential_public_key"]
+        return type("Verified", (), {"new_sign_count": 7})()
+
+    monkeypatch.setattr(auth_router, "_parse_passkey_response", lambda value: {"id": "c2Vjb25k"})
+    monkeypatch.setattr(auth_router, "verify_authentication_response", verify)
+    login = client.post("/api/auth/passkeys/login", headers={"Origin": origin},
+                        json={"challenge": conditional["challenge"], "credential": "{}"})
+    assert login.status_code == 200
+    assert seen["key"] == b"second"
+    counts = {item["id"]: item["sign_count"] for item in auth_manager.passkeys()}
+    assert counts == {"bGVnYWN5": 4, "c2Vjb25k": 7}
 
 
 @pytest.mark.parametrize(

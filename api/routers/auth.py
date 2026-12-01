@@ -35,7 +35,7 @@ from webauthn.helpers.structs import (
 
 from core.auth import COOKIE_CSRF, auth_manager, normalize_email
 from core import profile as profile_mod
-from core.passkeys import Purpose, relying_party
+from core.passkeys import MAX_PASSKEYS, Purpose, relying_party
 from core.shared_credentials import save_shared_admin_credentials, shared_admin_credentials
 
 logger = logging.getLogger(__name__)
@@ -113,6 +113,7 @@ class AuthStatusResponse(BaseModel):
     glass_blur: Optional[int] = None
     glass_depth: Optional[float] = None
     wallpaper_blur: Optional[int] = None
+    passkey_available: Optional[bool] = None
 
 
 def _avatar_url() -> str | None:
@@ -174,7 +175,7 @@ async def auth_status(request: Request) -> dict:
             **visuals,
         }
     except HTTPException:
-        return _empty_auth(setup_required=False)
+        return {**_empty_auth(setup_required=False), "passkey_available": _passkey_available(request)}
 
 
 @router.post("/setup", summary="Create initial admin account")
@@ -301,6 +302,18 @@ class PasskeyManagement(TwoFactorSetup):
     code: str = Field(default="", max_length=128)
 
 
+class PasskeyRegistration(PasskeyManagement):
+    name: str = Field(default="Passkey", min_length=1, max_length=64)
+
+
+class PasskeyRemoval(PasskeyManagement):
+    id: str = Field(min_length=1, max_length=1024)
+
+
+class PasskeyLoginOptions(BaseModel):
+    conditional: bool = False
+
+
 class PasskeyResponse(BaseModel):
     challenge: str = Field(min_length=1, max_length=128)
     credential: str = Field(min_length=1, max_length=32768)
@@ -314,16 +327,40 @@ def _passkey_origin(request: Request) -> tuple[str, str]:
     return origin, rp_id
 
 
+def _request_origin(request: Request) -> str:
+    """Browsers often omit Origin on same-origin GETs; rebuild it from the proxy-aware scheme and Host."""
+    origin = request.headers.get("Origin")
+    if origin:
+        return origin
+    host = request.headers.get("Host", "")
+    scheme = request.url.scheme
+    default_port = {"https": ":443", "http": ":80"}.get(scheme, "")
+    if default_port and host.endswith(default_port):
+        host = host[: -len(default_port)]
+    return f"{scheme}://{host}"
+
+
+def _passkey_available(request: Request) -> bool:
+    origin = _request_origin(request)
+    if relying_party(origin, request.headers.get("Host", "")) is None:
+        return False
+    return any(item.get("origin") == origin for item in auth_manager.passkeys())
+
+
+def _origin_passkeys(origin: str) -> list[dict]:
+    return [item for item in auth_manager.passkeys() if item.get("origin") == origin]
+
+
 def _check_passkey_factor(code: str) -> None:
     if auth_manager.two_factor_enabled() and not auth_manager.verify_two_factor(code):
         raise HTTPException(status_code=400, detail="Invalid or already used verification code.")
 
 
-def _take_passkey_challenge(req: PasskeyResponse, purpose: Purpose, origin: str, binding: str) -> bytes:
-    challenge = auth_manager.passkey_challenges.take(req.challenge, purpose, origin, binding)
-    if challenge is None:
+def _claim_passkey_challenge(req: PasskeyResponse, purpose: Purpose, origin: str, binding: str) -> tuple[bytes, str]:
+    claimed = auth_manager.passkey_challenges.claim(req.challenge, purpose, origin, binding)
+    if claimed is None:
         raise HTTPException(status_code=400, detail="Passkey request expired. Try again.")
-    return challenge
+    return claimed
 
 
 def _parse_passkey_response(value: str) -> dict:
@@ -334,31 +371,44 @@ def _parse_passkey_response(value: str) -> dict:
     return data
 
 
+def _passkey_full() -> HTTPException:
+    return HTTPException(status_code=409, detail="You can register up to 10 passkeys.")
+
+
 @router.get("/passkeys")
 async def passkey_status(request: Request) -> dict:
     auth_manager.authenticate_request(request)
-    passkey = auth_manager.passkey()
-    return {"origin": passkey["origin"] if passkey else None, "two_factor_enabled": auth_manager.two_factor_enabled()}
+    return {
+        "passkeys": [
+            {key: item.get(key) for key in ("id", "name", "origin", "created")}
+            for item in auth_manager.passkeys()
+        ],
+        "two_factor_enabled": auth_manager.two_factor_enabled(),
+    }
 
 
 @router.post("/passkeys/register/options")
-async def passkey_register_options(req: PasskeyManagement, request: Request, response: Response) -> dict:
+async def passkey_register_options(req: PasskeyRegistration, request: Request, response: Response) -> dict:
     origin, rp_id = _passkey_origin(request)
     username = _check_two_factor_password(request, req.password)
-    if auth_manager.passkey():
-        raise HTTPException(status_code=409, detail="Remove the current passkey before adding another.")
+    existing = auth_manager.passkeys()
+    if len(existing) >= MAX_PASSKEYS:
+        raise _passkey_full()
     _check_passkey_factor(req.code)
     options = generate_registration_options(
         rp_id=rp_id,
         rp_name="AIO Media Server Manager",
         user_name=username,
+        exclude_credentials=[PublicKeyCredentialDescriptor(id=base64url_to_bytes(item["id"])) for item in existing],
         authenticator_selection=AuthenticatorSelectionCriteria(
             resident_key=ResidentKeyRequirement.REQUIRED,
             require_resident_key=True,
             user_verification=UserVerificationRequirement.REQUIRED,
         ),
     )
-    auth_manager.passkey_challenges.add(options.challenge, "register", origin, request.state.manager_session_id)
+    auth_manager.passkey_challenges.add(
+        options.challenge, "register", origin, request.state.manager_session_id, req.name.strip() or "Passkey",
+    )
     response.headers["Cache-Control"] = "no-store"
     return json.loads(options_to_json(options))
 
@@ -367,9 +417,7 @@ async def passkey_register_options(req: PasskeyManagement, request: Request, res
 async def passkey_register(req: PasskeyResponse, request: Request) -> dict:
     auth_manager.authenticate_request(request)
     origin, rp_id = _passkey_origin(request)
-    challenge = _take_passkey_challenge(req, "register", origin, request.state.manager_session_id)
-    if auth_manager.passkey():
-        raise HTTPException(status_code=409, detail="Remove the current passkey before adding another.")
+    challenge, name = _claim_passkey_challenge(req, "register", origin, request.state.manager_session_id)
     try:
         credential = verify_registration_response(
             credential=_parse_passkey_response(req.credential),
@@ -380,34 +428,48 @@ async def passkey_register(req: PasskeyResponse, request: Request) -> dict:
         )
     except (WebAuthnException, KeyError, TypeError, ValueError, RecursionError):
         raise HTTPException(status_code=400, detail="Could not verify the passkey.") from None
-    auth_manager.save_passkey({
+    credential_id = bytes_to_base64url(credential.credential_id)
+    added = auth_manager.add_passkey({
+        "id": credential_id,
+        "name": name,
         "origin": origin,
-        "id": bytes_to_base64url(credential.credential_id),
         "public_key": bytes_to_base64url(credential.credential_public_key),
         "sign_count": credential.sign_count,
     })
-    return {"origin": origin}
+    if not added:
+        raise _passkey_full() if len(auth_manager.passkeys()) >= MAX_PASSKEYS else HTTPException(
+            status_code=409, detail="This passkey is already registered.",
+        )
+    return {"id": credential_id, "name": name, "origin": origin}
 
 
 @router.post("/passkeys/remove")
-async def passkey_remove(req: PasskeyManagement, request: Request) -> dict:
+async def passkey_remove(req: PasskeyRemoval, request: Request) -> dict:
     _check_two_factor_password(request, req.password)
-    if auth_manager.passkey():
-        _check_passkey_factor(req.code)
-        auth_manager.save_passkey(None)
-    return {"origin": None}
+    if not any(item["id"] == req.id for item in auth_manager.passkeys()):
+        raise HTTPException(status_code=404, detail="Passkey not found.")
+    _check_passkey_factor(req.code)
+    auth_manager.remove_passkey(req.id)
+    return {"id": req.id}
 
 
 @router.post("/passkeys/login/options")
-async def passkey_login_options(request: Request, response: Response) -> dict:
+async def passkey_login_options(
+    request: Request, response: Response, req: Optional[PasskeyLoginOptions] = None,
+) -> dict:
     origin, rp_id = _passkey_origin(request)
-    auth_manager.check_login_rate(request)
-    passkey = auth_manager.passkey()
-    if auth_manager.setup_required() or not passkey or passkey["origin"] != origin:
+    conditional = bool(req and req.conditional)
+    # Autofill requests run on every page load; /passkeys/login still rate-limits verification.
+    if not conditional:
+        auth_manager.check_login_rate(request)
+    passkeys = _origin_passkeys(origin)
+    if auth_manager.setup_required() or not passkeys:
         raise HTTPException(status_code=400, detail="No passkey is available at this dashboard address.")
     options = generate_authentication_options(
         rp_id=rp_id,
-        allow_credentials=[PublicKeyCredentialDescriptor(id=base64url_to_bytes(passkey["id"]))],
+        allow_credentials=[] if conditional else [
+            PublicKeyCredentialDescriptor(id=base64url_to_bytes(item["id"])) for item in passkeys
+        ],
         user_verification=UserVerificationRequirement.REQUIRED,
     )
     auth_manager.passkey_challenges.add(options.challenge, "login", origin, auth_manager.passkey_session_version())
@@ -419,14 +481,14 @@ async def passkey_login_options(request: Request, response: Response) -> dict:
 async def passkey_login(req: PasskeyResponse, request: Request, response: Response) -> dict:
     origin, rp_id = _passkey_origin(request)
     auth_manager.check_login_rate(request)
-    challenge = _take_passkey_challenge(req, "login", origin, auth_manager.passkey_session_version())
-    passkey = auth_manager.passkey()
-    if auth_manager.setup_required() or not passkey or passkey["origin"] != origin:
+    challenge, _ = _claim_passkey_challenge(req, "login", origin, auth_manager.passkey_session_version())
+    if auth_manager.setup_required():
         raise HTTPException(status_code=400, detail="No passkey is available at this dashboard address.")
     try:
         data = _parse_passkey_response(req.credential)
-        if data.get("id") != passkey["id"]:
-            raise ValueError("Credential ID does not match")
+        passkey = next((item for item in _origin_passkeys(origin) if item["id"] == data.get("id")), None)
+        if passkey is None:
+            raise ValueError("Unknown credential")
         result = verify_authentication_response(
             credential=data,
             expected_challenge=challenge,
@@ -438,7 +500,7 @@ async def passkey_login(req: PasskeyResponse, request: Request, response: Respon
         )
     except (WebAuthnException, KeyError, TypeError, ValueError, RecursionError):
         raise HTTPException(status_code=400, detail="Could not verify the passkey.") from None
-    auth_manager.save_passkey({**passkey, "sign_count": result.new_sign_count})
+    auth_manager.update_passkey_sign_count(passkey["id"], result.new_sign_count)
     return _login_session(response, auth_manager.username())
 
 

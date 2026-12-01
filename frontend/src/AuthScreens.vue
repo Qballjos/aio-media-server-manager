@@ -1,11 +1,12 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { apiError, apiJson, applySession, clearSession } from './api.js'
-import { canUsePasskeys, usePasskey } from './passkeys.js'
+import { autofillPasskey, canUsePasskeys, usePasskey } from './passkeys.js'
 import { brandLogoUrl, brandLoginMessage, brandTitle } from './branding.js'
 import { useToasts } from './useToasts.js'
 import AppLoader from './AppLoader.vue'
 import LanguageSelect from './LanguageSelect.vue'
+import MediaSignIn from './MediaSignIn.vue'
 import { t } from './i18n/index.js'
 
 const emit = defineEmits(['status', 'session'])
@@ -40,10 +41,7 @@ async function resetLogin() {
 }
 const authLoading = ref(false)
 const mediaProvider = ref('')
-const mediaAttempt = ref(null)
-const mediaBusy = ref(false)
-const mediaMessage = ref('')
-const mediaLabel = computed(() => mediaProvider.value === 'plex' ? t('Sign in with Plex') : t('Sign in with Jellyfin'))
+const signInMode = ref('admin')
 
 async function checkMediaSession() {
   try {
@@ -72,41 +70,6 @@ async function loadMediaProvider() {
   }
 }
 
-async function startMediaSignIn() {
-  mediaBusy.value = true
-  mediaMessage.value = ''
-  try {
-    const { res, data } = await apiJson(`/api/media-login/${mediaProvider.value}`, { method: 'POST' })
-    if (!res.ok || !data.attempt) throw new Error(apiError(data, t('Could not start media sign-in.')))
-    mediaAttempt.value = data
-  } catch (error) {
-    mediaMessage.value = t(error.message)
-  } finally {
-    mediaBusy.value = false
-  }
-}
-
-async function completeMediaSignIn() {
-  mediaBusy.value = true
-  mediaMessage.value = ''
-  try {
-    const { res, data } = await apiJson(`/api/media-login/${mediaProvider.value}/complete`, {
-      method: 'POST',
-      headers: { 'X-AIO-Media-Attempt': mediaAttempt.value.attempt },
-    })
-    if (res.status === 202) {
-      mediaMessage.value = t('Approval is still pending.')
-      return
-    }
-    if (!res.ok || !data.account_id) throw new Error(apiError(data, t('Could not complete media sign-in.')))
-    openMediaSession(data)
-  } catch (error) {
-    mediaAttempt.value = null
-    mediaMessage.value = t(error.message)
-  } finally {
-    mediaBusy.value = false
-  }
-}
 const cardRef = ref(null)
 const tiltOn = ref(false)
 const tilt = ref('1 0 0 0deg')
@@ -163,6 +126,7 @@ async function checkAuthStatus({ retries = 6 } = {}) {
         if (data.authenticated) emit('session', data)
         else if (!data.setup_required && !await checkMediaSession()) loadMediaProvider()
         authReady.value = true
+        if (passkeyReady.value) nextTick(startPasskeyAutofill)
         return
       }
       lastError = apiError(data, t('Could not reach the manager (HTTP {status}).', { status: res.status }))
@@ -218,7 +182,16 @@ async function handleSetup() {
   }
 }
 
-const passkeysAvailable = canUsePasskeys()
+const passkeyReady = computed(() => canUsePasskeys() && authStatus.value.passkey_available === true)
+
+async function startPasskeyAutofill() {
+  try {
+    const data = await autofillPasskey()
+    if (data) completeLogin(data)
+  } catch (err) {
+    authError.value = err.message
+  }
+}
 
 function completeLogin(data) {
   applySession(data)
@@ -235,6 +208,7 @@ async function handlePasskeyLogin() {
     completeLogin(await usePasskey('login'))
   } catch (err) {
     authError.value = err.message
+    startPasskeyAutofill()
   } finally {
     authLoading.value = false
   }
@@ -402,10 +376,17 @@ onUnmounted(() => {
             <p v-if="brandLoginMessage" class="auth-personal-message">{{ brandLoginMessage }}</p>
           </div>
 
-          <form @submit.prevent="handleLogin" class="auth-form">
+          <form v-show="signInMode === 'admin'" @submit.prevent="handleLogin" class="auth-form">
             <div v-if="authError" class="alert-banner alert-error" role="alert">
               {{ authError }}
             </div>
+
+            <template v-if="passkeyReady && !factorRequired">
+              <button type="button" class="ui-btn ui-btn-primary btn-block" :disabled="authLoading" @click="handlePasskeyLogin">
+                {{ $t('Sign in with a passkey') }}
+              </button>
+              <p class="auth-divider"><span>{{ $t('or use your password') }}</span></p>
+            </template>
 
             <div v-show="!factorRequired" class="form-group">
               <label class="ui-field">{{ $t('Username') }}
@@ -416,7 +397,7 @@ onUnmounted(() => {
                 placeholder="admin"
                 required
                 autofocus
-                autocomplete="username"
+                :autocomplete="passkeyReady ? 'username webauthn' : 'username'"
                 class="ui-input font-mono"
               />
               </label>
@@ -442,47 +423,32 @@ onUnmounted(() => {
               </label>
             </div>
 
-            <button type="submit" :disabled="authLoading" class="ui-btn ui-btn-primary btn-block" :aria-label="authLoading ? $t('Working…') : undefined">
+            <button type="submit" :disabled="authLoading" class="ui-btn btn-block"
+                    :class="passkeyReady && !factorRequired ? 'ui-btn-ghost' : 'ui-btn-primary'"
+                    :aria-label="authLoading ? $t('Working…') : undefined">
               <span v-if="authLoading" class="spinner"></span>
-              <span v-else>{{ factorRequired ? $t('Verify and sign in') : $t('Sign in') }}</span>
-            </button>
-            <button v-if="passkeysAvailable && !factorRequired" type="button" class="ui-btn ui-btn-ghost"
-                    :disabled="authLoading" @click="handlePasskeyLogin">
-              {{ $t('Sign in with a passkey') }}
+              <span v-else>{{ factorRequired ? $t('Verify and sign in') : (passkeyReady ? $t('Sign in with password') : $t('Sign in')) }}</span>
             </button>
             <button v-if="factorRequired" type="button" class="ui-btn ui-btn-ghost" :disabled="authLoading" @click="resetLogin">
               {{ $t('Back') }}
             </button>
           </form>
-          <div v-if="mediaProvider && !factorRequired" class="media-sign-in">
-            <button v-if="!mediaAttempt" type="button" class="ui-btn ui-btn-ghost btn-block"
-                    :disabled="mediaBusy || authLoading" @click="startMediaSignIn">
-              {{ mediaBusy ? $t('Starting sign-in…') : mediaLabel }}
+          <MediaSignIn v-if="mediaProvider && signInMode === 'media'" :provider="mediaProvider"
+                       :disabled="authLoading" @session="openMediaSession" />
+          <div v-if="mediaProvider && !factorRequired" class="sign-in-switch">
+            <button type="button" class="ui-btn ui-btn-ghost btn-block" :disabled="authLoading"
+                    @click="signInMode = signInMode === 'media' ? 'admin' : 'media'">
+              {{ signInMode === 'media'
+                ? $t('Sign in as administrator')
+                : (mediaProvider === 'plex' ? $t('Media user? Sign in with Plex') : $t('Media user? Sign in with Jellyfin')) }}
             </button>
-            <template v-else>
-              <p v-if="mediaAttempt.code">
-                {{ $t('Enter this code in Jellyfin under Settings → Quick Connect.') }}
-                <strong class="media-code">{{ mediaAttempt.code }}</strong>
-              </p>
-              <a v-else :href="mediaAttempt.authorize_url" target="_blank" rel="noopener noreferrer"
-                 class="ui-btn ui-btn-ghost btn-block">{{ $t('Open Plex to approve') }}</a>
-              <div class="media-sign-in-actions">
-                <button type="button" class="ui-btn ui-btn-primary" :disabled="mediaBusy" @click="completeMediaSignIn">
-                  {{ mediaBusy ? $t('Checking approval…') : $t('Check approval') }}
-                </button>
-                <button type="button" class="ui-btn ui-btn-ghost" :disabled="mediaBusy"
-                        @click="mediaAttempt = null; mediaMessage = ''">{{ $t('Cancel') }}</button>
-              </div>
-            </template>
-            <p v-if="mediaMessage" class="media-message" role="status">{{ mediaMessage }}</p>
           </div>
         </div>
       </section>
 </template>
 
 <style scoped>
-.media-sign-in { display: grid; gap: .75rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border-subtle); }
-.media-sign-in p { margin: 0; }
-.media-code { display: block; margin-top: .35rem; font-variant-numeric: tabular-nums; letter-spacing: .12em; }
-.media-sign-in-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.auth-divider { display: flex; align-items: center; gap: .75rem; margin: 0; color: var(--text-muted); }
+.auth-divider::before, .auth-divider::after { content: ""; flex: 1; border-top: 1px solid var(--border-subtle); }
+.sign-in-switch { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border-subtle); }
 </style>

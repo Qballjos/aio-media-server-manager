@@ -13,6 +13,7 @@ from webauthn.helpers import bytes_to_base64url
 
 CHALLENGE_TTL = 180
 MAX_PENDING = 128
+MAX_PASSKEYS = 10
 Purpose = Literal["register", "login"]
 
 
@@ -50,6 +51,7 @@ class Challenge:
     purpose: Purpose
     origin: str
     binding: str
+    label: str = ""
 
 
 class PasskeyChallenges:
@@ -58,16 +60,21 @@ class PasskeyChallenges:
     def __init__(self) -> None:
         self._pending: dict[str, Challenge] = {}
 
-    def add(self, challenge: bytes, purpose: Purpose, origin: str, binding: str) -> None:
+    def add(self, challenge: bytes, purpose: Purpose, origin: str, binding: str, label: str = "") -> None:
         now = time.monotonic()
         self._pending = {key: value for key, value in self._pending.items() if value.expires > now}
         if len(self._pending) >= MAX_PENDING:
             del self._pending[next(iter(self._pending))]
-        self._pending[bytes_to_base64url(challenge)] = Challenge(now + CHALLENGE_TTL, purpose, origin, binding)
+        self._pending[bytes_to_base64url(challenge)] = Challenge(now + CHALLENGE_TTL, purpose, origin, binding, label)
 
     def take(self, key: str, purpose: Purpose, origin: str, binding: str) -> bytes | None:
+        claimed = self.claim(key, purpose, origin, binding)
+        return claimed[0] if claimed else None
+
+    def claim(self, key: str, purpose: Purpose, origin: str, binding: str) -> tuple[bytes, str] | None:
+        """Consume a matching challenge and return it with the label stored at creation."""
         pending = self._pending.get(key)
         if not pending or pending.purpose != purpose or pending.origin != origin or pending.binding != binding:
             return None
         del self._pending[key]
-        return base64url_to_bytes(key) if pending.expires > time.monotonic() else None
+        return (base64url_to_bytes(key), pending.label) if pending.expires > time.monotonic() else None
