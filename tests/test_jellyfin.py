@@ -399,3 +399,49 @@ def test_ensure_local_admin_reopens_wizard_when_users_table_empty(tmp_path, monk
         url.endswith("/Startup/User") and (body or {}).get("Name") == "qballjos" for url, body in posts
     )
     assert "<IsStartupWizardCompleted>false</IsStartupWizardCompleted>" in xml.read_text(encoding="utf-8")
+
+
+_CUT_OFF_NETWORK_XML = """<?xml version="1.0" encoding="utf-8"?>
+<NetworkConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <EnableRemoteAccess>true</EnableRemoteAccess>
+  <LocalNetworkSubnets>
+    <string>192.168.2.0/24</string>
+  </LocalNetworkSubnets>
+<KnownProxies>
+  <string>127.0.0.1</string>
+</KnownProxies>
+  <IgnoreVirtualInterfaces>true</IgnoreVirtualInterfaces>
+  <VirtualInterfaces"""
+
+
+def test_jellyfin_repairs_cut_off_network_xml_and_keeps_settings(tmp_path: Path):
+    import xml.etree.ElementTree as ET
+
+    app = JellyfinApp(base_config_dir=tmp_path / "config", base_install_dir=tmp_path / "apps")
+    network = app.config_dir / "network.xml"
+    network.parent.mkdir(parents=True)
+    network.write_text(_CUT_OFF_NETWORK_XML, encoding="utf-8")
+
+    app._write_http_port(8096)
+    app._ensure_known_proxies()
+
+    root = ET.fromstring(network.read_bytes())  # valid XML again
+    assert root.findtext("LocalNetworkSubnets/string") == "192.168.2.0/24"
+    assert root.findtext("IgnoreVirtualInterfaces") == "true"
+    assert root.findtext("InternalHttpPort") == "8096"
+    assert {s.text for s in root.find("KnownProxies")} >= {"127.0.0.1", "::1", "127.0.0.0/8"}
+    assert (network.parent / "network.xml.broken").read_text(encoding="utf-8") == _CUT_OFF_NETWORK_XML
+
+
+def test_jellyfin_replaces_unrecoverable_network_xml(tmp_path: Path):
+    import xml.etree.ElementTree as ET
+
+    app = JellyfinApp(base_config_dir=tmp_path / "config", base_install_dir=tmp_path / "apps")
+    network = app.config_dir / "network.xml"
+    network.parent.mkdir(parents=True)
+    network.write_text("<NetworkConf", encoding="utf-8")
+
+    app._write_http_port(8096)
+
+    assert ET.fromstring(network.read_bytes()).findtext("InternalHttpPort") == "8096"
+    assert not list(network.parent.glob(".network.xml.*"))  # no temp files left behind

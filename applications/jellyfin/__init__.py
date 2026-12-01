@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
+import tempfile
 from pathlib import Path
+import xml.etree.ElementTree as ET
 
 import requests
 
@@ -13,6 +16,68 @@ from core.installer.installer import AppInstaller, InstallResult
 from core.settings import settings
 
 logger = logging.getLogger(__name__)
+
+
+def _write_config_atomic(path: Path, text: str) -> None:
+    """Replace a Jellyfin config file in one step, keeping its owner and mode.
+
+    A plain write empties the file first; a container stop in that moment left a cut-off
+    network.xml that Jellyfin then ignored on every start.
+    """
+    try:
+        previous = path.stat()
+    except FileNotFoundError:
+        previous = None
+    fd, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(text)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temporary, previous.st_mode & 0o7777 if previous else 0o644)
+        if previous is not None:
+            try:
+                os.chown(temporary, previous.st_uid, previous.st_gid)
+            except PermissionError:
+                pass
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def _repair_network_xml(path: Path) -> None:
+    """Make a cut-off network.xml valid again, keeping every complete setting.
+
+    Drops trailing lines until closing the root element parses. The broken original
+    is kept as network.xml.broken. If nothing is recoverable, start from an empty root
+    and let the port and proxy writers fill it in.
+    """
+    if not path.is_file():
+        return
+    text = path.read_text(encoding="utf-8", errors="replace")
+    try:
+        ET.fromstring(text.encode("utf-8"))
+        return
+    except ET.ParseError:
+        pass
+    lines = text.rstrip().splitlines()
+    repaired = None
+    for keep in range(len(lines), 1, -1):
+        candidate = "\n".join(lines[:keep]) + "\n</NetworkConfiguration>\n"
+        try:
+            if ET.fromstring(candidate.encode("utf-8")).tag == "NetworkConfiguration":
+                repaired = candidate
+                break
+        except ET.ParseError:
+            continue
+    _write_config_atomic(path.with_name(path.name + ".broken"), text)
+    if repaired is None:
+        repaired = '<?xml version="1.0" encoding="utf-8"?>\n<NetworkConfiguration>\n</NetworkConfiguration>\n'
+        logger.warning("Jellyfin network.xml was unreadable; started a fresh one (original kept as network.xml.broken)")
+    else:
+        logger.warning("Jellyfin network.xml was cut off; repaired it (original kept as network.xml.broken)")
+    _write_config_atomic(path, repaired)
 
 JELLYFIN_LINUX_REPO = "https://repo.jellyfin.org/files/server/linux"
 JELLYFIN_FFMPEG_PATH = Path("/usr/lib/jellyfin-ffmpeg/ffmpeg")
@@ -111,6 +176,7 @@ class JellyfinApp(BaseApplication):
         listen = int(port if port is not None else self.port)
         path = self.config_dir / "network.xml"
         self.config_dir.mkdir(parents=True, exist_ok=True)
+        _repair_network_xml(path)
         if path.is_file():
             text = path.read_text(encoding="utf-8")
             updated = False
@@ -138,15 +204,15 @@ class JellyfinApp(BaseApplication):
                 )
                 updated = True
             if updated:
-                path.write_text(text, encoding="utf-8")
+                _write_config_atomic(path, text)
             return path
-        path.write_text(
+        _write_config_atomic(
+            path,
             "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
             "<NetworkConfiguration>\n"
             f"  <InternalHttpPort>{listen}</InternalHttpPort>\n"
             f"  <PublicHttpPort>{listen}</PublicHttpPort>\n"
             "</NetworkConfiguration>\n",
-            encoding="utf-8",
         )
         return path
 
@@ -158,13 +224,13 @@ class JellyfinApp(BaseApplication):
         path = self.config_dir / "encoding.xml"
         self.config_dir.mkdir(parents=True, exist_ok=True)
         if not path.is_file():
-            path.write_text(
+            _write_config_atomic(
+                path,
                 '<?xml version="1.0" encoding="utf-8"?>\n'
                 "<EncodingOptions>\n"
                 f"  <EncoderAppPath>{ffmpeg}</EncoderAppPath>\n"
                 f"  <EncoderAppPathDisplay>{ffmpeg}</EncoderAppPathDisplay>\n"
                 "</EncodingOptions>\n",
-                encoding="utf-8",
             )
             return
         text = path.read_text(encoding="utf-8")
@@ -187,7 +253,7 @@ class JellyfinApp(BaseApplication):
                     flags=re.IGNORECASE,
                 )
         if updated != text:
-            path.write_text(updated, encoding="utf-8")
+            _write_config_atomic(path, updated)
 
     def _ensure_known_proxies(self) -> None:
         """Trust localhost so X-Forwarded-For from the CF origin shim is honored."""
@@ -196,14 +262,14 @@ class JellyfinApp(BaseApplication):
         proxies = ("127.0.0.1", "::1", "127.0.0.0/8")
         if not path.is_file():
             body = "\n".join(f"    <string>{ip}</string>" for ip in proxies)
-            path.write_text(
+            _write_config_atomic(
+                path,
                 '<?xml version="1.0" encoding="utf-8"?>\n'
                 "<NetworkConfiguration>\n"
                 "  <KnownProxies>\n"
                 f"{body}\n"
                 "  </KnownProxies>\n"
                 "</NetworkConfiguration>\n",
-                encoding="utf-8",
             )
             return
         text = path.read_text(encoding="utf-8")
@@ -218,7 +284,7 @@ class JellyfinApp(BaseApplication):
                 flags=re.IGNORECASE,
             )
             if updated != text:
-                path.write_text(updated, encoding="utf-8")
+                _write_config_atomic(path, updated)
             return
         # Jellyfin maps the legacy alias to IPv4 but keeps its IPv6 /128 prefix.
         # Remove this entry from existing configurations before Jellyfin starts.
@@ -240,7 +306,7 @@ class JellyfinApp(BaseApplication):
                 flags=re.IGNORECASE,
             )
         if updated != text:
-            path.write_text(updated, encoding="utf-8")
+            _write_config_atomic(path, updated)
 
     def build_start_command(self, executable: Path) -> list[str]:
         self._write_http_port(self.port)
