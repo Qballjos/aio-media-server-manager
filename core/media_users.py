@@ -43,7 +43,36 @@ class MediaUsers:
                     PRIMARY KEY (provider, server_id, account_id)
                 )
             """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS notification_preferences (
+                    provider TEXT NOT NULL, server_id TEXT NOT NULL, account_id TEXT NOT NULL,
+                    data TEXT NOT NULL,
+                    PRIMARY KEY (provider, server_id, account_id)
+                )
+            """)
             yield db
+
+    def notification_prefs(self, account: tuple[str, str, str]) -> dict:
+        if not self.path.is_file():
+            return {}
+        with self._database() as db:
+            row = db.execute(
+                "SELECT data FROM notification_preferences WHERE provider = ? AND server_id = ? AND account_id = ?",
+                account,
+            ).fetchone()
+        try:
+            data = json.loads(row[0]) if row else {}
+        except ValueError:
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def set_notification_prefs(self, account: tuple[str, str, str], data: dict) -> None:
+        with self._database() as db:
+            db.execute(
+                "INSERT INTO notification_preferences VALUES (?, ?, ?, ?) "
+                "ON CONFLICT(provider, server_id, account_id) DO UPDATE SET data = excluded.data",
+                (*account, json.dumps(data)),
+            )
 
     def streaming(self, account: tuple[str, str, str]) -> tuple[str, list[int]]:
         if not self.path.is_file():

@@ -29,6 +29,7 @@ from api.routers import media_discovery as media_discovery_router
 from api.routers import streaming as streaming_router
 from api.routers import media_login as media_login_router
 from api.routers import media_users as media_users_router
+from api.routers import member_notifications as member_notifications_router
 from api.routers import notifications as notifications_router
 from api.routers import web_push as web_push_router
 from api.routers import recyclarr as recyclarr_router
@@ -257,6 +258,7 @@ def create_app() -> FastAPI:
     app.include_router(diagnostics_router.router)
     app.include_router(notifications_router.router)
     app.include_router(web_push_router.router)
+    app.include_router(member_notifications_router.router)
 
     @app.middleware("http")
     async def _no_cache_spa_shell(request, call_next):

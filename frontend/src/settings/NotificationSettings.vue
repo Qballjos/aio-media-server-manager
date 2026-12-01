@@ -1,7 +1,7 @@
 <script setup>
 import { useI18n } from 'vue-i18n'
 import { ref, onMounted } from 'vue'
-import { apiRequest, readJson, apiError } from '../api.js'
+import { apiRequest, apiJson, readJson, apiError } from '../api.js'
 import UiSelect from '../UiSelect.vue'
 import IncidentHistory from '../IncidentHistory.vue'
 import WebPushSettings from './WebPushSettings.vue'
@@ -185,7 +185,43 @@ function savedHint(ch) {
   return flags.every((f) => saved[f.saved]) ? t('Saved.') : t('Not set up yet.')
 }
 
+// Which channels media users may use for updates about their own requests.
+const MEMBER_CHANNELS = [
+  { key: 'webpush', title: 'Push notifications' },
+  { key: 'email', title: 'E-mail' },
+  { key: 'ntfy', title: 'ntfy' },
+]
+const WEBHOOK_STATUS = { ok: 'Seerr sends request updates.', not_connected: 'Seerr is not connected.', error: 'Could not set up updates from Seerr.' }
+const members = ref(null)
+const membersBusy = ref(false)
+
+async function loadMembers() {
+  try {
+    const { res, data } = await apiJson('/api/notifications/members')
+    if (res.ok) members.value = data
+  } catch (_) {
+    /* the section stays hidden */
+  }
+}
+
+async function toggleMemberChannel(key) {
+  membersBusy.value = true
+  error.value = ''
+  notice.value = ''
+  const channels = { ...members.value.channels, [key]: !members.value.channels[key] }
+  try {
+    const { res, data } = await apiJson('/api/notifications/members', { method: 'PUT', body: JSON.stringify({ channels }) })
+    if (!res.ok) error.value = apiError(data, t('Could not save notifications.'))
+    else members.value = data
+  } catch (err) {
+    error.value = err?.message || t('Could not save notifications.')
+  } finally {
+    membersBusy.value = false
+  }
+}
+
 onMounted(loadNotifications)
+onMounted(loadMembers)
 </script>
 
 <template>
@@ -376,6 +412,36 @@ onMounted(loadNotifications)
 
       <WebPushSettings />
 
+      <div v-if="members" class="glass-card settings-card">
+        <div class="settings-card-head">
+          <h3>{{ $t('User notifications') }}</h3>
+          <p>{{ $t('Let users get updates about their own requests and support reports. They choose the details on their Notifications page.') }}</p>
+        </div>
+        <div class="form-stack">
+          <div v-for="ch in MEMBER_CHANNELS" :key="ch.key" class="ui-switch-row">
+            <div class="ui-switch-copy">
+              <strong>{{ $t(ch.title) }}</strong>
+              <span v-if="ch.key === 'email' && !members.email_ready">{{ $t('Set up e-mail above first.') }}</span>
+              <span v-else-if="ch.key === 'ntfy' && members.ntfy_server">{{ members.ntfy_server }}</span>
+            </div>
+            <button
+              type="button"
+              class="ui-switch"
+              role="switch"
+              :aria-label="$t(ch.title)"
+              :aria-checked="members.channels[ch.key] ? 'true' : 'false'"
+              :disabled="membersBusy || (ch.key === 'email' && !members.email_ready)"
+              @click="toggleMemberChannel(ch.key)"
+            >
+              <span class="ui-switch-thumb"></span>
+            </button>
+          </div>
+          <p v-if="WEBHOOK_STATUS[members.seerr_webhook]" class="notif-hint" role="status">
+            <span :class="['notif-dot', `is-${members.seerr_webhook}`]" aria-hidden="true"></span>{{ $t(WEBHOOK_STATUS[members.seerr_webhook]) }}
+          </p>
+        </div>
+      </div>
+
       <div class="glass-card settings-card">
         <div class="settings-card-head">
           <h3>{{ $t('What to send') }}</h3>
@@ -422,4 +488,7 @@ onMounted(loadNotifications)
   cursor: pointer;
 }
 .notif-chip input { accent-color: var(--color-primary); }
+.notif-dot { display: inline-block; width: 0.5rem; height: 0.5rem; margin-inline-end: 0.5rem; border-radius: 50%; background: var(--text-dim); }
+.notif-dot.is-ok { background: var(--color-success); }
+.notif-dot.is-error { background: var(--color-danger); }
 </style>

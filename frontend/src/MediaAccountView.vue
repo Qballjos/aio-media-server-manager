@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import SettingsSidebar from './SettingsSidebar.vue'
 import SupportSettings from './settings/SupportSettings.vue'
 import MemberAppearance from './settings/MemberAppearance.vue'
+import MemberNotifications from './settings/MemberNotifications.vue'
 import MediaDiscovery from './MediaDiscovery.vue'
 import { MEMBER_SETTINGS_GROUPS, MEMBER_SETTINGS_PAGES } from './settingsNavigation.js'
 import { apiJson } from './api.js'
@@ -107,6 +108,7 @@ async function arrangeHome() {
       </header>
       <SupportSettings v-if="page.id === 'support'" class="settings-card" />
       <MemberAppearance v-else-if="page.id === 'visuals'" />
+      <MemberNotifications v-else-if="page.id === 'notifications'" />
       <div v-else-if="page.id === 'homepage'" class="glass-card settings-card">
         <button type="button" class="ui-btn ui-btn-ghost" @click="arrangeHome">{{ $t('Edit the Home layout') }}</button>
       </div>

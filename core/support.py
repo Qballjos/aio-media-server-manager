@@ -84,6 +84,14 @@ class SupportReports:
             )
             return result.rowcount == 1
 
+    def owner(self, report_id: str) -> tuple[Owner, str] | None:
+        """The report's member and subject."""
+        with self._database() as db:
+            row = db.execute(
+                "SELECT provider, server_id, account_id, subject FROM reports WHERE id = ?", (report_id,)
+            ).fetchone()
+        return ((row[0], row[1], row[2]), row[3]) if row else None
+
     def update_status(self, report_id: str, status: str) -> bool:
         with self._database() as db:
             return db.execute("UPDATE reports SET status = ? WHERE id = ?", (status, report_id)).rowcount == 1

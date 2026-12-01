@@ -31,10 +31,11 @@ export const SETTINGS_SECTIONS = SETTINGS_PAGES.map(item => item.id)
 export const SETTINGS_NAV = SETTINGS_PAGES.map(item => [item.id, item.label])
 export const MEMBER_SETTINGS_GROUPS = SETTINGS_GROUPS.map(group => ({
   ...group,
-  items: group.items.filter(item => ['account', 'visuals', 'homepage', 'support'].includes(item.id)).map(item => {
+  items: group.items.filter(item => ['account', 'visuals', 'homepage', 'notifications', 'support'].includes(item.id)).map(item => {
     if (item.id === 'account') return { ...item, description: 'View your linked media account.' }
     if (item.id === 'support') return { ...item, description: 'Report problems and follow replies.' }
     if (item.id === 'homepage') return { ...item, description: 'Arrange the widgets on your start page.' }
+    if (item.id === 'notifications') return { ...item, description: 'Choose which updates you get about your requests.' }
     return item
   }),
 })).filter(group => group.items.length)

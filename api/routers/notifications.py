@@ -9,6 +9,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from core import member_notifications
 from core import notifications as notifications_mod
 from core.auth import auth_manager
 
@@ -89,6 +90,10 @@ class NotificationsBody(BaseModel):
     backup_stale_days: int | None = Field(default=None, ge=0, le=365)
 
 
+class MemberChannelsBody(BaseModel):
+    channels: dict[Literal["webpush", "email", "ntfy"], bool] = {}
+
+
 class TestBody(BaseModel):
     channel: Literal["discord", "email", "webhook", "ntfy", "gotify", "pushover", "telegram", "webpush"]
     # The form's current, unsaved values for that channel; blank secrets fall back to the saved ones.
@@ -145,3 +150,18 @@ async def test_notification(body: TestBody, request: Request) -> dict[str, Any]:
 async def history(request: Request) -> dict[str, Any]:
     auth_manager.authenticate_request(request)
     return {"incidents": notifications_mod.incident_history()}
+
+
+@router.get("/members", summary="Channels media members may use for their own alerts")
+async def get_member_channels(request: Request) -> dict[str, Any]:
+    auth_manager.authenticate_request(request)
+    status = await asyncio.to_thread(member_notifications.ensure_seerr_webhook)
+    return member_notifications.admin_state(status)
+
+
+@router.put("/members", summary="Choose the channels media members may use")
+async def put_member_channels(body: MemberChannelsBody, request: Request) -> dict[str, Any]:
+    auth_manager.authenticate_request(request)
+    notifications_mod.save_member_channels(dict(body.channels))
+    status = await asyncio.to_thread(member_notifications.ensure_seerr_webhook)
+    return member_notifications.admin_state(status)

@@ -627,6 +627,12 @@ class IntegrationEngine:
             detail = ("Seerr → " + "/".join(wired)) if wired else "Seerr"
             detail += f" signed_in={signed_in} setup_complete={bool(setup) and all(setup)}"
             steps.append(_step("seerr", "connect_media_services", seerr_ok, detail))
+            if seerr_ok:
+                # Members' request alerts arrive through Seerr's webhook; never fails the wiring.
+                from core.member_notifications import ensure_seerr_webhook
+
+                set_wiring_progress("Connecting Seerr request alerts")
+                ensure_seerr_webhook()
 
         if not self._skip_unavailable(steps, "bazarr", "pair_libraries", require_running=False):
             set_wiring_progress("Connecting Bazarr to media libraries")

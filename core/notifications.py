@@ -82,6 +82,7 @@ RESOURCE_LIMITS = {  # key: (label, alert at, recovered below, unit)
     "temperature": ("Temperature", 85.0, 80.0, " °C"),
 }
 DIGEST_MAX_ITEMS = 200
+MEMBER_CHANNELS = ("webpush", "email", "ntfy")
 _STORAGE_LABELS = {"config_dir": "Config", "download_dir": "Downloads", "media_dir": "Media"}
 
 _DISCORD_WEBHOOK = re.compile(
@@ -408,7 +409,22 @@ def load_config() -> dict[str, Any]:
     config["down_checks"] = down if isinstance(down, int) and 1 <= down <= 30 else DOWN_CHECKS
     stale = data.get("backup_stale_days", 7)
     config["backup_stale_days"] = stale if isinstance(stale, int) and 0 <= stale <= 365 else 7
+    members = data.get("members") if isinstance(data.get("members"), dict) else {}
+    allowed = members.get("channels") if isinstance(members.get("channels"), dict) else {}
+    # Which channels media members may use for their own alerts (core/member_notifications.py).
+    config["members"] = {"channels": {key: bool(allowed.get(key, True)) for key in MEMBER_CHANNELS}}
     return config
+
+
+def save_member_channels(channels: dict[str, bool]) -> dict[str, bool]:
+    """Store which channels media members may use; keys not given keep their saved value."""
+    config = load_config()
+    current = config["members"]["channels"]
+    current.update({key: bool(value) for key, value in channels.items() if key in MEMBER_CHANNELS})
+    path = _config_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(config, indent=2), encoding="utf-8")
+    return current
 
 
 def _saved_secret(secret: Secret) -> str:

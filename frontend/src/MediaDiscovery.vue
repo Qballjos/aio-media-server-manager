@@ -1,5 +1,6 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import HomeGreeting from './HomeGreeting.vue'
 import HomeGrid from './HomeGrid.vue'
 import MemberPosterRail from './MemberPosterRail.vue'
@@ -130,6 +131,19 @@ function onRequestSubmitted() {
 }
 
 onMounted(() => loadTrending())
+
+// Notification links: /home?media=<movie|tv>:<tmdbId> opens that title, then the query is cleared.
+const route = useRoute()
+const router = useRouter()
+function openLinkedMedia() {
+  const match = /^(movie|tv):(\d+)$/.exec(String(route.query.media || ''))
+  if (!route.query.media) return
+  const { media: _media, ...query } = route.query
+  router.replace({ query })
+  if (match) trendingDialog.value?.open({ mediaType: match[1], mediaId: Number(match[2]) })
+}
+onMounted(openLinkedMedia)
+watch(() => route.query.media, openLinkedMedia)
 </script>
 
 <template>

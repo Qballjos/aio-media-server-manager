@@ -2,58 +2,20 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { apiError, apiJson } from '../api.js'
-import { isIosDevice, isStandaloneDisplay } from '../pwaInstall.js'
+import { currentSubscription, deviceLabel, idFor, iosNeedsInstall, notificationPermission, pushSupported, subscribePush } from '../webPush.js'
 
 const API = '/api/notifications/webpush'
 const { t } = useI18n()
 
-const pushSupported =
-  typeof window !== 'undefined' &&
-  window.isSecureContext &&
-  'serviceWorker' in navigator &&
-  'PushManager' in window &&
-  'Notification' in window
-const iosNeedsInstall = isIosDevice() && !isStandaloneDisplay()
-
 const publicKey = ref('')
 const devices = ref([])
 const deviceId = ref('')
-const permission = ref(typeof Notification !== 'undefined' ? Notification.permission : 'default')
+const permission = ref(notificationPermission())
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
 
 const subscribed = computed(() => !!deviceId.value && devices.value.some((row) => row.id === deviceId.value))
-
-function keyBytes(base64url) {
-  const padded = (base64url + '='.repeat((4 - (base64url.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/')
-  return Uint8Array.from(atob(padded), (c) => c.charCodeAt(0))
-}
-
-function sameBytes(a, b) {
-  return a.length === b.length && a.every((value, i) => value === b[i])
-}
-
-async function idFor(endpoint) {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint))
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 12)
-}
-
-function deviceLabel() {
-  const ua = navigator.userAgent
-  const os = /iphone/i.test(ua) ? 'iPhone' : /ipad/i.test(ua) ? 'iPad' : /android/i.test(ua) ? 'Android'
-    : /mac os/i.test(ua) ? 'Mac' : /windows/i.test(ua) ? 'Windows' : /linux/i.test(ua) ? 'Linux' : ''
-  const browser = /edg\//i.test(ua) ? 'Edge' : /firefox\//i.test(ua) ? 'Firefox'
-    : /chrome\//i.test(ua) ? 'Chrome' : /safari\//i.test(ua) ? 'Safari' : ''
-  const name = browser && os ? t('{browser} on {os}', { browser, os }) : browser || os || t('Browser')
-  return isStandaloneDisplay() ? t('{name} (app)', { name }) : name
-}
-
-async function currentSubscription() {
-  if (!pushSupported) return null
-  const registration = await navigator.serviceWorker.getRegistration()
-  return registration ? registration.pushManager.getSubscription() : null
-}
 
 async function request(path, options) {
   const { res, data } = await apiJson(`${API}${path}`, options)
@@ -86,21 +48,12 @@ function load() {
 
 function subscribeDevice() {
   return run(async () => {
-    permission.value = await Notification.requestPermission()
-    if (permission.value !== 'granted') throw new Error(t('Notifications are blocked for this site. Allow them in the browser or system settings, then try again.'))
-    const registration = await navigator.serviceWorker.ready
-    const serverKey = keyBytes(publicKey.value)
-    let sub = await registration.pushManager.getSubscription()
-    // A subscription made with another server key cannot receive our pushes.
-    const oldKey = sub?.options?.applicationServerKey
-    if (sub && !(oldKey && sameBytes(new Uint8Array(oldKey), serverKey))) {
-      await sub.unsubscribe()
-      sub = null
-    }
-    sub = sub || (await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: serverKey }))
+    const sub = await subscribePush(publicKey.value)
+    permission.value = notificationPermission()
+    if (!sub) throw new Error(t('Notifications are blocked for this site. Allow them in the browser or system settings, then try again.'))
     await request('/subscriptions', {
       method: 'POST',
-      body: JSON.stringify({ subscription: sub.toJSON(), label: deviceLabel() }),
+      body: JSON.stringify({ subscription: sub.toJSON(), label: deviceLabel(t) }),
     })
     deviceId.value = await idFor(sub.endpoint)
   })

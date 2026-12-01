@@ -1,5 +1,6 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { apiJson } from '../api.js'
 
@@ -80,7 +81,21 @@ function setStatus(status) {
   })
 }
 
-onMounted(() => run(refresh))
+// Notification links: /settings/support?report=<id> opens that report, then the query is cleared.
+const route = useRoute()
+const router = useRouter()
+async function openLinkedReport() {
+  const id = String(route.query.report || '')
+  if (!id) return
+  const { report: _report, ...query } = route.query
+  router.replace({ query })
+  if (/^\w[\w-]*$/.test(id)) await openReport({ id })
+}
+onMounted(async () => {
+  await run(refresh)
+  await openLinkedReport()
+})
+watch(() => route.query.report, openLinkedReport)
 </script>
 
 <template>

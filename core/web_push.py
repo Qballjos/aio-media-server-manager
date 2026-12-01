@@ -4,6 +4,11 @@ The VAPID private key lives in the encrypted secret store; subscriptions live in
 ``config/webpush_subscriptions.json``. Messages are encrypted per RFC 8291 (aes128gcm) and
 signed per RFC 8292 (VAPID) with ``cryptography``, then posted with ``requests``. Endpoint URLs
 and subscription keys are never logged; logs use the short subscription id.
+
+Each subscription may carry an ``owner`` (a media member's ``[provider, server_id, account_id]``).
+Rows without one belong to the administrator. One browser endpoint can have a row per owner (admin
+and a member signed in on the same browser); removing one owner's row leaves the others. Every read, removal and send is scoped to one owner,
+so the manager's own alerts never reach a member's device and a member's never reach another's.
 """
 
 from __future__ import annotations
@@ -35,12 +40,26 @@ logger = logging.getLogger(__name__)
 SUBSCRIPTIONS_NAME = "webpush_subscriptions.json"
 VAPID_SECRET = "webpush_vapid_private_key"
 VAPID_SUBJECT = "https://github.com/Qballjos/aio-media-server-manager"
-MAX_SUBSCRIPTIONS = 20
+MAX_SUBSCRIPTIONS = 20  # per owner
+MAX_TOTAL_SUBSCRIPTIONS = 1000
 RECORD_SIZE = 4096
 TTL_SECONDS = 24 * 3600
 TIMEOUT_SECONDS = 10
 
 _lock = threading.RLock()
+
+Owner = tuple[str, str, str]
+
+
+def _owner_of(row: dict[str, Any]) -> Owner | None:
+    owner = row.get("owner")
+    if isinstance(owner, (list, tuple)) and len(owner) == 3:
+        return (str(owner[0]), str(owner[1]), str(owner[2]))
+    return None
+
+
+def _same_owner(row: dict[str, Any], owner: Owner | None) -> bool:
+    return _owner_of(row) == (tuple(owner) if owner else None)
 
 
 def _b64url(data: bytes) -> str:
@@ -154,8 +173,8 @@ def _save(rows: list[dict[str, Any]]) -> None:
     temporary.replace(path)
 
 
-def subscribe(sub: dict, label: str) -> None:
-    """Store a browser PushSubscription (``{endpoint, keys: {p256dh, auth}}``)."""
+def subscribe(sub: dict, label: str, owner: Owner | None = None) -> None:
+    """Store a browser PushSubscription (``{endpoint, keys: {p256dh, auth}}``) for ``owner`` (None: admin)."""
     endpoint = str((sub or {}).get("endpoint") or "")
     keys = (sub or {}).get("keys") or {}
     p256dh, auth = str(keys.get("p256dh") or ""), str(keys.get("auth") or "")
@@ -177,26 +196,32 @@ def subscribe(sub: dict, label: str) -> None:
         "label": (label or "").strip()[:80] or "Browser",
         "created": time.time(),
     }
+    if owner:
+        row["owner"] = list(owner)
     with _lock:
-        rows = [r for r in _load() if r["endpoint"] != endpoint]
-        rows.append(row)
-        _save(rows[-MAX_SUBSCRIPTIONS:])
+        rows = [r for r in _load() if not (r["endpoint"] == endpoint and _same_owner(r, owner))]
+        mine = [r for r in rows if _same_owner(r, owner)] + [row]
+        others = [r for r in rows if not _same_owner(r, owner)]
+        _save((others + mine[-MAX_SUBSCRIPTIONS:])[-MAX_TOTAL_SUBSCRIPTIONS:])
 
 
-def unsubscribe(endpoint: str) -> None:
-    """Remove a subscription by endpoint URL (or by its short id)."""
+def unsubscribe(endpoint: str, owner: Owner | None = None) -> None:
+    """Remove one of ``owner``'s subscriptions by endpoint URL (or by its short id)."""
     with _lock:
         rows = _load()
-        kept = [r for r in rows if r["endpoint"] != endpoint and r.get("id") != endpoint]
+        kept = [
+            r for r in rows
+            if not (_same_owner(r, owner) and (r["endpoint"] == endpoint or r.get("id") == endpoint))
+        ]
         if len(kept) != len(rows):
             _save(kept)
 
 
-def list_subscriptions() -> list[dict]:
+def list_subscriptions(owner: Owner | None = None) -> list[dict]:
     return [
         {"id": r.get("id") or subscription_id(r["endpoint"]), "label": r.get("label") or "Browser",
          "created": r.get("created"), "service": urlsplit(r["endpoint"]).hostname or ""}
-        for r in _load()
+        for r in _load() if _same_owner(r, owner)
     ]
 
 
@@ -221,15 +246,20 @@ def _send_one(row: dict[str, Any], payload: bytes, urgency: str, key: ec.Ellipti
     return response.status_code
 
 
-def send_all(subject: str, body: str, level: str = "info") -> None:
-    """Push to every subscription. Raises RuntimeError when none exist or every send failed."""
-    rows = _load()
+def send_all(subject: str, body: str, level: str = "info", *, owner: Owner | None = None,
+             url: str | None = None, tag: str | None = None) -> None:
+    """Push to every subscription of ``owner`` (None: the administrator's devices only).
+
+    Raises RuntimeError when none exist or every send failed.
+    """
+    rows = [r for r in _load() if _same_owner(r, owner)]
     if not rows:
         raise RuntimeError("No devices are subscribed to Web Push")
     key = _private_key()
-    payload = json.dumps(
-        {"title": (subject or "")[:120], "body": (body or "")[:1500], "level": level, "tag": f"amm-{level}"}
-    ).encode("utf-8")
+    message = {"title": (subject or "")[:120], "body": (body or "")[:1500], "level": level, "tag": tag or f"amm-{level}"}
+    if url:
+        message["url"] = url[:500]
+    payload = json.dumps(message).encode("utf-8")
     urgency = "high" if level == "problem" else "normal"
     sent, gone, errors = 0, [], []
     for row in rows:
@@ -251,10 +281,11 @@ def send_all(subject: str, body: str, level: str = "info") -> None:
             errors.append(f"HTTP {status}")
     if gone:
         with _lock:
+            # An expired endpoint is gone for every owner that shares it (admin and member in one browser).
             _save([r for r in _load() if r["endpoint"] not in gone])
     if not sent:
         raise RuntimeError(f"Web Push failed for every device ({', '.join(sorted(set(errors)))})")
 
 
-def send_test() -> None:
-    send_all("Test notification", "Web Push from AIO Media Server Manager is working.", "info")
+def send_test(owner: Owner | None = None) -> None:
+    send_all("Test notification", "Web Push from AIO Media Server Manager is working.", "info", owner=owner)

@@ -25,6 +25,30 @@ logger = logging.getLogger(__name__)
 MEDIA_SERVER_JELLYFIN = 2  # Seerr MediaServerType enum value
 SEERR_SESSION_MAX_AGE = 60 * 60 * 24 * 30  # matches Seerr's own cookie lifetime
 
+# Member notifications: Seerr's webhook agent calls AIO when a member's request changes.
+# Bit values from Seerr's `Notification` enum (server/lib/notifications/index.ts); the payload
+# variables are the webhook agent's KeyMap (server/lib/notifications/agents/webhook.ts).
+# `notification_type` arrives as the enum name, e.g. "MEDIA_AVAILABLE".
+MEMBER_WEBHOOK_EVENTS = {
+    "MEDIA_APPROVED": "request_approved",  # 4
+    "MEDIA_AUTO_APPROVED": "request_approved",  # 128
+    "MEDIA_AVAILABLE": "request_available",  # 8
+    "MEDIA_DECLINED": "request_declined",  # 64
+}
+MEMBER_WEBHOOK_TYPES = 4 | 8 | 64 | 128
+MEMBER_WEBHOOK_PATH = "/api/me/notifications/seerr-webhook"
+# Seerr's settings API takes the template as a JSON string (it base64-encodes it for storage itself).
+MEMBER_WEBHOOK_PAYLOAD = json.dumps(
+    {
+        "notification_type": "{{notification_type}}",
+        "subject": "{{subject}}",
+        "media_type": "{{media_type}}",
+        "tmdb_id": "{{media_tmdbid}}",
+        "request_id": "{{request_id}}",
+    },
+    indent=2,
+)
+
 
 def read_seerr_api_key(config_dir: Path | None) -> str:
     """Read Seerr apiKey from settings.json (written on first start)."""
@@ -176,6 +200,71 @@ def sync_seerr_external_links(host: str) -> None:
     logger.info("Seerr links to Radarr, Sonarr and Jellyfin now use %s.", host)
 
 
+def local_seerr_client() -> Optional["SeerrClient"]:
+    """API-key client for the appliance's own Seerr, or None when Seerr is not installed or keyed."""
+    from applications.catalog import ApplicationCatalog
+    from core.integrations.credentials import get_application_api_key
+
+    catalog = ApplicationCatalog()
+    if not catalog.has("seerr"):
+        return None
+    plugin = catalog.get("seerr")
+    if not plugin.is_installed():
+        return None
+    key = get_application_api_key("seerr", plugin.config_dir)
+    return SeerrClient(port=plugin.port, api_key=key) if key else None
+
+
+def ensure_member_webhook(url: str, auth_header: str) -> str:
+    """Point Seerr's webhook agent at AIO for member request alerts.
+
+    Returns "ok", "not_connected" (Seerr missing, unkeyed or unreachable) or "error". A webhook the
+    operator set up in Seerr for something else is left alone and reported as "error". Never raises.
+    """
+    client = local_seerr_client()
+    if client is None:
+        return "not_connected"
+    with client:
+        try:
+            current = client.webhook_settings()
+        except (requests.ConnectionError, requests.Timeout):
+            return "not_connected"
+        except (requests.RequestException, ValueError, TypeError, AttributeError) as exc:
+            logger.warning("Seerr webhook settings unreadable: %s", type(exc).__name__)
+            return "error"
+        options = current.get("options") if isinstance(current.get("options"), dict) else {}
+        existing = str(options.get("webhookUrl") or "")
+        if current.get("enabled") and existing and not existing.split("?", 1)[0].endswith(MEMBER_WEBHOOK_PATH):
+            logger.warning("Seerr already sends its webhook elsewhere; member request alerts are off.")
+            return "error"
+        wanted = {
+            "enabled": True,
+            "embedPoster": False,
+            "types": MEMBER_WEBHOOK_TYPES,
+            "options": {
+                "webhookUrl": url,
+                "authHeader": auth_header,
+                "jsonPayload": MEMBER_WEBHOOK_PAYLOAD,
+                "supportVariables": False,
+            },
+        }
+        if (
+            current.get("enabled") is True
+            and current.get("types") == MEMBER_WEBHOOK_TYPES
+            and existing == url
+            and options.get("authHeader") == auth_header
+            and options.get("jsonPayload") == MEMBER_WEBHOOK_PAYLOAD
+        ):
+            return "ok"
+        try:
+            client.save_webhook_settings(wanted)
+        except (requests.RequestException, ValueError) as exc:
+            logger.warning("Seerr webhook not set up: %s", type(exc).__name__)
+            return "error"
+    logger.info("Seerr now sends member request alerts to AIO.")
+    return "ok"
+
+
 class SeerrClient:
     def __init__(
         self,
@@ -280,6 +369,38 @@ class SeerrClient:
 
     def member_user_id(self, provider: str, server_id: str, account_id: str) -> int:
         return self._linked_member(provider, server_id, account_id)["id"]
+
+    def member_email(self, provider: str, server_id: str, account_id: str) -> str:
+        """The member's Seerr e-mail address ("" when unset). Never log it."""
+        email = self._linked_member(provider, server_id, account_id).get("email")
+        return email.strip() if isinstance(email, str) else ""
+
+    def request_owner(self, request_id: int) -> tuple[str, str, str] | None:
+        """The AIO member (provider, server_id, account_id) who made a Seerr request, if any."""
+        request = self._media_users_api(f"/request/{int(request_id)}")
+        user_id = (request.get("requestedBy") or {}).get("id") if isinstance(request, dict) else None
+        if type(user_id) is not int or user_id <= 1:
+            return None
+        provider, server_id = self.media_user_source()
+        account_id = self._provider_user(provider, self._media_users_api(f"/user/{user_id}"))
+        return (provider, server_id, account_id) if account_id else None
+
+    def webhook_settings(self) -> dict:
+        response = self.http.get(
+            f"{self.base_url}/settings/notifications/webhook", headers=self._headers(), timeout=10, allow_redirects=False
+        )
+        response.raise_for_status()
+        data = response.json()
+        if not isinstance(data, dict):
+            raise ValueError("Unexpected Seerr webhook settings")
+        return data
+
+    def save_webhook_settings(self, body: dict) -> None:
+        response = self.http.post(
+            f"{self.base_url}/settings/notifications/webhook",
+            headers=self._headers(), json=body, timeout=15, allow_redirects=False,
+        )
+        response.raise_for_status()
 
     def member_username(self, provider: str, server_id: str, account_id: str) -> str:
         row = self._linked_member(provider, server_id, account_id)

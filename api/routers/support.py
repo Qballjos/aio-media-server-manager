@@ -2,9 +2,10 @@
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 from pydantic import BaseModel, StringConstraints
 
+from core import member_notifications
 from core.auth import auth_manager
 from core.support import Owner, SupportReports
 
@@ -74,11 +75,19 @@ def get_report(report_id: str, request: Request, response: Response):
 
 
 @router.post("/{report_id}/replies", status_code=201)
-def reply_to_report(report_id: str, payload: Reply, request: Request):
+def reply_to_report(report_id: str, payload: Reply, request: Request, background: BackgroundTasks):
     owner = _owner(request)
     store = _store()
     if not store.reply(report_id, owner, payload.message):
         raise _not_found()
+    if owner is None:  # an admin answered: tell the member who filed the report
+        member = store.owner(report_id)
+        if member:
+            background.add_task(
+                member_notifications.notify_member, member[0], "support_reply",
+                "New reply to your support report", f"{member[1]}: {payload.message[:300]}",
+                f"/#/settings/support?report={report_id}",
+            )
     return store.detail(report_id, owner)
 
 
