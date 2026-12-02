@@ -1,4 +1,5 @@
 <script setup>
+import { regionLocale } from '../regionLocale.js'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { apiError, apiJson } from '../api.js'
@@ -83,7 +84,7 @@ function sendTest() {
 }
 
 function created(row) {
-  return row.created ? new Date(row.created * 1000).toLocaleDateString() : ''
+  return row.created ? new Date(row.created * 1000).toLocaleDateString(regionLocale()) : ''
 }
 
 onMounted(load)

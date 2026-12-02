@@ -1,6 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { openApp } from '../appOpen.js'
-import { i18n, t } from '../i18n/index.js'
+import { t } from '../i18n/index.js'
+import { regionLocale } from '../regionLocale.js'
 
 function keyDate(key) {
   const [y, m, d] = String(key).split('-').map(Number)
@@ -58,7 +59,7 @@ export function useHomeCalendar({ snapshot, calendarWide, calendarPhone = ref(fa
   function formatEventTime(value) {
     const dt = parseWhen(value)
     if (!dt) return ''
-    return dt.toLocaleTimeString(i18n.global.locale.value, { hour: '2-digit', minute: '2-digit' })
+    return dt.toLocaleTimeString(regionLocale(), { hour: '2-digit', minute: '2-digit' })
   }
 
   function dayKey(dt) {
@@ -69,7 +70,7 @@ export function useHomeCalendar({ snapshot, calendarWide, calendarPhone = ref(fa
   }
 
   const weekdayLabels = computed(() => Array.from({ length: 7 }, (_, index) =>
-    new Date(2024, 0, 1 + index).toLocaleDateString(i18n.global.locale.value, { weekday: 'short' }),
+    new Date(2024, 0, 1 + index).toLocaleDateString(regionLocale(), { weekday: 'short' }),
   ))
   const calViewPicked = ref(false)
   const calView = ref(defaultCalView())
@@ -167,16 +168,16 @@ export function useHomeCalendar({ snapshot, calendarWide, calendarPhone = ref(fa
 
   const calendarRangeLabel = computed(() => {
     if (calView.value === 'month') {
-      return calCursor.value.toLocaleDateString(i18n.global.locale.value, { month: 'long', year: 'numeric' })
+      return calCursor.value.toLocaleDateString(regionLocale(), { month: 'long', year: 'numeric' })
     }
     if (calView.value === 'day') {
-      return calCursor.value.toLocaleDateString(i18n.global.locale.value, { weekday: 'long', day: 'numeric', month: 'short' })
+      return calCursor.value.toLocaleDateString(regionLocale(), { weekday: 'long', day: 'numeric', month: 'short' })
     }
     if (calView.value === 'list' && calendarListInfo.value.label) return calendarListInfo.value.label
     const start = startOfWeek(calCursor.value)
     const end = addDays(start, 6)
     const opts = { day: 'numeric', month: 'short' }
-    return `${start.toLocaleDateString(i18n.global.locale.value, opts)} – ${end.toLocaleDateString(i18n.global.locale.value, { ...opts, year: 'numeric' })}`
+    return `${start.toLocaleDateString(regionLocale(), opts)} – ${end.toLocaleDateString(regionLocale(), { ...opts, year: 'numeric' })}`
   })
 
   const calendarDays = computed(() => {

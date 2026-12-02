@@ -1,6 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { apiRequest as defaultApiRequest, readJson as defaultReadJson } from '../api.js'
-import { i18n, t } from '../i18n/index.js'
+import { t } from '../i18n/index.js'
+import { regionLocale } from '../regionLocale.js'
 
 const SORT_KEY = 'amm-downloads-sort'
 // Stuck items (no peers, files gone, paused) never move; list what is moving and count the rest.
@@ -80,7 +81,7 @@ export function useHomeDownloads({ snapshot, apiRequest = defaultApiRequest, rea
   const pausedLabel = computed(() => {
     const at = downloadPause.value.resume_at
     if (!at) return t('Paused until you resume')
-    const time = new Date(at * 1000).toLocaleTimeString(i18n.global.locale.value, { hour: '2-digit', minute: '2-digit' })
+    const time = new Date(at * 1000).toLocaleTimeString(regionLocale(), { hour: '2-digit', minute: '2-digit' })
     return t('Paused · resumes {time}', { time })
   })
   /** How far the moving downloads are together, for the small Downloading card. */

@@ -1,6 +1,6 @@
 <script setup>
+import { regionLocale } from './regionLocale.js'
 import { computed, nextTick, onBeforeUnmount, ref, toRef, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
 import CalendarMilestones from './CalendarMilestones.vue'
 import UiSelect from './UiSelect.vue'
 import { useHomeCalendar } from './composables/useHomeCalendar.js'
@@ -14,7 +14,6 @@ const props = defineProps({
   member: Boolean,
 })
 const emit = defineEmits(['range', 'retry'])
-const { locale } = useI18n()
 const {
   dayKey, calendarRange, nextCalendarRange, formatEventTime, weekdayLabels, calView, calFilter,
   selectedDayKey, setCalView, selectCalDay, moveCalDay, eventKind, calendarTarget, calendarLinkTitle,
@@ -212,7 +211,7 @@ const tabbableDayKey = computed(() => {
   return pick?.key
 })
 
-const dayNameFormat = computed(() => new Intl.DateTimeFormat(locale.value, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))
+const dayNameFormat = computed(() => new Intl.DateTimeFormat(regionLocale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))
 function dayLabel(day) {
   const [y, m, d] = day.key.split('-').map(Number)
   return dayNameFormat.value.format(new Date(y, m - 1, d))
@@ -232,7 +231,7 @@ async function moveDayFocus(event, day) {
 }
 
 function chipDay(dt) {
-  return dt.toLocaleDateString(locale.value, { weekday: 'short' }).replace('.', '').toUpperCase()
+  return dt.toLocaleDateString(regionLocale(), { weekday: 'short' }).replace('.', '').toUpperCase()
 }
 
 function isToday(dt) {

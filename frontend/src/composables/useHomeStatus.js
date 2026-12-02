@@ -2,9 +2,10 @@ import { computed, ref, watch } from 'vue'
 import { apiRequest as defaultApiRequest, readJson as defaultReadJson } from '../api.js'
 import { formatBytes } from '../format.js'
 import { homeSnapshotCache } from '../homeSnapshotCache.js'
-import { i18n, t } from '../i18n/index.js'
+import { t } from '../i18n/index.js'
 import { addNetSample } from '../netRates.js'
 import { attentionMood, serverMood, storageMood } from '../statusMood.js'
+import { regionLocale } from '../regionLocale.js'
 
 /** Now playing, Storage, Server and Needs attention share one status call, made only while one of them is on Home. */
 const STATUS_IDS = ['playing', 'storage', 'server', 'attention']
@@ -98,7 +99,7 @@ export function useHomeStatus({ snapshot, gridLayout, formatSpeed, apiRequest = 
   }
 
   function otherMeta(item) {
-    const when = item.done && item.when ? new Date(item.when * 1000).toLocaleDateString(i18n.global.locale.value, { day: 'numeric', month: 'short' }) : ''
+    const when = item.done && item.when ? new Date(item.when * 1000).toLocaleDateString(regionLocale(), { day: 'numeric', month: 'short' }) : ''
     return [item.size ? formatBytes(item.size) : '', item.source, item.done ? when : item.status].filter(Boolean).join(' · ')
   }
 

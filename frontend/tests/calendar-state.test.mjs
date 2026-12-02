@@ -3,16 +3,18 @@ import test from 'node:test'
 import { effectScope, nextTick, ref } from 'vue'
 import { moveCalendarDayKey, useHomeCalendar } from '../src/composables/useHomeCalendar.js'
 import { setLocale } from '../src/i18n/index.js'
+import { regionLocale } from '../src/regionLocale.js'
 
-test('calendar dates, weekdays and episode counts follow the selected language', async () => {
+test('calendar dates and times follow the region, whatever the dashboard language', async () => {
   const state = calendar()
+  const region = regionLocale()
   try {
     for (const locale of ['en', 'nl', 'de', 'fr']) {
       await setLocale(locale)
       state.setCalView('month')
       const monday = new Date(2024, 0, 1)
-      assert.equal(state.weekdayLabels.value[0], monday.toLocaleDateString(locale, { weekday: 'short' }))
-      assert.equal(state.formatEventTime('2026-11-12T14:30:00'), new Date('2026-11-12T14:30:00').toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }))
+      assert.equal(state.weekdayLabels.value[0], monday.toLocaleDateString(region, { weekday: 'short' }))
+      assert.equal(state.formatEventTime('2026-11-12T14:30:00'), new Date('2026-11-12T14:30:00').toLocaleTimeString(region, { hour: '2-digit', minute: '2-digit' }))
     }
   } finally { await setLocale('en'); state.dispose() }
 })

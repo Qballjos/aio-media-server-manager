@@ -1,4 +1,5 @@
 <script setup>
+import { regionLocale } from './regionLocale.js'
 import { useI18n } from 'vue-i18n'
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -418,7 +419,7 @@ async function copyUrl() {
 function formatExpiry(iso) {
   if (!iso) return ''
   try {
-    return new Date(iso).toLocaleString()
+    return new Date(iso).toLocaleString(regionLocale())
   } catch (err) {
     return iso
   }
@@ -427,7 +428,7 @@ function formatExpiry(iso) {
 function formatWhen(ts) {
   if (!ts) return '—'
   const ms = ts > 1e12 ? ts : ts * 1000
-  return new Date(ms).toLocaleString()
+  return new Date(ms).toLocaleString(regionLocale())
 }
 
 provide('settings', {

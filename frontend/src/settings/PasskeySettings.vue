@@ -1,4 +1,5 @@
 <script setup>
+import { regionLocale } from '../regionLocale.js'
 import { computed, onMounted, ref } from 'vue'
 import { canUsePasskeys, requestPasskey, usePasskey } from '../passkeys.js'
 
@@ -68,7 +69,7 @@ function save() {
 }
 
 function created(row) {
-  return row.created ? new Date(row.created * 1000).toLocaleDateString() : ''
+  return row.created ? new Date(row.created * 1000).toLocaleDateString(regionLocale()) : ''
 }
 
 onMounted(load)

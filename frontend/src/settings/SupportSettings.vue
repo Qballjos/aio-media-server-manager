@@ -1,4 +1,5 @@
 <script setup>
+import { regionLocale } from '../regionLocale.js'
 import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -6,7 +7,7 @@ import { apiJson } from '../api.js'
 
 defineProps({ administrator: Boolean })
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const reports = ref([])
 const newCount = ref(0)
 const current = ref(null)
@@ -20,7 +21,7 @@ const statuses = { new: 'New', in_progress: 'In progress', resolved: 'Resolved' 
 
 function date(value) {
   const timestamp = new Date(value.replace(' ', 'T') + 'Z')
-  return timestamp.toLocaleString(locale.value, { dateStyle: 'short', timeStyle: 'short' })
+  return timestamp.toLocaleString(regionLocale(), { dateStyle: 'short', timeStyle: 'short' })
 }
 
 async function request(path = '', method = 'GET', body) {

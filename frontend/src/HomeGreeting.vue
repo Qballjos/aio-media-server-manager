@@ -1,10 +1,11 @@
 <script setup>
+import { regionLocale } from './regionLocale.js'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const props = defineProps({ name: String, summary: String })
-const { locale, t } = useI18n()
-const todayLabel = computed(() => new Date().toLocaleDateString(locale.value, {
+const { t } = useI18n()
+const todayLabel = computed(() => new Date().toLocaleDateString(regionLocale(), {
   weekday: 'long', day: 'numeric', month: 'long',
 }))
 const greeting = computed(() => {

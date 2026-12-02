@@ -1,4 +1,5 @@
-import { i18n, t } from './i18n/index.js'
+import { t } from './i18n/index.js'
+import { regionLocale } from './regionLocale.js'
 
 export function formatBytes(n) {
   const v = Number(n) || 0
@@ -37,5 +38,5 @@ export function formatUptime(seconds) {
 export function formatUpdateWhen(ts) {
   if (!ts) return t('never')
   const ms = ts > 1e12 ? ts : ts * 1000
-  return new Date(ms).toLocaleString(i18n.global.locale.value)
+  return new Date(ms).toLocaleString(regionLocale())
 }

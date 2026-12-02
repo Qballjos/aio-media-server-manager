@@ -1,4 +1,5 @@
 <script setup>
+import { regionLocale } from './regionLocale.js'
 import { computed, ref, onMounted, onUnmounted, nextTick } from 'vue'
 import { trapDialogTab } from './dialogFocus.js'
 import { apiRequest, readJson, apiError } from './api.js'
@@ -36,7 +37,7 @@ onUnmounted(() => clearInterval(timer))
           <article v-for="job in jobs" :key="job.name">
             <h3>{{ job.name }} — {{ job.status }}</h3><p aria-live="polite">{{ job.message }}</p>
             <button class="ui-btn ui-btn-ghost" @click="open = false; $emit('logs', job)">{{ $t('View logs') }}</button>
-            <ol><li v-for="(event, index) in job.history || []" :key="index">{{ new Date(event.at * 1000).toLocaleTimeString() }} — {{ event.message || event.status }}</li></ol>
+            <ol><li v-for="(event, index) in job.history || []" :key="index">{{ new Date(event.at * 1000).toLocaleTimeString(regionLocale()) }} — {{ event.message || event.status }}</li></ol>
             <button v-if="['failed', 'rollback_failed'].includes(job.status)" class="ui-btn ui-btn-ghost" @click="$emit('retry', job)">{{ $t('Try again') }}</button>
           </article>
         </div>

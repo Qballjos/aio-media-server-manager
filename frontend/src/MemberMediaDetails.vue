@@ -1,11 +1,12 @@
 <script setup>
+import { regionLocale } from './regionLocale.js'
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { apiJson } from './api.js'
 
 const props = defineProps({ libraryTitle: Boolean })
 const emit = defineEmits(['report-sent'])
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const dialog = ref(null)
 const request = ref(null)
 const status = ref('')
@@ -18,7 +19,7 @@ const title = computed(() => request.value?.title || reference.value)
 const createdAt = computed(() => {
   if (!request.value?.createdAt) return ''
   const date = new Date(request.value.createdAt)
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString(locale.value, {
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString(regionLocale(), {
     dateStyle: 'medium', timeStyle: 'short',
   })
 })

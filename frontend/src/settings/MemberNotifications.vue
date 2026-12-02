@@ -1,4 +1,5 @@
 <script setup>
+import { regionLocale } from '../regionLocale.js'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { apiError, apiJson } from '../api.js'
@@ -142,7 +143,7 @@ function generateTopic() {
 function created(row) {
   if (!row.created) return ''
   const date = new Date(typeof row.created === 'number' ? row.created * 1000 : row.created)
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString()
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(regionLocale())
 }
 
 onMounted(load)
