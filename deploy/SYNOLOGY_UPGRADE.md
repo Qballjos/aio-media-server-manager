@@ -26,7 +26,7 @@ Pick **one** of the two ways below. Option A needs no SSH and works from the DSM
 4. **Task Settings** tab: under *Run command*, paste:
 
    ```sh
-   curl -fsSL https://raw.githubusercontent.com/Qballjos/aio-media-server-manager/beta/deploy/synology/migrate.sh -o /tmp/aio-migrate.sh
+   curl -fsSL https://raw.githubusercontent.com/Qballjos/aio-media-server-manager/main/deploy/synology/migrate.sh -o /tmp/aio-migrate.sh
    PULL=1 sh /tmp/aio-migrate.sh > /volume1/docker/aio-media-manager/upgrade.log 2>&1
    rm -f /tmp/aio-migrate.sh
    ```
@@ -49,7 +49,7 @@ Pick **one** of the two ways below. Option A needs no SSH and works from the DSM
 3. On the NAS, download and run the script. `sudo` asks for your DSM password:
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/Qballjos/aio-media-server-manager/beta/deploy/synology/migrate.sh -o /tmp/aio-migrate.sh
+   curl -fsSL https://raw.githubusercontent.com/Qballjos/aio-media-server-manager/main/deploy/synology/migrate.sh -o /tmp/aio-migrate.sh
    sudo env PULL=1 sh /tmp/aio-migrate.sh
    rm -f /tmp/aio-migrate.sh
    ```
@@ -57,7 +57,7 @@ Pick **one** of the two ways below. Option A needs no SSH and works from the DSM
    Different project folder: `sudo env PULL=1 PROJECT=/volume2/docker/aio-media-manager sh /tmp/aio-migrate.sh`
 4. The script ends with `Recreated the container without privileged mode.` Turn the SSH service off again if you only enabled it for this.
 
-> Once a stable release includes this script, `beta` in the URLs can be replaced by `main`.
+> On nightly builds, use `beta` instead of `main` in the URLs.
 
 ## Check that it worked
 
