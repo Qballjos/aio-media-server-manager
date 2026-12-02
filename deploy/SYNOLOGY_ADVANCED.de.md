@@ -129,10 +129,10 @@ Installationen von vor den neuen Standardwerten laufen privileged mit `SYS_MODUL
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Qballjos/aio-media-server-manager/main/deploy/synology/migrate.sh -o /tmp/aio-migrate.sh
-sudo sh /tmp/aio-migrate.sh
+sudo env PULL=1 sh /tmp/aio-migrate.sh
 ```
 
-Für Nightly-Builds ersetze `main` in der URL durch `beta`. Mit `RESTART=0` wird nur die Datei umgeschrieben.
+Mit `PULL=1` (`sudo env PULL=1 sh …`) wird im selben Schritt das neueste Image geladen; `PROJECT=` setzen, wenn das Projekt nicht in `/volume1/docker/aio-media-manager` liegt. Das Skript findet Docker selbst in `/usr/local/bin` (DSMs `sudo` lässt den Ordner im Pfad weg). Für Nightly-Builds ersetze `main` in der URL durch `beta`. Mit `RESTART=0` wird nur die Datei umgeschrieben. Schritt für Schritt, auch ohne SSH über den Aufgabenplaner: [Synology-Upgrade-Anleitung](SYNOLOGY_UPGRADE.md) (Englisch).
 
 ## Rechte
 

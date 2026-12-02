@@ -75,6 +75,10 @@ Danach: [Dashboard kennenlernen](../docs/USAGE.md).
 | Skriptfehler oder Permission denied | DSM-Konto, laufenden Container Manager und docker-Ordner prüfen. Fehlermeldung aufbewahren. |
 | AIO öffnet nicht | Projektstatus prüfen; NAS-IP statt Laptop-IP mit :8080 verwenden. |
 
+## Ältere Installation aktualisieren
+
+Vor Dezember 2026 installiert? Dann läuft dein Container eventuell noch privileged. Folge einmal der [Synology-Upgrade-Anleitung](SYNOLOGY_UPGRADE.md) (Englisch); Einstellungen und Daten bleiben erhalten.
+
 ## Fortgeschritten
 
 Für eigene Speicherorte, SSD-Optionen, bestehende Installationen und technische Einstellungen: [SYNOLOGY — Fortgeschritten](SYNOLOGY_ADVANCED.md).

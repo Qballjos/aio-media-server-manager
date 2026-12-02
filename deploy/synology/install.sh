@@ -10,6 +10,10 @@
 
 set -eu
 
+# Container Manager installs docker in /usr/local/bin, which sudo's PATH omits on DSM.
+PATH="${PATH}:/usr/local/bin:/var/packages/ContainerManager/target/usr/bin"
+export PATH
+
 VOLUME="${VOLUME:-/volume1}"
 PROJECT="${PROJECT:-${VOLUME}/docker/aio-media-manager}"
 BACKUPS="${BACKUPS:-${PROJECT}/backups}"

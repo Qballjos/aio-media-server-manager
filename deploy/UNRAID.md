@@ -72,6 +72,10 @@ If you already have a private file-sharing account on Unraid, use it. Otherwise 
 | The pool is absent or has another name | Use the advanced guide for another pool or HDD-only storage. The default command stops on purpose. |
 | AIO does not open | Check container status and server IP. For a port conflict, follow the advanced guide. |
 
+## Upgrading an older install
+
+Installed before December 2026? Your container may still run in privileged mode. Run the migration script once from Unraid's terminal; it keeps all your settings and data. See [Existing installs](UNRAID_ADVANCED.md#existing-installs-drop-privileged-mode).
+
 ## Advanced
 
 For custom storage, SSD options, existing installations and technical settings: [UNRAID — Advanced](UNRAID_ADVANCED.md).

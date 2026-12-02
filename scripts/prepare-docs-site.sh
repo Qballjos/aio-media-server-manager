@@ -50,7 +50,7 @@ if [[ -d "${ROOT}/frontend/public/app-icons" ]]; then
   cp -R "${ROOT}/frontend/public/app-icons/." "${OUT}/assets/app-icons/"
 fi
 
-for name in README DOCKER DOCKER_ADVANCED LINUX UNRAID UNRAID_ADVANCED SYNOLOGY SYNOLOGY_ADVANCED TRUENAS TRUENAS_ADVANCED CLOUDFLARE CLOUDFLARE_ACCESS; do
+for name in README DOCKER DOCKER_ADVANCED LINUX UNRAID UNRAID_ADVANCED SYNOLOGY SYNOLOGY_ADVANCED SYNOLOGY_UPGRADE TRUENAS TRUENAS_ADVANCED CLOUDFLARE CLOUDFLARE_ACCESS; do
   copy_localized "${ROOT}/deploy" "${name}" "${OUT}/deploy"
 done
 
@@ -90,7 +90,7 @@ def kind_for(path: Path) -> str | None:
     if path.parent.name == "deploy":
         return "deploy"
     base = path.name.split(".", 1)[0]
-    if base in {"INSTALL", "REFERENCE"}:
+    if base in {"INSTALL", "REFERENCE", "operations", "security-operations"}:
         return "install"
     if base in {"USAGE", "USAGE_ADVANCED"}:
         return "usage"

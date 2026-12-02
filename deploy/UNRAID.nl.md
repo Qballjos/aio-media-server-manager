@@ -76,6 +76,10 @@ Heb je al een eigen Unraid-bestandsaccount? Gebruik dat. Anders maak je onder **
 | De pool heet anders of bestaat niet | Gebruik de geavanceerde gids voor een andere pool of een installatie zonder SSD; de standaardopdracht stopt bewust. |
 | AIO opent niet | Controleer de containerstatus en het serveradres. Bij een poortconflict volg je de uitleg in de geavanceerde gids. |
 
+## Een oudere installatie bijwerken
+
+Vóór december 2026 geïnstalleerd? Dan draait je container mogelijk nog privileged. Draai het migratiescript één keer in de Unraid-terminal; al je instellingen en data blijven behouden. Zie [Geavanceerd](UNRAID_ADVANCED.md).
+
 ## Geavanceerd
 
 Voor andere opslaglocaties, SSD-instellingen, bestaande installaties en technische opties: [UNRAID — Geavanceerd](UNRAID_ADVANCED.md).

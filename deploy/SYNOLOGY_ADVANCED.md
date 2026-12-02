@@ -135,10 +135,10 @@ Installs made before the reduced-privilege defaults run the container privileged
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Qballjos/aio-media-server-manager/main/deploy/synology/migrate.sh -o /tmp/aio-migrate.sh
-sudo sh /tmp/aio-migrate.sh
+sudo env PULL=1 sh /tmp/aio-migrate.sh
 ```
 
-For nightly builds, replace `main` with `beta` in the URL. Set `RESTART=0` to only rewrite the file.
+Add `PULL=1` (`sudo env PULL=1 sh …`) to fetch the newest image in the same step, and `PROJECT=` if the project is not in `/volume1/docker/aio-media-manager`. The script finds Docker in `/usr/local/bin` itself (DSM's `sudo` leaves it off the path). For nightly builds, replace `main` with `beta` in the URL. Set `RESTART=0` to only rewrite the file. Step by step, including a no-SSH route via Task Scheduler: [Synology upgrade guide](SYNOLOGY_UPGRADE.md).
 
 ## Permissions
 

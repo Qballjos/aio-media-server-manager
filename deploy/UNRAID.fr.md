@@ -66,6 +66,10 @@ Utilisez votre compte fichiers Unraid existant ou créez un utilisateur normal a
 | Pool absent ou différent | Utilisez Avancé pour un autre pool ou une installation HDD. |
 | AIO ne s’ouvre pas | Vérifiez état et IP ; les conflits de port sont expliqués dans Avancé. |
 
+## Mettre à jour une ancienne installation
+
+Installé avant décembre 2026 ? Votre conteneur tourne peut-être encore en mode privilégié. Lancez une fois le script de migration dans le terminal Unraid ; réglages et données sont conservés. Voir [Avancé](UNRAID_ADVANCED.md).
+
 ## Avancé
 
 Pour d’autres emplacements, les options SSD, les installations existantes et les réglages techniques : [UNRAID — Avancé](UNRAID_ADVANCED.md).

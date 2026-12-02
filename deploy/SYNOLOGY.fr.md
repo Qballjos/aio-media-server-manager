@@ -75,6 +75,10 @@ Ensuite : [découvrir le tableau de bord](../docs/USAGE.md).
 | Erreur du script ou Permission denied | Vérifiez compte DSM, Container Manager actif et dossier docker. Conservez le message exact. |
 | AIO ne s’ouvre pas | Vérifiez le projet et utilisez l’IP du NAS, pas celle du PC, avec :8080. |
 
+## Mettre à jour une ancienne installation
+
+Installé avant décembre 2026 ? Votre conteneur tourne peut-être encore en mode privilégié. Suivez une fois le [guide de mise à niveau Synology](SYNOLOGY_UPGRADE.md) (en anglais) ; réglages et données sont conservés.
+
 ## Avancé
 
 Pour d’autres emplacements, les options SSD, les installations existantes et les réglages techniques : [SYNOLOGY — Avancé](SYNOLOGY_ADVANCED.md).

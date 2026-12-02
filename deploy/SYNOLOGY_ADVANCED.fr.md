@@ -129,10 +129,10 @@ Les installations antérieures aux nouveaux réglages lancent le conteneur en mo
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Qballjos/aio-media-server-manager/main/deploy/synology/migrate.sh -o /tmp/aio-migrate.sh
-sudo sh /tmp/aio-migrate.sh
+sudo env PULL=1 sh /tmp/aio-migrate.sh
 ```
 
-Pour les versions nightly, remplacez `main` par `beta` dans l’URL. Avec `RESTART=0`, seul le fichier est réécrit.
+Ajoutez `PULL=1` (`sudo env PULL=1 sh …`) pour récupérer la dernière image dans la même étape, et `PROJECT=` si le projet n’est pas dans `/volume1/docker/aio-media-manager`. Le script trouve Docker lui-même dans `/usr/local/bin` (le `sudo` de DSM l’omet du chemin). Pour les versions nightly, remplacez `main` par `beta` dans l’URL. Avec `RESTART=0`, seul le fichier est réécrit. Pas à pas, y compris sans SSH via le Planificateur de tâches : [guide de mise à niveau Synology](SYNOLOGY_UPGRADE.md) (en anglais).
 
 ## Droits
 

@@ -165,6 +165,7 @@ nav:
       - Security operations: security-operations.md
       - Unraid: deploy/UNRAID_ADVANCED.md
       - Synology: deploy/SYNOLOGY_ADVANCED.md
+      - Synology upgrade: deploy/SYNOLOGY_UPGRADE.md
       - Docker: deploy/DOCKER_ADVANCED.md
       - TrueNAS: deploy/TRUENAS_ADVANCED.md
       - Linux / LXC: deploy/LINUX.md

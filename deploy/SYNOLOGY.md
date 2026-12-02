@@ -77,6 +77,10 @@ After installation: [learn the dashboard](../docs/USAGE.md).
 | Permission denied or script error | Check your DSM account, running Container Manager and existing docker folder. Keep the exact error message. |
 | The browser cannot open AIO | Check that the project is active. Use the NAS IP, not your laptop IP, followed by :8080. |
 
+## Upgrading an older install
+
+Installed before December 2026? Your container may still run in privileged mode. Follow the [Synology upgrade guide](SYNOLOGY_UPGRADE.md) once; it keeps all your settings and data.
+
 ## Advanced
 
 For custom storage, SSD options, existing installations and technical settings: [SYNOLOGY — Advanced](SYNOLOGY_ADVANCED.md).

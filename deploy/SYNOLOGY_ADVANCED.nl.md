@@ -129,10 +129,10 @@ Installaties van vóór de nieuwe standaard draaien de container privileged met 
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Qballjos/aio-media-server-manager/main/deploy/synology/migrate.sh -o /tmp/aio-migrate.sh
-sudo sh /tmp/aio-migrate.sh
+sudo env PULL=1 sh /tmp/aio-migrate.sh
 ```
 
-Voor nightly builds vervang je `main` door `beta` in de URL. Met `RESTART=0` wordt alleen het bestand herschreven.
+Voeg `PULL=1` toe (`sudo env PULL=1 sh …`) om meteen de nieuwste image op te halen, en `PROJECT=` als het project niet in `/volume1/docker/aio-media-manager` staat. Het script vindt Docker zelf in `/usr/local/bin` (DSM's `sudo` laat die map weg). Voor nightly builds vervang je `main` door `beta` in de URL. Met `RESTART=0` wordt alleen het bestand herschreven. Stap voor stap, ook zonder SSH via Taakplanner: [Synology-upgradegids](SYNOLOGY_UPGRADE.md) (Engels).
 
 ## Rechten
 

@@ -79,6 +79,10 @@ Na installatie: [zo gebruik je het dashboard](../docs/USAGE.md).
 | Er staat Permission denied of het script stopt | Controleer je DSM-account, of Container Manager actief is en of de map docker bestaat. Bewaar de precieze foutmelding. |
 | De browser kan AIO niet openen | Controleer dat het project actief is. Gebruik het NAS-adres, niet het adres van je laptop, met :8080 erachter. |
 
+## Een oudere installatie bijwerken
+
+Vóór december 2026 geïnstalleerd? Dan draait je container mogelijk nog privileged. Volg één keer de [Synology-upgradegids](SYNOLOGY_UPGRADE.md) (Engels); al je instellingen en data blijven behouden.
+
 ## Geavanceerd
 
 Voor andere opslaglocaties, SSD-instellingen, bestaande installaties en technische opties: [SYNOLOGY — Geavanceerd](SYNOLOGY_ADVANCED.md).

@@ -66,6 +66,10 @@ Vorhandenes eigenes Unraid-Dateikonto verwenden oder unter **Users → Add User*
 | Pool fehlt oder heißt anders | Fortgeschrittene Anleitung für anderen Pool oder HDD verwenden. |
 | AIO öffnet nicht | Containerstatus und Server-IP prüfen; Portkonflikte stehen in der fortgeschrittenen Anleitung. |
 
+## Ältere Installation aktualisieren
+
+Vor Dezember 2026 installiert? Dann läuft dein Container eventuell noch privileged. Führe das Migrationsskript einmal im Unraid-Terminal aus; Einstellungen und Daten bleiben erhalten. Siehe [Fortgeschritten](UNRAID_ADVANCED.md).
+
 ## Fortgeschritten
 
 Für eigene Speicherorte, SSD-Optionen, bestehende Installationen und technische Einstellungen: [UNRAID — Fortgeschritten](UNRAID_ADVANCED.md).
