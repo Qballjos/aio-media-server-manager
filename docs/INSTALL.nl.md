@@ -46,6 +46,8 @@ http://JOUW-SERVER-IP:8080
 
 Vervang `JOUW-SERVER-IP` door het adres van je NAS. Bijvoorbeeld `http://192.168.1.50:8080`: dit is alleen een voorbeeld, gebruik je eigen adres uit de router of NAS. Heb je de hostpoort gewijzigd? Gebruik dan die poort in plaats van 8080.
 
+**Setup-token:** het accountscherm vraagt om een eenmalig setup-token. Je vindt het in de containerlog (`docker logs aio-media-manager 2>&1 | grep "First-run setup token"`). Het wordt bij elke start getoond tot de beheerder bestaat.
+
 **Dit hoort te verschijnen:** het scherm om een beheerdersaccount te maken. Vul een gebruikersnaam, e-mailadres en wachtwoord in. Zie je al een inlogscherm? Dan bestaat er een account; log daarmee in.
 
 ## 4. Rond de wizard af

@@ -115,12 +115,13 @@ def _fake_login(self, *args, **kwargs):
     return True
 
 
-def test_seerr_session_hands_cookie_to_browser_and_returns_url(monkeypatch):
+def test_seerr_session_hands_cookie_to_browser_and_returns_url(monkeypatch, signed_in):
     monkeypatch.setattr(seerr_mod, "shared_admin_credentials", lambda: ("admin", "pw"))
     monkeypatch.setattr(seerr_mod, "admin_email", lambda: "a@b.c")
     monkeypatch.setattr(SeerrClient, "login", _fake_login)
     monkeypatch.setattr(settings, "public_app_base_domain", "")
     client = TestClient(create_app())
+    client.headers.update(signed_in(client))
     res = client.post("/api/applications/seerr/session")
     assert res.status_code == 200
     assert res.json() == {"url": "http://testserver:5055", "signed_in": True}
@@ -131,21 +132,23 @@ def test_seerr_session_hands_cookie_to_browser_and_returns_url(monkeypatch):
     assert "SameSite=lax" in cookie
 
 
-def test_seerr_session_without_cookie_on_public_domain(monkeypatch):
+def test_seerr_session_without_cookie_on_public_domain(monkeypatch, signed_in):
     monkeypatch.setattr(seerr_mod, "shared_admin_credentials", lambda: ("admin", "pw"))
     monkeypatch.setattr(SeerrClient, "login", _fake_login)
     monkeypatch.setattr(settings, "public_app_base_domain", "example.com")
     client = TestClient(create_app())
+    client.headers.update(signed_in(client))
     res = client.post("/api/applications/seerr/session")
     assert res.status_code == 200
     assert res.json() == {"url": "https://seerr.example.com", "signed_in": False}
     assert "set-cookie" not in res.headers
 
 
-def test_seerr_session_without_cookie_when_login_fails(monkeypatch):
+def test_seerr_session_without_cookie_when_login_fails(monkeypatch, signed_in):
     monkeypatch.setattr(seerr_mod, "shared_admin_credentials", lambda: None)
     monkeypatch.setattr(settings, "public_app_base_domain", "")
     client = TestClient(create_app())
+    client.headers.update(signed_in(client))
     res = client.post("/api/applications/seerr/session")
     assert res.status_code == 200
     assert res.json()["signed_in"] is False

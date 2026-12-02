@@ -56,6 +56,8 @@ The first command downloads the software and can take minutes; the second starts
 
 Open **http://SERVER-IP:8080** using your Linux server’s real IP, for example http://192.168.1.50:8080 if that is your server.
 
+**Setup token:** the account screen asks for a one-time setup token. Find it in the container log (`docker logs aio-media-manager 2>&1 | grep "First-run setup token"`). It is printed on every start until the administrator exists.
+
 **Check:** create the AIO administrator account and select needed apps in the wizard. Install those apps inside AIO, not as additional Docker containers.
 
 After installation: [learn the dashboard](../docs/USAGE.md).

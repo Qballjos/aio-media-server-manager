@@ -20,6 +20,7 @@ const authStatus = ref({
 const authReady = ref(false)
 const authStatusError = ref('')
 const authForm = ref({
+  setupToken: '',
   username: '',
   email: '',
   password: '',
@@ -162,17 +163,19 @@ async function handleSetup() {
         username: authForm.value.username.trim() || 'admin',
         email: authForm.value.email.trim(),
         password: authForm.value.password,
+        setup_token: authForm.value.setupToken.trim(),
       }),
     })
 
     if (!res.ok) {
-      authError.value = apiError(data, t('Setup failed.'))
+      authError.value = t(apiError(data, 'Setup failed.'))
       return
     }
 
     applySession(data)
     authForm.value.password = ''
     authForm.value.confirmPassword = ''
+    authForm.value.setupToken = ''
     showToast(t('Admin setup completed successfully! Welcome to AIO Media Server Manager.'), 'success')
     emit('session', data)
   } catch (err) {
@@ -299,6 +302,22 @@ onUnmounted(() => {
           <form @submit.prevent="handleSetup" class="auth-form">
             <div v-if="authError" class="alert-banner alert-error" role="alert">
               {{ authError }}
+            </div>
+
+            <div class="form-group">
+              <label class="ui-field">{{ $t('Setup token') }}
+              <input
+                v-model="authForm.setupToken"
+                type="text"
+                required
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                aria-describedby="setup-token-help"
+                class="ui-input font-mono"
+              />
+              </label>
+              <p id="setup-token-help" class="ui-field-hint">{{ $t('Copy the one-time setup token from the manager log. With Docker, run docker logs on the container and look for “First-run setup token”.') }}</p>
             </div>
 
             <div class="form-group">

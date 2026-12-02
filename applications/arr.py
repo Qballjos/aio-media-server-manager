@@ -42,7 +42,9 @@ class ArrApplication(BaseApplication):
             count=1,
         )
         if count:
-            config.write_text(updated, encoding="utf-8")
+            from core.storage import write_text_nofollow
+
+            write_text_nofollow(config, updated)
 
     def working_directory(self) -> Path | None:
         exe = self.executable_path()

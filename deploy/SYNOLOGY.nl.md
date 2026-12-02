@@ -63,6 +63,8 @@ Ga terug naar DSM. Open **Container Manager → Project → Maken / Create**.
 
 Open een nieuw browsertabblad met **http://NAS-IP:8080**. Voor de voorbeeld-NAS is dat `http://192.168.1.50:8080`; gebruik jouw eigen adres.
 
+**Setup-token:** het accountscherm vraagt om een eenmalig setup-token. Je vindt het in de containerlog (`docker logs aio-media-manager 2>&1 | grep "First-run setup token"` of **Container Manager → Container → aio-media-manager → Logboek**). Het wordt bij elke start getoond tot de beheerder bestaat.
+
 **Controle:** AIO vraagt om een beheerdersaccount. Maak dat aan en rond de wizard af. De apps kies je daar; je hoeft niet alle apps te installeren. Je bestanden komen standaard in **File Station → home → aio-media-manager**.
 
 Je kunt de SSH-verbinding daarna afsluiten met `exit`. SSH weer uitschakelen in DSM stopt AIO niet.

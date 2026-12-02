@@ -11,11 +11,13 @@ from pydantic import BaseModel, Field
 
 from api.routers.web_push import Subscription
 from core import member_notifications as members
-from core.auth import auth_manager
+from core.auth import RateLimiter, auth_manager
 from core.support import Owner
 
 router = APIRouter(prefix="/api/me/notifications", tags=["Member notifications"])
 WEBHOOK_MAX_BYTES = 16 * 1024
+# Test sends reach outside services (and the member's chosen push endpoint): 5 per member per 10 minutes.
+_test_limiter = RateLimiter(window_seconds=600, max_attempts=5)
 
 
 class Toggle(BaseModel):
@@ -91,6 +93,8 @@ async def remove_push(body: RemovePushBody, request: Request) -> dict[str, Any]:
 @router.post("/test", summary="Send me a test notification")
 async def test_mine(body: TestBody, request: Request) -> dict[str, Any]:
     owner = _member(request)
+    if not _test_limiter.allow("|".join(owner)):
+        raise HTTPException(status_code=429, detail="Too many test messages. Try again in a few minutes.")
     try:
         await asyncio.to_thread(members.send_test, owner, body.channel)
     except ValueError as exc:

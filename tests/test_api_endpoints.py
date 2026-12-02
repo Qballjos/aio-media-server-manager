@@ -12,6 +12,7 @@ from api.app import create_app
 from core import two_factor
 from core.auth import auth_manager
 from core.settings import Settings
+from tests.conftest import create_admin_session
 
 
 @pytest.fixture(autouse=True)
@@ -73,22 +74,27 @@ def test_auth_status_setup_and_login_flow(client: TestClient):
         "email": "admin@example.com",
         "password": "StrongPassword123!",
     }
+    # Without the one-time setup token from the log, nobody can claim the appliance.
+    assert client.post("/api/auth/setup", json=setup_payload).status_code == 403
+    assert client.post("/api/auth/setup", json={**setup_payload, "setup_token": "wrong"}).status_code == 403
+    setup_payload["setup_token"] = auth_manager.ensure_setup_token()
     resp = client.post("/api/auth/setup", json=setup_payload)
     assert resp.status_code == 200
     data = resp.json()
     assert data["username"] == "admin"
     assert data["email"] == "admin@example.com"
-    assert "access_token" in data
+    assert "access_token" not in data
     assert "csrf_token" in data
+    assert not (auth_manager._settings.config_dir / ".setup_token").exists()
 
-    token = data["access_token"]
+    token = resp.cookies["amm_access"]
 
     # 3. Status now indicates setup not required and returns the CSRF cookie
     resp = client.get("/api/auth/status")
     assert resp.status_code == 200
     assert resp.json()["setup_required"] is False
     assert resp.json()["authenticated"] is True
-    assert resp.json().get("csrf_token")
+    assert "csrf_token" not in resp.json()
 
     # 4. /api/auth/me with Bearer token
     resp = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
@@ -103,20 +109,22 @@ def test_auth_status_setup_and_login_flow(client: TestClient):
     # 6. Login with correct password
     resp = client.post("/api/auth/login", json={"username": "admin", "password": "StrongPassword123!"})
     assert resp.status_code == 200
-    new_token = resp.json()["access_token"]
+    new_token = resp.cookies["amm_access"]
+    assert "access_token" not in resp.json()
     assert new_token is not None
 
 
 def test_setup_requires_email(client: TestClient):
     resp = client.post(
         "/api/auth/setup",
-        json={"username": "admin", "password": "StrongPassword123!"},
+        json={"setup_token": auth_manager.ensure_setup_token(), "username": "admin", "password": "StrongPassword123!"},
     )
     assert resp.status_code in (400, 422)
 
 
 def test_catalog_endpoints(client: TestClient):
     """Catalog endpoints list applications and port assignments."""
+    create_admin_session(client)
     # 1. List catalog
     resp = client.get("/api/catalog")
     assert resp.status_code == 200
@@ -157,6 +165,7 @@ def test_member_session_cannot_read_admin_endpoints(client: TestClient):
 
 def test_applications_endpoints(client: TestClient):
     """Application management endpoints return process statuses and logs."""
+    create_admin_session(client)
     # 1. List application statuses
     resp = client.get("/api/applications")
     assert resp.status_code == 200
@@ -173,8 +182,8 @@ def test_applications_endpoints(client: TestClient):
 def test_two_factor_enrollment_and_recovery(client: TestClient, monkeypatch: pytest.MonkeyPatch):
     credentials = {"username": "admin", "password": "StrongPassword123!"}
     monkeypatch.setattr("api.routers.auth.save_shared_admin_credentials", lambda *args, **kwargs: None)
-    setup = client.post("/api/auth/setup", json={**credentials, "email": "admin@example.com"})
-    initial = {"Authorization": f"Bearer {setup.json()['access_token']}"}
+    setup = client.post("/api/auth/setup", json={"setup_token": auth_manager.ensure_setup_token(), **credentials, "email": "admin@example.com"})
+    initial = {"Authorization": f"Bearer {setup.cookies['amm_access']}"}
     path = "/api/auth/two-factor"
     assert client.get(path, headers=initial).json() == {"enabled": False}
     assert client.post(f"{path}/setup", json={"password": credentials["password"]}).status_code == 403
@@ -214,19 +223,20 @@ def test_two_factor_enrollment_and_recovery(client: TestClient, monkeypatch: pyt
     assert success.status_code == 200
     assert client.post("/api/auth/login", json={**credentials, "code": recovery_code}).status_code == 401
 
-    headers = {"Authorization": f"Bearer {success.json()['access_token']}"}
+    headers = {"Authorization": f"Bearer {success.cookies['amm_access']}"}
     disabled = client.post(f"{path}/disable", headers=headers, json={
         "password": credentials["password"], "code": data["recovery_codes"][1],
     })
     assert disabled.status_code == 200
     assert client.get(path, headers=headers).status_code == 401
-    replacement = {"Authorization": f"Bearer {disabled.json()['access_token']}"}
+    replacement = {"Authorization": f"Bearer {disabled.cookies['amm_access']}"}
     assert client.get(path, headers=replacement).json() == {"enabled": False}
-    assert "access_token" in client.post("/api/auth/login", json=credentials).json()
+    assert "amm_access" in client.post("/api/auth/login", json=credentials).cookies
 
 
 def test_auth_does_not_echo_invalid_verification_data(client: TestClient):
     code = "private-input" * 20
+    auth_manager.create_admin("admin", "StrongPassword123!")
     response = client.post("/api/auth/login", json={"username": "admin", "password": "unused", "code": code})
     assert response.status_code == 422
     assert code not in response.text
@@ -235,10 +245,10 @@ def test_auth_does_not_echo_invalid_verification_data(client: TestClient):
 def test_passkey_options_require_local_session_and_secure_origin(client, monkeypatch):
     monkeypatch.setattr("api.routers.auth.save_shared_admin_credentials", lambda *args, **kwargs: None)
     password = "FixturePasskeyPassword123!"
-    setup = client.post("/api/auth/setup", json={
+    setup = client.post("/api/auth/setup", json={"setup_token": auth_manager.ensure_setup_token(), 
         "username": "admin", "password": password, "email": "admin@example.test",
     })
-    auth = {"Authorization": f"Bearer {setup.json()['access_token']}"}
+    auth = {"Authorization": f"Bearer {setup.cookies['amm_access']}"}
     endpoint = "/api/auth/passkeys/register/options"
     assert client.post(endpoint, headers={**auth, "Origin": "https://elsewhere.example"},
                        json={"password": password}).status_code == 400

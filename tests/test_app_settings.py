@@ -19,7 +19,7 @@ def test_validate_port_bounds():
         validate_port(8080, reserved={8080})
 
 
-def test_patch_application_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+def test_patch_application_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, signed_in):
     cfg = Settings(
         config_dir=tmp_path / "config",
         download_dir=tmp_path / "downloads",
@@ -36,6 +36,7 @@ def test_patch_application_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     refresh_live_catalogs()
 
     client = TestClient(create_app())
+    client.headers.update(signed_in(client))
     resp = client.get("/api/applications/sonarr/settings")
     assert resp.status_code == 200
     assert resp.json()["default_port"] == 8989
@@ -58,7 +59,7 @@ def test_patch_application_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     assert resp.status_code == 409
 
 
-def test_neutarr_settings_include_setup_token(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+def test_neutarr_settings_include_setup_token(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, signed_in):
     cfg = Settings(
         config_dir=tmp_path / "config",
         download_dir=tmp_path / "downloads",
@@ -73,6 +74,7 @@ def test_neutarr_settings_include_setup_token(tmp_path: Path, monkeypatch: pytes
     refresh_live_catalogs()
 
     client = TestClient(create_app())
+    client.headers.update(signed_in(client))
     missing = client.get("/api/applications/neutarr/settings")
     assert missing.status_code == 200
     assert missing.json()["setup_token"] == ""
@@ -89,7 +91,7 @@ def test_neutarr_settings_include_setup_token(tmp_path: Path, monkeypatch: pytes
     assert "setup_token" not in other.json()
 
 
-def test_patch_qbittorrent_vuetorrent_switch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+def test_patch_qbittorrent_vuetorrent_switch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, signed_in):
     cfg = Settings(
         config_dir=tmp_path / "config",
         download_dir=tmp_path / "downloads",
@@ -120,6 +122,7 @@ def test_patch_qbittorrent_vuetorrent_switch(tmp_path: Path, monkeypatch: pytest
     monkeypatch.setattr("applications.qbittorrent.vuetorrent.install_vuetorrent", fake_install)
 
     client = TestClient(create_app())
+    client.headers.update(signed_in(client))
     resp = client.get("/api/applications/qbittorrent/settings")
     assert resp.status_code == 200
     assert resp.json()["vuetorrent"] is True

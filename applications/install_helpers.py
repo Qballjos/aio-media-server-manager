@@ -17,11 +17,18 @@ def write_runner(path: Path, lines: list[str]) -> Path:
     (``bazarr/``, ``sabnzbd/``). If *path* is already that directory, write
     ``run-{name}`` beside it instead of failing with EISDIR.
     """
+    from core.storage import chmod_nofollow, write_text_nofollow
+
     target = path
-    if target.exists() and not target.is_file():
+    if target.is_dir() and not target.is_symlink():
         target = path.parent / f"run-{path.name}"
-    target.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    target.chmod(target.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    # The install dir is PUID-owned: replace the entry atomically instead of
+    # writing (and chmodding) through a symlink the app may have planted.
+    write_text_nofollow(target, "\n".join(lines) + "\n", mode=0o755)
+    mode = target.lstat().st_mode
+    executable = stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
+    if mode & executable != executable:
+        chmod_nofollow(target, stat.S_IMODE(mode) | executable)
     return target
 
 
@@ -38,17 +45,27 @@ def child_python() -> str:
     return sys.executable
 
 
+def run_app_tool(cmd: list[str], **kwargs) -> subprocess.CompletedProcess:
+    """Run venv python/pip as PUID/PGID: the install dir is app-writable, so never as root."""
+    from core.process_identity import run_as_app_user
+
+    return run_as_app_user(cmd, **kwargs)
+
+
 def create_venv(install_root: Path, python: str | None = None) -> Path:
+    from core.process_identity import own_for_app_user
+
     venv_dir = install_root / "venv"
     interpreter = python or python_bin()
-    subprocess.run(
+    own_for_app_user(install_root)
+    run_app_tool(
         [interpreter, "-m", "venv", str(venv_dir)],
         check=True,
         capture_output=True,
         text=True,
     )
     pip = venv_bin(venv_dir, "pip")
-    subprocess.run(
+    run_app_tool(
         [str(pip), "install", "--upgrade", "pip"],
         check=True,
         capture_output=True,

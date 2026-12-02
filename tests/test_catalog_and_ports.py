@@ -262,7 +262,7 @@ def test_pwa_public_assets():
 
 
 @pytest.mark.parametrize("outcome", ["success", "exception", "wiring_error"])
-def test_install_job_reports_configuration_result(monkeypatch, outcome):
+def test_install_job_reports_configuration_result(monkeypatch, outcome, signed_in):
     monkeypatch.setattr("core.preflight.require_action", lambda *args, **kwargs: None)
     from fastapi.testclient import TestClient
 
@@ -287,6 +287,7 @@ def test_install_job_reports_configuration_result(monkeypatch, outcome):
     clear_jobs()
     try:
         client = TestClient(create_app())
+        client.headers.update(signed_in(client))
         assert client.post("/api/catalog/sonarr/install").status_code == 200
         assert seen == ["configuring"]
         job = get_job("sonarr")

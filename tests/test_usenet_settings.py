@@ -27,13 +27,14 @@ def _resp(status, payload=None, text=""):
     return resp
 
 
-def test_api_hides_the_password_and_keeps_it_when_left_blank(monkeypatch):
+def test_api_hides_the_password_and_keeps_it_when_left_blank(monkeypatch, signed_in):
     secrets = _Secrets()
     monkeypatch.setattr(usenet, "secret_store", secrets)
     pushed = []
     monkeypatch.setattr(usenet_router, "push_usenet_server", lambda previous_host="": pushed.append(previous_host) or {"sabnzbd": True})
     monkeypatch.setattr(usenet_router, "_usenet_clients", lambda: ["sabnzbd"])
     client = TestClient(create_app())
+    client.headers.update(signed_in(client))
 
     first = client.put("/api/usenet/server", json={"host": "news.example.net", "port": 563, "ssl": True,
                                                     "username": "me", "password": "s3cret", "connections": 20})
@@ -42,12 +43,23 @@ def test_api_hides_the_password_and_keeps_it_when_left_blank(monkeypatch):
     assert "password" not in first.json()["server"]
     assert first.json()["server"]["has_password"] is True
 
+    # A different host never receives the saved password: it must be typed again.
+    moved = client.put("/api/usenet/server", json={"host": "eu.example.net", "port": 563, "ssl": True,
+                                                    "username": "me", "connections": 20})
+    assert moved.status_code == 422
+    assert usenet.load_usenet_server()["host"] == "news.example.net"
+
+    same = client.put("/api/usenet/server", json={"host": "NEWS.example.net", "port": 563, "ssl": True,
+                                                   "username": "me", "connections": 20})
+    assert same.status_code == 200
+    assert usenet.load_usenet_server()["password"] == "s3cret"
+
     second = client.put("/api/usenet/server", json={"host": "eu.example.net", "port": 563, "ssl": True,
-                                                     "username": "me", "connections": 20})
+                                                     "username": "me", "password": "s3cret", "connections": 20})
     assert second.status_code == 200
     assert usenet.load_usenet_server()["password"] == "s3cret"
     assert usenet.load_usenet_server()["host"] == "eu.example.net"
-    assert pushed == ["", "news.example.net"]  # the old host is handed over so it can be replaced
+    assert pushed == ["", "news.example.net", "NEWS.example.net"]  # the old host is handed over so it can be replaced
 
     overview = client.get("/api/usenet").json()
     assert overview["server"]["host"] == "eu.example.net"

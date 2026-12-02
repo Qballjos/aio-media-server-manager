@@ -7,6 +7,8 @@ import hashlib
 import os
 from pathlib import Path
 
+from core.storage import write_text_nofollow
+
 _WEBUI_LOCAL_DEFAULTS = {
     "WebUI\\LocalHostAuth": "false",
     "WebUI\\AuthSubnetWhitelistEnabled": "true",
@@ -85,7 +87,7 @@ def ensure_vpn_network_interface(profile_dir: Path, iface: str | None) -> None:
         lines = text.splitlines()
         lines = _upsert_ini_section(lines, "[BitTorrent]", session)
         lines = _upsert_ini_section(lines, "[Preferences]", preferences)
-        conf.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        write_text_nofollow(conf, "\n".join(lines) + "\n")
 
 
 def qbit_conf_paths(profile_dir: Path) -> tuple[Path, Path]:
@@ -191,5 +193,5 @@ def _write_webui_conf(
     lines = [line for line in lines if not line.strip().startswith("WebUI\\Password_ha1=")]
     lines = _upsert_ini_section(lines, "[Preferences]", extras)
     lines = _upsert_ini_section(lines, "[BitTorrent]", _BITTORRENT_SESSION_DEFAULTS)
-    conf.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    write_text_nofollow(conf, "\n".join(lines) + "\n")
     return conf

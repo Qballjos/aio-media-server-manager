@@ -389,15 +389,101 @@ def _fs_type_macos(path: Path) -> str:
 
 
 def _safe_chown(path: Path, uid: int, gid: int) -> None:
-    """chown path if ownership doesn't already match.  Silently skips on error."""
+    """chown path if ownership doesn't already match.  Silently skips on error.
+
+    Never follows symlinks: app-owned trees are writable by PUID, so a link or
+    hardlink planted there must not make root re-own manager secrets.
+    """
     try:
-        st = os.stat(path)
+        st = os.lstat(path)
         if st.st_uid == uid and st.st_gid == gid:
             return
-        os.chown(path, uid, gid)
+        if stat.S_ISLNK(st.st_mode):
+            logger.debug("Not changing ownership through symlink %s.", path)
+            return
+        if stat.S_ISREG(st.st_mode) and st.st_nlink > 1:
+            logger.warning("Not changing ownership of hardlinked file %s.", path)
+            return
+        os.chown(path, uid, gid, follow_symlinks=False)
     except FileNotFoundError:
         pass
     except PermissionError:
         logger.debug("No permission to chown %s — skipping.", path)
     except OSError as exc:
         logger.warning("chown failed for %s: %s", path, exc)
+
+
+def read_text_nofollow(path: Path) -> str:
+    """Read an app-owned file as root without following a symlink planted in its place.
+
+    Raises OSError (ELOOP) for a symlink, like any other unreadable file.
+    """
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
+    fd = os.open(path, flags)
+    with os.fdopen(fd, "r", encoding="utf-8", errors="replace") as stream:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise OSError(f"Not a regular file: {path}")
+        return stream.read()
+
+
+def chmod_nofollow(path: Path, mode: int) -> bool:
+    """chmod a regular file or directory without following a symlink at *path*.
+
+    Returns False (and changes nothing) for symlinks, hardlinked files, special
+    files and missing paths.
+    """
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
+    try:
+        fd = os.open(path, flags)
+    except OSError:
+        return False
+    try:
+        st = os.fstat(fd)
+        if stat.S_ISDIR(st.st_mode) or (stat.S_ISREG(st.st_mode) and st.st_nlink == 1):
+            os.fchmod(fd, mode)
+            return True
+        return False
+    except OSError as exc:
+        logger.debug("chmod failed for %s: %s", path, exc)
+        return False
+    finally:
+        os.close(fd)
+
+
+def write_text_nofollow(path: Path, text: str, *, mode: int = 0o644) -> Path:
+    """Atomically replace *path* with *text* without writing through a symlink.
+
+    Root writes into PUID-owned app directories; a plain ``write_text`` would
+    follow a link the app planted there. The temp file is created exclusively
+    and renamed over the entry, so a symlink is replaced rather than followed.
+    An existing regular file keeps its owner and mode.
+    """
+    path = Path(path)
+    try:
+        previous = os.lstat(path)
+    except FileNotFoundError:
+        previous = None
+    if previous is not None and not stat.S_ISREG(previous.st_mode):
+        previous = None
+    fd, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            if previous is not None:
+                os.fchmod(stream.fileno(), stat.S_IMODE(previous.st_mode))
+                current = os.fstat(stream.fileno())
+                if (current.st_uid, current.st_gid) != (previous.st_uid, previous.st_gid):
+                    try:
+                        os.fchown(stream.fileno(), previous.st_uid, previous.st_gid)
+                    except PermissionError:
+                        pass
+            else:
+                os.fchmod(stream.fileno(), mode)
+            stream.write(text)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+        temporary = None
+    finally:
+        if temporary is not None:
+            Path(temporary).unlink(missing_ok=True)
+    return path

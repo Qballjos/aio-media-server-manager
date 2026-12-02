@@ -114,8 +114,8 @@ Plex nutzt dieselben Geräte: unter Settings → Transcoder **Use hardware accel
 docker pull ghcr.io/qballjos/aio-media-server-manager:latest
 
 docker run -d --name aio-media-manager --restart unless-stopped \
-  --privileged \
-  --cap-add NET_ADMIN --cap-add SYS_MODULE \
+  --cap-add NET_ADMIN --cap-add SYS_ADMIN --device /dev/net/tun:/dev/net/tun \
+  --security-opt apparmor=unconfined --sysctl net.ipv4.ip_forward=1 \
   --device /dev/dri:/dev/dri \
   -p 8080:8080 \
   -p 8081:8081 -p 8084:8084 -p 8085:8085 -p 8096:8096 \
@@ -167,7 +167,22 @@ sudo chown -R "${PUID}:${PGID}" /opt/aio-media-manager/config/vpn
 2. Lassen Sie Usenet-Clients außerhalb des VPN — sie nutzen das normale Netz.
 3. Speichern Sie das Profil unter **Einstellungen → VPN** (oder mounten und per Umgebung aktivieren), dann den Container **neu anlegen**, damit WireGuard beim Boot hochkommt.
 
-Der privilegierte Modus ist nötig für `/dev/net/tun` und das VPN-UID-Routing (WireGuard im Haupt-Netzwerk-Namespace; Torrent-Apps laufen unter einer eigenen UID). Synology braucht oft **wireguard-go** aus dem Image, wenn der Host kein WireGuard-Kernelmodul hat — siehe [SYNOLOGY.md](SYNOLOGY.md).
+Die Standard-Compose-Datei und die Vorlagen starten den Container **unprivilegiert** mit nur dem, was das VPN braucht. Jeder Punkt gilt für diesen Container, nicht für den Host:
+
+- `NET_ADMIN`: VPN-Routen, der iptables-Kill-Switch und die WireGuard-Schnittstelle.
+- `SYS_ADMIN`: jede VPN-App bekommt einen eigenen privaten `resolv.conf`-Mount, OpenVPN einen eigenen Netzwerk-Namespace.
+- `/dev/net/tun`: wireguard-go (wenn der Host kein WireGuard-Modul hat) und OpenVPN.
+- `security_opt: apparmor:unconfined`: Dockers Standard-AppArmor-Profil (Ubuntu/Debian) blockiert diesen Mount. Hosts ohne AppArmor ignorieren das.
+- `sysctls: net.ipv4.ip_forward=1`: Routing für den OpenVPN-Namespace.
+
+Docker startet keinen Container, dessen durchgereichtes Gerät fehlt. Hat der Host kein `/dev/net/tun`, laden Sie es (`sudo modprobe tun`) oder entfernen Sie die Zeile. Synology ist der übliche Fall; siehe [SYNOLOGY.md](SYNOLOGY.md).
+
+Optional, nur wenn das VPN weiterhin fehlschlägt:
+
+- **`privileged: true`** (`--privileged`, **Privileged: On** auf Unraid): letzter Ausweg für Kernel, die die obige Auswahl ablehnen.
+- **`SYS_MODULE`** plus `/lib/modules:/lib/modules:ro`: nur um ein WireGuard-Modul zu laden, das der Host hat, aber nicht geladen hat. Sonst nutzt das Image wireguard-go.
+
+Startet das VPN oder eine VPN-App mit einem Fehler zu `/dev/net/tun`, `unshare`, `mount` oder fehlenden Rechten nicht, fehlt dem Container einer dieser Punkte.
 
 ### Was AIO macht, solange das VPN an ist
 

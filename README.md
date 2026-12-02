@@ -152,6 +152,14 @@ docker compose up -d
 
 Open `http://<host>:8080`. Create the administrator (username, email, password), complete the stack wizard, then use Catalog for anything you skipped.
 
+The setup screen asks for a one-time **setup token** so nobody else on the network can claim a fresh install. The manager prints it at startup until the administrator exists:
+
+```bash
+docker logs <container> 2>&1 | grep "First-run setup token"
+```
+
+It is also stored in `/config/.setup_token` and deleted once the administrator is created. To choose it yourself, set `AMM_SETUP_TOKEN` before the first start. Until the administrator exists, every other `/api` route is closed.
+
 That compose file mounts `./config`, `./backups`, and `$HOME/aio-media-manager` as `/data`, and host `/sys` read-only at `/host/sys` so Home's Server card counts the host's network cards. `PUID` and `PGID` in the file default to `1000` — set them to the output of `id` before the first start. A plain `docker run`, NAS layouts, and `/opt` paths are in the platform guides.
 
 Image tags: `latest` (main), `sha-<git>`, and semver when a `v*` tag is pushed. Architectures: `linux/amd64`, `linux/arm64`. The manager runs on Python 3.14. Child runtimes on both architectures: Python 3.13 (Bazarr / SABnzbd), Python 3.14 (Shelfmark), Node 22 (Seerr), JRE 25 and MariaDB (Grimmory), jellyfin-ffmpeg (Jellyfin HW; also the `ffmpeg`/`ffprobe` on PATH for other apps and tools), git (Recyclarr). Chromium/Xvfb ship only on `linux/amd64` for Flaresolverr. After a pull, **recreate** the container so new port mappings and runtimes take effect. That updates AIO. Sonarr, Seerr, and the other apps update from **Settings → Updates** (schedules default to off).
@@ -198,6 +206,8 @@ This project is designed solely as a self-hosting management tool and deployment
 
 For administrator sessions, HTTPS cookies and emergency backup recovery, see
 [security operations](docs/security-operations.md).
+
+Browser sessions use an HttpOnly cookie plus a CSRF header; cookies are marked `Secure` automatically on HTTPS requests. The manager sends a Content-Security-Policy and frame/sniffing protections, and allows no cross-origin API calls. The interactive API docs (`/docs`, `/redoc`, `/openapi.json`) are off unless `AMM_API_DOCS=1`. Unredacted host debug data from `127.0.0.1` without a login requires `AMM_LOCAL_DEBUG_ACCESS=1`; otherwise it needs an administrator session.
 
 Report vulnerabilities through [GitHub private advisories](https://github.com/Qballjos/aio-media-server-manager/security/advisories/new), not public issues.
 

@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-from applications.install_helpers import create_venv, venv_bin, write_runner
+from applications.install_helpers import create_venv, run_app_tool, venv_bin, write_runner
 from core.file_io import write_private_text
 
 logger = logging.getLogger(__name__)
@@ -571,7 +571,7 @@ def shelfmark_python() -> str:
 def _python_version(python: str) -> tuple[int, int] | None:
     if not python or not Path(python).is_file():
         return None
-    proc = subprocess.run(
+    proc = run_app_tool(
         [python, "-c", "import sys; print(sys.version_info[0], sys.version_info[1])"],
         capture_output=True,
         text=True,
@@ -588,7 +588,7 @@ def _python_version(python: str) -> tuple[int, int] | None:
 
 def _run_checked(cmd: list[str], label: str) -> None:
     try:
-        subprocess.run(cmd, check=True, capture_output=True, text=True)
+        run_app_tool(cmd, check=True, capture_output=True, text=True)
     except subprocess.CalledProcessError as exc:
         detail = ((exc.stderr or "") + (exc.stdout or ""))[-4000:]
         raise RuntimeError(f"{label} failed: {detail}") from exc
@@ -638,9 +638,10 @@ def ensure_shelfmark_venv(install_dir: Path) -> Path:
 
 def write_shelfmark_preload(install_dir: Path) -> Path:
     """Write the hardened WSGI module next to the Shelfmark install."""
-    target = Path(install_dir) / _PRELOAD_NAME
-    target.write_text(_PRELOAD_SOURCE, encoding="utf-8")
-    return target
+    from core.storage import write_text_nofollow
+
+    # The install dir is PUID-owned: replace the entry, never write through a symlink.
+    return write_text_nofollow(Path(install_dir) / _PRELOAD_NAME, _PRELOAD_SOURCE)
 
 
 def write_shelfmark_runner(install_dir: Path, *, port: int) -> Path:

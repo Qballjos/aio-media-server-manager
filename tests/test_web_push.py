@@ -27,6 +27,7 @@ def push(tmp_path, monkeypatch):
     cfg = Settings(config_dir=tmp_path / "config", download_dir=tmp_path / "d", media_dir=tmp_path / "m", install_dir=tmp_path / "a")
     monkeypatch.setattr(web_push, "settings", cfg)
     monkeypatch.setattr(web_push, "secret_store", SecretStore(cfg=cfg))
+    monkeypatch.setattr(web_push, "_resolve", lambda host, port: ["93.184.216.34"])  # no real DNS
     return web_push
 
 

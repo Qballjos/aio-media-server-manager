@@ -36,6 +36,36 @@ tot het configuratievolume tot vertrouwde beheerders. De VPN-WebUI-proxy
 luistert op de containerinterfaces voor gepubliceerde app-poorten. De
 poortconfiguratie en hostfirewall bepalen wie erbij kan.
 
+## Setup-token bij de eerste start
+
+Voor het eerste beheerdersaccount is een eenmalig setup-token nodig, zodat niemand
+anders op het netwerk een verse installatie kan overnemen. De manager maakt het
+bij de eerste start (of neemt `AMM_SETUP_TOKEN`), slaat het op in
+`/config/.setup_token` met modus 0600, zet `First-run setup token: …` bij elke
+start in de log tot er een beheerder bestaat, en verwijdert het na de setup.
+Lees het met `docker logs <container>`, de containerlog van Unraid of die van DSM.
+
+`AMM_API_DOCS=1` zet `/docs`, `/redoc` en `/openapi.json` aan; standaard uit.
+`AMM_LOCAL_DEBUG_ACCESS=1` zet ongeauthenticeerde debugtoegang via loopback weer
+aan; standaard uit en niet aanbevolen.
+
+## Containerrechten
+
+De standaard Compose-bestanden en Unraid/Synology-sjablonen draaien de container
+zonder privileges, met alleen wat de optionele VPN nodig heeft: `NET_ADMIN`,
+`SYS_ADMIN` (privé-mounts van `resolv.conf` en de OpenVPN-namespace),
+`/dev/net/tun`, `apparmor:unconfined` op AppArmor-hosts en
+`net.ipv4.ip_forward=1` in de eigen namespace van de container. Synology geeft
+`/dev/net/tun` alleen door als de node bestaat. Host-`/sys` wordt alleen-lezen
+op `/host/sys` gemount, alleen voor de netwerkgrafiek op Start. Privileged mode
+is een opt-in als laatste redmiddel; `SYS_MODULE` is alleen nodig om een
+WireGuard-module te laden die de host nog niet geladen heeft.
+Zie [Docker → Optionele VPN](../deploy/DOCKER_ADVANCED.nl.md#optionele-vpn).
+
+Uploads worden tijdens het streamen begrensd: brandingafbeeldingen op 2 MB en
+back-uparchieven op 20 GB. Een back-upupload wordt naar een tijdelijk bestand in
+de back-upmap geschreven en pas na validatie op zijn plek hernoemd.
+
 ## Bestanden met inloggegevens van applicaties
 
 De INI van SABnzbd en de YAML van Recyclarr bevatten leesbare inloggegevens die

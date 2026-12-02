@@ -115,7 +115,7 @@ sudo mkdir -p /volume1/docker/aio-media-manager/config/vpn
 # scp wg0.conf into that directory
 ```
 
-Set `AMM_VPN_ENABLED=true` in the project compose, then start the project again. While VPN is on, Prowlarr, qBittorrent, Flaresolverr, and Shelfmark cannot use the house WAN: they only leave through the tunnel. If the tunnel is down at boot, they wait; AIO retries the VPN and starts them when the handshake is back. A local DNS cache for those apps (bound to the tunnel) reduces indexer failures from short DNS timeouts. Synology’s kernel often has no WireGuard module; the appliance image includes **wireguard-go** as a fallback and creates `/dev/net/tun` when it is missing. That only works if the project stays `privileged: true` (the install script sets this). Recreate the container after pulling a current image, then save VPN in **Settings → VPN**. OpenVPN uses the same device node and also needs privileged mode. On DSM, Synology ACL can block the VPN app uid (910) after `chown`; if those apps cannot write their config folders, clear the ACL on the host path as the logs describe.
+Set `AMM_VPN_ENABLED=true` in the project compose, then start the project again. While VPN is on, Prowlarr, qBittorrent, Flaresolverr, and Shelfmark cannot use the house WAN: they only leave through the tunnel. If the tunnel is down at boot, they wait; AIO retries the VPN and starts them when the handshake is back. A local DNS cache for those apps (bound to the tunnel) reduces indexer failures from short DNS timeouts. Synology’s kernel often has no WireGuard module; the appliance image includes **wireguard-go** as a fallback and creates `/dev/net/tun` when it is missing. That needs `/dev/net/tun` mapped into the container. The install script loads `tun.ko` when the node is missing and maps the device only if it then exists, because a missing device stops the container from starting. If it reports that `/dev/net/tun` is missing, run `sudo insmod /lib/modules/tun.ko` and uncomment the `devices:` lines in the project compose. The project also gets `NET_ADMIN`, `SYS_ADMIN` and `net.ipv4.ip_forward=1` instead of privileged mode. Set `privileged: true` only as a last resort if the VPN still fails. Recreate the container after pulling a current image, then save VPN in **Settings → VPN**. OpenVPN uses the same device node. On DSM, Synology ACL can block the VPN app uid (910) after `chown`; if those apps cannot write their config folders, clear the ACL on the host path as the logs describe.
 
 ## Cloudflare Tunnel
 
@@ -128,6 +128,17 @@ eyJ...paste-token...
 EOF
 sudo chmod 600 /volume1/docker/aio-media-manager/config/cloudflare/tunnel.token
 ```
+
+## Existing installs: drop privileged mode
+
+Installs made before the reduced-privilege defaults run the container privileged with `SYS_MODULE`. The image now needs only `NET_ADMIN`, `SYS_ADMIN`, the `ip_forward` sysctl and `/dev/net/tun`. The migration script backs up your project `docker-compose.yml`, switches it to those settings (keeping ports, paths, GPU and your own extra parameters) and recreates the container. Running it twice changes nothing.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Qballjos/aio-media-server-manager/main/deploy/synology/migrate.sh -o /tmp/aio-migrate.sh
+sudo sh /tmp/aio-migrate.sh
+```
+
+For nightly builds, replace `main` with `beta` in the URL. Set `RESTART=0` to only rewrite the file.
 
 ## Permissions
 

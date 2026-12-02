@@ -322,10 +322,10 @@ class ProcessSupervisor:
         entry.state = ProcessState.STARTING
         logger.info("Starting process '%s': %s", spec.name, " ".join(spec.cmd))
 
-        # Build environment (inherit + overlay)
-        process_env = os.environ.copy()
-        if spec.env:
-            process_env.update(spec.env)
+        # Build environment: manager env without its own settings/secrets, plus the app overlay.
+        from core.process_identity import child_environment
+
+        process_env = child_environment(spec.env)
 
         if spec.name == "plex":
             from applications.plex import cleanup_stale_plex_pid

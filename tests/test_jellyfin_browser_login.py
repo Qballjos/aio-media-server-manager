@@ -27,7 +27,7 @@ def test_helper_is_copied_for_existing_install_and_refreshed_idempotently(tmp_pa
     assert "AuthenticateWithQuickConnect" in (web / "aio-login.js").read_text()
 
 
-def test_jellyfin_session_prepares_helper_without_returning_credentials(monkeypatch):
+def test_jellyfin_session_prepares_helper_without_returning_credentials(monkeypatch, setup_complete):
     plugin = MagicMock(name="plugin")
     plugin.name, plugin.port = "jellyfin", 8096
     plugin.prepare_browser_login.return_value = True
@@ -49,7 +49,7 @@ def test_jellyfin_session_prepares_helper_without_returning_credentials(monkeypa
     assert "handoff" not in response.json()
 
 
-def test_quick_connect_requires_auth_and_csrf_and_only_accepts_code(tmp_path, monkeypatch):
+def test_quick_connect_requires_auth_and_csrf_and_only_accepts_code(tmp_path, monkeypatch, setup_complete):
     auth = AuthManager(Settings(config_dir=tmp_path))
     monkeypatch.setattr(router, "auth_manager", auth)
     monkeypatch.setattr(router, "shared_admin_credentials", lambda: ("admin", "password"))

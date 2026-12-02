@@ -18,6 +18,7 @@ import stat
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +30,7 @@ from core.vpn_config import (  # noqa: F401 - re-exported, core.vpn is the publi
     PROVIDERS,
     TORRENT_NETNS,
     VPN_TUNNELED_APPS,
+    OPENVPN_IFACE,
     MAX_VPN_CONFIG_BYTES,
     VPN_APP_USER,
     VPN_APP_UID,
@@ -60,6 +62,15 @@ from core.vpn_config import (  # noqa: F401 - re-exported, core.vpn is the publi
     default_vpn_config_filename,
     vpn_config_destination,
     save_vpn_config_text,
+    select_vpn_config_path,
+    sanitize_openvpn_profile,
+    openvpn_credentials,
+    openvpn_credentials_status,
+    openvpn_needs_credentials,
+    openvpn_remote_hosts,
+    pin_openvpn_remotes,
+    update_openvpn_credentials,
+    forget_openvpn_password,
     parse_vpn_dns_servers,
     _is_dns_address,
     parse_vpn_underlay_hosts,
@@ -174,36 +185,249 @@ class VpnManager(VpnStatusMixin, VpnIsolationMixin, VpnRoutingMixin, VpnNetnsMix
         if proto == "wireguard":
             return self._start_wireguard_uid()
 
-        # OpenVPN: legacy netns path (may not work on Synology without NAT).
         if self._is_linux():
-            self._cached_underlay_ips = self._resolve_underlay_ips()
-            self._drop_stale_netns()
-            self._ensure_resolvconf_shim()
-            ns_error = self._ensure_netns()
-            if ns_error:
-                return self._fail(ns_error)
+            return self._start_openvpn_uid()
+        # Non-Linux dev hosts have no isolation; launch the daemon as is.
+        error = self._launch_openvpn()
+        if error:
+            return self._fail(error)
+        self._active_wg_conf = None
+        self._last_error = ""
+        self._invalidate_runtime_cache()
+        return {"status": "started", **self.status()}
+
+    def _launch_openvpn(self, remote_ips: dict[str, str] | None = None, extra: list[str] | None = None) -> str | None:
+        """Start the OpenVPN daemon on a sanitized copy; an error message, or None once it runs."""
         exe = shutil.which("openvpn")
         if not exe:
-            return self._fail("openvpn is not installed on this host.")
-        inner = [exe, "--config", str(self.config_path), "--daemon"]
-        # The tunnel daemon needs NET_ADMIN; only catalog applications drop to
-        # PUID/PGID after entering this namespace.
-        cmd = ["ip", "netns", "exec", TORRENT_NETNS, *inner] if self._is_linux() else inner
+            return "openvpn is not installed on this host."
+        try:
+            runtime_config = self._prepared_openvpn_config(remote_ips)
+        except OSError as exc:
+            return f"Could not prepare OpenVPN config: {exc}"
+        try:
+            auth_args = self._openvpn_auth_args(runtime_config)
+        except OSError as exc:
+            return f"Could not prepare the OpenVPN login: {exc}"
+        if auth_args is None:
+            return (
+                "This OpenVPN profile asks for a username and password. "
+                "Enter your VPN provider's login under Settings → Network → VPN and save."
+            )
+        # Profiles saved by older builds were never filtered: launch a sanitized
+        # copy. --cd keeps relative ca/auth paths working; --script-security 1
+        # after --config overrides anything the profile still sets.
+        cmd = [
+            exe,
+            "--cd",
+            str(self.config_path.parent),
+            "--config",
+            str(runtime_config),
+            *auth_args,
+            *(extra or []),
+            "--script-security",
+            "1",
+            "--writepid",
+            str(runtime_config.parent / "openvpn.pid"),
+            "--daemon",
+        ]
         try:
             subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=60)
-            self._active_wg_conf = None
-            self._last_error = ""
-            if self._is_linux():
-                self._add_tunnel_default_routes()
-                self._forward_local_ports()
-                self._apply_netns_kill_switch()
-                self._write_netns_resolv(self._dns_for_netns())
-            self._invalidate_runtime_cache()
-            return {"status": "started", **self.status()}
         except subprocess.CalledProcessError as exc:
-            return self._fail(vpn_start_failure_detail(exc.returncode, exc.stderr or "", exc.stdout or ""))
+            return vpn_start_failure_detail(exc.returncode, exc.stderr or "", exc.stdout or "")
         except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
-            return self._fail(str(exc))
+            return str(exc)
+        return None
+
+    def _start_openvpn_uid(self) -> dict[str, Any]:
+        """OpenVPN in the main netns + UID policy routing, like WireGuard.
+
+        No veth and no NAT into the underlay (DSM rejects MASQUERADE there). The
+        daemon installs no routes at all (--route-nopull / --route-noexec), so the
+        house default stays for everyone; only uid 910 is sent out the tun device
+        through table 200, behind the same blackhole and owner-match kill switch.
+        """
+        if shutil.which("setpriv") is None:
+            return self._fail("setpriv (util-linux) is required for OpenVPN app isolation.")
+        self._ensure_vpn_app_user()
+        self._stop_openvpn_daemons()
+        vpn_endpoint_relay.stop()
+        vpn_webui_proxy.stop_all()
+        self._clear_uid_wireguard_routing()
+        self._clear_main_wireguard_routing()
+        self._teardown_netns()
+        # Resolve the servers once here and pin them, so the daemon never needs
+        # DNS again and the status page can show which address it uses.
+        remote_ips = self._resolve_openvpn_remotes()
+        self._cached_underlay_ips = list(dict.fromkeys(remote_ips.values())) or self._resolve_underlay_ips()
+        log_path = self._openvpn_runtime_dir() / "openvpn.log"
+        error = self._launch_openvpn(
+            remote_ips,
+            [
+                "--dev", OPENVPN_IFACE, "--dev-type", "tun",
+                "--route-nopull", "--route-noexec",
+                "--log", str(log_path),
+            ],
+        )
+        if error:
+            return self._fail(error)
+        self._active_wg_conf = None
+        self._invalidate_runtime_cache()
+        if not self._wait_for_openvpn_tunnel():
+            self._stop_openvpn_daemons()
+            return self._fail(
+                "OpenVPN did not bring the tunnel up. Check the provider login, that the "
+                "server is reachable from the NAS, and the profile. "
+                + self._openvpn_log_tail(log_path)
+            )
+        route_error = self._apply_uid_wireguard_routing()
+        if route_error:
+            self._stop_openvpn_daemons()
+            self._clear_uid_wireguard_routing()
+            return self._fail(route_error)
+        self._last_error = ""
+        vpn_dns_forwarder.ensure(self.tunnel_interface_name)
+        for name in sorted(VPN_TUNNELED_APPS):
+            self.prepare_tunneled_app(name)
+        logger.info(
+            "OpenVPN up in main netns on %s; tunneled apps use uid %s via routing table %s",
+            OPENVPN_IFACE,
+            VPN_APP_UID,
+            _VPN_TABLE,
+        )
+        self._invalidate_runtime_cache()
+        return {"status": "started", **self.status()}
+
+    def _wait_for_openvpn_tunnel(self, timeout_seconds: float = 45.0) -> bool:
+        """True once the tun device has its address; False if the daemon exits or time runs out."""
+        started = time.monotonic()
+        while True:
+            self._invalidate_runtime_cache()
+            if self._main_tunnel_interface_names():
+                return True
+            elapsed = time.monotonic() - started
+            # The daemon writes its pid file just after it forks; allow for that.
+            if elapsed >= timeout_seconds or (elapsed >= 5.0 and not self._openvpn_daemon_alive()):
+                return False
+            time.sleep(1.0)
+
+    @staticmethod
+    def _openvpn_log_tail(path: Path, lines: int = 3) -> str:
+        try:
+            tail = path.read_text(encoding="utf-8", errors="replace").strip().splitlines()[-lines:]
+        except OSError:
+            return ""
+        return " | ".join(line.strip() for line in tail)[:600]
+
+    def _openvpn_auth_args(self, runtime_config: Path) -> list[str] | None:
+        """``--auth-user-pass <file>`` for a profile that prompts for a login; None when none is saved.
+
+        The login goes into a root-only file next to the sanitized copy; it never
+        appears on the command line or in the saved profile.
+        """
+        auth_path = runtime_config.parent / "auth.txt"
+        auth_path.unlink(missing_ok=True)
+        if not openvpn_needs_credentials(runtime_config.read_text(encoding="utf-8", errors="replace")):
+            return []
+        credentials = openvpn_credentials()
+        if credentials is None:
+            return None
+        fd = os.open(auth_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(f"{credentials[0]}\n{credentials[1]}\n")
+        return ["--auth-user-pass", str(auth_path)]
+
+    def _resolve_openvpn_remotes(self) -> dict[str, str]:
+        """Lower-cased ``remote`` host → IPv4 address, resolved in the manager's namespace."""
+        import socket
+
+        try:
+            text = self.config_path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return {}
+        mapping: dict[str, str] = {}
+        for host in openvpn_remote_hosts(text):
+            if _is_dns_address(host) and ":" not in host:
+                mapping[host] = host
+                continue
+            try:
+                infos = socket.getaddrinfo(host, None, socket.AF_INET)
+            except OSError:
+                logger.warning("Could not resolve OpenVPN server %s.", host)
+                continue
+            if infos:
+                mapping[host] = infos[0][4][0]
+        return mapping
+
+    def _openvpn_runtime_dir(self) -> Path:
+        runtime_dir = Path("/run/amm-vpn")
+        try:
+            runtime_dir.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            runtime_dir = Path(self.settings.config_dir) / "vpn" / ".run"
+            runtime_dir.mkdir(parents=True, exist_ok=True)
+        return runtime_dir
+
+    def _openvpn_daemon_alive(self) -> bool:
+        """True when a pid file names a running openvpn process."""
+        for pidfile in self._openvpn_pidfiles():
+            try:
+                pid = int(pidfile.read_text(encoding="utf-8").strip())
+                comm = Path(f"/proc/{pid}/comm").read_text(encoding="utf-8").strip()
+            except (OSError, ValueError):
+                continue
+            if comm == "openvpn":
+                return True
+        return False
+
+    def _openvpn_pidfiles(self) -> list[Path]:
+        return [
+            Path("/run/amm-vpn") / "openvpn.pid",
+            Path(self.settings.config_dir) / "vpn" / ".run" / "openvpn.pid",
+        ]
+
+    def _stop_openvpn_daemons(self) -> None:
+        """Stop only the daemon this manager started (native installs may run other OpenVPN tunnels).
+
+        Retries must not stack daemons, so the previous one is ended by its pid
+        file, after checking the pid still belongs to an openvpn process.
+        """
+        import signal
+
+        for pidfile in self._openvpn_pidfiles():
+            try:
+                pid = int(pidfile.read_text(encoding="utf-8").strip())
+            except (OSError, ValueError):
+                continue
+            try:
+                comm = Path(f"/proc/{pid}/comm").read_text(encoding="utf-8").strip()
+            except OSError:
+                comm = ""
+            if comm == "openvpn":
+                try:
+                    os.kill(pid, signal.SIGTERM)
+                except OSError:
+                    pass
+                # The next daemon reuses the tun device name; let this one release it.
+                deadline = time.monotonic() + 5.0
+                while Path(f"/proc/{pid}").exists() and time.monotonic() < deadline:
+                    time.sleep(0.2)
+            pidfile.unlink(missing_ok=True)
+
+    def _prepared_openvpn_config(self, remote_ips: dict[str, str] | None = None) -> Path:
+        """Private sanitized copy of the OpenVPN profile for the root daemon."""
+        raw = self.config_path.read_text(encoding="utf-8", errors="replace")
+        cleaned, dropped = sanitize_openvpn_profile(raw)
+        if dropped:
+            logger.warning("Ignoring OpenVPN directives at launch: %s", ", ".join(dropped))
+        if remote_ips:
+            cleaned = pin_openvpn_remotes(cleaned, remote_ips)
+        dest = self._openvpn_runtime_dir() / "client.ovpn"
+        dest.unlink(missing_ok=True)
+        fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(cleaned if cleaned.endswith("\n") else cleaned + "\n")
+        return dest
 
     def _start_wireguard_uid(self) -> dict[str, Any]:
         """WireGuard in main netns + UID policy routing (Synology-safe, no iptables NAT)."""
@@ -321,6 +545,8 @@ class VpnManager(VpnStatusMixin, VpnIsolationMixin, VpnRoutingMixin, VpnNetnsMix
         self._active_wg_conf = None
         self._cached_underlay_ips = None
         if self._is_linux():
+            if proto == "openvpn":
+                self._stop_openvpn_daemons()
             self._clear_uid_wireguard_routing()
             self._clear_main_wireguard_routing()
             self._teardown_netns()

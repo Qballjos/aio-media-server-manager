@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from core.recyclarr import write_recyclarr_config
+from core.storage import read_text_nofollow, write_text_nofollow
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +27,8 @@ def write_neutarr_config(
     root.mkdir(parents=True, exist_ok=True)
     general = root / "general.json"
     if not general.exists():
-        general.write_text(
+        write_text_nofollow(
+            general,
             json.dumps(
                 {
                     "debug_mode": False,
@@ -54,7 +56,6 @@ def write_neutarr_config(
                 indent=2,
             )
             + "\n",
-            encoding="utf-8",
         )
 
     _write_hunt_config(
@@ -138,10 +139,10 @@ def _write_hunt_config(path: Path, payload: dict[str, Any]) -> None:
     the app unwired. A file that already has a URL and key is left as-is.
     """
     if not path.exists():
-        path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        write_text_nofollow(path, json.dumps(payload, indent=2) + "\n")
         return
     try:
-        current = json.loads(path.read_text(encoding="utf-8"))
+        current = json.loads(read_text_nofollow(path))
     except (OSError, json.JSONDecodeError):
         current = {}
     if not isinstance(current, dict):
@@ -155,4 +156,4 @@ def _write_hunt_config(path: Path, payload: dict[str, Any]) -> None:
     merged = dict(payload)
     merged.update({key: value for key, value in current.items() if key != "instances"})
     merged["instances"] = desired
-    path.write_text(json.dumps(merged, indent=2) + "\n", encoding="utf-8")
+    write_text_nofollow(path, json.dumps(merged, indent=2) + "\n")

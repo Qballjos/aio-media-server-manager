@@ -201,6 +201,7 @@ def test_grimmory_bootstrap_uses_sql_root_without_running_daemon_as_root(catalog
         target.write_text("#!/bin/sh\n" + content + "\n")
         target.chmod(0o755)
     monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
+    monkeypatch.setenv("DATABASE_PASSWORD", "0123abcd")
     result = subprocess.run([str(app.install_dir / "run-grimmory")], capture_output=True, timeout=10)
     assert result.returncode == 0, result.stderr.decode()
     assert bootstrapped.is_file()

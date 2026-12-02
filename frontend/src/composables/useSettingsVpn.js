@@ -24,7 +24,14 @@ export function useSettingsVpn({ form, vpnLive, saving, error, notice, patchSett
       vpn_config_path: form.value.vpn_config_path
     }
     if (form.value.vpn_config_text) payload.vpn_config_text = form.value.vpn_config_text
-    await patchSettings(payload)
+    if (form.value.vpn_username) payload.vpn_username = form.value.vpn_username
+    if (form.value.vpn_password) payload.vpn_password = form.value.vpn_password
+    const ok = await patchSettings(payload)
+    // The login lives only in the secret store; never keep it in the form after saving.
+    if (ok) {
+      form.value.vpn_username = ''
+      form.value.vpn_password = ''
+    }
   }
 
   async function controlVpn(action) {

@@ -9,18 +9,18 @@
   <Registry>https://ghcr.io/qballjos/aio-media-server-manager</Registry>
   <Network>bridge</Network>
   <Shell>bash</Shell>
-  <Privileged>true</Privileged>
+  <Privileged>false</Privileged>
   <Support>https://github.com/Qballjos/aio-media-server-manager/issues</Support>
   <Project>https://github.com/Qballjos/aio-media-server-manager</Project>
   <Overview>
     One-container media appliance. All *Arr apps, downloaders, and media servers run as supervised processes inside this one container — not as extra containers.
   </Overview>
-  <Description>Run deploy/unraid/install.sh before first start to validate the SSD/NVMe pool and prepare download staging. Finished torrents and media stay on the array. Migrate existing downloads before applying these mounts.</Description>
+  <Description>Run deploy/unraid/install.sh before first start to validate the SSD/NVMe pool and prepare download staging. Finished torrents and media stay on the array. Migrate existing downloads before applying these mounts. Runs unprivileged with only the capabilities the optional VPN needs; Privileged is a last-resort opt-in.</Description>
   <Category>MediaServer:Video MediaApp:Video Downloaders:</Category>
   <WebUI>http://[IP]:[PORT:8080]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/Qballjos/aio-media-server-manager/main/deploy/unraid/templates/aio-media-manager.xml</TemplateURL>
   <Icon>https://raw.githubusercontent.com/Qballjos/aio-media-server-manager/main/frontend/public/logo-aio-media-manager.png</Icon>
-  <ExtraParams>--cap-add=NET_ADMIN --cap-add=SYS_MODULE</ExtraParams>
+  <ExtraParams>--cap-add=NET_ADMIN --cap-add=SYS_ADMIN --sysctl net.ipv4.ip_forward=1</ExtraParams>
   <Config Name="Manager WebUI" Target="8080" Default="8080" Mode="tcp" Description="AIO Media Server Manager UI" Type="Port" Display="always" Required="true" Mask="false">8080</Config>
   <Config Name="qBittorrent" Target="8081" Default="8081" Mode="tcp" Description="qBittorrent WebUI" Type="Port" Display="always" Required="false" Mask="false">8081</Config>
   <Config Name="Shelfmark" Target="8084" Default="8084" Mode="tcp" Description="Shelfmark WebUI" Type="Port" Display="advanced" Required="false" Mask="false">8084</Config>
@@ -44,6 +44,7 @@
   <Config Name="Completed Usenet downloads (SSD pool)" Target="/data/downloads/complete" Default="/mnt/cache/aio-download-cache/complete" Mode="rw" Description="SSD/NVMe unpacking and completed Usenet staging. Media is imported onto the array; finished torrents remain under /data/downloads/torrents." Type="Path" Display="always" Required="true" Mask="false">/mnt/cache/aio-download-cache/complete</Config>
   <Config Name="Backups" Target="/backups" Default="/mnt/user/backups/aio-media-manager" Mode="rw" Description="Configuration backups" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/backups/aio-media-manager</Config>
   <Config Name="Host sys" Target="/host/sys" Default="/sys" Mode="ro" Description="Read-only host /sys so Home shows the server's network traffic, not just this container's." Type="Path" Display="advanced" Required="false" Mask="false">/sys</Config>
+  <Config Name="TUN device" Target="/dev/net/tun" Default="/dev/net/tun" Mode="rw" Description="Needed by the optional VPN (wireguard-go/OpenVPN)." Type="Device" Display="advanced" Required="false" Mask="false">/dev/net/tun</Config>
   <Config Name="Intel/AMD GPU" Target="/dev/dri" Default="" Mode="rw" Description="Optional /dev/dri for transcoding" Type="Device" Display="advanced" Required="false" Mask="false"/>
   <Config Name="NVIDIA visible devices" Target="NVIDIA_VISIBLE_DEVICES" Default="" Mode="" Description="Optional. NVIDIA GPU UUID or all. Needs the Nvidia Driver plugin and --runtime=nvidia in Extra Parameters." Type="Variable" Display="advanced" Required="false" Mask="false"/>
   <Config Name="NVIDIA driver capabilities" Target="NVIDIA_DRIVER_CAPABILITIES" Default="compute,video,utility" Mode="" Description="NVIDIA features exposed to Jellyfin and Plex. Only used with --runtime=nvidia." Type="Variable" Display="advanced" Required="false" Mask="false">compute,video,utility</Config>
@@ -52,5 +53,7 @@
   <Config Name="Timezone" Target="TZ" Default="UTC" Mode="" Description="IANA timezone" Type="Variable" Display="always" Required="false" Mask="false">UTC</Config>
   <Config Name="Download dir" Target="AMM_DOWNLOAD_DIR" Default="/data/downloads" Mode="" Description="In-container downloads path" Type="Variable" Display="advanced" Required="true" Mask="false">/data/downloads</Config>
   <Config Name="Media dir" Target="AMM_MEDIA_DIR" Default="/data/media" Mode="" Description="In-container media path" Type="Variable" Display="advanced" Required="true" Mask="false">/data/media</Config>
+  <Config Name="Setup token" Target="AMM_SETUP_TOKEN" Default="" Mode="" Description="Optional. Preseeds the one-time first-run setup token. Leave empty: it is generated and printed in the container log as First-run setup token, until the administrator exists." Type="Variable" Display="advanced" Required="false" Mask="true"/>
+  <Config Name="API docs" Target="AMM_API_DOCS" Default="0" Mode="" Description="1 serves /docs, /redoc and /openapi.json. Off by default." Type="Variable" Display="advanced" Required="false" Mask="false">0</Config>
   <Config Name="GitHub token" Target="GITHUB_TOKEN" Default="" Mode="" Description="Optional GitHub API token" Type="Variable" Display="advanced" Required="false" Mask="true"/>
 </Container>

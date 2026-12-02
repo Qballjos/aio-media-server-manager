@@ -186,12 +186,13 @@ def test_wizard_blank_qbittorrent_login_uses_manager_account(tmp_path: Path, mon
 
 
 @pytest.mark.asyncio
-async def test_wizard_api_endpoints(tmp_path: Path, monkeypatch):
+async def test_wizard_api_endpoints(tmp_path: Path, monkeypatch, signed_in):
     from api.routers import wizard as wizard_router
     cfg = Settings(config_dir=tmp_path / "config", media_dir=tmp_path / "media", download_dir=tmp_path / "downloads")
     monkeypatch.setattr(wizard_router, "wizard_engine", WizardEngine(cfg=cfg))
     app = create_app()
     client = TestClient(app)
+    client.headers.update(signed_in(client))
 
     # Check status
     res = client.get("/api/wizard/status")
@@ -215,6 +216,10 @@ async def test_wizard_api_endpoints(tmp_path: Path, monkeypatch):
     assert exec_data["completed"] is True
     assert exec_data["wiring"]["status"] == "deferred_until_apps_healthy"
     assert "target_apps" in exec_data
+
+    # A finished wizard cannot be replayed to change settings or start the VPN again.
+    assert client.post("/api/wizard/step/4", json={"puid": 1002}).status_code == 409
+    assert client.post("/api/wizard/execute").status_code == 409
 
     res_skip = client.post("/api/wizard/skip")
     assert res_skip.status_code == 200

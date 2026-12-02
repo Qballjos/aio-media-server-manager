@@ -7,7 +7,14 @@ import subprocess
 from pathlib import Path
 
 from applications.base import BaseApplication
-from applications.install_helpers import child_python, create_venv, launch_argv, venv_bin, write_runner
+from applications.install_helpers import (
+    child_python,
+    create_venv,
+    launch_argv,
+    run_app_tool,
+    venv_bin,
+    write_runner,
+)
 from applications.manifest import AppCategory, AppManifest, AppTier, InstallMethod
 from core.installer import AppInstaller, InstallResult
 
@@ -80,7 +87,7 @@ class SabnzbdApp(BaseApplication):
         key = (str(python), python.parent.parent.stat().st_ino)
         if key in _IMPORTS_OK:
             return True
-        probe = subprocess.run(
+        probe = run_app_tool(
             [str(python), "-c", "import sabctools, cherrypy"],
             capture_output=True,
             text=True,
@@ -98,7 +105,7 @@ class SabnzbdApp(BaseApplication):
             capture_output=True,
             text=True,
         )
-        venv_ver = subprocess.run(
+        venv_ver = run_app_tool(
             [str(python), "-c", "import sys; print(sys.version_info[:2])"],
             capture_output=True,
             text=True,
@@ -182,7 +189,12 @@ class SabnzbdApp(BaseApplication):
                 password=password,
                 usenet=load_usenet_server(),
             )
-            text = written.read_text(encoding="utf-8")
+            from core.storage import read_text_nofollow
+
+            try:
+                text = read_text_nofollow(written)
+            except OSError:
+                text = ""  # a link planted by the app: never read through it as root
             for line in text.splitlines():
                 if line.lower().startswith("api_key"):
                     key = line.split("=", 1)[-1].strip().strip('"')
@@ -200,22 +212,17 @@ class SabnzbdApp(BaseApplication):
     def _own_config(self) -> None:
         """SABnzbd must rewrite sabnzbd.ini; keep the config dir owned by PUID/PGID."""
         from core.settings import settings as app_settings
-        from core.storage import StorageManager
+        from core.storage import StorageManager, chmod_nofollow
 
         mgr = StorageManager(app_settings)
         mgr.ensure_dir(self.config_dir, self.puid, self.pgid)
-        try:
-            os.chmod(self.config_dir, 0o775)
-        except OSError:
-            pass
+        # SABnzbd (PUID) can swap these entries for symlinks; never follow them as root.
+        chmod_nofollow(self.config_dir, 0o775)
         ini = self.config_dir / "sabnzbd.ini"
-        if not ini.is_file():
+        if ini.is_symlink() or not ini.is_file():
             return
         mgr.apply_permissions(ini, self.puid, self.pgid)
-        try:
-            os.chmod(ini, 0o600)
-        except OSError:
-            pass
+        chmod_nofollow(ini, 0o600)
 
     def build_start_command(self, executable: Path) -> list[str]:
         extra = [
@@ -233,7 +240,7 @@ class SabnzbdApp(BaseApplication):
 
 
 def _run_checked(cmd: list[str], label: str) -> None:
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+    proc = run_app_tool(cmd, capture_output=True, text=True)
     if proc.returncode != 0:
         detail = (proc.stderr or proc.stdout or "").strip()[-4000:]
         raise RuntimeError(f"{label} failed: {detail or f'exit {proc.returncode}'}")

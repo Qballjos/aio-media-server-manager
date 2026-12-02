@@ -39,14 +39,14 @@ def _client(tmp_path: Path, monkeypatch) -> tuple[TestClient, Settings]:
 def _auth_headers(client: TestClient) -> dict[str, str]:
     setup = client.post(
         "/api/auth/setup",
-        json={
+        json={"setup_token": auth_manager.ensure_setup_token(), 
             "username": "admin",
             "email": "admin@example.com",
             "password": "StrongPassword123!",
         },
     )
     assert setup.status_code == 200
-    token = setup.json()["access_token"]
+    token = setup.cookies["amm_access"]
     return {"Authorization": f"Bearer {token}"}
 
 

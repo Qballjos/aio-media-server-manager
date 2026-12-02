@@ -17,8 +17,10 @@ import json
 import logging
 import os
 import shutil
+import stat
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 from dataclasses import dataclass
@@ -39,8 +41,9 @@ from core.installer.arch import (
 from core.installer.download_cache import temporary_package
 from core.installer.extractor import ArchiveExtractor
 from core.installer.github import GitHubReleaseClient
+from core.process_identity import own_for_app_user, run_as_app_user
 from core.settings import Settings, settings
-from core.storage import StorageManager
+from core.storage import StorageManager, write_text_nofollow
 
 logger = logging.getLogger(__name__)
 
@@ -185,8 +188,7 @@ class AppInstaller:
                 "arch": arch.value,
             }
             metadata_file = install_root / ".amm_installed.json"
-            with open(metadata_file, "w", encoding="utf-8") as fh:
-                json.dump(metadata, fh, indent=2)
+            write_text_nofollow(metadata_file, json.dumps(metadata, indent=2))
 
             # 7. Apply permissions
             update_job(app_name, "Setting file permissions…")
@@ -265,8 +267,7 @@ class AppInstaller:
                 "installed_at": time.time(),
                 "arch": detect_system_arch().value,
             }
-            with open(install_root / ".amm_installed.json", "w", encoding="utf-8") as fh:
-                json.dump(metadata, fh, indent=2)
+            write_text_nofollow(install_root / ".amm_installed.json", json.dumps(metadata, indent=2))
 
             update_job(app_name, "Setting file permissions…")
             self.storage_manager.apply_permissions(
@@ -301,8 +302,10 @@ class AppInstaller:
         venv_dir = install_root / "venv"
         install_root.mkdir(parents=True, exist_ok=True)
 
+        # An existing venv is PUID-writable: create/upgrade it as PUID, never as root.
+        own_for_app_user(install_root)
         logger.info("Creating virtualenv for '%s' at %s", app_name, venv_dir)
-        subprocess.run(
+        run_as_app_user(
             [sys.executable, "-m", "venv", str(venv_dir)],
             check=True,
             capture_output=True,
@@ -314,7 +317,7 @@ class AppInstaller:
             pip = venv_dir / "Scripts" / "pip.exe"
         packages = [package, *(extra_packages or ())]
         logger.info("Installing PyPI packages for '%s': %s", app_name, ", ".join(packages))
-        subprocess.run(
+        run_as_app_user(
             [str(pip), "install", "--upgrade", "pip", *packages],
             check=True,
             capture_output=True,
@@ -329,7 +332,7 @@ class AppInstaller:
 
         version = "pypi"
         try:
-            show = subprocess.run(
+            show = run_as_app_user(
                 [str(pip), "show", package],
                 check=True,
                 capture_output=True,
@@ -351,8 +354,7 @@ class AppInstaller:
             "installed_at": time.time(),
             "arch": detect_system_arch().value,
         }
-        with open(install_root / ".amm_installed.json", "w", encoding="utf-8") as fh:
-            json.dump(metadata, fh, indent=2)
+        write_text_nofollow(install_root / ".amm_installed.json", json.dumps(metadata, indent=2))
 
         self.storage_manager.apply_permissions(
             install_root,
@@ -415,8 +417,7 @@ class AppInstaller:
                 "installed_at": time.time(),
                 "arch": detect_system_arch().value,
             }
-            with open(install_root / ".amm_installed.json", "w", encoding="utf-8") as fh:
-                json.dump(metadata, fh, indent=2)
+            write_text_nofollow(install_root / ".amm_installed.json", json.dumps(metadata, indent=2))
             update_job(app_name, "Setting file permissions…")
             self.storage_manager.apply_permissions(
                 install_root,
@@ -572,8 +573,17 @@ class AppInstaller:
         target_install_dir = Path(target_install_dir).resolve()
         target_install_dir.mkdir(parents=True, exist_ok=True)
         dest = target_install_dir / executable_name
-        shutil.copy2(binary_path, dest)
-        dest.chmod(dest.stat().st_mode | 0o755)
+        # An existing install dir is PUID-writable: copy through our own fd and
+        # rename over the entry so a planted symlink is replaced, not followed.
+        fd, temporary = tempfile.mkstemp(dir=target_install_dir, prefix=f".{executable_name}.")
+        try:
+            with os.fdopen(fd, "wb") as out, open(binary_path, "rb") as src:
+                shutil.copyfileobj(src, out)
+                os.fchmod(out.fileno(), stat.S_IMODE(os.fstat(src.fileno()).st_mode) | 0o755)
+            os.replace(temporary, dest)
+        except BaseException:
+            Path(temporary).unlink(missing_ok=True)
+            raise
         logger.info("Installed standalone binary for '%s' at %s", app_name, dest)
         return dest
 

@@ -72,9 +72,8 @@ class VpnIsolationMixin:
     def isolation_mode(self) -> str:
         if not self.settings.vpn_enabled or not self._is_linux():
             return "off"
-        if self.settings.vpn_protocol == "wireguard":
-            return "uid"
-        return "netns"
+        # WireGuard and OpenVPN both run in the main namespace with UID routing.
+        return "uid"
 
     def uses_uid_isolation(self) -> bool:
         return self.isolation_mode() == "uid"
@@ -99,13 +98,13 @@ class VpnIsolationMixin:
             return cmd
         if not self._is_linux():
             return cmd
-        if self.settings.vpn_protocol == "wireguard":
+        if self.uses_uid_isolation():
             if shutil.which("setpriv") is None:
                 # Fail closed: never start torrent apps on the house WAN.
-                logger.error("setpriv not found; refusing to start tunneled apps without WireGuard UID isolation.")
+                logger.error("setpriv not found; refusing to start tunneled apps without VPN UID isolation.")
                 raise VpnIsolationError(
                     "setpriv (util-linux) is required to isolate tunneled apps "
-                    "onto WireGuard. Install util-linux or turn VPN off in Settings → Network."
+                    "onto the VPN. Install util-linux or turn VPN off in Settings → Network."
                 )
             self._ensure_vpn_app_user()
             home = f"/tmp/{VPN_APP_USER}"
@@ -123,17 +122,8 @@ class VpnIsolationMixin:
                 *cmd,
             ]
             return self._wrap_tunneled_resolv(isolated)
-        if shutil.which("ip") is None:
-            raise VpnIsolationError(
-                "iproute2 (`ip`) is required for OpenVPN network-namespace isolation."
-            )
-        if shutil.which("setpriv") is None:
-            raise VpnIsolationError("setpriv (util-linux) is required to run VPN applications as PUID/PGID.")
-        return [
-            "ip", "netns", "exec", TORRENT_NETNS,
-            "setpriv", f"--reuid={self.settings.puid}", f"--regid={self.settings.pgid}",
-            "--clear-groups", "--", *cmd,
-        ]
+        # Fail closed if a future isolation mode has no wrapper here.
+        raise VpnIsolationError(f"No VPN isolation available for mode '{self.isolation_mode()}'.")
 
     def _wrap_tunneled_resolv(self, cmd: list[str]) -> list[str]:
         """Show VPN apps a resolver of their own. Everyone else keeps the container file.
@@ -194,10 +184,17 @@ class VpnIsolationMixin:
             logger.warning("VPN is enabled but isolation is Linux-only.")
             return
         if self.tunneled_apps_allowed():
+            if self.uses_uid_isolation() and not self._uid_kill_switch_in_place():
+                raise VpnIsolationError(
+                    f"Refusing to start '{name}': the VPN kill switch is not in place. "
+                    "Neither the table-200 blackhole route nor the iptables owner-match rule "
+                    "could be installed, so traffic could leak to the house network if the "
+                    "tunnel drops. Check NET_ADMIN and the xt_owner module, then restart the VPN."
+                )
             self.prepare_tunneled_app(name)
             return
         raise VpnIsolationError(
-            f"Refusing to start '{name}' off-VPN: WireGuard must have a live handshake "
+            f"Refusing to start '{name}' off-VPN: the VPN tunnel must be up "
             "while VPN is enabled. Turn the VPN switch off in Settings → Network to run "
             "on the house network."
         )

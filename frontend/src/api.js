@@ -1,7 +1,7 @@
-/** Shared fetch helper: CSRF, bearer token, JSON vs binary, FastAPI error bodies. */
+/** Shared fetch helper: CSRF, cookie session, JSON vs binary, FastAPI error bodies. */
 
 const CSRF_COOKIE = 'amm_csrf'
-const TOKEN_KEY = 'amm_token'
+const LEGACY_TOKEN_KEY = 'amm_token'
 const CSRF_KEY = 'amm_csrf'
 
 let onUnauthorized = null
@@ -10,21 +10,11 @@ export function setUnauthorizedHandler(handler) {
   onUnauthorized = handler
 }
 
-export function getAuthToken() {
-  try {
-    return localStorage.getItem(TOKEN_KEY) || ''
-  } catch (_) {
-    return ''
-  }
-}
-
-export function setAuthToken(token) {
-  try {
-    if (token) localStorage.setItem(TOKEN_KEY, token)
-    else localStorage.removeItem(TOKEN_KEY)
-  } catch (_) {
-    /* ignore quota / private mode */
-  }
+// The session lives in an HttpOnly cookie. Drop the bearer token older builds kept in localStorage.
+try {
+  if (typeof localStorage !== 'undefined') localStorage.removeItem(LEGACY_TOKEN_KEY)
+} catch (_) {
+  /* ignore private mode */
 }
 
 function readCookie(name) {
@@ -41,10 +31,13 @@ function readCookie(name) {
 }
 
 export function getCsrfToken() {
+  // The cookie rotates with every new session; prefer it over the tab's copy.
+  const fromCookie = readCookie(CSRF_COOKIE)
+  if (fromCookie) return fromCookie
   try {
-    return sessionStorage.getItem(CSRF_KEY) || readCookie(CSRF_COOKIE) || ''
+    return sessionStorage.getItem(CSRF_KEY) || ''
   } catch (_) {
-    return readCookie(CSRF_COOKIE)
+    return ''
   }
 }
 
@@ -58,7 +51,6 @@ export function setCsrfToken(token) {
 }
 
 export function applySession(data) {
-  if (data?.access_token) setAuthToken(data.access_token)
   if (data?.csrf_token) setCsrfToken(data.csrf_token)
   else if (!getCsrfToken()) {
     const fromCookie = readCookie(CSRF_COOKIE)
@@ -67,7 +59,6 @@ export function applySession(data) {
 }
 
 export function clearSession() {
-  setAuthToken('')
   setCsrfToken('')
 }
 
@@ -94,8 +85,6 @@ export async function apiRequest(endpoint, options = {}) {
 
   const csrf = getCsrfToken()
   if (csrf) headers['X-CSRF-Token'] = csrf
-  const token = getAuthToken()
-  if (token) headers['Authorization'] = `Bearer ${token}`
 
   const response = await fetch(endpoint, {
     ...rest,
@@ -104,7 +93,7 @@ export async function apiRequest(endpoint, options = {}) {
   })
 
   // A request sent before credential rotation may finish after a new session starts.
-  if (response.status === 401 && onUnauthorized && token === getAuthToken() && csrf === getCsrfToken()) {
+  if (response.status === 401 && onUnauthorized && csrf === getCsrfToken()) {
     onUnauthorized()
   }
   return response

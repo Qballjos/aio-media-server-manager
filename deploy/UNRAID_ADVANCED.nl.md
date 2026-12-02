@@ -39,8 +39,8 @@ Het script controleert de pool voordat het mappen maakt en installeert het lokal
 1. Docker → Add Container → geavanceerde weergave.
 2. Repository: `ghcr.io/qballjos/aio-media-server-manager:latest`
 3. Network: `bridge` (of `host` als je elke app-WebUI op het Unraid-IP wilt).
-4. Privileged: **On** (nodig voor de VPN-isolatie van qBittorrent / Prowlarr / Flaresolverr). Met VPN aan wachten die apps op een live WireGuard-handshake; AIO cached hun DNS via de tunnel zodat korte haperingen Prowlarr-indexers niet offline gooien. Details: [DOCKER.md](DOCKER_ADVANCED.md#optionele-vpn).
-5. Extra parameters: `--cap-add=NET_ADMIN --cap-add=SYS_MODULE`
+4. Privileged: **Off**. Zet het alleen als laatste redmiddel **On** als VPN-isolatie voor qBittorrent / Prowlarr / Flaresolverr dan nog faalt. Met VPN aan wachten die apps op een live WireGuard-handshake; AIO cached hun DNS via de tunnel zodat korte haperingen Prowlarr-indexers niet offline gooien. Details: [DOCKER.md](DOCKER_ADVANCED.md#optionele-vpn).
+5. Extra parameters: `--cap-add=NET_ADMIN --cap-add=SYS_ADMIN --sysctl net.ipv4.ip_forward=1`, plus device `/dev/net/tun` (het sjabloon doet dit). Unraid heeft geen AppArmor, dus `security-opt` is niet nodig. Voeg `--cap-add=SYS_MODULE` alleen toe als de VPN een ontbrekende WireGuard-module meldt. Bestaande containers houden hun opgeslagen instellingen als het sjabloon wordt bijgewerkt.
 6. Optioneel apparaat: `/dev/dri` voor Intel/AMD-transcoden (overslaan als het ontbreekt). Voor NVIDIA: installeer de Nvidia Driver-plugin, voeg `--runtime=nvidia` toe aan Extra parameters en zet `NVIDIA_VISIBLE_DEVICES` op de GPU-UUID (of `all`).
 7. Poorten (TCP): publiceer **8080** voor de manager en de kind-WebUI’s die je hebt geïnstalleerd (Sonarr **8989**, Radarr **7878**, qBittorrent **8081**, SABnzbd **8085**, Jellyfin **8096**, Prowlarr **9696**, Seerr **5055**, Plex **32400**, …). Volledige lijst: [INSTALL.md](../docs/REFERENCE.md#ports). Of gebruik Network `host`.
 8. Paden:
@@ -121,6 +121,17 @@ Na het bijwerken van de image maak je de container opnieuw aan, zodat toegevoegd
 ## FUSE / hardlinks
 
 SSD-downloads en array-media staan op verschillende bestandssystemen: imports kopiëren bestanden. Afgeronde torrents en de bibliotheek blijven onder `/data`; hardlinks vereisen hetzelfde fysieke bestandssysteem. Meng bij migratie geen `/mnt/user`- en `/mnt/disk*`-paden naar dezelfde bestanden.
+
+## Bestaande installaties: privileged-modus uitzetten
+
+Installaties van vóór de nieuwe standaard draaien de container privileged met `SYS_MODULE`. De image heeft nu alleen `NET_ADMIN`, `SYS_ADMIN`, de `ip_forward`-sysctl en `/dev/net/tun` nodig. Het migratiescript maakt een back-up van je opgeslagen sjabloon (`my-aio-media-manager.xml`), zet die om naar deze instellingen (poorten, paden, GPU en je eigen extra parameters blijven staan) en maakt de container opnieuw aan. Twee keer draaien verandert niets.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Qballjos/aio-media-server-manager/main/deploy/unraid/migrate.sh -o /tmp/aio-migrate.sh
+sh /tmp/aio-migrate.sh
+```
+
+Voor nightly builds vervang je `main` door `beta` in de URL. Met `RESTART=0` wordt alleen het bestand herschreven.
 
 ## Updates
 

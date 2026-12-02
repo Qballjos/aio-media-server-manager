@@ -67,7 +67,11 @@ const { vpnBusy, toggleVpn, saveVpn, controlVpn } = vpn
         v-model:protocol="form.vpn_protocol"
         v-model:path="form.vpn_config_path"
         v-model:text="form.vpn_config_text"
+        v-model:username="form.vpn_username"
+        v-model:password="form.vpn_password"
         :has-config="!!vpnLive.config_present"
+        :login-required="!!vpnLive.openvpn_credentials_required"
+        :login-saved="!!vpnLive.openvpn_credentials_saved"
       />
       <button type="submit" class="ui-btn ui-btn-primary" :disabled="saving">{{ $t('Save VPN') }}</button>
     </form>

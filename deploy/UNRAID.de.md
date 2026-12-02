@@ -42,6 +42,8 @@ Unter **Shares → aio-download-cache** muss Primary storage auf cache und Secon
 
 Beim Container-Icon **WebUI** wählen oder http://SERVER-IP:8080 mit deiner Unraid-Adresse öffnen.
 
+**Setup-Token:** die Kontoerstellung fragt nach einem einmaligen Setup-Token. Sie finden es im Container-Log (`docker logs aio-media-manager 2>&1 | grep "First-run setup token"` oder **Logs** des Containers im Docker-Tab). Es wird bei jedem Start ausgegeben, bis der Administrator existiert.
+
 **Prüfen:** Administratorkonto erstellen und Apps im AIO-Assistenten auswählen. Diese Apps nicht zusätzlich über Unraid Apps installieren.
 
 Danach: [Dashboard kennenlernen](../docs/USAGE.md).

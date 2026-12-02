@@ -63,7 +63,7 @@ for (const theme of ['light', 'dark']) {
       const res = await fetch('/api/auth/visuals', {
         method: 'PATCH',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, Authorization: `Bearer ${localStorage.getItem('amm_token') || ''}` },
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
         body: JSON.stringify({ theme: wanted }),
       })
       return res.status

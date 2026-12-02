@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import hashlib
+import json
 import logging
+import os
+import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 
@@ -43,6 +47,7 @@ from api.routers import vpn as vpn_router
 from api.routers import cloudflare_hostnames as cloudflare_hostnames_router
 from api.routers import cloudflare_tunnel as cloudflare_tunnel_router
 from core import branding as branding_mod
+from core.auth import auth_manager
 from core.settings import settings
 from core.version import app_version
 
@@ -64,6 +69,128 @@ individual Docker containers for each application.
 """
 
 
+_FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
+
+# Before the first admin exists, only what the setup screen needs to render and submit.
+_PRE_SETUP_ROUTES = {("GET", "/api/auth/status"), ("HEAD", "/api/auth/status"), ("POST", "/api/auth/setup")}
+
+
+def _pre_setup_allowed(method: str, path: str, headers: list[tuple[bytes, bytes]] = ()) -> bool:
+    if (method, path) in _PRE_SETUP_ROUTES:
+        return True
+    if method in ("GET", "HEAD") and (path == "/api/branding" or path.startswith("/api/branding/")):
+        return True
+    # Operator backup recovery (docs/security-operations.md); the backups router verifies the token.
+    return (
+        (path == "/api/backups" or path.startswith("/api/backups/"))
+        and len(os.environ.get("AMM_BACKUP_RECOVERY_TOKEN", "")) >= 32
+        and any(name.lower() == b"x-aio-recovery-token" for name, _ in headers)
+    )
+
+
+class SetupGateMiddleware:
+    """Close every /api route (HTTP and WebSocket) until the first admin account exists."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] not in ("http", "websocket"):
+            await self.app(scope, receive, send)
+            return
+        path = scope.get("path") or "/"
+        root = (scope.get("root_path") or "").rstrip("/")
+        if root and path.startswith(root + "/"):
+            path = path[len(root):]
+        method = "WEBSOCKET" if scope["type"] == "websocket" else scope.get("method", "GET").upper()
+        if not (path == "/api" or path.startswith("/api/")) or _pre_setup_allowed(method, path, scope.get("headers") or []):
+            await self.app(scope, receive, send)
+            return
+        if not await asyncio.to_thread(auth_manager.setup_required):
+            await self.app(scope, receive, send)
+            return
+        if scope["type"] == "websocket":
+            await send({"type": "websocket.close", "code": 1008})
+            return
+        body = json.dumps({"detail": "Create the administrator account first."}).encode()
+        await send({
+            "type": "http.response.start",
+            "status": 403,
+            "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())],
+        })
+        await send({"type": "http.response.body", "body": body})
+
+
+def inline_script_hashes(html: str) -> list[str]:
+    """CSP sources for each inline <script> (the theme bootstrap in index.html)."""
+    hashes = []
+    for match in re.finditer(r"<script(?P<attrs>[^>]*)>(?P<body>.*?)</script>", html, re.S | re.I):
+        if "src=" in match["attrs"].lower():
+            continue
+        digest = base64.b64encode(hashlib.sha256(match["body"].encode("utf-8")).digest()).decode("ascii")
+        hashes.append(f"'sha256-{digest}'")
+    return hashes
+
+
+def content_security_policy() -> str:
+    index = _FRONTEND / "dist" / "index.html"
+    if not index.is_file():
+        index = _FRONTEND / "index.html"
+    try:
+        scripts = inline_script_hashes(index.read_text(encoding="utf-8"))
+    except OSError:
+        scripts = []
+    return "; ".join([
+        "default-src 'self'",
+        "script-src " + " ".join(["'self'", *scripts]),
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' data: https://fonts.gstatic.com",
+        "img-src 'self' data: blob: https:",
+        "connect-src 'self' ws: wss: data: blob:",
+        "frame-src https://www.youtube-nocookie.com https://www.youtube.com",
+        "worker-src 'self'",
+        "frame-ancestors 'self'",
+        "object-src 'none'",
+        "base-uri 'self'",
+    ])
+
+
+class SecurityHeadersMiddleware:
+    """Default security headers on every response, and Secure cookies over HTTPS."""
+
+    def __init__(self, app, csp: str) -> None:
+        self.app = app
+        self.defaults = [
+            (b"content-security-policy", csp.encode()),
+            (b"x-frame-options", b"SAMEORIGIN"),
+            (b"x-content-type-options", b"nosniff"),
+            (b"referrer-policy", b"same-origin"),
+        ]
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        https = scope.get("scheme") == "https"
+
+        async def send_with_headers(message) -> None:
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers") or [])
+                present = {name.lower() for name, _ in headers}
+                headers.extend(item for item in self.defaults if item[0] not in present)
+                if https:
+                    headers = [
+                        (name, value + b"; Secure")
+                        if name.lower() == b"set-cookie" and b"secure" not in value.lower()
+                        else (name, value)
+                        for name, value in headers
+                    ]
+                message = {**message, "headers": headers}
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
+
+
 def create_app() -> FastAPI:
     """Construct and return the FastAPI application."""
 
@@ -77,6 +204,17 @@ def create_app() -> FastAPI:
         from core.diagnostics import diagnostics
 
         diagnostics.install_logging_hook()
+        try:
+            setup_token = await asyncio.to_thread(auth_manager.ensure_setup_token)
+        except OSError as exc:
+            setup_token = ""
+            logger.error("Could not write the first-run setup token: %s", exc)
+        if setup_token:
+            # Intentional: the only secret written to the log. It is single-use and dies with setup.
+            logger.warning(
+                "First-run setup token: %s  (enter it on the setup screen to create the admin account)",
+                setup_token,
+            )
         # uvicorn serves nothing until lifespan yields; boot apps in the background so the
         # dashboard is reachable while the VPN handshakes and apps come up.
         boot = asyncio.create_task(_boot_apps(), name="aio-boot")
@@ -195,16 +333,22 @@ def create_app() -> FastAPI:
             asyncio.create_task(schedule_full_wiring(wait_for_apps=True))
         return started_all
 
+    api_docs = os.environ.get("AMM_API_DOCS", "").strip().lower() in ("1", "true", "yes")
     app = FastAPI(
         title="AIO Media Server Manager",
         description=_APP_DESCRIPTION,
         version=app_version(),
-        docs_url="/docs",
-        redoc_url="/redoc",
-        openapi_url="/openapi.json",
+        # API docs reveal every route; publish them only when explicitly enabled.
+        docs_url="/docs" if api_docs else None,
+        redoc_url="/redoc" if api_docs else None,
+        openapi_url="/openapi.json" if api_docs else None,
         root_path=settings.root_path or "",
         lifespan=lifespan,
     )
+
+    # Added before ProxyHeadersMiddleware so they run inside it and see the forwarded scheme.
+    app.add_middleware(SecurityHeadersMiddleware, csp=content_security_policy())
+    app.add_middleware(SetupGateMiddleware)
 
     trusted = [item.strip() for item in settings.trusted_proxies.split(",") if item.strip()]
     if settings.cloudflare_tunnel_enabled and "127.0.0.1" not in trusted:
@@ -215,16 +359,8 @@ def create_app() -> FastAPI:
         hosts = "*" if "*" in trusted else trusted
         app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=hosts)
 
-    # ------------------------------------------------------------------
-    # CORS — allow all origins in development; tighten in production.
-    # ------------------------------------------------------------------
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=["*"],
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+    # No CORS middleware: the dashboard is same-origin (Vite dev proxies /api), and
+    # TV/Homey clients are not browsers.
 
     # ------------------------------------------------------------------
     # Routers
@@ -285,7 +421,7 @@ def create_app() -> FastAPI:
         return Response(content=body, media_type=media_type, headers={"Cache-Control": "public, max-age=3600"})
 
     # Mount frontend dist if built
-    frontend_dist = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+    frontend_dist = _FRONTEND / "dist"
     if frontend_dist.is_dir():
         app.mount("/", StaticFiles(directory=str(frontend_dist), html=True), name="frontend")
 

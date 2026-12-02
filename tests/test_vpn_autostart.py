@@ -58,7 +58,7 @@ def test_bring_up_vpn_keeps_apps_stopped_when_tunnel_stays_down(monkeypatch):
     assert result["started_apps"] == []
 
 
-def test_wizard_execute_brings_vpn_up_only_when_enabled(monkeypatch):
+def test_wizard_execute_brings_vpn_up_only_when_enabled(monkeypatch, signed_in):
     from api.routers import wizard as wizard_router
 
     calls = []
@@ -72,7 +72,9 @@ def test_wizard_execute_brings_vpn_up_only_when_enabled(monkeypatch):
 
     monkeypatch.setattr(wizard_router, "bring_up_vpn", fake_bring_up)
     monkeypatch.setattr(wizard_router.wizard_engine, "execute_installation", fake_execute)
+    monkeypatch.setattr(wizard_router.wizard_engine, "is_completed", lambda: False)
     client = TestClient(create_app())
+    client.headers.update(signed_in(client))
 
     monkeypatch.setattr(settings, "vpn_enabled", True)
     assert client.post("/api/wizard/execute").status_code == 200
@@ -83,7 +85,7 @@ def test_wizard_execute_brings_vpn_up_only_when_enabled(monkeypatch):
     assert calls == [True]
 
 
-def test_wizard_execute_starts_cloudflare_tunnel_before_the_vpn(monkeypatch):
+def test_wizard_execute_starts_cloudflare_tunnel_before_the_vpn(monkeypatch, signed_in):
     from api.routers import wizard as wizard_router
 
     order = []
@@ -102,9 +104,11 @@ def test_wizard_execute_starts_cloudflare_tunnel_before_the_vpn(monkeypatch):
     monkeypatch.setattr(wizard_router.cloudflare_tunnel, "start", fake_tunnel_start)
     monkeypatch.setattr(wizard_router, "bring_up_vpn", fake_bring_up)
     monkeypatch.setattr(wizard_router.wizard_engine, "execute_installation", fake_execute)
+    monkeypatch.setattr(wizard_router.wizard_engine, "is_completed", lambda: False)
     monkeypatch.setattr(settings, "cloudflare_tunnel_enabled", True)
     monkeypatch.setattr(settings, "vpn_enabled", True)
     client = TestClient(create_app())
+    client.headers.update(signed_in(client))
     assert client.post("/api/wizard/execute").status_code == 200
     assert order == ["cloudflare", "vpn"]
 

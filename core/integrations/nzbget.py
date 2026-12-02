@@ -9,6 +9,7 @@ from typing import Any, Optional
 import requests
 
 from core.shared_credentials import shared_admin_credentials
+from core.storage import read_text_nofollow
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +24,7 @@ def nzbget_credentials() -> tuple[str, str]:
 def read_nzbget_conf_server(path: Path) -> dict[str, Any] | None:
     """Server1 from nzbget.conf, skipping the placeholder the bundled template ships with."""
     try:
-        lines = Path(path).read_text(encoding="utf-8").splitlines()
+        lines = read_text_nofollow(Path(path)).splitlines()
     except OSError:
         return None
     conf: dict[str, str] = {}

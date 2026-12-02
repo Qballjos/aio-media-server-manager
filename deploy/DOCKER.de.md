@@ -56,6 +56,8 @@ Die erste Zeile lädt die Software, die zweite startet sie im Hintergrund und di
 
 Im Browser **http://SERVER-IP:8080** mit deiner echten Linux-Serveradresse öffnen.
 
+**Setup-Token:** die Kontoerstellung fragt nach einem einmaligen Setup-Token. Sie finden es im Container-Log (`docker logs aio-media-manager 2>&1 | grep "First-run setup token"`). Es wird bei jedem Start ausgegeben, bis der Administrator existiert.
+
 **Prüfen:** Administratorkonto erstellen und gewünschte Apps im Assistenten auswählen. Diese Apps nicht zusätzlich als eigene Container installieren.
 
 Danach: [Dashboard kennenlernen](../docs/USAGE.md).

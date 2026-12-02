@@ -89,12 +89,29 @@ async def patch_branding(body: BrandingPatch, request: Request) -> dict:
     return branding_mod.public_branding()
 
 
+async def _read_capped(request: Request, limit: int) -> bytes:
+    """Read the body but stop at `limit` bytes, so an oversized upload never sits in memory."""
+    too_large = HTTPException(
+        status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+        detail=f"Image must be at most {limit // (1024 * 1024)} MB.",
+    )
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > limit:
+        raise too_large
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > limit:
+            raise too_large
+    return bytes(data)
+
+
 @router.put("/{slot}", summary="Upload a branding image")
 async def put_branding_image(slot: str, request: Request) -> dict:
     _ensure_authenticated(request)
     if slot not in branding_mod.SLOTS:
         raise HTTPException(status_code=404, detail="Unknown branding slot.")
-    data = await request.body()
+    data = await _read_capped(request, branding_mod.MAX_BYTES)
     try:
         return branding_mod.save_slot(slot, data)
     except ValueError as exc:

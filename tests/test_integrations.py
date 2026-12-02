@@ -695,9 +695,10 @@ def test_seerr_client():
     assert client.connect_plex(port=32400) is True
 
 
-def test_integration_endpoints():
+def test_integration_endpoints(signed_in):
     app = create_app()
     client = TestClient(app)
+    client.headers.update(signed_in(client))
 
     # Status
     res_status = client.get("/api/integrations/status")

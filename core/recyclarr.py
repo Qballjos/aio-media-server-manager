@@ -1,4 +1,7 @@
-"""TRaSH Guides Recyclarr v8 config and one-shot sync."""
+"""TRaSH Guides Recyclarr config and one-shot sync (Recyclarr 8 and 9).
+
+Recyclarr loads ``recyclarr.yml`` from RECYCLARR_CONFIG_DIR by default; v9 removed ``sync --config``.
+"""
 
 from __future__ import annotations
 
@@ -15,8 +18,11 @@ from typing import Any
 
 from applications.catalog import ApplicationCatalog
 from core.file_io import write_private_text
+from core.process_identity import app_user_spawn_options, child_environment, own_for_app_user
 from core.integrations.credentials import get_application_api_key
 from core.settings import settings
+from core.storage import chmod_nofollow, write_text_nofollow
+from core.storage import read_text_nofollow as _read_nofollow
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +32,10 @@ LAST_SYNC_NAME = "last-sync.json"
 MANAGED_MARK = "AMM Recyclarr managed"
 SETTINGS_NAME = "settings.yml"
 _GIT_PATH_RE = re.compile(r"^git_path:\s*.*$", re.MULTILINE)
-_ERROR_LINE_RE = re.compile(r"\[(?:[\d:]+ )?(?:ERR|FTL)\]\s*(.+)")
+# "[12:40:02 ERR] …" (v8) and "[2026-12-02 12:40:02 ERR] …" (v9).
+_ERROR_LINE_RE = re.compile(r"\[(?:[\d:-]+ )*(?:ERR|FTL)\]\s*(.+)")
+# v9 exits 0 even when an instance fails, so read the per-instance status.
+_INSTANCE_FAILED_RE = re.compile(r"instance (\S+) finished with status failed")
 _GIT_MISSING = (
     "Recyclarr needs git to clone TRaSH Guides. "
     "Install git on the host (native) or recreate the container from an image that includes git."
@@ -202,20 +211,20 @@ def ensure_git_path_setting(config_dir: Path, git_exe: str) -> None:
     line = f"git_path: {quoted}"
     path.parent.mkdir(parents=True, exist_ok=True)
     if not path.is_file():
-        path.write_text(
+        write_text_nofollow(
+            path,
             "# yaml-language-server: $schema=https://schemas.recyclarr.dev/latest/settings-schema.json\n"
             f"# {MANAGED_MARK}\n"
             f"{line}\n",
-            encoding="utf-8",
         )
         return
-    text = path.read_text(encoding="utf-8")
+    text = _read_nofollow(path)
     if re.search(rf"^git_path:\s*{re.escape(quoted)}\s*$", text, re.MULTILINE):
         return
     if _GIT_PATH_RE.search(text):
-        path.write_text(_GIT_PATH_RE.sub(line, text, count=1), encoding="utf-8")
+        write_text_nofollow(path, _GIT_PATH_RE.sub(line, text, count=1))
         return
-    path.write_text(text.rstrip() + "\n" + line + "\n", encoding="utf-8")
+    write_text_nofollow(path, text.rstrip() + "\n" + line + "\n")
 
 
 def _path_with_git(env: dict[str, str], git_exe: str) -> str:
@@ -235,9 +244,13 @@ def _recyclarr_log_files(config_dir: Path) -> str:
         paths.extend(root.glob("*.debug.log"))
     if not paths:
         return ""
-    newest = max(paths, key=lambda path: path.stat().st_mtime)
+    # Recyclarr (PUID) owns these logs; never follow a link to manager secrets.
+    paths = [path for path in paths if not path.is_symlink()]
+    if not paths:
+        return ""
+    newest = max(paths, key=lambda path: path.lstat().st_mtime)
     try:
-        text = newest.read_text(encoding="utf-8", errors="replace")[-4000:]
+        text = _read_nofollow(newest)[-4000:]
     except OSError:
         return ""
     if not text.strip():
@@ -250,7 +263,7 @@ def load_prefs(config_dir: Path) -> dict[str, Any]:
     data = default_prefs()
     if path.is_file():
         try:
-            loaded = json.loads(path.read_text(encoding="utf-8"))
+            loaded = json.loads(_read_nofollow(path))
             if isinstance(loaded, dict):
                 # Bluray and HDTV are part of the Web profiles now, not their own switch.
                 loaded.pop("sonarr_all_sources", None)
@@ -266,8 +279,9 @@ def save_prefs(config_dir: Path, prefs: dict[str, Any]) -> dict[str, Any]:
     merged = default_prefs()
     merged.update(prefs)
     Path(config_dir).mkdir(parents=True, exist_ok=True)
-    prefs_path(config_dir).write_text(json.dumps(merged, indent=2) + "\n", encoding="utf-8")
+    write_text_nofollow(prefs_path(config_dir), json.dumps(merged, indent=2) + "\n")
     return merged
+
 
 
 def write_recyclarr_config(
@@ -286,7 +300,7 @@ def write_recyclarr_config(
     stored = load_prefs(root) if prefs is None else {**default_prefs(), **prefs}
     if load_prefs(root).get("manual_override") or stored.get("manual_override"):
         if path.is_file():
-            path.chmod(0o600)
+            chmod_nofollow(path, 0o600)
         return path
     if path.is_file() and not force and (stored.get("user_edited") or _is_foreign(path)):
         _refresh_endpoints(path, sonarr_url, sonarr_key, radarr_url, radarr_key)
@@ -323,7 +337,7 @@ def config_payload() -> dict[str, Any]:
     config_dir = plugin.config_dir if plugin else settings.config_dir / "recyclarr"
     prefs = load_prefs(config_dir)
     path = yaml_path(config_dir)
-    yaml_text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    yaml_text = _read_nofollow(path) if path.is_file() and not path.is_symlink() else ""
     return {
         "config_dir": str(config_dir),
         "yaml_path": str(path),
@@ -407,15 +421,16 @@ def _run_sync_unlocked(timeout: float = 180.0) -> dict[str, Any]:
         cmd = list(plugin.start_command())
     except FileNotFoundError:
         return _fail_sync(plugin.config_dir, "Recyclarr binary is missing.")
-    if "--config" not in cmd and "-c" not in cmd:
-        cmd.extend(["--config", str(yaml_file)])
+    # Recyclarr finds recyclarr.yml in RECYCLARR_CONFIG_DIR itself; v9 rejects `sync --config`.
     if "--log" not in cmd:
         cmd.extend(["--log", "info"])
-    env = {**os.environ, **plugin.extra_env()}
+    env = child_environment(plugin.extra_env())
     env.pop("RECYCLARR_APP_DATA", None)
     env["RECYCLARR_CONFIG_DIR"] = str(plugin.config_dir)
-    env.setdefault("HOME", str(plugin.config_dir))
+    env["HOME"] = str(plugin.config_dir)
     env["PATH"] = _path_with_git(env, git_exe)
+    # The binary and its config dir are PUID-writable: sync as PUID/PGID, never as root.
+    own_for_app_user(plugin.config_dir, plugin.install_dir)
     try:
         completed = subprocess.run(
             cmd,
@@ -425,6 +440,7 @@ def _run_sync_unlocked(timeout: float = 180.0) -> dict[str, Any]:
             text=True,
             timeout=timeout,
             check=False,
+            **app_user_spawn_options(),
         )
     except FileNotFoundError:
         return _fail_sync(plugin.config_dir, "Recyclarr binary is missing.")
@@ -438,9 +454,24 @@ def _run_sync_unlocked(timeout: float = 180.0) -> dict[str, Any]:
     lowered = log.lower()
     processed = any(
         token in lowered
-        for token in ("processing", "created", "updated", "completed", "no changes", "already up", "up to date")
+        for token in (
+            "processing",
+            "created",
+            "updated",
+            "completed",
+            "succeeded",
+            "no changes",
+            "already up",
+            "up to date",
+        )
     )
-    if ok and not processed:
+    failed_instances = _INSTANCE_FAILED_RE.findall(lowered)
+    if ok and failed_instances:
+        ok = False
+        error = _ERROR_LINE_RE.search(log)
+        detail = f"Recyclarr could not sync {', '.join(failed_instances)}"
+        detail += f": {error.group(1).strip()[:300]}" if error else "."
+    elif ok and not processed:
         ok = False
         if "split instances" in lowered:
             detail = (
@@ -488,7 +519,7 @@ def last_sync_payload(config_dir: Path | None = None) -> dict[str, Any] | None:
     if not path.is_file():
         return None
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(_read_nofollow(path))
     except (OSError, json.JSONDecodeError):
         return None
     return data if isinstance(data, dict) else None
@@ -498,7 +529,8 @@ def _store_last_sync(config_dir: Path, result: dict[str, Any]) -> None:
     path = Path(config_dir) / LAST_SYNC_NAME
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(
+        write_text_nofollow(
+            path,
             json.dumps(
                 {
                     "at": datetime.now(timezone.utc).isoformat(),
@@ -510,21 +542,20 @@ def _store_last_sync(config_dir: Path, result: dict[str, Any]) -> None:
                 indent=2,
             )
             + "\n",
-            encoding="utf-8",
         )
     except OSError as exc:
         logger.debug("Could not write Recyclarr last-sync file: %s", exc)
 
 
 def _is_foreign(path: Path) -> bool:
-    text = path.read_text(encoding="utf-8")
+    text = _read_nofollow(path)
     if MANAGED_MARK in text or "Generated by AIO Media Server Manager" in text:
         return False
     return "trash_id" in text
 
 
 def _refresh_endpoints(path: Path, sonarr_url: str, sonarr_key: str, radarr_url: str, radarr_key: str) -> None:
-    text = path.read_text(encoding="utf-8")
+    text = _read_nofollow(path)
     text = re.sub(r"(sonarr:[\s\S]*?)base_url:\s*.*", rf"\1base_url: {sonarr_url}", text, count=1)
     if sonarr_key:
         text = re.sub(r"(sonarr:[\s\S]*?)api_key:\s*.*", rf"\1api_key: {sonarr_key}", text, count=1)

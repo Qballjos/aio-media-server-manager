@@ -17,9 +17,11 @@ from core.vpn_dns import vpn_dns_forwarder
 from core.vpn_proxy import vpn_webui_proxy
 from core.vpn_config import (
     PROVIDERS,
+    OPENVPN_IFACE,
     TORRENT_NETNS,
     VPN_TUNNELED_APPS,
     VPN_APP_UID,
+    openvpn_credentials_status,
     parse_wireguard_tunnel_address,
 )
 
@@ -54,6 +56,7 @@ class VpnStatusMixin:
             "provider": self.settings.vpn_provider,
             "protocol": self.settings.vpn_protocol,
             "config_present": self.config_path.is_file(),
+            **openvpn_credentials_status(self.config_path, self.settings.vpn_protocol),
             "config_path": str(self.config_path),
             "tunnel_up": tunnel_up,
             "kill_switch": bool(self.settings.vpn_enabled),
@@ -142,6 +145,10 @@ class VpnStatusMixin:
         return list(names)
 
     def _discover_main_tunnel_interfaces(self) -> list[str]:
+        if self.settings.vpn_protocol == "openvpn":
+            # Only our own device, and only once OpenVPN has given it an address.
+            result = self._ip(["-4", "-o", "addr", "show", "dev", OPENVPN_IFACE])
+            return [OPENVPN_IFACE] if result.returncode == 0 and " inet " in (result.stdout or "") else []
         names: list[str] = []
         wg = shutil.which("wg")
         if wg:
@@ -242,16 +249,11 @@ class VpnStatusMixin:
             return False
         if self.settings.vpn_protocol == "wireguard":
             return bool(self._main_tunnel_interface_names()) and self._wireguard_handshake_fresh()
-        if not self._netns_exists():
-            return False
-        return bool(self._tunnel_interface_names())
+        return bool(self._main_tunnel_interface_names()) and self._openvpn_daemon_alive()
 
     def tunnel_interface_name(self) -> str | None:
         """Primary WireGuard/tun device used for torrent isolation, if any."""
-        if self.settings.vpn_protocol == "wireguard":
-            names = self._main_tunnel_interface_names()
-            return names[0] if names else None
-        names = self._tunnel_interface_names()
+        names = self._main_tunnel_interface_names()
         return names[0] if names else None
 
     def _kernel_wireguard_available(self) -> bool:

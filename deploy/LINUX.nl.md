@@ -95,6 +95,8 @@ Installeer alleen wat je gaat draaien. Op ARM64 sla je Chromium over — Flareso
 
 [`aio-media-manager.service`](aio-media-manager.service) start `/opt/aio-media-manager/.venv/bin/python main.py`. Als Poetry de venv ergens anders heeft gezet, pas dan `ExecStart` aan (`poetry env info -p`). De download-/mediapaden van de unit moeten overeenkomen met de login-home (`sed` in de installatiestappen hierboven).
 
+De unit draait als root (VPN-routing, `chown`, apps starten als `PUID`/`PGID`) met lichte hardening: `NoNewPrivileges`, `PrivateTmp`, `ProtectControlGroups`, `LockPersonality` en `RestrictRealtime`. Strengere opties zoals `ProtectSystem`, `ProtectHome` en `ProtectKernelModules` staan als commentaar in de unit, elk met de functie die ze zouden breken; zet ze alleen aan als je die functie niet gebruikt.
+
 ## LXC-opmerkingen
 
 - Unprivileged containers kunnen geen VPN-netwerknamespaces maken; sla de VPN over of gebruik een privileged CT.

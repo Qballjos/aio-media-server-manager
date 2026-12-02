@@ -1141,14 +1141,14 @@ def test_homepage_api_requires_session(tmp_path, monkeypatch):
     client = TestClient(create_app())
     setup = client.post(
         "/api/auth/setup",
-        json={"username": "admin", "email": "admin@example.com", "password": "StrongPassword123!"},
+        json={"setup_token": auth_manager.ensure_setup_token(), "username": "admin", "email": "admin@example.com", "password": "StrongPassword123!"},
     )
     assert setup.status_code == 200
     client.cookies.clear()
     denied = client.get("/api/homepage")
     assert denied.status_code in (401, 403)
 
-    token = setup.json()["access_token"]
+    token = setup.cookies["amm_access"]
     csrf = setup.json()["csrf_token"]
     with patch("api.routers.homepage.homepage_snapshot", return_value={"apps": [], "calendar": [], "downloads": [], "recent": [], "seerr": {"available": False, "url": None}}):
         ok = client.get(

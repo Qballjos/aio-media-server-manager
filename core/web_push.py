@@ -15,9 +15,11 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import ipaddress
 import json
 import logging
 import os
+import socket
 import struct
 import threading
 import time
@@ -146,6 +148,52 @@ def encrypt(payload: bytes, p256dh: str, auth: str, *, salt: bytes | None = None
     return salt + struct.pack("!IB", RECORD_SIZE, len(as_public)) + as_public + ciphertext
 
 
+# --------------------------------------------------------------------------- endpoint checks
+
+_NAT64 = ipaddress.ip_network("64:ff9b::/96")
+
+
+def _resolve(host: str, port: int) -> list[str]:
+    """Every address ``host`` resolves to (tests replace this; no real DNS there)."""
+    return [info[4][0] for info in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)]
+
+
+def _is_public(address: str) -> bool:
+    ip: ipaddress.IPv4Address | ipaddress.IPv6Address = ipaddress.ip_address(address.split("%", 1)[0])
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped:
+            ip = ip.ipv4_mapped
+        elif ip.sixtofour:
+            ip = ip.sixtofour
+        elif ip in _NAT64:
+            ip = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+    return ip.is_global and not (
+        ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved or ip.is_unspecified
+    )
+
+
+def check_endpoint(endpoint: str) -> None:
+    """Allow only https push services on port 443 whose every address is public.
+
+    Members choose the endpoint, so without this the manager would post to (and report on) LAN
+    hosts. Checked when subscribing and again before each send; ``requests`` resolves the name
+    once more when it connects, so a rebinding DNS server keeps a small window between the two.
+    """
+    parts = urlsplit(endpoint)
+    try:
+        port = parts.port or 443
+    except ValueError:
+        port = 0
+    if parts.scheme != "https" or not parts.hostname or port != 443 or parts.username or parts.password:
+        raise ValueError("Push endpoint must be a public https URL")
+    try:
+        addresses = _resolve(parts.hostname, port)
+    except (OSError, UnicodeError) as exc:
+        raise ValueError("Push endpoint must be a public https URL") from exc
+    if not addresses or not all(_is_public(address) for address in addresses):
+        raise ValueError("Push endpoint must be a public https URL")
+
+
 # --------------------------------------------------------------------------- subscriptions
 
 
@@ -188,6 +236,7 @@ def subscribe(sub: dict, label: str, owner: Owner | None = None) -> None:
         raise ValueError("Push subscription keys are invalid") from exc
     if len(auth_secret) != 16:
         raise ValueError("Push subscription keys are invalid")
+    check_endpoint(endpoint)
     row = {
         "id": subscription_id(endpoint),
         "endpoint": endpoint,
@@ -229,6 +278,7 @@ def list_subscriptions(owner: Owner | None = None) -> list[dict]:
 
 
 def _send_one(row: dict[str, Any], payload: bytes, urgency: str, key: ec.EllipticCurvePrivateKey) -> int:
+    check_endpoint(row["endpoint"])  # DNS may have changed since the subscription was stored
     body = encrypt(payload, row["p256dh"], row["auth"])
     response = requests.post(
         row["endpoint"],
@@ -266,7 +316,11 @@ def send_all(subject: str, body: str, level: str = "info", *, owner: Owner | Non
         sid = row.get("id") or subscription_id(row["endpoint"])
         try:
             status = _send_one(row, payload, urgency, key)
-        except (requests.RequestException, ValueError) as exc:
+        except ValueError as exc:
+            logger.warning("Web Push to %s skipped: %s", sid, exc)
+            errors.append("endpoint not allowed")
+            continue
+        except requests.RequestException as exc:
             logger.warning("Web Push to %s failed: %s", sid, type(exc).__name__)
             errors.append("network error")
             continue

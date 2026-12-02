@@ -61,6 +61,8 @@ Return to **Container Manager → Project → Create**.
 
 Open **http://NAS-IP:8080**, using your own NAS address. The example NAS would use http://192.168.1.50:8080.
 
+**Setup token:** the account screen asks for a one-time setup token. Find it in the container log (`docker logs aio-media-manager 2>&1 | grep "First-run setup token"`, or **Container Manager → Container → aio-media-manager → Log**). It is printed on every start until the administrator exists.
+
 **Check:** AIO asks you to create an administrator account. Create it and complete the wizard; choose only the apps you need. Your files are normally under **File Station → home → aio-media-manager**.
 
 Finish the SSH connection with `exit`. Disabling SSH in DSM afterward does not stop AIO.

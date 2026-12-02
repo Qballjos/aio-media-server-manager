@@ -23,14 +23,14 @@ function browser() {
   }
 }
 
-async function helper({ disabled = false, next = '' } = {}) {
+async function helper({ disabled = false, next = '', manager = 'http://localhost:8080', here = 'http://localhost:8096' } = {}) {
   const env = browser(), sent = [], requests = [], status = { textContent: '' }
   const opener = { postMessage: (data, origin) => sent.push({ data, origin }) }
   env.window.opener = opener
   const search = next ? `?next=${encodeURIComponent(next)}` : ''
   env.location = {
-    hash: '#http%3A%2F%2Flocalhost%3A8080', pathname: '/web/aio-login.html', search,
-    href: `http://localhost:8096/web/aio-login.html${search}`, replace: (url) => { env.redirect = url },
+    hash: `#${encodeURIComponent(manager)}`, pathname: '/web/aio-login.html', search,
+    href: `${here}/web/aio-login.html${search}`, replace: (url) => { env.redirect = url },
   }
   env.history = { replaceState: (_, __, path) => { env.clearedPath = path } }
   env.document = { getElementById: () => status }
@@ -183,4 +183,23 @@ test('Jellyfin deep links travel to the helper as its next target', async () => 
   assert.equal(opened.pathname, '/web/aio-login.html')
   assert.equal(opened.searchParams.get('next'), '/web/#/details?id=abc')
   assert.equal(opened.hash, '#http%3A%2F%2Flocalhost%3A8080')
+})
+
+test('Jellyfin helper refuses a manager origin outside its host or domain', async () => {
+  for (const manager of ['https://evil.test', 'http://localhost.evil.test:8080', 'http://localhost:8096', 'javascript:alert(1)']) {
+    const { sent, requests, status, env } = await helper({ manager })
+    assert.equal(requests.length, 0, manager)
+    assert.equal(sent.length, 0, manager)
+    assert.match(status.textContent, /unavailable/, manager)
+    assert.equal(env.window.opener, null, manager)
+  }
+  const ip = await helper({ manager: 'http://1.168.1.5:8080', here: 'http://192.168.1.5:8096' })
+  assert.equal(ip.sent.length, 0)
+})
+
+test('Jellyfin helper accepts the dashboard on a sibling public subdomain', async () => {
+  const { sent } = await helper({ manager: 'https://aio.example.com', here: 'https://jellyfin.example.com' })
+  assert.equal(sent.length, 1)
+  assert.equal(sent[0].origin, 'https://aio.example.com')
+  assert.equal(sent[0].data.type, 'aio-jellyfin-code')
 })

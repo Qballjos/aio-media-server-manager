@@ -42,8 +42,9 @@ def test_debug_share_url_is_token_gated(tmp_path: Path, monkeypatch):
     missing = client.get("/debug/not-a-real-token")
     assert missing.status_code == 404
 
-    assert client.post("/api/diagnostics/share").status_code == 401
+    assert client.post("/api/diagnostics/share").status_code == 403  # every /api route waits for the first admin
     auth_manager.create_admin("admin", "FixturePassword123!")
+    assert client.post("/api/diagnostics/share").status_code == 401
     headers = {"Authorization": f"Bearer {auth_manager.issue_token('admin')}"}
     created = client.post("/api/diagnostics/share", headers=headers)
     assert created.status_code == 200

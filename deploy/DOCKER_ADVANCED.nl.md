@@ -114,8 +114,8 @@ Plex gebruikt dezelfde apparaten: zet **Use hardware acceleration when available
 docker pull ghcr.io/qballjos/aio-media-server-manager:latest
 
 docker run -d --name aio-media-manager --restart unless-stopped \
-  --privileged \
-  --cap-add NET_ADMIN --cap-add SYS_MODULE \
+  --cap-add NET_ADMIN --cap-add SYS_ADMIN --device /dev/net/tun:/dev/net/tun \
+  --security-opt apparmor=unconfined --sysctl net.ipv4.ip_forward=1 \
   --device /dev/dri:/dev/dri \
   -p 8080:8080 \
   -p 8081:8081 -p 8084:8084 -p 8085:8085 -p 8096:8096 \
@@ -167,7 +167,22 @@ sudo chown -R "${PUID}:${PGID}" /opt/aio-media-manager/config/vpn
 2. Laat Usenet-clients buiten de VPN — die gebruiken het gewone netwerk.
 3. Sla het profiel op bij **Instellingen → VPN** (of mount het en zet het via env aan), en **maak de container opnieuw aan** zodat WireGuard bij boot omhoog komt.
 
-Privileged mode is nodig voor `/dev/net/tun` en de VPN-uid-routing (WireGuard in de hoofd-netwerknamespace; torrent-apps draaien als aparte uid). Synology heeft vaak **wireguard-go** uit de image nodig als de host geen WireGuard-kernelmodule heeft — zie [SYNOLOGY.md](SYNOLOGY.md).
+Het standaard Compose-bestand en de sjablonen draaien de container **zonder privileges**, met alleen wat de VPN nodig heeft. Elk onderdeel geldt voor deze container, niet voor de host:
+
+- `NET_ADMIN`: VPN-routes, de iptables-killswitch en de WireGuard-interface.
+- `SYS_ADMIN`: elke VPN-app krijgt een eigen privé-mount van `resolv.conf`, en OpenVPN een eigen netwerknamespace.
+- `/dev/net/tun`: wireguard-go (als de host geen WireGuard-module heeft) en OpenVPN.
+- `security_opt: apparmor:unconfined`: het standaard AppArmor-profiel van Docker (Ubuntu/Debian) blokkeert die mount. Hosts zonder AppArmor negeren dit.
+- `sysctls: net.ipv4.ip_forward=1`: routing voor de OpenVPN-namespace.
+
+Docker start geen container waarvan het doorgegeven device ontbreekt. Heeft de host geen `/dev/net/tun`, laad het dan (`sudo modprobe tun`) of haal die regel weg. Synology is het gebruikelijke geval; zie [SYNOLOGY.md](SYNOLOGY.md).
+
+Opt-ins, alleen als de VPN dan nog faalt:
+
+- **`privileged: true`** (`--privileged`, **Privileged: On** op Unraid): laatste redmiddel voor kernels die de set hierboven weigeren.
+- **`SYS_MODULE`** plus `/lib/modules:/lib/modules:ro`: alleen om een WireGuard-module te laden die de host heeft maar niet geladen heeft. Anders gebruikt de image wireguard-go.
+
+Start de VPN of een VPN-app niet met een fout over `/dev/net/tun`, `unshare`, `mount` of rechten, dan mist de container een van deze onderdelen.
 
 ### Wat AIO doet zolang de VPN aan staat
 

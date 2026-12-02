@@ -8,7 +8,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from core.auth import auth_manager
@@ -58,9 +58,14 @@ async def get_usenet(request: Request) -> dict[str, Any]:
 @router.put("/server", summary="Save the Usenet provider and send it to SABnzbd / NZBGet")
 async def put_usenet_server(body: UsenetServerBody, request: Request) -> dict[str, Any]:
     _ensure_authenticated(request)
-    previous_host = (load_usenet_server() or {}).get("host", "")
+    previous = load_usenet_server() or {}
+    previous_host = previous.get("host", "")
+    host = body.host.strip()
+    # Never hand the saved password to a different server: a new host needs it typed again.
+    if not body.password and previous.get("password") and host.lower() != previous_host.lower():
+        raise HTTPException(status_code=422, detail="The Usenet server changed. Enter its password again.")
     save_usenet_server(
-        host=body.host.strip(),
+        host=host,
         port=body.port,
         ssl=body.ssl,
         username=body.username,

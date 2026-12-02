@@ -45,8 +45,9 @@ def test_persist_token_file_permissions(tmp_path: Path):
     assert "eyJtest-token-value" not in str(mgr.status())
 
 
-def test_cloudflare_tunnel_status_endpoint():
+def test_cloudflare_tunnel_status_endpoint(signed_in):
     client = TestClient(create_app())
+    client.headers.update(signed_in(client))
     resp = client.get("/api/cloudflare/tunnel/status")
     assert resp.status_code == 200
     body = resp.json()

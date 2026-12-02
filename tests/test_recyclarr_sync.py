@@ -10,7 +10,7 @@ from api.routers import recyclarr as recyclarr_router
 from core import recyclarr
 
 
-def test_sync_endpoint_runs_recyclarr_off_the_event_loop(monkeypatch):
+def test_sync_endpoint_runs_recyclarr_off_the_event_loop(monkeypatch, signed_in):
     seen: list[str] = []
 
     def fake_run_sync():
@@ -22,7 +22,8 @@ def test_sync_endpoint_runs_recyclarr_off_the_event_loop(monkeypatch):
         return {"ok": True, "detail": "Sync finished.", "log": ""}
 
     monkeypatch.setattr(recyclarr_router, "run_sync", fake_run_sync)
-    res = TestClient(create_app()).post("/api/recyclarr/sync")
+    client = TestClient(create_app())
+    res = client.post("/api/recyclarr/sync", headers=signed_in(client))
     assert res.status_code == 200
     assert seen == ["worker"]
 

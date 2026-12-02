@@ -29,6 +29,7 @@ def env(tmp_path, monkeypatch):
     for module in (web_push, notifications, members):
         monkeypatch.setattr(module, "secret_store", store)
     monkeypatch.setattr(web_push, "settings", cfg)
+    monkeypatch.setattr(web_push, "_resolve", lambda host, port: ["93.184.216.34"])  # no real DNS
     monkeypatch.setattr(notifications, "settings", cfg)
     users = MediaUsers(cfg.config_dir)
     for owner in (ALICE, BOB):
@@ -90,7 +91,7 @@ def test_member_prefs_respect_admin_allow_list(env):
     assert notifications.load_config()["members"]["channels"]["ntfy"] is True
 
 
-def test_seerr_webhook_requires_shared_secret(env, monkeypatch):
+def test_seerr_webhook_requires_shared_secret(env, monkeypatch, setup_complete):
     from api.app import app
 
     handled = []

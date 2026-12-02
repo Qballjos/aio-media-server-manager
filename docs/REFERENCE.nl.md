@@ -41,6 +41,9 @@ Kopieer [`.env.example`](../.env.example) voor native installs. Veel hiervan kun
 | `AMM_VPN_*` | Optionele VPN voor qBittorrent, Prowlarr, Flaresolverr en Shelfmark (ze wachten op de tunnel; lokale DNS-cache voor die apps) |
 | `AMM_SECURE_COOKIES` | Zet op `true` als je de manager via HTTPS opent; standaard `false` voor HTTP op het LAN. |
 | `AMM_PREFLIGHT_MIN_FREE_MB` | Minimaal vereiste vrije MiB per opslaglocatie vóór installatie/update; standaard `512`. |
+| `AMM_SETUP_TOKEN` | Optioneel. Legt het eenmalige setup-token voor de eerste installatie vooraf vast. Anders wordt het bij de eerste start gemaakt, opgeslagen in `/config/.setup_token` (modus 0600), bij elke start als `First-run setup token: …` in de log gezet tot er een beheerder bestaat, en na de setup verwijderd. |
+| `AMM_API_DOCS` | `1` zet de interactieve API-documentatie aan (`/docs`, `/redoc`, `/openapi.json`). Standaard uit. |
+| `AMM_LOCAL_DEBUG_ACCESS` | `1` laat loopback-verzoeken (`127.0.0.1`, zonder proxyheaders) zonder login ongefilterde debuggegevens lezen. Standaard uit; niet aanbevolen. |
 | `AMM_BACKUP_RECOVERY_TOKEN` | Optionele herstelcode van minimaal 32 tekens voor de serverbeheerder, alleen zonder werkend beheerdersaccount. Verwijder na herstel; zie de beveiligingsgids. |
 
 - [Installatiecontrole, externe back-ups en herstel](operations.md)

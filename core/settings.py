@@ -89,6 +89,23 @@ _PERSISTED_ENV = {
 }
 
 
+_DEFAULT_APP_ID = 1000
+
+
+def _app_id(name: str, value: Any) -> int:
+    """PUID/PGID must never be 0: children would keep root. Fall back so the appliance still boots."""
+    number = int(value)
+    if number <= 0:
+        logger.warning(
+            "%s=%s is not allowed (UID/GID 0 would run managed services as root); using %s instead.",
+            name.upper(),
+            number,
+            _DEFAULT_APP_ID,
+        )
+        return _DEFAULT_APP_ID
+    return number
+
+
 class Settings(BaseSettings):
     """All runtime-configurable parameters for the AIO Media Manager."""
 
@@ -145,12 +162,12 @@ class Settings(BaseSettings):
     # User / Permissions
     # ------------------------------------------------------------------
     puid: int = Field(
-        default=1000,
+        default=_DEFAULT_APP_ID,
         description="UID for child processes and file ownership.",
         validation_alias="PUID",
     )
     pgid: int = Field(
-        default=1000,
+        default=_DEFAULT_APP_ID,
         description="GID for child processes and file ownership.",
         validation_alias="PGID",
     )
@@ -278,13 +295,7 @@ class Settings(BaseSettings):
     @field_validator("puid", "pgid", mode="before")
     @classmethod
     def _positive_id(cls, v: Any, info: Any) -> int:
-        v = int(v)
-        if v <= 0:
-            raise ValueError(
-                f"{info.field_name.upper()} must be a positive integer > 0 "
-                "(UID/GID 0 would run managed services with root privileges)."
-            )
-        return v
+        return _app_id(info.field_name, v)
 
     @field_validator("log_level", mode="before")
     @classmethod
@@ -448,6 +459,12 @@ class Settings(BaseSettings):
             value = data[key]
             if key == "vpn_config_path" and value:
                 value = Path(value).expanduser()
+            if key in ("puid", "pgid"):
+                try:
+                    value = _app_id(key, value)
+                except (TypeError, ValueError) as exc:
+                    logger.warning("Ignoring persisted %s: %s", key, exc)
+                    continue
             try:
                 setattr(self, key, value)
             except Exception as exc:

@@ -7,7 +7,9 @@ import re
 import os
 import secrets
 import tarfile
+import tempfile
 import time
+from pathlib import Path
 from typing import Any, Optional
 
 from fastapi import APIRouter, HTTPException, Request, status
@@ -102,10 +104,16 @@ async def upload_backup(request: Request, filename: str = "") -> dict[str, Any]:
     target = root / name
     if target.exists():
         target = root / name.replace(".tar.gz", f"-{int(time.time())}.tar.gz")
-    partial = target.with_name(target.name + ".partial")
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > _UPLOAD_LIMIT:
+        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Upload too large.")
+    # Unique temp file in the destination folder: concurrent uploads never share it, and the
+    # final rename stays on one filesystem so it is atomic.
+    fd, temp_name = tempfile.mkstemp(dir=root, prefix=f".{target.name}.", suffix=".partial")
+    partial = Path(temp_name)
     written = 0
     try:
-        with partial.open("wb") as fh:
+        with os.fdopen(fd, "wb") as fh:
             async for chunk in request.stream():
                 written += len(chunk)
                 if written > _UPLOAD_LIMIT:

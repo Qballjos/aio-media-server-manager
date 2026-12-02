@@ -9,6 +9,7 @@ from typing import Optional
 from xml.etree import ElementTree as ET
 
 import requests
+from core.storage import read_text_nofollow, write_text_nofollow
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +42,7 @@ class PlexClient:
         if prefs is None:
             return None
         try:
-            text = prefs.read_text(encoding="utf-8", errors="ignore")
+            text = read_text_nofollow(prefs)
             match = re.search(r'PlexOnlineToken="([^"]+)"', text)
             return match.group(1) if match else None
         except OSError:
@@ -116,10 +117,11 @@ class PlexClient:
         if prefs is None:
             return False
         try:
-            tree = ET.parse(prefs)
-            root = tree.getroot()
+            # Plex (PUID) owns Preferences.xml: read and replace it without following links.
+            root = ET.fromstring(read_text_nofollow(prefs))
             root.set("TranscoderTempDirectory", path)
-            tree.write(prefs, encoding="utf-8", xml_declaration=True)
+            body = ET.tostring(root, encoding="utf-8", xml_declaration=True).decode("utf-8")
+            write_text_nofollow(prefs, body)
             return True
         except Exception as exc:
             logger.debug("Plex Preferences.xml update error: %s", exc)

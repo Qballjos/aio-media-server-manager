@@ -52,6 +52,8 @@ Je hoeft niets te veranderen als dit al klopt. De SSD bewaart het werk tijdens d
 
 Klik op het AIO-icoon bij Docker en kies **WebUI**. Je kunt ook **http://SERVER-IP:8080** openen met het IP-adres van je Unraid-server.
 
+**Setup-token:** het accountscherm vraagt om een eenmalig setup-token. Je vindt het in de containerlog (`docker logs aio-media-manager 2>&1 | grep "First-run setup token"` of **Logs** van de container op het Docker-tabblad). Het wordt bij elke start getoond tot de beheerder bestaat.
+
 **Controle:** je ziet de pagina om een AIO-beheerdersaccount te maken. Maak het account en kies de gewenste apps in de wizard. Voeg die apps niet nogmaals toe via Unraid Apps.
 
 Na installatie: [zo gebruik je het dashboard](../docs/USAGE.md).

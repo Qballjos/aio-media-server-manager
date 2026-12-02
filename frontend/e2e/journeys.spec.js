@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { setupToken } from '../playwright.config.js'
 
 const password = 'FixturePassword123!'
 
@@ -7,6 +8,7 @@ class SetupFlow {
   async complete(url = '/') {
     const page = this.page
     await page.goto(url)
+    await page.getByLabel('Setup token', { exact: true }).fill(setupToken)
     await page.getByLabel('Username', { exact: true }).fill('admin')
     await page.getByLabel('Email address', { exact: true }).fill('fixture@example.test')
     await page.getByLabel('Password (minimum 8 characters)', { exact: true }).fill(password)
@@ -499,9 +501,8 @@ test('two-factor authentication setup and recovery login', async ({ page }) => {
   await expect(recovery).toHaveCount(0)
 
   await page.evaluate(async () => {
-    const token = localStorage.getItem('amm_token')
-    await fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
-    localStorage.removeItem('amm_token')
+    const csrf = decodeURIComponent((document.cookie.split('; ').find(part => part.startsWith('amm_csrf=')) || '').slice(9))
+    await fetch('/api/auth/logout', { method: 'POST', headers: { 'X-CSRF-Token': csrf } })
     sessionStorage.removeItem('amm_csrf')
   })
   await page.goto('/')
@@ -543,9 +544,8 @@ test('passkey registration, sign-in, and removal', async ({ page, context, baseU
   await assertFitsViewport(page)
 
   await page.evaluate(async () => {
-    const token = localStorage.getItem('amm_token')
-    await fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
-    localStorage.removeItem('amm_token')
+    const csrf = decodeURIComponent((document.cookie.split('; ').find(part => part.startsWith('amm_csrf=')) || '').slice(9))
+    await fetch('/api/auth/logout', { method: 'POST', headers: { 'X-CSRF-Token': csrf } })
     sessionStorage.removeItem('amm_csrf')
   })
   await page.goto(url.origin)

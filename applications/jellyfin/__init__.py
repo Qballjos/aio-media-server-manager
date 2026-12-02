@@ -115,6 +115,28 @@ def jellyfin_repo_arch(host_arch: str | None = None) -> str:
     return mapped
 
 
+_SHA256_RE = re.compile(r"\b([0-9a-fA-F]{64})\b")
+
+
+def jellyfin_archive_sha256(url: str, filename: str) -> str | None:
+    """The SHA-256 repo.jellyfin.org publishes as ``<archive>.sha256sum``, when it has one.
+
+    Not every archive has one (the latest-stable portable builds return 404), so a missing
+    checksum falls back to the HTTPS download alone; a published checksum is always enforced.
+    """
+    try:
+        response = requests.get(f"{url}.sha256sum", timeout=30)
+        response.raise_for_status()
+    except requests.RequestException as exc:
+        logger.warning("No published checksum for %s (%s); relying on HTTPS only.", filename, exc)
+        return None
+    match = _SHA256_RE.search(response.text or "")
+    if not match:
+        logger.warning("Published checksum for %s is unreadable; relying on HTTPS only.", filename)
+        return None
+    return match.group(1).lower()
+
+
 def pick_jellyfin_archive(listing_text: str, repo_arch: str) -> tuple[str, str]:
     """Return (filename, version) from a repo.jellyfin.org directory listing."""
     matches = [
@@ -343,6 +365,7 @@ class JellyfinApp(BaseApplication):
             app_name=self.name,
             executable_name=self.executable_name,
             version=version,
+            expected_sha256=jellyfin_archive_sha256(url, filename),
         )
         self.post_install()
         return result

@@ -9,6 +9,7 @@ from typing import Optional
 from urllib.parse import urlparse
 
 import requests
+from core.storage import read_text_nofollow, write_text_nofollow
 
 logger = logging.getLogger(__name__)
 
@@ -143,7 +144,7 @@ def patch_bazarr_arr_yaml(
 
     path = bazarr_config_yaml(Path(config_dir))
     path.parent.mkdir(parents=True, exist_ok=True)
-    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    text = read_text_nofollow(path) if path.is_file() else ""
     updated = _rewrite_bazarr_arr_block(text, kind, host, port, api_key, ssl)
     flag = f"use_{kind}"
     flag_line = f"  {flag}: true"
@@ -152,7 +153,7 @@ def patch_bazarr_arr_yaml(
     else:
         updated = _insert_general_flag(updated, flag_line)
     if updated != text:
-        path.write_text(updated, encoding="utf-8")
+        write_text_nofollow(path, updated)
     return True
 
 

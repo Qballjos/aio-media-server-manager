@@ -109,7 +109,7 @@ sudo mkdir -p /volume1/docker/aio-media-manager/config/vpn
 # scp wg0.conf into that directory
 ```
 
-Setzen Sie `AMM_VPN_ENABLED=true` im Projekt-Compose und starten Sie das Projekt erneut. Solange das VPN an ist, können Prowlarr, qBittorrent, Flaresolverr und Shelfmark das Haus-WAN nicht nutzen: sie verlassen das Netz nur durch den Tunnel. Ist der Tunnel beim Boot down, warten sie; AIO versucht das VPN erneut und startet sie, sobald der Handshake zurück ist. Ein lokaler DNS-Cache für diese Apps (an den Tunnel gebunden) verringert Indexer-Fehler durch kurze DNS-Timeouts. Der Synology-Kernel hat oft kein WireGuard-Modul; das Appliance-Image enthält **wireguard-go** als Rückfall und legt `/dev/net/tun` an, wenn es fehlt. Das funktioniert nur, wenn das Projekt `privileged: true` bleibt (das Installationsskript setzt das). Erstellen Sie den Container nach dem Holen eines aktuellen Images neu und speichern Sie das VPN danach unter **Einstellungen → VPN**. OpenVPN nutzt denselben Geräteknoten und braucht ebenfalls den privilegierten Modus. Unter DSM kann die Synology-ACL die VPN-App-UID (910) nach `chown` blockieren; wenn diese Apps ihre Config-Ordner nicht schreiben können, löschen Sie die ACL auf dem Host-Pfad wie in den Logs beschrieben.
+Setzen Sie `AMM_VPN_ENABLED=true` im Projekt-Compose und starten Sie das Projekt erneut. Solange das VPN an ist, können Prowlarr, qBittorrent, Flaresolverr und Shelfmark das Haus-WAN nicht nutzen: sie verlassen das Netz nur durch den Tunnel. Ist der Tunnel beim Boot down, warten sie; AIO versucht das VPN erneut und startet sie, sobald der Handshake zurück ist. Ein lokaler DNS-Cache für diese Apps (an den Tunnel gebunden) verringert Indexer-Fehler durch kurze DNS-Timeouts. Der Synology-Kernel hat oft kein WireGuard-Modul; das Appliance-Image enthält **wireguard-go** als Rückfall und legt `/dev/net/tun` an, wenn es fehlt. Dafür muss `/dev/net/tun` in den Container durchgereicht werden. Das Installationsskript lädt `tun.ko`, wenn der Knoten fehlt, und reicht das Gerät nur durch, wenn es danach existiert, denn ein fehlendes Gerät verhindert den Containerstart. Meldet es, dass `/dev/net/tun` fehlt, führen Sie `sudo insmod /lib/modules/tun.ko` aus und entfernen Sie den Kommentar vor den `devices:`-Zeilen im Projekt-Compose. Statt des privilegierten Modus bekommt das Projekt `NET_ADMIN`, `SYS_ADMIN` und `net.ipv4.ip_forward=1`. Setzen Sie `privileged: true` nur als letzten Ausweg, wenn das VPN weiterhin fehlschlägt. Erstellen Sie den Container nach dem Holen eines aktuellen Images neu und speichern Sie das VPN danach unter **Einstellungen → VPN**. OpenVPN nutzt denselben Geräteknoten. Unter DSM kann die Synology-ACL die VPN-App-UID (910) nach `chown` blockieren; wenn diese Apps ihre Config-Ordner nicht schreiben können, löschen Sie die ACL auf dem Host-Pfad wie in den Logs beschrieben.
 
 ## Cloudflare Tunnel
 
@@ -122,6 +122,17 @@ eyJ...paste-token...
 EOF
 sudo chmod 600 /volume1/docker/aio-media-manager/config/cloudflare/tunnel.token
 ```
+
+## Bestehende Installationen: Privileged-Modus abschalten
+
+Installationen von vor den neuen Standardwerten laufen privileged mit `SYS_MODULE`. Das Image braucht jetzt nur `NET_ADMIN`, `SYS_ADMIN`, den `ip_forward`-Sysctl und `/dev/net/tun`. Das Migrationsskript sichert deine Projekt-`docker-compose.yml`, stellt sie auf diese Werte um (Ports, Pfade, GPU und eigene Zusatzparameter bleiben erhalten) und erstellt den Container neu. Ein zweiter Lauf ändert nichts.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Qballjos/aio-media-server-manager/main/deploy/synology/migrate.sh -o /tmp/aio-migrate.sh
+sudo sh /tmp/aio-migrate.sh
+```
+
+Für Nightly-Builds ersetze `main` in der URL durch `beta`. Mit `RESTART=0` wird nur die Datei umgeschrieben.
 
 ## Rechte
 

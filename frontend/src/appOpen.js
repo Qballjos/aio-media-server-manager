@@ -114,6 +114,14 @@ export async function openApp(event, name, fallbackUrl) {
   } catch (_) {
     /* fall back to the plain link */
   }
-  if (tab) tab.location.href = url
-  else window.open(url, '_blank', 'noopener,noreferrer')
+  if (tab) {
+    // Only the sign-in helpers above talk back to this window. Every other app
+    // loses its opener before it loads, so it cannot navigate the dashboard.
+    try {
+      tab.opener = null
+    } catch (_) {
+      /* already detached */
+    }
+    tab.location.href = url
+  } else window.open(url, '_blank', 'noopener,noreferrer')
 }

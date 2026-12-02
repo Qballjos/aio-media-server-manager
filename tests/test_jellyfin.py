@@ -38,12 +38,16 @@ def test_jellyfin_install_uses_official_repo(tmp_path, monkeypatch):
 
     def fake_get(url, timeout=30):
         response = MagicMock()
-        response.text = listing
         response.raise_for_status = lambda: None
+        if url.endswith(".sha256sum"):
+            response.text = f"{'ab' * 32}  jellyfin_12.1-amd64.tar.xz\n"
+            return response
+        response.text = listing
         captured["listing_url"] = url
         return response
 
-    def fake_install_from_url(self, url, app_name, executable_name, version="custom", **_kwargs):
+    def fake_install_from_url(self, url, app_name, executable_name, version="custom", **kwargs):
+        captured["sha"] = kwargs.get("expected_sha256")
         captured["url"] = url
         captured["version"] = version
         captured["app_name"] = app_name
@@ -71,6 +75,7 @@ def test_jellyfin_install_uses_official_repo(tmp_path, monkeypatch):
     assert captured["listing_url"].endswith("/latest-stable/amd64/")
     assert captured["url"].endswith("/latest-stable/amd64/jellyfin_12.1-amd64.tar.xz")
     assert captured["version"] == "12.1"
+    assert captured["sha"] == "ab" * 32
     assert result.executable_path.name == "jellyfin"
 
 

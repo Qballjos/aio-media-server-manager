@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import shutil
+import stat
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,7 @@ from core.version import app_version
 from core.installer.extractor import ArchiveExtractor
 from core.installer.github import GitHubReleaseClient
 from core.settings import settings
+from core.storage import chmod_nofollow, write_text_nofollow
 
 logger = logging.getLogger(__name__)
 
@@ -111,7 +113,7 @@ def install_vuetorrent(config_dir: Path, *, app_settings=None) -> dict[str, Any]
     # Prefer VPN uid when WireGuard isolation is on; otherwise PUID/PGID.
     _chown_for_qbittorrent(target)
     meta = {"repo": VUETORRENT_REPO, "version": version, "asset": name}
-    (target / _META_NAME).write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+    write_text_nofollow(target / _META_NAME, json.dumps(meta, indent=2) + "\n")
     logger.info("Installed VueTorrent %s at %s", version, target)
     return meta
 
@@ -146,8 +148,10 @@ def _make_webui_readable(root: Path) -> None:
     """Ensure every VueTorrent asset is world-readable (qBittorrent may run as VPN uid)."""
     for path in [root, *root.rglob("*")]:
         try:
-            mode = path.stat().st_mode
-            path.chmod(mode | (0o755 if path.is_dir() else 0o644))
+            mode = path.lstat().st_mode
+            if stat.S_ISLNK(mode):
+                continue
+            chmod_nofollow(path, stat.S_IMODE(mode) | (0o755 if stat.S_ISDIR(mode) else 0o644))
         except OSError:
             continue
 
@@ -173,7 +177,7 @@ def _chown_for_qbittorrent(root: Path) -> None:
             return
     try:
         for path in [root, *root.rglob("*")]:
-            os.chown(path, uid, gid)
+            os.chown(path, uid, gid, follow_symlinks=False)
     except Exception:
         logger.debug("Could not chown VueTorrent files to %s:%s", uid, gid, exc_info=True)
 

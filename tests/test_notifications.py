@@ -35,15 +35,15 @@ def _client(tmp_path: Path, monkeypatch) -> TestClient:
 def _headers(client: TestClient) -> dict[str, str]:
     setup = client.post(
         "/api/auth/setup",
-        json={"username": "admin", "email": "admin@example.com", "password": "StrongPassword123!"},
+        json={"setup_token": auth_manager.ensure_setup_token(), "username": "admin", "email": "admin@example.com", "password": "StrongPassword123!"},
     )
     assert setup.status_code == 200
-    return {"Authorization": f"Bearer {setup.json()['access_token']}"}
+    return {"Authorization": f"Bearer {setup.cookies['amm_access']}"}
 
 
 def test_settings_keep_secrets_out_of_responses_and_validate(tmp_path: Path, monkeypatch):
     client = _client(tmp_path, monkeypatch)
-    assert client.get("/api/notifications").status_code == 401
+    assert client.get("/api/notifications").status_code == 403  # every /api route waits for the first admin
     headers = _headers(client)
 
     body = client.get("/api/notifications", headers=headers).json()

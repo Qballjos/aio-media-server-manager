@@ -61,6 +61,8 @@ Das Skript erstellt Ordner und Projektdatei; AIO startet noch nicht. Sudo fragt 
 
 Öffne **http://NAS-IP:8080** mit deiner wirklichen NAS-Adresse.
 
+**Setup-Token:** die Kontoerstellung fragt nach einem einmaligen Setup-Token. Sie finden es im Container-Log (`docker logs aio-media-manager 2>&1 | grep "First-run setup token"` oder **Container Manager → Container → aio-media-manager → Protokoll**). Es wird bei jedem Start ausgegeben, bis der Administrator existiert.
+
 **Prüfen:** AIO zeigt die Kontoerstellung. Erstelle das Administratorkonto und wähle im Assistenten nur benötigte Apps. Dateien liegen normalerweise in File Station → home → aio-media-manager. Mit `exit` beendest du SSH; SSH später abzuschalten stoppt AIO nicht.
 
 Danach: [Dashboard kennenlernen](../docs/USAGE.md).

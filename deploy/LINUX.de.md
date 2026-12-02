@@ -95,6 +95,8 @@ Installieren Sie nur, was Sie ausführen. Auf ARM64 überspringen Sie Chromium �
 
 [`aio-media-manager.service`](aio-media-manager.service) startet `/opt/aio-media-manager/.venv/bin/python main.py`. Wenn Poetry die venv woanders abgelegt hat, passen Sie `ExecStart` an (`poetry env info -p`). Die Download-/Medienpfade der Unit müssen zum Login-Home passen (`sed` in den Installationsschritten oben).
 
+Die Unit läuft als root (VPN-Routing, `chown`, Apps als `PUID`/`PGID` starten) mit leichter Härtung: `NoNewPrivileges`, `PrivateTmp`, `ProtectControlGroups`, `LockPersonality` und `RestrictRealtime`. Strengere Optionen wie `ProtectSystem`, `ProtectHome` und `ProtectKernelModules` stehen als Kommentare in der Unit, jeweils mit der Funktion, die sie stören würden; aktivieren Sie sie nur, wenn Sie diese Funktion nicht nutzen.
+
 ## LXC-Hinweise
 
 - Unprivilegierte Container können keine VPN-Netzwerk-Namespaces anlegen; lassen Sie das VPN weg oder nutzen Sie einen privilegierten CT.

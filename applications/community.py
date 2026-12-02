@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import os
+import secrets
 import shutil
 import stat
-import subprocess
 from pathlib import Path
 
 from applications.base import SimpleApplication
-from applications.install_helpers import venv_bin, write_runner
+from applications.install_helpers import run_app_tool, venv_bin, write_runner
 from applications.manifest import AppCategory, AppManifest, AppTier, InstallMethod
 from applications.shelfmark_mirrors import (
     ensure_shelfmark_venv,
@@ -19,6 +19,20 @@ from applications.shelfmark_mirrors import (
 from core.installer import AppInstaller, InstallResult
 from core.library_layout import LibraryLayout
 from core.settings import settings as default_settings
+
+GRIMMORY_DB_SECRET = "grimmory_database_password"
+
+
+def grimmory_database_password() -> str:
+    """Per-install MariaDB password for Grimmory, kept in the encrypted secret store."""
+    from core.crypto import secret_store
+
+    password = secret_store.get_secret(GRIMMORY_DB_SECRET)
+    if not password:
+        # Hex only: the runner splices it into SQL and shell quoting.
+        password = secrets.token_hex(24)
+        secret_store.save_secret(GRIMMORY_DB_SECRET, password)
+    return password
 
 
 class FlaresolverrApp(SimpleApplication):
@@ -124,7 +138,7 @@ class GrimmoryApp(SimpleApplication):
                 "?createDatabaseIfNotExist=true&connectionTimeZone=UTC"
             ),
             "DATABASE_USERNAME": "grimmory",
-            "DATABASE_PASSWORD": "grimmory",
+            "DATABASE_PASSWORD": grimmory_database_password(),
             "FORCE_DISABLE_OIDC": "true",
             "API_DOCS_ENABLED": "false",
         }
@@ -178,7 +192,11 @@ class GrimmoryApp(SimpleApplication):
                 "    sleep 1",
                 "  done",
                 "fi",
-                'mariadb --user=root --socket="$MARIADB_SOCK" -e "CREATE DATABASE IF NOT EXISTS grimmory; CREATE USER IF NOT EXISTS \'grimmory\'@\'127.0.0.1\' IDENTIFIED BY \'grimmory\'; GRANT ALL ON grimmory.* TO \'grimmory\'@\'127.0.0.1\'; FLUSH PRIVILEGES;" >/dev/null 2>&1 || true',
+                # DATABASE_PASSWORD comes from the secret store via the app env. ALTER USER
+                # rotates installs that still use the old fixed password. printf is a shell
+                # builtin, so the password never appears in a process argv.
+                'case "$DATABASE_PASSWORD" in ""|*[!0-9a-f]*) echo "Grimmory database password is missing or invalid" >&2; exit 1;; esac',
+                'printf "CREATE DATABASE IF NOT EXISTS grimmory; CREATE USER IF NOT EXISTS \'grimmory\'@\'127.0.0.1\' IDENTIFIED BY \'%s\'; ALTER USER \'grimmory\'@\'127.0.0.1\' IDENTIFIED BY \'%s\'; GRANT ALL ON grimmory.* TO \'grimmory\'@\'127.0.0.1\'; FLUSH PRIVILEGES;\\n" "$DATABASE_PASSWORD" "$DATABASE_PASSWORD" | mariadb --user=root --socket="$MARIADB_SOCK" >/dev/null 2>&1 || true',
                 'exec "$JAVA_BIN" --enable-preview --enable-native-access=ALL-UNNAMED -jar "$JAR"',
             ],
         )
@@ -257,8 +275,9 @@ class ShelfmarkApp(SimpleApplication):
         frontend = self.install_dir / "src" / "frontend"
         npm = shutil.which("npm")
         if npm and (frontend / "package.json").is_file():
-            subprocess.run([npm, "ci"], cwd=frontend, check=True, capture_output=True, text=True)
-            subprocess.run([npm, "run", "build"], cwd=frontend, check=True, capture_output=True, text=True)
+            # package.json scripts live in the PUID-owned install dir: never run them as root.
+            run_app_tool([npm, "ci"], cwd=frontend, check=True, capture_output=True, text=True)
+            run_app_tool([npm, "run", "build"], cwd=frontend, check=True, capture_output=True, text=True)
             dist = frontend / "dist"
             target = self.install_dir / "frontend-dist"
             if dist.is_dir():

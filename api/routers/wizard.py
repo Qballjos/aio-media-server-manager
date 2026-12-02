@@ -6,8 +6,9 @@ import asyncio
 import logging
 from typing import Any
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 
+from core.auth import auth_manager
 from core.cloudflare_tunnel import cloudflare_tunnel
 from core.integrations.lifecycle import bring_up_vpn
 from core.settings import settings
@@ -15,7 +16,21 @@ from core.wizard import wizard_engine
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api/wizard", tags=["Wizard"])
+
+
+def _require_admin(request: Request) -> None:
+    """The wizard runs after the first admin exists; every route needs that admin's session."""
+    if auth_manager.setup_required():
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
+    auth_manager.authenticate_request(request)
+
+
+def _refuse_when_completed() -> None:
+    if wizard_engine.is_completed():
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Setup wizard already completed.")
+
+
+router = APIRouter(prefix="/api/wizard", tags=["Wizard"], dependencies=[Depends(_require_admin)])
 
 
 @router.get("/status", summary="Get wizard completion status and current step")
@@ -34,6 +49,7 @@ async def get_wizard_step(step_id: int) -> dict[str, Any]:
 async def submit_wizard_step(step_id: int, request: Request) -> dict[str, Any]:
     if step_id < 1 or step_id > 12:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Step ID must be between 1 and 12")
+    _refuse_when_completed()
     try:
         data = await request.json()
         if not isinstance(data, dict):
@@ -53,6 +69,7 @@ async def skip_wizard() -> dict[str, Any]:
 
 @router.post("/execute", summary="Execute wizard installation and automatic wiring")
 async def execute_wizard(background_tasks: BackgroundTasks) -> dict[str, Any]:
+    _refuse_when_completed()
     result = await wizard_engine.execute_installation()
     if settings.cloudflare_tunnel_enabled:
         # Remote access first, so the dashboard is reachable while apps install.

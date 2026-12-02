@@ -46,6 +46,7 @@ LOGIN_WINDOW_SECONDS = 15 * 60
 LOGIN_MAX_ATTEMPTS = 10
 FAILED_LOGIN_ALERT = 5
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS", "TRACE"}
+SETUP_TOKEN_ENV = "AMM_SETUP_TOKEN"
 
 
 def normalize_email(value: str) -> str:
@@ -113,6 +114,7 @@ class AuthManager:
         self._settings = app_settings
         self._rate = RateLimiter()
         self._factor_rate = RateLimiter()
+        self._setup_rate = RateLimiter()
         self._failed_logins = RateLimiter(max_attempts=FAILED_LOGIN_ALERT)
         self._alerted: dict[str, float] = {}
         self.passkey_challenges = PasskeyChallenges()
@@ -126,6 +128,40 @@ class AuthManager:
     @property
     def _auth_path(self) -> Path:
         return self._settings.config_dir / "auth.json"
+
+    @property
+    def _setup_token_path(self) -> Path:
+        return self._settings.config_dir / ".setup_token"
+
+    def ensure_setup_token(self) -> str:
+        """One-time token that authorizes creating the first admin. Empty once an admin exists."""
+        if not self.setup_required():
+            self._setup_token_path.unlink(missing_ok=True)
+            return ""
+        path = self._setup_token_path
+        try:
+            token = path.read_text(encoding="utf-8").strip()
+        except OSError:
+            token = ""
+        if not token:
+            token = os.environ.get(SETUP_TOKEN_ENV, "").strip() or secrets.token_urlsafe(24)
+            write_private_text(path, token)
+        return token
+
+    def check_setup_token(self, supplied: str, client: str = "unknown") -> None:
+        # Only wrong tokens count, so a valid setup is never locked out by earlier successes.
+        if self._setup_rate.remaining(client) == 0:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many setup attempts. Try again later.",
+            )
+        expected = self.ensure_setup_token()
+        if not expected or not secrets.compare_digest(supplied.strip().encode(), expected.encode()):
+            self._setup_rate.allow(client)
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Invalid setup token. Find it in the manager log.",
+            )
 
     def jwt_secret(self) -> str:
         path = self._secret_path
@@ -199,6 +235,7 @@ class AuthManager:
         if email:
             payload["email"] = email.strip().lower()
         self._write_auth(payload)
+        self._setup_token_path.unlink(missing_ok=True)
         logger.info("Created local admin account '%s'.", username)
 
     def verify_password(self, username: str, password: str) -> bool:
@@ -206,9 +243,11 @@ class AuthManager:
         stored_user = data.get("username") or "admin"
         stored_hash = data.get("password_hash")
         ok = False
-        if stored_hash and username == stored_user:
+        if stored_hash:
+            # Always run bcrypt so an unknown username costs the same time as a wrong password.
+            match = secrets.compare_digest(username.encode("utf-8"), str(stored_user).encode("utf-8"))
             try:
-                ok = bcrypt.checkpw(password.encode("utf-8"), stored_hash.encode("utf-8"))
+                ok = bcrypt.checkpw(password.encode("utf-8"), stored_hash.encode("utf-8")) and match
             except ValueError:
                 ok = False
         if not ok and stored_hash:
@@ -270,15 +309,15 @@ class AuthManager:
         _notify_security("Two-factor authentication turned on", "Sign-in now requires an authenticator code.", "info")
         return codes
 
-    def verify_two_factor(self, code: str, *, disable: bool = False) -> bool:
+    def verify_two_factor(self, code: str, *, disable: bool = False, client: str = "unknown") -> bool:
         data = self._read_auth()
         if "two_factor" not in data:
             return not disable
 
-        # One administrator account. Limit guesses across source addresses.
-        if not self._factor_rate.allow("admin"):
+        # Per source address, so one client cannot lock the administrator out.
+        if not self._factor_rate.allow(client):
             self._security_alert(
-                "factor_lockout",
+                f"factor_lockout:{client}",
                 "Two-factor verification locked",
                 "Too many verification codes were rejected. Codes are refused until the window passes.",
             )
@@ -304,7 +343,7 @@ class AuthManager:
             del data["two_factor"]
             data["session_version"] = secrets.token_urlsafe(32)
         self._write_auth(data)
-        self._factor_rate._hits.pop("admin", None)
+        self._factor_rate._hits.pop(client, None)
         if disable:
             _notify_security("Two-factor authentication turned off", "Sign-in no longer requires an authenticator code.")
         return True

@@ -545,24 +545,6 @@ def test_main_tunnel_interface_names_does_not_cache_empty(tmp_path: Path, monkey
     assert calls["n"] == 2
 
 
-def test_vpn_wraps_openvpn_with_netns(tmp_path: Path, monkeypatch):
-    cfg = Settings(
-        config_dir=tmp_path / "config",
-        download_dir=tmp_path / "dl",
-        media_dir=tmp_path / "media",
-        vpn_enabled=True,
-        vpn_protocol="openvpn",
-    )
-    mgr = VpnManager(cfg)
-    monkeypatch.setattr(mgr, "_is_linux", lambda: True)
-    monkeypatch.setattr("core.vpn.shutil.which", lambda name: f"/usr/bin/{name}")
-    wrapped = mgr.wrap_isolated_command(["Prowlarr", "-nobrowser"])
-    assert wrapped[:4] == ["ip", "netns", "exec", TORRENT_NETNS]
-    assert wrapped[4:] == [
-        "setpriv", "--reuid=1000", "--regid=1000", "--clear-groups", "--", "Prowlarr", "-nobrowser",
-    ]
-
-
 def test_vpn_kill_switch_blocks_tunneled_apps_when_vpn_is_on(tmp_path: Path, monkeypatch):
     cfg = Settings(
         config_dir=tmp_path / "config",

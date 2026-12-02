@@ -63,8 +63,8 @@ Without a pool, setup stops with instructions. For a deliberate HDD-only install
 1. Docker → Add Container → advanced view.
 2. Repository: `ghcr.io/qballjos/aio-media-server-manager:latest`
 3. Network: `bridge` (or `host` if you want every app WebUI on the Unraid IP).
-4. Privileged: **On** (needed for qBittorrent / Prowlarr / Flaresolverr VPN isolation). With VPN on, those apps wait for a live WireGuard handshake; AIO caches their DNS through the tunnel so short hiccups do not knock Prowlarr indexers offline. Details: [DOCKER.md](DOCKER_ADVANCED.md#optional-vpn).
-5. Extra parameters: `--cap-add=NET_ADMIN --cap-add=SYS_MODULE`
+4. Privileged: **Off**. Turn it **On** only as a last resort if VPN isolation for qBittorrent / Prowlarr / Flaresolverr still fails. With VPN on, those apps wait for a live WireGuard handshake; AIO caches their DNS through the tunnel so short hiccups do not knock Prowlarr indexers offline. Details: [DOCKER.md](DOCKER_ADVANCED.md#optional-vpn).
+5. Extra parameters: `--cap-add=NET_ADMIN --cap-add=SYS_ADMIN --sysctl net.ipv4.ip_forward=1`, and add device `/dev/net/tun` (the template does this). Unraid has no AppArmor, so no `security-opt` is needed. Add `--cap-add=SYS_MODULE` only if the VPN reports a missing WireGuard module. Existing containers keep their saved settings when the template updates.
 6. Optional device: `/dev/dri` for Intel/AMD transcoding (skip if missing). For NVIDIA, install the Nvidia Driver plugin, add `--runtime=nvidia` to Extra parameters and set `NVIDIA_VISIBLE_DEVICES` to the GPU UUID (or `all`).
 7. Ports (TCP): publish **8080** for the manager and the child WebUIs you installed (Sonarr **8989**, Radarr **7878**, qBittorrent **8081**, SABnzbd **8085**, Jellyfin **8096**, Prowlarr **9696**, Seerr **5055**, Plex **32400**, …). Full list: [INSTALL.md](../docs/REFERENCE.md#ports). Or use Network `host`.
 8. Paths:
@@ -161,6 +161,17 @@ that applies `PUID`/`PGID` when launching applications.
 ## FUSE / hardlinks
 
 The default layout prioritizes SSD download speed and array library capacity. SSD-to-array imports copy files. Finished torrents and the library remain under `/data`; hardlinks between them require the same physical filesystem. Do not mix `/mnt/user` and `/mnt/disk*` views of the same files during migration.
+
+## Existing installs: drop privileged mode
+
+Installs made before the reduced-privilege defaults run the container privileged with `SYS_MODULE`. The image now needs only `NET_ADMIN`, `SYS_ADMIN`, the `ip_forward` sysctl and `/dev/net/tun`. The migration script backs up your saved template (`my-aio-media-manager.xml`), switches it to those settings (keeping ports, paths, GPU and your own extra parameters) and recreates the container. Running it twice changes nothing.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Qballjos/aio-media-server-manager/main/deploy/unraid/migrate.sh -o /tmp/aio-migrate.sh
+sh /tmp/aio-migrate.sh
+```
+
+For nightly builds, replace `main` with `beta` in the URL. Set `RESTART=0` to only rewrite the file.
 
 ## Updates
 

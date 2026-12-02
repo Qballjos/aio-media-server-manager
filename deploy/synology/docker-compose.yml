@@ -52,12 +52,23 @@ services:
       AMM_CLOUDFLARE_TUNNEL_ENABLED: "false"
       AMM_CLOUDFLARE_TUNNEL_TOKEN_FILE: /config/cloudflare/tunnel.token
       AMM_TRUSTED_PROXIES: ""
+      # Optional first-run setup token; otherwise generated and printed in the log:
+      # AMM_SETUP_TOKEN: ""
+      # API docs at /docs (off by default): AMM_API_DOCS: "1"
       # Optional GitHub token for install/update rate limits (or Settings → Updates):
       # GITHUB_TOKEN: ""
+    # Not privileged: only what the optional VPN needs, scoped to this container.
     cap_add:
-      - NET_ADMIN
-      - SYS_MODULE
-    privileged: true
-    # Uncomment if the NAS has an iGPU and /dev/dri exists:
+      - NET_ADMIN   # VPN routes, iptables kill switch, WireGuard interface
+      - SYS_ADMIN   # private resolv.conf mount per VPN app; OpenVPN network namespace
+    sysctls:
+      net.ipv4.ip_forward: "1"   # OpenVPN namespace routing (this container only)
+    # DSM has no WireGuard module, so the VPN uses wireguard-go and needs /dev/net/tun.
+    # DSM often lacks that node until `sudo insmod /lib/modules/tun.ko`, and mapping a
+    # missing device stops the container from starting. Once /dev/net/tun exists, uncomment:
+    # devices:
+    #   - /dev/net/tun:/dev/net/tun
+    # Last resort if the VPN still fails: privileged: true
+    # Uncomment if the NAS has an iGPU and /dev/dri exists (one devices: list with tun):
     # devices:
     #   - /dev/dri:/dev/dri

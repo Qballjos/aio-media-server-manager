@@ -20,5 +20,23 @@ LimitNOFILE=65535
 
 # Child applications are supervised by the manager, not by extra systemd units.
 
+# Hardening. The manager stays root so it can manage VPN routes/iptables, chown
+# app state and start each app as PUID/PGID; these limits do not get in the way.
+# Children only ever drop privileges (setpriv/setuid), which NoNewPrivileges allows.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+RestrictRealtime=yes
+# Not enabled because they break a supported feature. Enable them if you do not use it:
+# ProtectSystem=full          # VPN writes /etc/netns and a resolvconf shim in /usr/local/sbin.
+# ProtectHome=read-only       # default downloads/media live under /home/<user>.
+# ProtectKernelModules=yes    # blocks `modprobe wireguard`; fine if the module loads at boot.
+# ProtectKernelTunables=yes   # OpenVPN sets net.ipv4.ip_forward / route_localnet.
+# RestrictSUIDSGID=yes        # some catalog archives may ship setuid helpers.
+# ProtectClock / DeviceAllow: add a device policy that hides /dev/dri and /dev/net/tun.
+# Candidate capability set; verify VPN, installs and app restarts before enabling:
+# CapabilityBoundingSet=CAP_CHOWN CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_FOWNER CAP_FSETID CAP_KILL CAP_SETUID CAP_SETGID CAP_SETPCAP CAP_NET_ADMIN CAP_NET_RAW CAP_NET_BIND_SERVICE CAP_SYS_ADMIN CAP_SYS_PTRACE CAP_MKNOD CAP_SYS_MODULE
+
 [Install]
 WantedBy=multi-user.target

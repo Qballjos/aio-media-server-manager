@@ -11,6 +11,7 @@ from pathlib import Path
 
 import requests
 from fastapi import HTTPException
+from core.storage import read_text_nofollow, write_text_nofollow
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +54,7 @@ def _jellyfin_listen_port(config_dir: Path | None, fallback: int = 8096) -> int:
         xml = Path(config_dir) / "network.xml"
         if xml.is_file():
             try:
-                match = re.search(r"<InternalHttpPort>(\d+)</InternalHttpPort>", xml.read_text(encoding="utf-8"))
+                match = re.search(r"<InternalHttpPort>(\d+)</InternalHttpPort>", read_text_nofollow(xml))
                 if match:
                     return int(match.group(1))
             except OSError:
@@ -79,7 +80,7 @@ def mark_jellyfin_wizard_incomplete(config_dir: Path) -> bool:
     if not xml.is_file():
         return False
     try:
-        text = xml.read_text(encoding="utf-8")
+        text = read_text_nofollow(xml)
     except OSError:
         return False
     if "<IsStartupWizardCompleted>false</IsStartupWizardCompleted>" in text:
@@ -91,7 +92,7 @@ def mark_jellyfin_wizard_incomplete(config_dir: Path) -> bool:
     if updated == text:
         return False
     try:
-        xml.write_text(updated, encoding="utf-8")
+        write_text_nofollow(xml, updated)
     except OSError:
         return False
     return True

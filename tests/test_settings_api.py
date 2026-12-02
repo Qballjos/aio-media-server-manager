@@ -38,14 +38,14 @@ def _client(tmp_path: Path, monkeypatch) -> tuple[TestClient, Settings]:
 def _auth_headers(client: TestClient) -> dict[str, str]:
     setup = client.post(
         "/api/auth/setup",
-        json={
+        json={"setup_token": auth_manager.ensure_setup_token(), 
             "username": "admin",
             "email": "admin@example.com",
             "password": "StrongPassword123!",
         },
     )
     assert setup.status_code == 200
-    token = setup.json()["access_token"]
+    token = setup.cookies["amm_access"]
     return {"Authorization": f"Bearer {token}"}
 
 
@@ -101,7 +101,7 @@ def test_account_email_update(tmp_path: Path, monkeypatch):
     )
     assert res.status_code == 200
     assert res.json()["email"] == "ops@example.com"
-    me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {res.json()['access_token']}"})
+    me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {res.cookies['amm_access']}"})
     assert me.json()["email"] == "ops@example.com"
 
 
@@ -121,7 +121,7 @@ def test_account_name_is_used_on_the_session(tmp_path: Path, monkeypatch):
     body = res.json()
     assert body["first_name"] == "Jozef"
     assert body["last_name"] == "Ball"
-    me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {body['access_token']}"})
+    me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {res.cookies['amm_access']}"})
     assert me.json()["first_name"] == "Jozef"
     assert me.json()["last_name"] == "Ball"
     status = client.get("/api/auth/status")
@@ -138,7 +138,7 @@ def test_account_name_is_used_on_the_session(tmp_path: Path, monkeypatch):
 
 def test_settings_rejects_anonymous(tmp_path: Path, monkeypatch):
     client, _cfg = _client(tmp_path, monkeypatch)
-    assert client.get("/api/settings").status_code == 400
+    assert client.get("/api/settings").status_code == 403  # every /api route waits for the first admin
     _auth_headers(client)
     client.cookies.clear()
     assert client.get("/api/settings").status_code == 401
@@ -178,8 +178,9 @@ def test_settings_saves_pasted_vpn_config(tmp_path: Path, monkeypatch):
     selected = client.patch(
         "/api/settings", json={"vpn_config_path": str(outside)}, headers=headers,
     )
-    assert selected.status_code == 200
-    assert cfg.vpn_config_path == outside
+    # The tunnel daemon reads the profile as root: only the managed VPN directory is selectable.
+    assert selected.status_code == 422
+    assert cfg.vpn_config_path == dest
 
 
 def test_settings_vpn_switch_starts_and_stops(tmp_path: Path, monkeypatch):

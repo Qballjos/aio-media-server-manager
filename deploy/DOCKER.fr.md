@@ -56,6 +56,8 @@ La première ligne télécharge le logiciel, la deuxième le démarre en arrièr
 
 Ouvrez **http://IP-DU-SERVEUR:8080** avec la vraie adresse de votre serveur Linux.
 
+**Jeton d’installation :** l’écran de création de compte demande un jeton d’installation à usage unique. Il figure dans le journal du conteneur (`docker logs aio-media-manager 2>&1 | grep "First-run setup token"`). Il est affiché à chaque démarrage tant que l’administrateur n’existe pas.
+
 **Vérification :** créez le compte administrateur et choisissez les apps dans l’assistant. Ne les installez pas aussi dans des conteneurs séparés.
 
 Ensuite : [découvrir le tableau de bord](../docs/USAGE.md).

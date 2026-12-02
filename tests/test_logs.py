@@ -49,13 +49,16 @@ def test_log_websocket_accepts_access_cookie(tmp_path, monkeypatch):
 
     monkeypatch.setattr(auth_manager, "_settings", Settings(config_dir=tmp_path))
     token = auth_manager.issue_token("tester")
+    same_origin = {"origin": "http://dash.local:8080", "host": "dash.local:8080"}
     websocket = SimpleNamespace(
         cookies={COOKIE_ACCESS: token},
         query_params={},
+        headers=same_origin,
     )
     assert _authenticate_ws(websocket) is True
-    assert _authenticate_ws(SimpleNamespace(cookies={}, query_params={"token": token})) is True
-    assert _authenticate_ws(SimpleNamespace(cookies={}, query_params={})) is False
+    # The query-string token path is gone; only the HttpOnly cookie authenticates.
+    assert _authenticate_ws(SimpleNamespace(cookies={}, query_params={"token": token}, headers=same_origin)) is False
+    assert _authenticate_ws(SimpleNamespace(cookies={}, query_params={}, headers=same_origin)) is False
     from starlette.requests import Request
     auth_manager.revoke_request_session(Request({
         "type": "http", "method": "POST", "headers": [(b"authorization", f"Bearer {token}".encode())],
@@ -64,9 +67,10 @@ def test_log_websocket_accepts_access_cookie(tmp_path, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_logs_api_and_websocket(tmp_path: Path):
+async def test_logs_api_and_websocket(tmp_path: Path, signed_in):
     app = create_app()
     client = TestClient(app)
+    client.headers.update(signed_in(client))
 
     supervisor = ProcessSupervisor.get()
     # Start process to generate logs

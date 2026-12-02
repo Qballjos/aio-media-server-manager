@@ -42,6 +42,8 @@ Dans **Shares → aio-download-cache**, Primary storage doit être cache et Seco
 
 Sur l’icône du conteneur, choisissez WebUI, ou ouvrez http://IP-DU-SERVEUR:8080 avec votre adresse.
 
+**Jeton d’installation :** l’écran de création de compte demande un jeton d’installation à usage unique. Il figure dans le journal du conteneur (`docker logs aio-media-manager 2>&1 | grep "First-run setup token"` ou **Logs** du conteneur dans l’onglet Docker). Il est affiché à chaque démarrage tant que l’administrateur n’existe pas.
+
 **Vérification :** créez le compte administrateur et choisissez vos apps dans AIO, sans les installer aussi via Unraid Apps.
 
 Ensuite : [découvrir le tableau de bord](../docs/USAGE.md).

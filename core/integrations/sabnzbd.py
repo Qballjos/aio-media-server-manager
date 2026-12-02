@@ -15,6 +15,7 @@ from typing import Any, Optional
 import requests
 
 from core.file_io import write_private_text
+from core.storage import chmod_nofollow, read_text_nofollow
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +37,7 @@ def read_sabnzbd_ini(config_dir: Path | None) -> dict[str, str]:
     if not path.is_file():
         return result
     try:
-        text = path.read_text(encoding="utf-8")
+        text = read_text_nofollow(path)
     except OSError:
         return result
     key = _INI_KEY.search(text)
@@ -63,7 +64,7 @@ def read_sabnzbd_ini_server(config_dir: Path | None) -> dict[str, Any] | None:
     if not config_dir:
         return None
     try:
-        text = (Path(config_dir) / "sabnzbd.ini").read_text(encoding="utf-8")
+        text = read_text_nofollow(Path(config_dir) / "sabnzbd.ini")
     except OSError:
         return None
     blocks: list[dict[str, str]] = []
@@ -286,7 +287,7 @@ def strip_junk_servers_ini(path: Path) -> int:
     """Remove [[host]] / [[ssl]] leftover server blocks from sabnzbd.ini."""
     if not path.is_file():
         return 0
-    text = path.read_text(encoding="utf-8")
+    text = read_text_nofollow(path)
     lines = text.splitlines(keepends=True)
     out: list[str] = []
     in_servers = False
@@ -339,8 +340,9 @@ def write_bootstrap_ini(
     import secrets
 
     path = Path(path)
-    if path.exists():
-        path.chmod(0o600)
+    if path.exists() or path.is_symlink():
+        # SABnzbd (PUID) owns this file; never chmod or write through a link it planted.
+        chmod_nofollow(path, 0o600)
         return path
     key = (api_key or secrets.token_hex(16)).strip()
     lines = [
@@ -507,11 +509,11 @@ def ensure_sabnzbd_public_access(config_dir: Path | None, *, api_key: str | None
     if not config_dir:
         return False
     path = Path(config_dir) / "sabnzbd.ini"
-    if not path.is_file():
+    if path.is_symlink() or not path.is_file():
         return False
-    path.chmod(0o600)
+    chmod_nofollow(path, 0o600)
     try:
-        text = path.read_text(encoding="utf-8")
+        text = read_text_nofollow(path)
     except OSError:
         return False
 

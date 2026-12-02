@@ -37,14 +37,14 @@ def _settings(tmp_path: Path) -> Settings:
 def _auth_headers(client: TestClient) -> dict[str, str]:
     setup = client.post(
         "/api/auth/setup",
-        json={
+        json={"setup_token": auth_manager.ensure_setup_token(), 
             "username": "admin",
             "email": "admin@example.com",
             "password": "StrongPassword123!",
         },
     )
     assert setup.status_code == 200
-    return {"Authorization": f"Bearer {setup.json()['access_token']}"}
+    return {"Authorization": f"Bearer {setup.cookies['amm_access']}"}
 
 
 def test_default_yaml_matches_trash_hd_templates(tmp_path: Path):
@@ -200,8 +200,10 @@ def test_recyclarr_sync_runs_once(tmp_path: Path, monkeypatch):
     assert mock_run.called
     argv = mock_run.call_args.args[0]
     assert "sync" in argv
-    assert "--config" in argv
-    assert argv[argv.index("--config") + 1].endswith("recyclarr.yml")
+    # Recyclarr 9 removed `sync --config`; it reads recyclarr.yml from RECYCLARR_CONFIG_DIR.
+    assert "--config" not in argv
+    assert "-c" not in argv
+    assert (plugin.config_dir / "recyclarr.yml").is_file()
     assert "--log" in argv
     assert "--app-data" not in argv
     env = mock_run.call_args.kwargs["env"]
@@ -288,6 +290,43 @@ def test_failed_sync_names_recyclarrs_own_error(tmp_path: Path, monkeypatch):
     assert result["ok"] is False
     assert result["detail"] == (
         "Recyclarr exited 1: Git provider official failed initialization: fatal: unable to access the repository"
+    )
+
+
+def _sync_with_output(tmp_path: Path, monkeypatch, output: str, returncode: int = 0) -> dict:
+    catalog = ApplicationCatalog(app_settings=_settings(tmp_path))
+    plugin = catalog.get("recyclarr")
+    plugin.install_dir.mkdir(parents=True, exist_ok=True)
+    (plugin.install_dir / "recyclarr").write_text("#!/bin/sh\n", encoding="utf-8")
+    monkeypatch.setattr("core.recyclarr.ApplicationCatalog", lambda: catalog)
+    monkeypatch.setattr("core.recyclarr.get_application_api_key", lambda _name: "k")
+    monkeypatch.setattr("core.recyclarr.git_executable", lambda: "/usr/bin/git")
+    completed = MagicMock(returncode=returncode, stdout=output, stderr="")
+    with patch("core.recyclarr.subprocess.run", return_value=completed):
+        return run_sync()
+
+
+def test_recyclarr_9_sync_without_changes_is_ok(tmp_path: Path, monkeypatch):
+    output = (
+        "[2026-12-02 09:35:35 INF] Instance movies finished with status Succeeded; changes: none\n"
+        "[2026-12-02 09:35:35 INF] Instance tv finished with status Succeeded; changes: none\n"
+    )
+    result = _sync_with_output(tmp_path, monkeypatch, output)
+    assert result["ok"] is True
+    assert result["detail"] == "Sync finished."
+
+
+def test_recyclarr_9_failed_instance_fails_despite_exit_0(tmp_path: Path, monkeypatch):
+    output = (
+        "[2026-12-02 09:35:35 INF] Instance movies finished with status Succeeded; changes: none\n"
+        "[2026-12-02 09:35:35 INF] Instance tv finished with status Failed; changes: none\n"
+        "[2026-12-02 09:35:35 ERR] [tv] The service rejected the API key (401). Check api_key in your configuration.\n"
+    )
+    result = _sync_with_output(tmp_path, monkeypatch, output)
+    assert result["ok"] is False
+    assert result["detail"] == (
+        "Recyclarr could not sync tv: [tv] The service rejected the API key (401). "
+        "Check api_key in your configuration."
     )
 
 

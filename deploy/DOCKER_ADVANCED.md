@@ -136,8 +136,8 @@ Plex uses the same devices: enable **Use hardware acceleration when available** 
 docker pull ghcr.io/qballjos/aio-media-server-manager:latest
 
 docker run -d --name aio-media-manager --restart unless-stopped \
-  --privileged \
-  --cap-add NET_ADMIN --cap-add SYS_MODULE \
+  --cap-add NET_ADMIN --cap-add SYS_ADMIN --device /dev/net/tun:/dev/net/tun \
+  --security-opt apparmor=unconfined --sysctl net.ipv4.ip_forward=1 \
   --device /dev/dri:/dev/dri \
   -p 8080:8080 \
   -p 8081:8081 -p 8084:8084 -p 8085:8085 -p 8096:8096 \
@@ -189,7 +189,22 @@ sudo chown -R "${PUID}:${PGID}" /opt/aio-media-manager/config/vpn
 2. Leave Usenet clients off the VPN — they use the normal network.
 3. Save the profile under **Settings → VPN** (or mount it and enable via env), then **recreate** the container so WireGuard comes up on boot.
 
-Privileged mode is required for `/dev/net/tun` and the VPN uid routing (WireGuard in the main network namespace; torrent apps run as a dedicated uid). Synology often needs **wireguard-go** from the image when the host has no WireGuard kernel module — see [SYNOLOGY.md](SYNOLOGY.md).
+The default Compose file and templates run the container **unprivileged** with only what the VPN needs. Each item applies to this container, not the host:
+
+- `NET_ADMIN`: VPN routes, the iptables kill switch and the WireGuard interface.
+- `SYS_ADMIN`: each VPN app gets its own private `resolv.conf` mount, and OpenVPN its own network namespace.
+- `/dev/net/tun`: wireguard-go (used when the host has no WireGuard module) and OpenVPN.
+- `security_opt: apparmor:unconfined`: Docker's default AppArmor profile (Ubuntu/Debian) blocks that mount. Hosts without AppArmor ignore it.
+- `sysctls: net.ipv4.ip_forward=1`: routing for the OpenVPN namespace.
+
+Docker refuses to start a container whose mapped device is missing. If the host has no `/dev/net/tun`, load it (`sudo modprobe tun`) or remove that line. Synology is the usual case; see [SYNOLOGY.md](SYNOLOGY.md).
+
+Opt-ins, only if the VPN still fails:
+
+- **`privileged: true`** (`--privileged`, **Privileged: On** on Unraid): a last resort for kernels that refuse the set above.
+- **`SYS_MODULE`** plus `/lib/modules:/lib/modules:ro`: only to load a WireGuard module the host has but has not loaded. Otherwise the image uses wireguard-go.
+
+If the VPN or a VPN app fails to start with a `/dev/net/tun`, `unshare`, `mount` or permission error, the container is missing one of these.
 
 ### What AIO does while VPN is on
 

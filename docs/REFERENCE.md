@@ -41,6 +41,9 @@ Copy [`.env.example`](../.env.example) for native installs. Many of these can al
 | `AMM_VPN_*` | Optional VPN for qBittorrent, Prowlarr, Flaresolverr, and Shelfmark (they wait for the tunnel; local DNS cache for those apps) |
 | `AMM_SECURE_COOKIES` | Set to `true` when the manager is served over HTTPS; default `false` for LAN HTTP. |
 | `AMM_PREFLIGHT_MIN_FREE_MB` | Minimum free MiB required on storage paths before installation/update; default `512`. |
+| `AMM_SETUP_TOKEN` | Optional. Preseeds the one-time first-run setup token. Otherwise it is generated at first boot, stored in `/config/.setup_token` (mode 0600), printed to the log as `First-run setup token: …` on each start until an administrator exists, and deleted after setup. |
+| `AMM_API_DOCS` | `1` serves the interactive API docs (`/docs`, `/redoc`, `/openapi.json`). Off by default. |
+| `AMM_LOCAL_DEBUG_ACCESS` | `1` lets loopback requests (`127.0.0.1`, no proxy headers) read unredacted debug data without a login. Off by default; not recommended. |
 | `AMM_BACKUP_RECOVERY_TOKEN` | Optional operator recovery secret of at least 32 characters, only before a working admin account. Remove after recovery; see the security guide. |
 
 - [Installation checks, external backups and recovery](operations.md)

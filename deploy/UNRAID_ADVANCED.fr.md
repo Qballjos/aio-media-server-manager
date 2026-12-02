@@ -39,8 +39,8 @@ Le script vérifie le pool avant de créer les dossiers et installe le modèle D
 1. Docker → Add Container → vue avancée.
 2. Repository : `ghcr.io/qballjos/aio-media-server-manager:latest`
 3. Network : `bridge` (ou `host` si vous voulez chaque WebUI d’app sur l’IP Unraid).
-4. Privileged : **On** (nécessaire pour l’isolation VPN de qBittorrent / Prowlarr / Flaresolverr). Avec le VPN activé, ces apps attendent une poignée de main WireGuard live ; AIO met leur DNS en cache via le tunnel pour qu’un court trou ne coupe pas les indexeurs Prowlarr. Détails : [DOCKER.md](DOCKER_ADVANCED.md#vpn-facultatif).
-5. Extra parameters : `--cap-add=NET_ADMIN --cap-add=SYS_MODULE`
+4. Privileged : **Off**. Passez-le à **On** seulement en dernier recours si l’isolation VPN de qBittorrent / Prowlarr / Flaresolverr échoue encore. Avec le VPN activé, ces apps attendent une poignée de main WireGuard live ; AIO met leur DNS en cache via le tunnel pour qu’un court trou ne coupe pas les indexeurs Prowlarr. Détails : [DOCKER.md](DOCKER_ADVANCED.md#vpn-facultatif).
+5. Extra parameters : `--cap-add=NET_ADMIN --cap-add=SYS_ADMIN --sysctl net.ipv4.ip_forward=1`, plus le périphérique `/dev/net/tun` (le modèle le fait). Unraid n’a pas AppArmor, donc aucun `security-opt` n’est nécessaire. Ajoutez `--cap-add=SYS_MODULE` seulement si le VPN signale un module WireGuard manquant. Les conteneurs existants gardent leurs réglages enregistrés quand le modèle est mis à jour.
 6. Périphérique facultatif : `/dev/dri` pour le transcodage Intel/AMD (à omettre s’il manque). Pour NVIDIA, installez le plugin Nvidia Driver, ajoutez `--runtime=nvidia` aux paramètres supplémentaires et définissez `NVIDIA_VISIBLE_DEVICES` sur l’UUID du GPU (ou `all`).
 7. Ports (TCP) : publiez **8080** pour le gestionnaire et les WebUI enfants installées (Sonarr **8989**, Radarr **7878**, qBittorrent **8081**, SABnzbd **8085**, Jellyfin **8096**, Prowlarr **9696**, Seerr **5055**, Plex **32400**, …). Liste complète : [INSTALL.md](../docs/REFERENCE.md#ports). Ou Network `host`.
 8. Chemins :
@@ -121,6 +121,17 @@ Après la mise à jour de l’image, recréez le conteneur pour que les nouveaux
 ## FUSE / hardlinks
 
 Les téléchargements SSD et les médias de l’array utilisent des systèmes de fichiers différents : les imports copient les fichiers. Les torrents terminés et la bibliothèque restent sous `/data` ; les liens physiques exigent le même système de fichiers physique. Ne mélangez pas les chemins `/mnt/user` et `/mnt/disk*` des mêmes fichiers pendant une migration.
+
+## Installations existantes : quitter le mode privilégié
+
+Les installations antérieures aux nouveaux réglages lancent le conteneur en mode privilégié avec `SYS_MODULE`. L’image n’a plus besoin que de `NET_ADMIN`, `SYS_ADMIN`, du sysctl `ip_forward` et de `/dev/net/tun`. Le script de migration sauvegarde votre modèle enregistré (`my-aio-media-manager.xml`), l’adapte à ces réglages (ports, chemins, GPU et paramètres supplémentaires conservés) et recrée le conteneur. Le relancer ne change rien.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Qballjos/aio-media-server-manager/main/deploy/unraid/migrate.sh -o /tmp/aio-migrate.sh
+sh /tmp/aio-migrate.sh
+```
+
+Pour les versions nightly, remplacez `main` par `beta` dans l’URL. Avec `RESTART=0`, seul le fichier est réécrit.
 
 ## Mises à jour
 

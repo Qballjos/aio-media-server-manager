@@ -41,6 +41,9 @@ Copiez [`.env.example`](../.env.example) pour une installation native. Beaucoup 
 | `AMM_VPN_*` | VPN facultatif pour qBittorrent, Prowlarr, Flaresolverr et Shelfmark (ils attendent le tunnel ; cache DNS local pour ces apps) |
 | `AMM_SECURE_COOKIES` | Activer avec `true` pour HTTPS ; valeur par défaut `false` pour HTTP sur le réseau local. |
 | `AMM_PREFLIGHT_MIN_FREE_MB` | Espace libre minimal en MiB par emplacement avant installation/mise à jour ; valeur par défaut `512`. |
+| `AMM_SETUP_TOKEN` | Facultatif. Prédéfinit le jeton d’installation à usage unique. Sinon il est généré au premier démarrage, stocké dans `/config/.setup_token` (mode 0600), affiché dans le journal sous la forme `First-run setup token: …` à chaque démarrage tant qu’aucun administrateur n’existe, puis supprimé après l’installation. |
+| `AMM_API_DOCS` | `1` publie la documentation API interactive (`/docs`, `/redoc`, `/openapi.json`). Désactivé par défaut. |
+| `AMM_LOCAL_DEBUG_ACCESS` | `1` permet aux requêtes loopback (`127.0.0.1`, sans en-têtes de proxy) de lire les données de débogage non masquées sans connexion. Désactivé par défaut ; déconseillé. |
 | `AMM_BACKUP_RECOVERY_TOKEN` | Secret de récupération facultatif de l’opérateur, au moins 32 caractères, uniquement sans compte administrateur fonctionnel. À supprimer après récupération ; voir le guide de sécurité. |
 
 - [Vérifications, sauvegardes externes et restauration](operations.md)

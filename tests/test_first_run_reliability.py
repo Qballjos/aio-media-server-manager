@@ -23,8 +23,9 @@ async def test_flaresolverr_api_key_wait_returns_immediately():
 
 
 @pytest.mark.asyncio
-async def test_skip_wizard_returns_quickly():
+async def test_skip_wizard_returns_quickly(signed_in):
     client = TestClient(create_app())
+    client.headers.update(signed_in(client))
     t0 = time.monotonic()
     res = client.post("/api/wizard/skip")
     elapsed = time.monotonic() - t0

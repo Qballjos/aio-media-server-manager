@@ -17,6 +17,7 @@ from typing import Optional
 
 from core.crypto import secret_store
 from core.settings import settings
+from core.storage import read_text_nofollow
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +42,7 @@ def get_application_api_key(app_name: str, app_config_dir: Optional[Path] = None
     arr_config = cfg_dir / "config.xml"
     if arr_config.exists():
         try:
-            content = arr_config.read_text(encoding="utf-8")
+            content = read_text_nofollow(arr_config)
             match = re.search(r"<ApiKey>([a-fA-F0-9]{32,})</ApiKey>", content)
             if match:
                 api_key = match.group(1)
@@ -95,7 +96,7 @@ def _read_bazarr_api_key(config_dir: Path) -> Optional[str]:
     if not yaml_path.is_file():
         return None
     try:
-        content = yaml_path.read_text(encoding="utf-8")
+        content = read_text_nofollow(yaml_path)
     except OSError:
         return None
     in_auth = False

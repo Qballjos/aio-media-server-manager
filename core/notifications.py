@@ -449,6 +449,32 @@ def _secret_change(secret: Secret, value: Any) -> str | None:
     return secret.validate(value) if str(value).strip() else ""
 
 
+# The field that says where a channel's secret is sent. A saved secret is never reused for a new one.
+_HOST_FIELDS = {"email": "host", "ntfy": "server", "gotify": "server"}
+
+
+def _guard_moved_secrets(name: str, cfg: dict[str, Any], given: dict[str, Any] | None, saved_cfg: dict[str, Any],
+                         *, blank_reuses: bool) -> None:
+    """Raise when ``cfg`` points at another host than ``saved_cfg`` while a saved secret would be reused.
+
+    ``blank_reuses``: a blank form value falls back to the saved secret (tests) instead of removing it (saves).
+    """
+    host_field = _HOST_FIELDS.get(name)
+    if not host_field:
+        return
+    new_host = str(cfg.get(host_field) or "").strip().rstrip("/").lower()
+    old_host = str(saved_cfg.get(host_field) or "").strip().rstrip("/").lower()
+    if not new_host or new_host == old_host:
+        return
+    for secret in CHANNELS[name].secrets:
+        value = (given or {}).get(secret.field)
+        reused = value is None or (blank_reuses and not str(value).strip())
+        if reused and _saved_secret(secret):
+            raise ValueError(
+                f"The {CHANNELS[name].label} server changed. Enter the {secret.field.replace('_', ' ')} again."
+            )
+
+
 def _resolved(name: str, cfg: dict[str, Any], overrides: dict[str, Any] | None = None) -> dict[str, Any]:
     """Channel config with its secrets filled in: a non-blank override wins over the saved value."""
     out = dict(cfg)
@@ -505,6 +531,8 @@ def save_config(
         cleaned[name] = _clean_channel_settings(name, raw)
         if "events" not in raw:
             cleaned[name]["events"] = config[name]["events"]
+    for name, cfg in cleaned.items():
+        _guard_moved_secrets(name, cfg, given[name], config[name], blank_reuses=False)
     # Validate every secret before storing any, then check what each enabled channel needs.
     changes = [(s, _secret_change(s, raw.get(s.field))) for name, raw in given.items() for s in CHANNELS[name].secrets]
     for secret, value in changes:
@@ -820,6 +848,7 @@ def send_test(channel: str, form: dict[str, Any] | None = None) -> None:
         cfg = load_config()[channel]
     else:
         cfg = _clean_channel_settings(channel, {**form, "enabled": True})
+        _guard_moved_secrets(channel, cfg, form, load_config()[channel], blank_reuses=True)
     resolved = _resolved(channel, cfg, form)
     CHANNELS[channel].require(resolved)
     subject = "Test notification"

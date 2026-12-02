@@ -31,6 +31,7 @@ from applications.manifest import help_url_for
 from core.cloudflare_tunnel import CloudflareTunnelManager
 from core.crypto import secret_store
 from core.library_layout import LibraryLayout
+from core.vpn_config import select_vpn_config_path
 from core.settings import settings
 from core.storage import StorageManager
 
@@ -50,6 +51,18 @@ WIZARD_STEPS = [
     {"id": 11, "key": "review", "title": "Review & Confirm"},
     {"id": 12, "key": "install", "title": "Install & Automatic Configuration"},
 ]
+
+
+def _wizard_vpn_login_status(selections: dict[str, Any]) -> dict[str, bool]:
+    """Whether the chosen OpenVPN profile needs a provider login, and whether one is saved."""
+    from core.vpn import openvpn_credentials_status
+
+    path = str(selections.get("vpn_config_path") or "")
+    protocol = str(selections.get("vpn_protocol") or "wireguard")
+    return openvpn_credentials_status(Path(path), protocol) if path else {
+        "openvpn_credentials_required": False,
+        "openvpn_credentials_saved": False,
+    }
 
 
 class WizardEngine:
@@ -222,7 +235,8 @@ class WizardEngine:
                 "step": 3,
                 "media_dir": selections.get("media_dir"),
                 "download_dir": selections.get("download_dir"),
-                "config_dir": selections.get("config_dir"),
+                # Read-only: the config dir is fixed at startup (AMM_CONFIG_DIR) and holds auth state.
+                "config_dir": str(self._settings.config_dir),
                 "hardlink_supported": hardlinks,
                 "hardlink_message": (
                     "Hardlinks supported between download and media directories."
@@ -283,6 +297,7 @@ class WizardEngine:
                         and Path(str(selections.get("vpn_config_path"))).is_file()
                     )
                 ),
+                **_wizard_vpn_login_status(selections),
                 # Until the wizard saves a choice, show the live setting: a tunnel switched on in
                 # Settings or by AMM_CLOUDFLARE_TUNNEL_ENABLED must not come back unticked, or
                 # finishing the wizard writes false to amm_config.json, which beats the env var.
@@ -386,8 +401,6 @@ class WizardEngine:
                 selections["media_dir"] = data["media_dir"]
             if "download_dir" in data:
                 selections["download_dir"] = data["download_dir"]
-            if "config_dir" in data:
-                selections["config_dir"] = data["config_dir"]
         elif step_id == 4:
             if "puid" in data:
                 selections["puid"] = int(data["puid"])
@@ -421,8 +434,7 @@ class WizardEngine:
                     selections["usenet_connections"] = 8
         elif step_id == 6:
             selections["vpn_provider"] = data.get("vpn_provider", "none")
-            if "vpn_config_path" in data:
-                selections["vpn_config_path"] = data["vpn_config_path"]
+            requested_path = str(data.get("vpn_config_path") or "").strip() if "vpn_config_path" in data else None
             if "vpn_protocol" in data:
                 selections["vpn_protocol"] = data["vpn_protocol"]
             if "vpn_enforce" in data:
@@ -434,10 +446,22 @@ class WizardEngine:
                     self._settings,
                     str(data.get("vpn_config_text") or ""),
                     protocol=str(selections.get("vpn_protocol") or "wireguard"),
-                    path=str(selections.get("vpn_config_path") or ""),
+                    path=requested_path if requested_path is not None else str(selections.get("vpn_config_path") or ""),
                 )
                 selections["vpn_config_path"] = str(dest)
                 selections["has_vpn_config"] = True
+            elif requested_path:
+                # Only existing profiles inside the managed VPN directory (raises ValueError -> 422).
+                selections["vpn_config_path"] = str(select_vpn_config_path(self._settings, requested_path))
+            elif requested_path == "":
+                selections["vpn_config_path"] = ""
+            if data.get("vpn_username") or data.get("vpn_password"):
+                # A credential: it goes to the secret store, never into the wizard state.
+                from core.vpn import update_openvpn_credentials
+
+                update_openvpn_credentials(
+                    str(data.get("vpn_username") or ""), str(data.get("vpn_password") or "")
+                )
             if "cloudflare_tunnel_enabled" in data:
                 selections["cloudflare_tunnel_enabled"] = bool(data["cloudflare_tunnel_enabled"])
             token = str(data.get("cloudflare_tunnel_token") or "").strip()
@@ -504,8 +528,6 @@ class WizardEngine:
             cfg.media_dir = Path(selections["media_dir"]).expanduser().resolve()
         if selections.get("download_dir"):
             cfg.download_dir = Path(selections["download_dir"]).expanduser().resolve()
-        if selections.get("config_dir"):
-            cfg.config_dir = Path(selections["config_dir"]).expanduser().resolve()
         if selections.get("puid"):
             cfg.puid = int(selections["puid"])
         if selections.get("pgid"):
@@ -521,7 +543,10 @@ class WizardEngine:
             cfg.vpn_protocol = selections.get("vpn_protocol") or "wireguard"
             cfg.vpn_enforce = True
             if selections.get("vpn_config_path"):
-                cfg.vpn_config_path = Path(selections["vpn_config_path"]).expanduser().resolve()
+                try:
+                    cfg.vpn_config_path = select_vpn_config_path(cfg, str(selections["vpn_config_path"]))
+                except ValueError as exc:
+                    logger.warning("Ignoring wizard VPN profile path: %s", exc)
         else:
             cfg.vpn_enabled = False
             cfg.vpn_enforce = False

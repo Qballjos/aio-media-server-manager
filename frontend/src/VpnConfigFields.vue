@@ -1,14 +1,25 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import UiSelect from './UiSelect.vue'
+import { openvpnNeedsLogin } from './vpnLogin.js'
 
 const props = defineProps({
   protocol: { type: String, default: 'wireguard' },
   path: { type: String, default: '' },
   text: { type: String, default: '' },
-  hasConfig: { type: Boolean, default: false }
+  hasConfig: { type: Boolean, default: false },
+  username: { type: String, default: '' },
+  password: { type: String, default: '' },
+  loginRequired: { type: Boolean, default: false },
+  loginSaved: { type: Boolean, default: false }
 })
-const emit = defineEmits(['update:protocol', 'update:path', 'update:text'])
+const emit = defineEmits(['update:protocol', 'update:path', 'update:text', 'update:username', 'update:password'])
+
+// A pasted/uploaded profile wins over the saved one when deciding whether a login is needed.
+const needsLogin = computed(() =>
+  props.protocol === 'openvpn' && (props.text ? openvpnNeedsLogin(props.text) : props.loginRequired)
+)
+const loginMissing = computed(() => needsLogin.value && !props.loginSaved && !(props.username && props.password))
 
 const fileInput = ref(null)
 const fileError = ref('')
@@ -74,6 +85,33 @@ function onFile(event) {
         @input="emit('update:path', $event.target.value)"
       />
     </label>
+    <template v-if="protocol === 'openvpn'">
+      <p v-if="loginMissing" class="vpn-warn" role="alert">
+        {{ $t('This OpenVPN profile asks for a username and password. Enter the login from your VPN provider (often a separate service login, not your account password).') }}
+      </p>
+      <p v-else-if="needsLogin && loginSaved" class="vpn-hint">{{ $t('A VPN login is saved. Leave the fields blank to keep it.') }}</p>
+      <label class="ui-field">
+        <span>{{ $t('VPN username') }}</span>
+        <input
+          class="ui-input"
+          autocomplete="off"
+          :value="username"
+          :placeholder="loginSaved ? $t('Saved') : ''"
+          @input="emit('update:username', $event.target.value)"
+        />
+      </label>
+      <label class="ui-field">
+        <span>{{ $t('VPN password') }}</span>
+        <input
+          class="ui-input"
+          type="password"
+          autocomplete="new-password"
+          :value="password"
+          :placeholder="loginSaved ? $t('Saved') : ''"
+          @input="emit('update:password', $event.target.value)"
+        />
+      </label>
+    </template>
   </div>
 </template>
 
@@ -86,6 +124,12 @@ function onFile(event) {
 .vpn-file {
   color: var(--text-main);
   font-size: var(--text-body);
+}
+.vpn-warn {
+  margin: 0;
+  color: var(--color-warning);
+  font-size: var(--text-body);
+  line-height: 1.4;
 }
 .vpn-hint {
   margin: 0;

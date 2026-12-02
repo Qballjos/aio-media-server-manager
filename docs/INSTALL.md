@@ -48,6 +48,8 @@ http://YOUR-SERVER-IP:8080
 
 Replace `YOUR-SERVER-IP` with your NAS/server's address, for example `http://192.168.1.50:8080`. That address is only an example; use the address shown by your router or NAS. If you changed the host port, use that port instead of `8080`.
 
+**Setup token:** the account screen asks for a one-time setup token. Find it in the container log (`docker logs aio-media-manager 2>&1 | grep "First-run setup token"`). It is printed on every start until the administrator exists.
+
 **You should see:** the AIO account-creation screen. Create your administrator account with a username, email and password. If you see a login screen instead, an account already exists; sign in with that account.
 
 ## 4. Finish the setup wizard

@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import os
+import stat
+import subprocess
 import sys
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from core.settings import settings
@@ -20,11 +23,92 @@ def _own_tree(path: Path, uid: int, gid: int) -> None:
                 continue
             try:
                 info = target.lstat()
+                # Leftover sockets/FIFOs (e.g. mysql.sock) are recreated by the app;
+                # some filesystems (Docker Desktop virtiofs) refuse to chown them.
+                if stat.S_ISSOCK(info.st_mode) or stat.S_ISFIFO(info.st_mode):
+                    continue
                 if (info.st_uid, info.st_gid) != (uid, gid):
                     os.chown(target, uid, gid, follow_symlinks=False)
             except FileNotFoundError:
                 # Apps can remove temporary state while another service starts.
                 continue
+
+
+# Manager-only configuration and credentials that child apps must not inherit.
+_SECRET_ENV_NAMES = frozenset({"GITHUB_TOKEN", "GH_TOKEN"})
+_SECRET_ENV_MARKERS = ("TOKEN", "PASSWORD", "PASSWD", "SECRET", "CREDENTIAL", "PRIVATE_KEY", "API_KEY")
+
+
+def _is_manager_only_env(name: str) -> bool:
+    upper = name.upper()
+    if upper.startswith("AMM_") or upper in _SECRET_ENV_NAMES or upper.endswith("_KEY"):
+        return True
+    return any(marker in upper for marker in _SECRET_ENV_MARKERS)
+
+
+def child_environment(overlay: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Manager environment minus AMM_* settings and credentials, plus *overlay*.
+
+    Children still get PATH, HOME, locale, TZ, PUID/PGID, proxies, JAVA_HOME,
+    NVIDIA_*/GPU variables and so on; the app's own env (*overlay*) is applied
+    last, so adapter-provided keys such as PLEX_CLAIM survive.
+    """
+    env = {key: value for key, value in os.environ.items() if not _is_manager_only_env(key)}
+    if overlay:
+        env.update(overlay)
+    return env
+
+
+def _drops_to_app_user() -> bool:
+    return sys.platform == "linux" and os.geteuid() == 0
+
+
+def app_user_spawn_options() -> dict:
+    """subprocess kwargs that run a helper as PUID/PGID when the manager is root."""
+    if not _drops_to_app_user():
+        return {}
+    return {"user": settings.puid, "group": settings.pgid, "extra_groups": [], "umask": 0o002}
+
+
+def own_for_app_user(*paths: Path) -> None:
+    """Hand app-owned trees to PUID/PGID before a helper running as that user writes them."""
+    if not _drops_to_app_user():
+        return
+    for path in paths:
+        _own_tree(Path(path), settings.puid, settings.pgid)
+
+
+def run_as_app_user(
+    cmd: Sequence[str],
+    *,
+    env: Mapping[str, str] | None = None,
+    **kwargs,
+) -> subprocess.CompletedProcess:
+    """Run app-owned code (venv python/pip, app binaries) as PUID, never as root.
+
+    Those files are writable by PUID, so running them as root would let a
+    compromised app escalate. *env* overlays a sanitized manager environment.
+    """
+    overlay = dict(env or {})
+    options = app_user_spawn_options()
+    if options and "HOME" not in overlay:
+        overlay["HOME"] = str(_app_tool_home())
+    return subprocess.run(
+        [str(part) for part in cmd],
+        env=child_environment(overlay),
+        **options,
+        **kwargs,
+    )
+
+
+def _app_tool_home() -> Path:
+    """PUID-owned HOME (pip/npm caches) for helpers; root's HOME is not writable for PUID."""
+    home = settings.cache_dir / "app-tools"
+    if home.is_symlink():
+        raise RuntimeError(f"Refusing symlinked helper home: {home}")
+    home.mkdir(parents=True, exist_ok=True)
+    os.chown(home, settings.puid, settings.pgid, follow_symlinks=False)
+    return home
 
 
 def prepare_process_identity(name: str, env: dict[str, str]) -> dict:

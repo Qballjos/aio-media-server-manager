@@ -79,9 +79,20 @@
     }
   }
 
+  // Only the AIO dashboard on this host (LAN ports) or in this host's domain (public app subdomains).
+  function trustedManager(url) {
+    const here = new URL(location.href)
+    if (!/^https?:$/.test(url.protocol) || url.origin === here.origin) return false
+    if (url.hostname === here.hostname) return true
+    if (/^[\d.]+$|[[:]/.test(here.hostname)) return false // IP addresses have no domain
+    const zone = here.hostname.split('.').slice(1).join('.')
+    return zone.includes('.') && (url.hostname === zone || url.hostname.endsWith(`.${zone}`))
+  }
+
   try {
-    managerOrigin = new URL(decodeURIComponent(originFragment)).origin
-    if (!opener || !/^https?:\/\//.test(managerOrigin)) throw new Error('Missing AIO window')
+    const manager = new URL(decodeURIComponent(originFragment))
+    if (!opener || !trustedManager(manager)) throw new Error('Missing AIO window')
+    managerOrigin = manager.origin
     let deviceId = localStorage.getItem('_deviceId2')
     if (!deviceId) {
       deviceId = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')

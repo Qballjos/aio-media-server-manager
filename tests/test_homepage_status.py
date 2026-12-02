@@ -229,11 +229,11 @@ def test_status_route_needs_a_session_and_returns_every_part(tmp_path: Path, mon
     auth_manager._rate._hits.clear()
     client = TestClient(create_app())
     # Before the admin exists the host's numbers are not for anyone on the network, like /api/system/info.
-    assert client.get("/api/homepage/status").status_code == 401
+    assert client.get("/api/homepage/status").status_code == 403
     token = client.post(
         "/api/auth/setup",
-        json={"username": "admin", "email": "admin@example.com", "password": "StrongPassword123!"},
-    ).json()["access_token"]
+        json={"setup_token": auth_manager.ensure_setup_token(), "username": "admin", "email": "admin@example.com", "password": "StrongPassword123!"},
+    ).cookies["amm_access"]
     client.cookies.clear()
     assert client.get("/api/homepage/status").status_code == 401
     body = client.get("/api/homepage/status", headers={"Authorization": f"Bearer {token}"}).json()

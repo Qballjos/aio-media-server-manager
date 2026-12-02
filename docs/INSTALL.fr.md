@@ -44,6 +44,8 @@ http://IP-DE-VOTRE-SERVEUR:8080
 
 Remplacez l’IP par l’adresse de votre NAS. `http://192.168.1.50:8080` est seulement un exemple. Si vous avez changé le port hôte, utilisez votre nouveau port.
 
+**Jeton d’installation :** l’écran de création de compte demande un jeton d’installation à usage unique. Il figure dans le journal du conteneur (`docker logs aio-media-manager 2>&1 | grep "First-run setup token"`). Il est affiché à chaque démarrage tant que l’administrateur n’existe pas.
+
 **Résultat attendu :** l’écran de création de compte AIO. Choisissez nom d’utilisateur, e-mail et mot de passe. Un écran de connexion signifie qu’un compte existe déjà : utilisez-le.
 
 ## 4. Terminez l’assistant

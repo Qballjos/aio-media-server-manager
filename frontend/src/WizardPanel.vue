@@ -197,6 +197,10 @@ async function loadStep(id) {
       selections.vpn_enforce = !!data.vpn_enforce
       selections.has_vpn_config = !!data.has_vpn_config
       selections.vpn_config_text = ''
+      selections.vpn_login_required = !!data.openvpn_credentials_required
+      selections.vpn_login_saved = !!data.openvpn_credentials_saved
+      selections.vpn_username = ''
+      selections.vpn_password = ''
       selections.cloudflare_tunnel_enabled = !!data.cloudflare_tunnel_enabled
       selections.has_cloudflare_token = !!data.has_cloudflare_token
       selections.cloudflare_tunnel_token = ''
@@ -221,7 +225,7 @@ async function loadStep(id) {
 }
 
 function bodyForStep(id) {
-  if (id === 3) return { media_dir: selections.media_dir, download_dir: selections.download_dir, config_dir: selections.config_dir }
+  if (id === 3) return { media_dir: selections.media_dir, download_dir: selections.download_dir }
   if (id === 4) return { puid: Number(selections.puid), pgid: Number(selections.pgid) }
   if (id === 5) {
     const body = {
@@ -244,6 +248,8 @@ function bodyForStep(id) {
       vpn_protocol: selections.vpn_protocol,
       vpn_enforce: selections.vpn_provider !== 'none',
       ...(selections.vpn_config_text ? { vpn_config_text: selections.vpn_config_text } : {}),
+      ...(selections.vpn_username ? { vpn_username: selections.vpn_username } : {}),
+      ...(selections.vpn_password ? { vpn_password: selections.vpn_password } : {}),
       cloudflare_tunnel_enabled: !!selections.cloudflare_tunnel_enabled,
       ...(selections.cloudflare_tunnel_token ? { cloudflare_tunnel_token: selections.cloudflare_tunnel_token } : {})
     }
@@ -533,7 +539,7 @@ onUnmounted(() => {
           </label>
           <label class="ui-field">
             <span>{{ $t('Config directory') }}</span>
-            <input v-model="selections.config_dir" class="ui-input font-mono" />
+            <input :value="selections.config_dir" class="ui-input font-mono" readonly />
           </label>
           <p class="wizard-muted">{{ payload.hardlink_message }} {{ $t('Put both media and downloads under one host folder (for example') }} <code>/data/media</code> {{ $t('and') }} <code>/data/downloads</code>{{ $t(') so *Arr can hardlink instead of copying.') }}</p>
         </template>
@@ -623,7 +629,11 @@ onUnmounted(() => {
               v-model:protocol="selections.vpn_protocol"
               v-model:path="selections.vpn_config_path"
               v-model:text="selections.vpn_config_text"
+              v-model:username="selections.vpn_username"
+              v-model:password="selections.vpn_password"
               :has-config="!!selections.has_vpn_config"
+              :login-required="!!selections.vpn_login_required"
+              :login-saved="!!selections.vpn_login_saved"
             />
           </template>
           <p class="wizard-muted">{{ $t('Remote access (optional). A Cloudflare Tunnel reaches the dashboard and apps over HTTPS without opening router ports; it starts right after this wizard.') }}</p>

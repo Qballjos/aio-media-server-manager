@@ -17,7 +17,28 @@ from core.crypto import secret_store
 from core.integrations.credentials import set_application_api_key
 from core.settings import settings
 from core.supervisor import ProcessSupervisor, ProcessState
-from core.vpn import VPN_TUNNELED_APPS, VpnIsolationError, vpn_manager, PROVIDERS, save_vpn_config_text
+from core.vpn import (
+    PROVIDERS,
+    VPN_TUNNELED_APPS,
+    VpnIsolationError,
+    forget_openvpn_password,
+    openvpn_credentials_status,
+    openvpn_remote_hosts,
+    save_vpn_config_text,
+    select_vpn_config_path,
+    update_openvpn_credentials,
+    vpn_manager,
+)
+
+
+def _saved_openvpn_remotes() -> set[str]:
+    """Remote hosts of the stored OpenVPN profile (empty for WireGuard or no profile)."""
+    if settings.vpn_protocol != "openvpn":
+        return set()
+    try:
+        return openvpn_remote_hosts(vpn_manager.config_path.read_text(encoding="utf-8", errors="replace"))
+    except OSError:
+        return set()
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/settings", tags=["Settings"])
@@ -134,6 +155,8 @@ class SettingsPatch(BaseModel):
     vpn_protocol: Optional[str] = None
     vpn_config_path: Optional[str] = None
     vpn_config_text: Optional[str] = None
+    vpn_username: Optional[str] = None
+    vpn_password: Optional[str] = None
     cloudflare_tunnel_enabled: Optional[bool] = None
     cloudflare_tunnel_token: Optional[str] = None
     trusted_proxies: Optional[str] = None
@@ -277,19 +300,49 @@ async def patch_settings(body: SettingsPatch, request: Request) -> dict[str, Any
         settings.vpn_protocol = proto
     requested_vpn_path = body.vpn_config_path.strip() if body.vpn_config_path is not None else ""
     if body.vpn_config_text:
+        vpn_warnings: list[str] = []
+        previous_remotes = _saved_openvpn_remotes()
         try:
             dest = save_vpn_config_text(
                 settings,
                 body.vpn_config_text,
                 protocol=settings.vpn_protocol,
                 path=requested_vpn_path or (str(settings.vpn_config_path) if settings.vpn_config_path else None),
+                warnings=vpn_warnings,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         notes.append(f"Wrote VPN config to {dest}.")
-    elif requested_vpn_path:
-        # An externally mounted profile may be selected for reading, never uploaded over.
-        settings.vpn_config_path = Path(requested_vpn_path).expanduser()
+        notes.extend(vpn_warnings)
+        new_remotes = _saved_openvpn_remotes()
+        if previous_remotes and new_remotes != previous_remotes and not body.vpn_password:
+            # A profile for another server must not receive the saved login unasked.
+            forget_openvpn_password()
+            notes.append("The VPN server changed, so the saved VPN password was removed. Enter it again.")
+    elif requested_vpn_path and Path(requested_vpn_path).expanduser() != settings.vpn_config_path:
+        # Only profiles inside the managed VPN directory may be selected; the
+        # tunnel daemon reads them as root.
+        try:
+            settings.vpn_config_path = select_vpn_config_path(settings, requested_vpn_path)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if body.vpn_username or body.vpn_password:
+        try:
+            update_openvpn_credentials(body.vpn_username, body.vpn_password)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        notes.append("Saved the VPN login.")
+    vpn_form_saved = any(
+        value is not None
+        for value in (body.vpn_config_text, body.vpn_config_path, body.vpn_protocol, body.vpn_username, body.vpn_password)
+    )
+    if vpn_form_saved and settings.vpn_protocol == "openvpn":
+        login = openvpn_credentials_status(vpn_manager.config_path, "openvpn")
+        if login["openvpn_credentials_required"] and not login["openvpn_credentials_saved"]:
+            notes.append(
+                "This OpenVPN profile asks for a username and password. "
+                "Enter the login from your VPN provider and save again."
+            )
     if body.trusted_proxies is not None:
         settings.trusted_proxies = body.trusted_proxies.strip()
         notes.append(

@@ -439,6 +439,9 @@ export const TABLE = {
   'Password (minimum 8 characters)': ['Wachtwoord (minimaal 8 tekens)', 'Passwort (mindestens 8 Zeichen)', 'Mot de passe (8 caractères minimum)'],
   'Create account': ['Account aanmaken', 'Konto erstellen', 'Créer le compte'],
   'Create administrator': ['Beheerder aanmaken', 'Administrator anlegen', 'Créer l’administrateur'],
+  'Setup token': ['Installatietoken', 'Einrichtungstoken', 'Jeton de configuration'],
+  'Copy the one-time setup token from the manager log. With Docker, run docker logs on the container and look for “First-run setup token”.': ['Kopieer het eenmalige installatietoken uit het managerlogboek. Gebruik je Docker, voer dan docker logs uit op de container en zoek naar “First-run setup token”.', 'Kopieren Sie das einmalige Einrichtungstoken aus dem Manager-Protokoll. Mit Docker führen Sie docker logs für den Container aus und suchen nach „First-run setup token“.', 'Copiez le jeton de configuration à usage unique depuis le journal du gestionnaire. Avec Docker, exécutez docker logs sur le conteneur et cherchez « First-run setup token ».'],
+  'Invalid setup token. Find it in the manager log.': ['Ongeldig installatietoken. Je vindt het in het managerlogboek.', 'Ungültiges Einrichtungstoken. Sie finden es im Manager-Protokoll.', 'Jeton de configuration invalide. Vous le trouverez dans le journal du gestionnaire.'],
   'Create the local admin account that protects the dashboard and API.': ['Maak het lokale beheerdersaccount dat het dashboard en de API beschermt.', 'Legen Sie das lokale Administratorkonto an, das Dashboard und API schützt.', 'Créez le compte administrateur local qui protège le tableau de bord et l’API.'],
   'SETUP': ['INSTALLATIE', 'EINRICHTUNG', 'CONFIGURATION'],
   'Manager unreachable': ['Manager onbereikbaar', 'Manager nicht erreichbar', 'Gestionnaire injoignable'],
@@ -1562,4 +1565,8 @@ export const TABLE = {
   "Seerr is not connected.": ["Seerr is niet gekoppeld.", "Seerr ist nicht verbunden.", "Seerr n’est pas connecté."],
   "Could not set up updates from Seerr.": ["Updates van Seerr konden niet worden ingesteld.", "Updates von Seerr konnten nicht eingerichtet werden.", "Impossible de configurer les mises à jour de Seerr."],
   "Choose which updates you get about your requests.": ["Kies welke updates je krijgt over je aanvragen.", "Wähle, welche Updates du zu deinen Anfragen erhältst.", "Choisissez les mises à jour que vous recevez sur vos demandes."],
+  "This OpenVPN profile asks for a username and password. Enter the login from your VPN provider (often a separate service login, not your account password).": ["Dit OpenVPN-profiel vraagt om een gebruikersnaam en wachtwoord. Vul de login van je VPN-provider in (vaak een aparte servicelogin, niet je accountwachtwoord).", "Dieses OpenVPN-Profil fragt nach Benutzername und Passwort. Gib die Zugangsdaten deines VPN-Anbieters ein (oft ein eigener Dienst-Login, nicht dein Kontopasswort).", "Ce profil OpenVPN demande un nom d’utilisateur et un mot de passe. Saisissez l’identifiant de votre fournisseur VPN (souvent un identifiant de service distinct, pas le mot de passe de votre compte)."],
+  "A VPN login is saved. Leave the fields blank to keep it.": ["Er is een VPN-login opgeslagen. Laat de velden leeg om die te houden.", "Ein VPN-Login ist gespeichert. Lass die Felder leer, um ihn zu behalten.", "Un identifiant VPN est enregistré. Laissez les champs vides pour le conserver."],
+  "VPN username": ["VPN-gebruikersnaam", "VPN-Benutzername", "Nom d’utilisateur VPN"],
+  "VPN password": ["VPN-wachtwoord", "VPN-Passwort", "Mot de passe VPN"],
 }

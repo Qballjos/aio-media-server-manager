@@ -33,7 +33,7 @@ from webauthn.helpers.structs import (
     UserVerificationRequirement,
 )
 
-from core.auth import COOKIE_CSRF, auth_manager, normalize_email
+from core.auth import auth_manager, normalize_email
 from core import profile as profile_mod
 from core.passkeys import MAX_PASSKEYS, Purpose, relying_party
 from core.shared_credentials import save_shared_admin_credentials, shared_admin_credentials
@@ -62,6 +62,7 @@ class SetupRequest(BaseModel):
     username: str = Field(default="admin", min_length=1)
     password: str = Field(min_length=8)
     email: str = Field(min_length=3)
+    setup_token: str = Field(default="", max_length=256)
 
 
 class LoginRequest(BaseModel):
@@ -97,7 +98,6 @@ class AuthStatusResponse(BaseModel):
     email: Optional[str] = None
     first_name: Optional[str] = None
     last_name: Optional[str] = None
-    csrf_token: Optional[str] = None
     avatar_url: Optional[str] = None
     theme: Optional[str] = None
     locale: Optional[str] = None
@@ -132,7 +132,6 @@ def _empty_auth(*, setup_required: bool) -> dict:
         "email": None,
         "first_name": None,
         "last_name": None,
-        "csrf_token": None,
         "avatar_url": None,
         "theme": None,
         "locale": None,
@@ -170,7 +169,6 @@ async def auth_status(request: Request) -> dict:
             "username": username,
             "email": auth_manager.email() or None,
             **_person_fields(),
-            "csrf_token": request.cookies.get(COOKIE_CSRF),
             "avatar_url": _avatar_url(),
             **visuals,
         }
@@ -179,15 +177,20 @@ async def auth_status(request: Request) -> dict:
 
 
 @router.post("/setup", summary="Create initial admin account")
-async def setup_admin(req: SetupRequest, response: Response) -> dict:
+async def setup_admin(req: SetupRequest, request: Request, response: Response) -> dict:
     """
     Creates the first local administrator account if none exists.
+    Requires the one-time setup token printed in the manager log.
     """
+    if not auth_manager.setup_required():
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Admin account already exists.")
+    auth_manager.check_setup_token(req.setup_token, _client_key(request))
     email = normalize_email(req.email)
     auth_manager.create_admin(username=req.username, password=req.password, email=email)
     save_shared_admin_credentials(req.username, req.password, email=email)
     token = auth_manager.issue_token(req.username)
     csrf = auth_manager.set_session_cookies(response, token)
+    response.headers["Cache-Control"] = "no-store"
     visuals = _visuals_payload()
     return {
         "status": "ok",
@@ -196,7 +199,6 @@ async def setup_admin(req: SetupRequest, response: Response) -> dict:
         "first_name": None,
         "last_name": None,
         "csrf_token": csrf,
-        "access_token": token,
         "avatar_url": _avatar_url(),
         **visuals,
     }
@@ -225,7 +227,7 @@ async def login(req: LoginRequest, request: Request, response: Response) -> dict
         if not req.code.strip():
             response.headers["Cache-Control"] = "no-store"
             return {"status": "two_factor_required"}
-        if not auth_manager.verify_two_factor(req.code):
+        if not auth_manager.verify_two_factor(req.code, client=_client_key(request)):
             raise HTTPException(status_code=401, detail="Invalid or already used verification code.")
 
     save_shared_admin_credentials(req.username, req.password)
@@ -242,10 +244,13 @@ def _login_session(response: Response, username: str) -> dict:
         "username": username,
         **_person_fields(),
         "csrf_token": csrf,
-        "access_token": token,
         "avatar_url": _avatar_url(),
         **visuals,
     }
+
+
+def _client_key(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
 
 
 def _check_two_factor_password(request: Request, password: str) -> str:
@@ -259,10 +264,7 @@ def _check_two_factor_password(request: Request, password: str) -> str:
 def _refresh_two_factor_session(response: Response, username: str) -> dict:
     response.headers["Cache-Control"] = "no-store"
     token = auth_manager.issue_token(username)
-    return {
-        "access_token": token,
-        "csrf_token": auth_manager.set_session_cookies(response, token),
-    }
+    return {"csrf_token": auth_manager.set_session_cookies(response, token)}
 
 
 @router.get("/two-factor")
@@ -293,7 +295,7 @@ async def two_factor_enable(req: TwoFactorEnable, request: Request, response: Re
 @router.post("/two-factor/disable")
 async def two_factor_disable(req: TwoFactorDisable, request: Request, response: Response) -> dict:
     username = _check_two_factor_password(request, req.password)
-    if not auth_manager.verify_two_factor(req.code, disable=True):
+    if not auth_manager.verify_two_factor(req.code, disable=True, client=_client_key(request)):
         raise HTTPException(status_code=400, detail="Invalid or already used verification code.")
     return _refresh_two_factor_session(response, username)
 
@@ -351,8 +353,8 @@ def _origin_passkeys(origin: str) -> list[dict]:
     return [item for item in auth_manager.passkeys() if item.get("origin") == origin]
 
 
-def _check_passkey_factor(code: str) -> None:
-    if auth_manager.two_factor_enabled() and not auth_manager.verify_two_factor(code):
+def _check_passkey_factor(code: str, request: Request) -> None:
+    if auth_manager.two_factor_enabled() and not auth_manager.verify_two_factor(code, client=_client_key(request)):
         raise HTTPException(status_code=400, detail="Invalid or already used verification code.")
 
 
@@ -394,7 +396,7 @@ async def passkey_register_options(req: PasskeyRegistration, request: Request, r
     existing = auth_manager.passkeys()
     if len(existing) >= MAX_PASSKEYS:
         raise _passkey_full()
-    _check_passkey_factor(req.code)
+    _check_passkey_factor(req.code, request)
     options = generate_registration_options(
         rp_id=rp_id,
         rp_name="AIO Media Server Manager",
@@ -448,7 +450,7 @@ async def passkey_remove(req: PasskeyRemoval, request: Request) -> dict:
     _check_two_factor_password(request, req.password)
     if not any(item["id"] == req.id for item in auth_manager.passkeys()):
         raise HTTPException(status_code=404, detail="Passkey not found.")
-    _check_passkey_factor(req.code)
+    _check_passkey_factor(req.code, request)
     auth_manager.remove_passkey(req.id)
     return {"id": req.id}
 
@@ -666,8 +668,7 @@ async def update_profile(req: ProfilePatch, request: Request, response: Response
     token = auth_manager.issue_token(updated["username"])
     csrf = auth_manager.set_session_cookies(response, token)
     return {
-        "status": "ok", **updated, "csrf_token": csrf,
-        "access_token": token, "avatar_url": _avatar_url(),
+        "status": "ok", **updated, "csrf_token": csrf, "avatar_url": _avatar_url(),
     }
 
 
@@ -703,6 +704,5 @@ async def update_account(req: AccountPatch, request: Request, response: Response
         "first_name": updated.get("first_name") or None,
         "last_name": updated.get("last_name") or None,
         "csrf_token": csrf,
-        "access_token": token,
         "avatar_url": _avatar_url(),
     }

@@ -19,6 +19,7 @@ import requests
 from fastapi import HTTPException
 
 from core.shared_credentials import admin_email, shared_admin_credentials
+from core.storage import read_text_nofollow
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +65,7 @@ def read_seerr_api_key(config_dir: Path | None) -> str:
             continue
         seen.add(path)
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
+            data = json.loads(read_text_nofollow(path))
         except (OSError, json.JSONDecodeError):
             continue
         key = _find_api_key(data)

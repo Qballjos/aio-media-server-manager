@@ -269,11 +269,11 @@ def test_backup_api_download_upload_roundtrip(tmp_path: Path, monkeypatch):
     client = TestClient(create_app())
     setup = client.post(
         "/api/auth/setup",
-        json={"username": "admin", "email": "admin@example.com", "password": "StrongPassword123!"},
+        json={"setup_token": auth_manager.ensure_setup_token(), "username": "admin", "email": "admin@example.com", "password": "StrongPassword123!"},
     )
     assert setup.status_code == 200
     headers = {
-        "Authorization": f"Bearer {setup.json()['access_token']}",
+        "Authorization": f"Bearer {setup.cookies['amm_access']}",
         "X-CSRF-Token": setup.json()["csrf_token"],
     }
 

@@ -6,6 +6,7 @@ from pathlib import Path
 
 from applications.base import SimpleApplication
 from applications.manifest import AppCategory, AppManifest, AppTier, InstallMethod
+from core.storage import write_text_nofollow
 
 
 class CleanuparrApp(SimpleApplication):
@@ -47,7 +48,7 @@ class CleanuparrApp(SimpleApplication):
             return False
         for suffix in ("html", "js"):
             source = Path(__file__).with_name(f"cleanuparr-login.{suffix}")
-            (webroot / f"aio-login.{suffix}").write_bytes(source.read_bytes())
+            write_text_nofollow(webroot / f"aio-login.{suffix}", source.read_text(encoding="utf-8"))
         return True
 
     def apply_listen_port(self, port: int) -> None:
@@ -56,4 +57,4 @@ class CleanuparrApp(SimpleApplication):
         path = self.config_dir / "cleanuparr.json"
         data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
         data.update(PORT=self.port, BIND_ADDRESS="0.0.0.0", BASE_PATH="")
-        path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        write_text_nofollow(path, json.dumps(data, indent=2) + "\n")

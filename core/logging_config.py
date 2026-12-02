@@ -62,6 +62,7 @@ def configure_logging(
     global _CONFIGURED  # noqa: PLW0603
     if _CONFIGURED:
         return
+    from core.log_redactor import RedactingFilter
 
     numeric_level = getattr(logging, level.upper(), logging.INFO)
     root = logging.getLogger()
@@ -89,6 +90,8 @@ def configure_logging(
         )
 
     console_handler.setFormatter(console_formatter)
+    redactor = RedactingFilter()
+    console_handler.addFilter(redactor)
     root.addHandler(console_handler)
 
     # ----------------------------------------------------------------
@@ -108,7 +111,12 @@ def configure_logging(
         file_handler.setFormatter(
             logging.Formatter(_FILE_FORMAT, datefmt=_DATE_FORMAT)
         )
+        file_handler.addFilter(redactor)
         root.addHandler(file_handler)
+
+    # uvicorn writes through its own handlers (propagate=False); logger filters survive its dictConfig.
+    for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+        logging.getLogger(name).addFilter(redactor)
 
     # Quieten chatty third-party libraries
     for noisy in ("uvicorn.access", "asyncio"):

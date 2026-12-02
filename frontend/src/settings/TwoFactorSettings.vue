@@ -7,7 +7,7 @@ const pendingRecovery = shallowRef(null)
 
 <script setup>
 import { computed, nextTick, onMounted, ref } from 'vue'
-import { apiJson, applySession, getAuthToken } from '../api.js'
+import { apiJson, applySession, getCsrfToken } from '../api.js'
 import { t } from '../i18n/index.js'
 
 const emit = defineEmits(['changed'])
@@ -16,7 +16,7 @@ const enabled = ref(null)
 const enrollment = ref(null)
 const recovery = computed(() => {
   const pending = pendingRecovery.value
-  return pending?.token === getAuthToken() ? pending.codes : []
+  return pending?.session === getCsrfToken() ? pending.codes : []
 })
 const qr = ref('')
 const password = ref('')
@@ -83,7 +83,7 @@ function enable() {
     applySession(data)
     enabled.value = true
     emit('changed')
-    pendingRecovery.value = { token: data.access_token, codes: data.recovery_codes }
+    pendingRecovery.value = { session: data.csrf_token, codes: data.recovery_codes }
     clearSetup()
   })
 }

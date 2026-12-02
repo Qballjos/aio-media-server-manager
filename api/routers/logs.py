@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from typing import Any, Optional
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect, status
 
@@ -23,18 +24,25 @@ router = APIRouter(prefix="/api/logs", tags=["Logs"])
 
 
 def _ensure_authenticated(request: Request) -> None:
-    if not auth_manager.setup_required():
-        auth_manager.authenticate_request(request)
-
-
-def _authenticate_ws(websocket: WebSocket, token: Optional[str] = None) -> bool:
     if auth_manager.setup_required():
-        return True
-    auth_token = (
-        token
-        or websocket.query_params.get("token")
-        or websocket.cookies.get(COOKIE_ACCESS)
-    )
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
+    auth_manager.authenticate_request(request)
+
+
+def _same_origin(websocket: WebSocket) -> bool:
+    """Browsers always send Origin on WebSocket upgrades; refuse cross-site pages riding the cookie."""
+    origin = websocket.headers.get("origin", "")
+    host = websocket.headers.get("host", "")
+    if not origin or not host:
+        return False
+    parsed = urlsplit(origin)
+    return parsed.scheme in ("http", "https") and parsed.netloc.lower() == host.lower()
+
+
+def _authenticate_ws(websocket: WebSocket) -> bool:
+    if auth_manager.setup_required() or not _same_origin(websocket):
+        return False
+    auth_token = websocket.cookies.get(COOKIE_ACCESS)
     if not auth_token:
         return False
     try:
@@ -144,12 +152,11 @@ async def download_logs(
 async def websocket_logs(
     websocket: WebSocket,
     app_name: Optional[str] = None,
-    token: Optional[str] = None,
 ) -> None:
     """
     WebSocket endpoint streaming live logs from ProcessSupervisor in real-time.
     """
-    if not _authenticate_ws(websocket, token):
+    if not _authenticate_ws(websocket):
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
 

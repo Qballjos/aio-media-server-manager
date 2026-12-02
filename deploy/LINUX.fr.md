@@ -95,6 +95,8 @@ N’installez que ce que vous allez faire tourner. Sur ARM64, sautez Chromium �
 
 [`aio-media-manager.service`](aio-media-manager.service) démarre `/opt/aio-media-manager/.venv/bin/python main.py`. Si Poetry a placé le venv ailleurs, mettez `ExecStart` à jour (`poetry env info -p`). Les chemins de téléchargement et de médias de l’unité doivent correspondre au home de connexion (`sed` dans les étapes d’installation ci-dessus).
 
+L’unité tourne en root (routage VPN, `chown`, lancement des apps en `PUID`/`PGID`) avec un durcissement léger : `NoNewPrivileges`, `PrivateTmp`, `ProtectControlGroups`, `LockPersonality` et `RestrictRealtime`. Des options plus strictes comme `ProtectSystem`, `ProtectHome` et `ProtectKernelModules` figurent en commentaire dans l’unité, chacune avec la fonction qu’elle casserait ; activez-les seulement si vous n’utilisez pas cette fonction.
+
 ## Notes LXC
 
 - Les conteneurs non privilégiés ne peuvent pas créer d’espaces de noms réseau VPN ; sautez le VPN ou utilisez un CT privilégié.

@@ -117,7 +117,9 @@ delete nextConfig.experimental.turbopackMemoryLimit;
         + lint_patch + "\n"
     )
     if patch not in source:
-        config_path.write_text(source.replace(marker, patch + marker), encoding="utf-8")
+        from core.storage import write_text_nofollow
+
+        write_text_nofollow(config_path, source.replace(marker, patch + marker))
 
 
 class SeerrApp(BaseApplication):
@@ -148,7 +150,10 @@ class SeerrApp(BaseApplication):
         node = node_bin()
         if not node:
             raise FileNotFoundError("Node.js 22+ is required to install Seerr.")
-        env = {**os.environ, "CI": "true", "CYPRESS_INSTALL_BINARY": "0"}
+        from core.process_identity import child_environment
+
+        # Build scripts are upstream code: keep manager settings and tokens out of their env.
+        env = child_environment({"CI": "true", "CYPRESS_INSTALL_BINARY": "0"})
         set_job(self.name, "installing", "Preparing Seerr's package manager…")
         subprocess.run(
             ["corepack", "enable"],

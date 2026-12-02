@@ -54,7 +54,7 @@ class VpnRoutingMixin:
     def _apply_uid_wireguard_routing(self) -> str | None:
         ifaces = self._main_tunnel_interface_names()
         if not ifaces:
-            return "WireGuard came up but no wg interface was found."
+            return "The VPN came up but no tunnel interface was found."
         wg = ifaces[0]
         # Install the blackhole before the tunnel route. iptables owner match is
         # missing on DSM, so this route is what stops uid 910 from using the house
@@ -124,7 +124,7 @@ class VpnRoutingMixin:
             result = self._ip(plain)
         if result is None or result.returncode != 0:
             detail = "" if result is None else (result.stderr or "")
-            return f"Could not install WireGuard default route: {detail[:180]}"
+            return f"Could not install the VPN default route: {detail[:180]}"
         if pinned:
             self._log_once("uid-src", "VPN uid %s egress uses tunnel address %s", VPN_APP_UID, src)
         # Localhost / link-local always from main table for the VPN UID.
@@ -192,6 +192,12 @@ class VpnRoutingMixin:
         self._apply_uid_reply_routing()
         self._apply_uid_output_kill_switch(wg)
         self._apply_uid_dns_redirect()
+        if not self._uid_kill_switch_in_place():
+            logger.error(
+                "VPN kill switch unavailable: no table-%s blackhole and no owner-match rule. "
+                "Tunneled apps will not start.",
+                _VPN_TABLE,
+            )
         return None
 
     def _house_interface(self) -> str | None:
@@ -216,10 +222,10 @@ class VpnRoutingMixin:
         iface = self._house_interface()
         if not iface:
             return
-        mark_new = [
-            "PREROUTING", "-i", iface, "-m", "conntrack", "--ctstate", "NEW",
-            "-j", "CONNMARK", "--set-mark", _UID_REPLY_MARK,
-        ]
+        # Only the WebUI ports: a marked connection bypasses the kill switch, so a
+        # forwarded torrent/peer port must never be answered from the house address.
+        mark_new = self._uid_reply_mark_rule(iface)
+        self._uid_reply_mark_applied = mark_new
         restore = [
             "OUTPUT", "-m", "conntrack", "--ctstate", "ESTABLISHED,RELATED",
             "-j", "CONNMARK", "--restore-mark",
@@ -236,6 +242,14 @@ class VpnRoutingMixin:
                 ]
             )
 
+    def _uid_reply_mark_rule(self, iface: str) -> list[str]:
+        ports = ",".join(str(port) for port in sorted(set(self._webui_ports().values())))
+        return [
+            "PREROUTING", "-i", iface, "-p", "tcp", "-m", "multiport", "--dports", ports,
+            "-m", "conntrack", "--ctstate", "NEW",
+            "-j", "CONNMARK", "--set-mark", _UID_REPLY_MARK,
+        ]
+
     def _clear_uid_reply_routing(self) -> None:
         iface = self._house_interface()
         for family in ((), ("-6",)):
@@ -247,9 +261,19 @@ class VpnRoutingMixin:
             )
         if not iface:
             return
+        # The unfiltered rule is what older builds installed.
+        legacy = [
+            "PREROUTING", "-i", iface, "-m", "conntrack", "--ctstate", "NEW",
+            "-j", "CONNMARK", "--set-mark", _UID_REPLY_MARK,
+        ]
+        mark_rules = [legacy, self._uid_reply_mark_rule(iface)]
+        applied = getattr(self, "_uid_reply_mark_applied", None)
+        if applied and applied not in mark_rules:
+            mark_rules.append(applied)
+        self._uid_reply_mark_applied = None
         for helper in (self._host_iptables, self._host_ip6tables):
-            helper(["-t", "mangle", "-D", "PREROUTING", "-i", iface, "-m", "conntrack", "--ctstate", "NEW",
-                    "-j", "CONNMARK", "--set-mark", _UID_REPLY_MARK])
+            for rule in mark_rules:
+                helper(["-t", "mangle", "-D", *rule])
             helper(["-t", "mangle", "-D", "OUTPUT", "-m", "conntrack", "--ctstate", "ESTABLISHED,RELATED",
                     "-j", "CONNMARK", "--restore-mark"])
 
@@ -355,6 +379,17 @@ class VpnRoutingMixin:
                         "Install iptables owner match (xt_owner) for leak protection.",
                         (result.stderr or "")[:160],
                     )
+
+    def _uid_kill_switch_in_place(self) -> bool:
+        """True when the table-200 blackhole or the owner-match OUTPUT jump is installed."""
+        routes = self._ip(["route", "show", "table", str(_VPN_TABLE)])
+        if routes.returncode == 0:
+            for line in (routes.stdout or "").splitlines():
+                parts = line.split()
+                if parts[:2] in (["blackhole", "default"], ["blackhole", "0.0.0.0/0"]):
+                    return True
+        jump = ["OUTPUT", "-m", "owner", "--uid-owner", str(VPN_APP_UID), "-j", _UID_KS_CHAIN]
+        return self._host_iptables(["-C", *jump]).returncode == 0
 
     def _clear_uid_output_kill_switch(self) -> None:
         jump = ["OUTPUT", "-m", "owner", "--uid-owner", str(VPN_APP_UID), "-j", _UID_KS_CHAIN]

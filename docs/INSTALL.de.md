@@ -44,6 +44,8 @@ http://DEINE-SERVER-IP:8080
 
 Ersetze die IP durch die Adresse deines NAS. `http://192.168.1.50:8080` ist nur ein Beispiel. Verwende bei geänderter Hostport-Zuordnung deinen eigenen Port.
 
+**Setup-Token:** die Kontoerstellung fragt nach einem einmaligen Setup-Token. Sie finden es im Container-Log (`docker logs aio-media-manager 2>&1 | grep "First-run setup token"`). Es wird bei jedem Start ausgegeben, bis der Administrator existiert.
+
 **Erwartetes Ergebnis:** die Kontoerstellung für AIO. Lege Benutzername, E-Mail und Passwort fest. Bei einem Anmeldebildschirm besteht bereits ein Konto; melde dich damit an.
 
 ## 4. Den Assistenten abschließen

@@ -15,6 +15,7 @@ import requests
 from core.file_io import write_private_text
 from core.install_jobs import set_wiring_progress
 from core.shared_credentials import shared_admin_credentials
+from core.storage import read_text_nofollow, write_text_nofollow
 
 logger = logging.getLogger(__name__)
 
@@ -167,7 +168,7 @@ def set_neutarr_login(config_dir: Path, username: str, password: str) -> bool:
     root.mkdir(parents=True, exist_ok=True)
     general = root / "general.json"
     try:
-        data = json.loads(general.read_text(encoding="utf-8")) if general.is_file() else {}
+        data = json.loads(read_text_nofollow(general)) if general.is_file() else {}
     except json.JSONDecodeError:
         data = {}
     if not isinstance(data, dict):
@@ -177,7 +178,7 @@ def set_neutarr_login(config_dir: Path, username: str, password: str) -> bool:
         "local_bypass_cidrs",
         ["127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"],
     )
-    general.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    write_text_nofollow(general, json.dumps(data, indent=2) + "\n")
     return True
 
 
@@ -185,7 +186,7 @@ def read_neutarr_setup_token(config_dir: Path) -> str | None:
     """Return NeutArr's generated first-run token while setup is still pending."""
     path = Path(config_dir) / ".setup-token"
     try:
-        token = path.read_text(encoding="utf-8").strip()
+        token = read_text_nofollow(path).strip()
     except OSError:
         return None
     return token or None
@@ -204,7 +205,7 @@ def patch_bazarr_auth_yaml(config_path: Path, username: str, password: str) -> b
     hashed = bazarr_password_hash(password)
     path = Path(config_path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    text = read_text_nofollow(path) if path.is_file() else ""
     updated = _rewrite_bazarr_auth_block(text, username, hashed)
     if updated != text:
         write_private_text(path, updated)

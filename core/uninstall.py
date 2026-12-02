@@ -35,8 +35,15 @@ async def uninstall_application(
     media_dir = Path(cfg.media_dir).resolve()
     download_dir = Path(cfg.download_dir).resolve()
 
+    # Appliance roots an app path must never equal or contain (a misconfigured
+    # data_dir of /data or /config would otherwise take libraries or backups with it).
+    protected = tuple(
+        Path(root).resolve()
+        for root in (cfg.config_dir, cfg.install_dir, cfg.cache_dir, cfg.backup_dir)
+        if root is not None
+    )
     for target in (plugin.config_dir, plugin.data_dir, plugin.install_dir):
-        _assert_not_media(target, media_dir, download_dir)
+        _assert_not_media(target, media_dir, download_dir, protected)
 
     supervisor = ProcessSupervisor.get()
     try:
@@ -93,10 +100,20 @@ def _remove_tree(path: Path) -> bool:
     return not path.exists()
 
 
-def _assert_not_media(path: Path, media_dir: Path, download_dir: Path) -> None:
+def _assert_not_media(
+    path: Path,
+    media_dir: Path,
+    download_dir: Path,
+    protected: tuple[Path, ...] = (),
+) -> None:
     resolved = path.resolve()
     for forbidden in (media_dir, download_dir):
         if resolved == forbidden or resolved.is_relative_to(forbidden):
             raise UninstallError(
                 f"Refusing to delete {resolved} because it is inside media/download storage."
+            )
+    for root in (media_dir, download_dir, *protected):
+        if root.is_relative_to(resolved):
+            raise UninstallError(
+                f"Refusing to delete {resolved} because it contains {root}."
             )

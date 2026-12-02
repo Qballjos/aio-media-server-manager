@@ -61,6 +61,8 @@ Ouvrez **Container Manager → Projet → Créer**.
 
 Ouvrez **http://IP-DU-NAS:8080** avec la vraie adresse.
 
+**Jeton d’installation :** l’écran de création de compte demande un jeton d’installation à usage unique. Il figure dans le journal du conteneur (`docker logs aio-media-manager 2>&1 | grep "First-run setup token"` ou **Container Manager → Conteneur → aio-media-manager → Journal**). Il est affiché à chaque démarrage tant que l’administrateur n’existe pas.
+
 **Vérification :** AIO propose la création du compte administrateur. Créez-le, terminez l’assistant et choisissez seulement les apps utiles. Les fichiers sont normalement dans File Station → home → aio-media-manager. `exit` ferme SSH ; désactiver SSH ensuite n’arrête pas AIO.
 
 Ensuite : [découvrir le tableau de bord](../docs/USAGE.md).

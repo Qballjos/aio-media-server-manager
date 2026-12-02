@@ -315,7 +315,13 @@ def send_test(owner: Owner, channel: str) -> None:
         raise ValueError("That channel is not available.")
     try:
         _send(owner, channel, "test", "Test notification", "Notifications for your account arrive here.", "/#/home")
-    except (ValueError, RuntimeError) as exc:
+    except RuntimeError as exc:
+        if channel == "webpush" and "No devices" not in str(exc):
+            # The member picks the push endpoint: never echo statuses or network errors back to them.
+            logger.warning("Member test push failed: %s", exc)
+            raise ValueError("Push delivery failed.") from None
+        raise ValueError(str(exc)) from None
+    except ValueError as exc:
         raise ValueError(str(exc)) from None
     except Exception as exc:
         raise ValueError(f"Could not send ({type(exc).__name__}).") from None

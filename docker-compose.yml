@@ -51,11 +51,23 @@ services:
       AMM_VPN_ENFORCE: "false"
       AMM_CLOUDFLARE_TUNNEL_ENABLED: "false"
       AMM_TRUSTED_PROXIES: ""
+      # Optional first-run setup token; otherwise generated and printed in the log:
+      # AMM_SETUP_TOKEN: ""
+      # API docs at /docs (off by default): AMM_API_DOCS: "1"
       # Optional GitHub token for install/update rate limits (or set it in Settings → Updates):
       # GITHUB_TOKEN: ""
+    # Not privileged: only what the optional VPN needs, scoped to this container.
     cap_add:
-      - NET_ADMIN
-      - SYS_MODULE
-    # Required for WireGuard/OpenVPN isolation of VPN-managed apps.
-    privileged: true
+      - NET_ADMIN   # VPN routes, iptables kill switch, WireGuard interface
+      - SYS_ADMIN   # private resolv.conf mount per VPN app; OpenVPN network namespace
+    devices:
+      - /dev/net/tun:/dev/net/tun   # wireguard-go / OpenVPN
+    security_opt:
+      - apparmor:unconfined   # docker-default AppArmor denies the resolv.conf mount
+    sysctls:
+      net.ipv4.ip_forward: "1"   # OpenVPN namespace routing (this container only)
+    # Opt-ins, only if the VPN still fails on your host:
+    # privileged: true   # last resort when the kernel refuses the set above
+    # SYS_MODULE under cap_add plus volume /lib/modules:/lib/modules:ro, only to load
+    # a WireGuard module the host has not loaded (else the image uses wireguard-go).
     # Intel/AMD transcoding: add compose.gpu.yml (do not map /dev/dri unless it exists).

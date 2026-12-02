@@ -58,6 +58,8 @@ De eerste opdracht haalt de AIO-software op; dat kan enkele minuten duren. De tw
 
 Open op je computer **http://SERVER-IP:8080** met het echte adres van je Linux-server. Bijvoorbeeld http://192.168.1.50:8080 als dat jouw serveradres is.
 
+**Setup-token:** het accountscherm vraagt om een eenmalig setup-token. Je vindt het in de containerlog (`docker logs aio-media-manager 2>&1 | grep "First-run setup token"`). Het wordt bij elke start getoond tot de beheerder bestaat.
+
 **Controle:** je ziet AIO’s account-aanmaakscherm. Maak een beheerdersaccount en kies de benodigde apps in de wizard. Je installeert die apps alleen in AIO, niet als extra Docker-containers.
 
 Na installatie: [zo gebruik je het dashboard](../docs/USAGE.md).

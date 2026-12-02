@@ -198,7 +198,10 @@ class PlexApp(BaseApplication):
                 app_name=self.name,
             )
         metadata_path = self.metadata_path()
-        metadata_path.write_text(
+        from core.storage import write_text_nofollow
+
+        write_text_nofollow(
+            metadata_path,
             __import__("json").dumps(
                 {
                     "app_name": self.name,
@@ -210,7 +213,6 @@ class PlexApp(BaseApplication):
                 },
                 indent=2,
             ),
-            encoding="utf-8",
         )
         self.post_install()
         return InstallResult(

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
-import { apiError, apiRequest, getAuthToken, readJson } from './api.js'
+import { apiError, apiRequest, readJson } from './api.js'
 import { startGuardedInterval } from './pageVisible.js'
 import { useToasts } from './useToasts.js'
 
@@ -50,9 +50,8 @@ function startLiveWebSocket(name) {
     logWs = null
   }
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  const token = getAuthToken()
-  const qs = token ? `?token=${encodeURIComponent(token)}` : ''
-  const wsUrl = `${protocol}//${window.location.host}/api/logs/ws/${encodeURIComponent(name)}${qs}`
+  // The HttpOnly session cookie authenticates the upgrade; the server checks Origin.
+  const wsUrl = `${protocol}//${window.location.host}/api/logs/ws/${encodeURIComponent(name)}`
   try {
     logWs = new WebSocket(wsUrl)
     logWs.onmessage = (event) => {

@@ -48,6 +48,8 @@ Leave it alone if correct. The SSD holds downloading/unpacking work; the library
 
 Click the AIO container icon and choose **WebUI**, or open **http://SERVER-IP:8080** with your actual Unraid IP.
 
+**Setup token:** the account screen asks for a one-time setup token. Find it in the container log (`docker logs aio-media-manager 2>&1 | grep "First-run setup token"`, or the container's **Logs** in the Docker tab). It is printed on every start until the administrator exists.
+
 **Check:** the AIO account-creation screen appears. Create the administrator account and pick apps in the wizard. Do not install those same apps separately through Unraid Apps.
 
 After installation: [learn the dashboard](../docs/USAGE.md).

@@ -95,6 +95,8 @@ Install only what you will run. On ARM64, skip Chromium — Flaresolverr is x86_
 
 [`aio-media-manager.service`](aio-media-manager.service) starts `/opt/aio-media-manager/.venv/bin/python main.py`. If Poetry placed the venv elsewhere, update `ExecStart` (`poetry env info -p`). The unit’s download/media paths must match the login home (`sed` in the install steps above).
 
+The unit runs as root (VPN routing, `chown`, starting apps as `PUID`/`PGID`) with light hardening: `NoNewPrivileges`, `PrivateTmp`, `ProtectControlGroups`, `LockPersonality` and `RestrictRealtime`. Stricter options such as `ProtectSystem`, `ProtectHome` and `ProtectKernelModules` are listed as comments in the unit, each with the feature it would break; enable them only if you do not use that feature.
+
 ## LXC notes
 
 - Unprivileged containers cannot create VPN network namespaces; skip VPN or use a privileged CT.
