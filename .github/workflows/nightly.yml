@@ -7,6 +7,7 @@ on:
     branches: [beta]
     paths:
       - "Dockerfile"
+      - ".dockerignore"
       - "main.py"
       - "pyproject.toml"
       - "poetry.lock"
@@ -15,6 +16,7 @@ on:
       - "applications/**"
       - "core/**"
       - "frontend/**"
+      - "packaging/**"
       - "tests/**"
       - ".github/workflows/ci.yml"
       - ".github/actions/scan-image/**"

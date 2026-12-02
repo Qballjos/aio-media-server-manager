@@ -1,13 +1,17 @@
 name: Docker
 
 # Every main push is a stable release, including documentation-only changes.
+# A stable image and release are built only when something that ships in the image
+# changed. Documentation, the website (docs.yml) and NAS scripts are served from the
+# repository, so pushing only those to main does not create an identical release.
+# Tag pushes ignore path filters; workflow_dispatch forces a build.
 on:
   push:
     branches: [main]
     tags: ["v*"]
-  pull_request:
     paths:
       - "Dockerfile"
+      - ".dockerignore"
       - "main.py"
       - "pyproject.toml"
       - "poetry.lock"
@@ -16,6 +20,25 @@ on:
       - "applications/**"
       - "core/**"
       - "frontend/**"
+      - "packaging/**"
+      - "scripts/e2e_server.py"
+      - "scripts/release_version.py"
+      - "tests/test_release_version.py"
+      - ".github/actions/scan-image/**"
+      - ".github/workflows/docker.yml"
+  pull_request:
+    paths:
+      - "Dockerfile"
+      - ".dockerignore"
+      - "main.py"
+      - "pyproject.toml"
+      - "poetry.lock"
+      - "logo-aio-media-manager.png"
+      - "api/**"
+      - "applications/**"
+      - "core/**"
+      - "frontend/**"
+      - "packaging/**"
       - "scripts/e2e_server.py"
       - "scripts/release_version.py"
       - "tests/test_release_version.py"
