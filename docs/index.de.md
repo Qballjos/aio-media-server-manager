@@ -287,8 +287,10 @@ title: AIO Media Server Manager
 <li><span class="step-number">3</span><div><h3>AIO verbindet die Tools</h3><p>AIO richtet unterstützte Verbindungen, Download-Clients und Bibliotheksordner ein. Zugangsdaten und Medienquellen ergänzt du selbst.</p></div></li>
 <li><span class="step-number">4</span><div><h3>Individuell einrichten</h3><p>Öffne deine Apps über ein Dashboard. Ordne Widgets an und richte Backups, Updates und erweiterte Optionen nach Bedarf ein.</p></div></li>
 </ol>
+<div class="section-actions">
 <a class="landing-button primary" href="#install">Server auswählen ↓</a>
 <p><a class="landing-text-link" href="ADVANCED.md">Du betreibst bereits einen Medienserver? Lies die erweiterten Anleitungen, bevor du deine bestehende Einrichtung änderst.</a></p>
+</div>
 </section>
 <section class="landing-section widget-section" id="widgets">
 <div class="section-heading">

@@ -287,8 +287,10 @@ title: AIO Media Server Manager
 <li><span class="step-number">3</span><div><h3>Laisser AIO les relier</h3><p>AIO configure les connexions compatibles, les clients de téléchargement et les dossiers des bibliothèques. Vous fournissez vos identifiants et sources média.</p></div></li>
 <li><span class="step-number">4</span><div><h3>Personnaliser votre installation</h3><p>Ouvrez vos applications depuis un tableau de bord. Organisez les widgets et configurez sauvegardes, mises à jour et options avancées à votre rythme.</p></div></li>
 </ol>
+<div class="section-actions">
 <a class="landing-button primary" href="#install">Choisir votre serveur ↓</a>
 <p><a class="landing-text-link" href="ADVANCED.md">Vous avez déjà un serveur média ? Consultez les guides avancés avant de modifier votre installation.</a></p>
+</div>
 </section>
 <section class="landing-section widget-section" id="widgets">
 <div class="section-heading">

@@ -287,8 +287,10 @@ title: AIO Media Server Manager
 <li><span class="step-number">3</span><div><h3>Let AIO connect them</h3><p>AIO configures supported connections, download clients and library folders. Your provider details and media sources remain yours to supply.</p></div></li>
 <li><span class="step-number">4</span><div><h3>Make it your own</h3><p>Open your apps from one dashboard. Arrange widgets and configure backups, updates and advanced options when you need them.</p></div></li>
 </ol>
+<div class="section-actions">
 <a class="landing-button primary" href="#install">Choose your server ↓</a>
 <p><a class="landing-text-link" href="ADVANCED.md">Already running a media stack? Review the advanced guides before changing your setup.</a></p>
+</div>
 </section>
 <section class="landing-section widget-section" id="widgets">
 <div class="section-heading">

@@ -287,8 +287,10 @@ title: AIO Media Server Manager
 <li><span class="step-number">3</span><div><h3>Laat AIO ze koppelen</h3><p>AIO stelt ondersteunde koppelingen, downloadclients en bibliotheekmappen in. Je providergegevens en mediabronnen vul je zelf aan.</p></div></li>
 <li><span class="step-number">4</span><div><h3>Maak het van jou</h3><p>Open je apps vanuit één dashboard. Richt widgets in en stel back-ups, updates en geavanceerde opties in wanneer je eraan toe bent.</p></div></li>
 </ol>
+<div class="section-actions">
 <a class="landing-button primary" href="#install">Kies jouw server ↓</a>
 <p><a class="landing-text-link" href="ADVANCED.md">Heb je al een mediaserver? Bekijk de geavanceerde handleidingen voordat je je bestaande setup aanpast.</a></p>
+</div>
 </section>
 <section class="landing-section widget-section" id="widgets">
 <div class="section-heading">
