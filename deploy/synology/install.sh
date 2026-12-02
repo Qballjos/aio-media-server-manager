@@ -239,6 +239,9 @@ ${CACHE_MOUNTS}
     sysctls:
       net.ipv4.ip_forward: "1"
 ${TUN_DEVICE}
+    # DSM 7.4 enables AppArmor; its default profile blocks the VPN apps' mount namespace.
+    security_opt:
+      - apparmor:unconfined
     # Last resort if the VPN still fails: privileged: true
 EOF
 

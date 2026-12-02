@@ -319,6 +319,7 @@ def test_synology_migration_drops_privileged_and_keeps_settings(tmp_path):
     assert "      - NET_ADMIN\n      - SYS_ADMIN\n" in text
     assert 'net.ipv4.ip_forward: "1"' in text
     assert "      - /dev/dri:/dev/dri\n      - /dev/net/tun:/dev/net/tun\n" in text
+    assert text.count("apparmor:unconfined") == 1
     assert '      - "8080:8080"' in text and 'PUID: "1026"' in text
     assert list(project.glob("docker-compose.yml.bak-*"))
 
@@ -388,3 +389,39 @@ def test_unraid_migration_leaves_non_templates_alone(tmp_path):
     result = _migrate("unraid", tmp_path, {"TEMPLATE": str(template)})
     assert result.returncode != 0
     assert template.read_text() == "not a template\n"
+
+
+def test_synology_migration_keeps_other_security_opts(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    compose = project / "docker-compose.yml"
+    compose.write_text(OLD_SYNOLOGY_COMPOSE + "    security_opt:\n      - no-new-privileges:false\n      - apparmor:docker-default\n")
+    result = _migrate("synology", tmp_path, {"PROJECT": str(project)})
+    assert result.returncode == 0, result.stderr
+    text = compose.read_text()
+    assert "      - no-new-privileges:false\n      - apparmor:unconfined\n" in text
+    assert "docker-default" not in text and text.count("security_opt:") == 1
+    again = _migrate("synology", tmp_path, {"PROJECT": str(project)})
+    assert again.returncode == 0 and compose.read_text() == text
+
+
+def test_synology_install_compose_is_unconfined_for_apparmor(nas):
+    volume, _data, run = nas
+    result = run("synology")
+    assert result.returncode == 0, result.stderr
+    text = (volume / "docker/aio-media-manager/docker-compose.yml").read_text()
+    assert "    security_opt:\n      - apparmor:unconfined\n" in text
+    assert "\n    privileged: true" not in text
+
+
+def test_synology_migration_is_stable_when_adding_devices(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    compose = project / "docker-compose.yml"
+    compose.write_text(OLD_SYNOLOGY_COMPOSE.replace("    devices:\n      - /dev/dri:/dev/dri\n", ""))
+    first = _migrate("synology", tmp_path, {"PROJECT": str(project), "TUN_PRESENT": "1"})
+    assert first.returncode == 0, first.stderr
+    once = compose.read_text()
+    assert "    devices:\n      - /dev/net/tun:/dev/net/tun\n" in once
+    second = _migrate("synology", tmp_path, {"PROJECT": str(project), "TUN_PRESENT": "1"})
+    assert second.returncode == 0 and compose.read_text() == once

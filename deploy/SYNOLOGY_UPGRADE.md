@@ -2,7 +2,7 @@
 
 Use this when an AIO Media Server Manager install on a Synology (or XPEnology) NAS was set up before the reduced-privilege defaults. You can follow it on the NAS itself or remotely; you do not need to be on the same network as the person who wrote this guide.
 
-**What changes:** the container stops running privileged with `SYS_MODULE`. It gets only what the optional VPN needs: `NET_ADMIN`, `SYS_ADMIN`, the `net.ipv4.ip_forward` setting and `/dev/net/tun`. Ports, folders, the GPU (`/dev/dri`), environment variables and all your data stay as they are. The image is updated in the same step.
+**What changes:** the container stops running privileged with `SYS_MODULE`. It gets only what the optional VPN needs: `NET_ADMIN`, `SYS_ADMIN`, the `net.ipv4.ip_forward` setting, `/dev/net/tun` and `apparmor:unconfined` (DSM 7.4 enables AppArmor, whose default Docker profile stops the VPN apps from starting). Ports, folders, the GPU (`/dev/dri`), environment variables and all your data stay as they are. The image is updated in the same step.
 
 **Time needed:** about 10 minutes, mostly the image download.
 
@@ -72,7 +72,8 @@ Pick **one** of the two ways below. Option A needs no SSH and works from the DSM
 | `/dev/net/tun is missing, so the VPN stays unavailable` | The NAS could not load the `tun` module. AIO runs fine; only the VPN is affected. See *VPN* in SYNOLOGY_ADVANCED.md. |
 | `Container Manager's Docker engine is not ready` | Start Container Manager and run it again. |
 | `No docker-compose.yml at …` | The project folder is different: set `PROJECT=` as shown above. |
-| `… has a custom layout … Edit it by hand` | The compose file was customised beyond the AIO service. Nothing was changed; edit it in Container Manager (remove `privileged` and `SYS_MODULE`, add `SYS_ADMIN`, the `ip_forward` sysctl and `/dev/net/tun`). |
+| `… has a custom layout … Edit it by hand` | The compose file was customised beyond the AIO service. Nothing was changed; edit it in Container Manager (remove `privileged` and `SYS_MODULE`, add `SYS_ADMIN`, the `ip_forward` sysctl, `/dev/net/tun` and `security_opt: apparmor:unconfined`). |
+| qBittorrent, Prowlarr or Shelfmark crash with `unshare: cannot change root filesystem propagation: Permission denied` | The compose file is missing `apparmor:unconfined` (installs migrated with an earlier version of the script). Run the script again; it adds the line and keeps everything else. |
 | `Could not recreate it from SSH` | The file is already updated. In Container Manager: **Project → aio-media-manager → Action → Build**. |
 
 ## If the VPN still fails afterwards

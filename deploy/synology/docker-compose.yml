@@ -68,6 +68,9 @@ services:
     # missing device stops the container from starting. Once /dev/net/tun exists, uncomment:
     # devices:
     #   - /dev/net/tun:/dev/net/tun
+    # DSM 7.4 enables AppArmor; its default profile blocks the VPN apps' mount namespace.
+    security_opt:
+      - apparmor:unconfined
     # Last resort if the VPN still fails: privileged: true
     # Uncomment if the NAS has an iGPU and /dev/dri exists (one devices: list with tun):
     # devices:
