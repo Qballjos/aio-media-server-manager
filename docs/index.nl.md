@@ -14,13 +14,13 @@ title: AIO Media Server Manager
 </h1>
 <p class="landing-lead">Eén installatie, jouw apps kiezen en AIO koppelt ondersteunde tools voor je. Begin met de installatiewizard en groei door naar back-ups, updates en geavanceerde instellingen.</p>
 <div class="landing-actions">
-<a class="landing-button primary" href="#install">Installeer AIO <span aria-hidden="true">↗</span>
+<a class="landing-button primary" href="#install">Installeer AIO <span aria-hidden="true">↓</span>
 </a>
 <a class="landing-button" href="#app-preview">Ontdek het dashboard <span aria-hidden="true">↓</span>
 </a>
 </div>
 <div class="hero-proof">
-<span>Docker · Unraid · Synology · TrueNAS</span>
+<span class="hero-platforms" role="img" aria-label="Draait op Docker, Unraid, Synology en TrueNAS"><span class="hero-platform" title="Docker"><img src="__AIO_ASSET__/assets/platforms/docker.svg" alt="" width="20" height="20"></span><span class="hero-platform" title="Unraid"><img src="__AIO_ASSET__/assets/platforms/unraid.svg" alt="" width="20" height="20"></span><span class="hero-platform" title="Synology"><img src="__AIO_ASSET__/assets/platforms/synology.svg" alt="" width="20" height="20"></span><span class="hero-platform" title="TrueNAS"><img src="__AIO_ASSET__/assets/platforms/truenas.svg" alt="" width="20" height="20"></span></span>
 <span>Open source · Self-hosted</span>
 </div>
 </div>
@@ -281,14 +281,13 @@ title: AIO Media Server Manager
 <p class="eyebrow">VAN INSTALLATIE NAAR DAGELIJKS GEBRUIK</p>
 <h2>Makkelijk beginnen. Uitgebreid doorgroeien.</h2>
 </div>
-<ol class="widget-steps">
+<ol class="widget-steps timeline-steps">
 <li><span class="step-number">1</span><div><h3>Installeer op je server</h3><p>Kies hieronder Docker, Unraid, Synology of TrueNAS. Volg de handleiding voor opslag, rechten en het starten van AIO.</p></div></li>
 <li><span class="step-number">2</span><div><h3>Kies je apps</h3><p>Maak je beheerdersaccount en volg de installatiewizard. Kies de mediaserver en tools die je nodig hebt; voeg later meer toe.</p></div></li>
 <li><span class="step-number">3</span><div><h3>Laat AIO ze koppelen</h3><p>AIO stelt ondersteunde koppelingen, downloadclients en bibliotheekmappen in. Je providergegevens en mediabronnen vul je zelf aan.</p></div></li>
 <li><span class="step-number">4</span><div><h3>Maak het van jou</h3><p>Open je apps vanuit één dashboard. Richt widgets in en stel back-ups, updates en geavanceerde opties in wanneer je eraan toe bent.</p></div></li>
 </ol>
 <div class="section-actions">
-<a class="landing-button primary" href="#install">Kies jouw server ↓</a>
 <p><a class="landing-text-link" href="ADVANCED.md">Heb je al een mediaserver? Bekijk de geavanceerde handleidingen voordat je je bestaande setup aanpast.</a></p>
 </div>
 </section>
@@ -338,7 +337,6 @@ title: AIO Media Server Manager
 <span class="gradient-text">Eén plek voor het beheer.</span>
 </h2>
 <p>Kies Ontdekken, Mijn apps of een categorie in het zijmenu. Met Open start je de webinterface; via de appnaam of het pictogram open je de app-instellingen.</p>
-<a class="landing-text-link" href="USAGE.md">Leer het dashboard kennen →</a>
 </div>
 <figure class="feature-shot">
 <img src="__AIO_ASSET__/screenshots/light/catalog.png?v=liquid-glass-20261125" data-theme-image="catalog" alt="Catalogus" width="1280" height="720" loading="lazy">
@@ -364,37 +362,37 @@ title: AIO Media Server Manager
 </div>
 <div class="platform-grid">
 <a class="platform-card" href="deploy/UNRAID.md">
-<span class="platform-symbol" aria-hidden="true">▤</span>
+<span class="platform-symbol" aria-hidden="true"><img src="__AIO_ASSET__/assets/platforms/unraid.svg" alt="" width="20" height="20"></span>
 <h3>Unraid</h3>
 <p>Heb je Unraid? Begin met het sjabloon en de SSD-downloadopslag.</p>
-<span class="platform-arrow" aria-hidden="true">↗</span>
+<span class="platform-arrow" aria-hidden="true">→</span>
 </a>
 <a class="platform-card" href="deploy/SYNOLOGY.md">
-<span class="platform-symbol" aria-hidden="true">▥</span>
+<span class="platform-symbol" aria-hidden="true"><img src="__AIO_ASSET__/assets/platforms/synology.svg" alt="" width="20" height="20"></span>
 <h3>Synology</h3>
 <p>Een Synology NAS? Installeer eerst Container Manager en maak daarna één project.</p>
-<span class="platform-arrow" aria-hidden="true">↗</span>
+<span class="platform-arrow" aria-hidden="true">→</span>
 </a>
 <a class="platform-card" href="deploy/DOCKER.md">
-<span class="platform-symbol" aria-hidden="true">▰</span>
+<span class="platform-symbol" aria-hidden="true"><img src="__AIO_ASSET__/assets/platforms/docker.svg" alt="" width="20" height="20"></span>
 <h3>Docker</h3>
 <p>Docker op een andere server? Gebruik de installatie met één container.</p>
-<span class="platform-arrow" aria-hidden="true">↗</span>
+<span class="platform-arrow" aria-hidden="true">→</span>
 </a>
 <a class="platform-card" href="deploy/TRUENAS.md">
-<span class="platform-symbol" aria-hidden="true">▧</span>
+<span class="platform-symbol" aria-hidden="true"><img src="__AIO_ASSET__/assets/platforms/truenas.svg" alt="" width="20" height="20"></span>
 <h3>TrueNAS</h3>
 <p>TrueNAS SCALE? Volg de instructies voor een eigen app.</p>
-<span class="platform-arrow" aria-hidden="true">↗</span>
+<span class="platform-arrow" aria-hidden="true">→</span>
 </a>
 </div>
 </section>
 <section class="landing-section beginner-callout">
-<span class="beginner-symbol" aria-hidden="true">✳</span>
+<span class="beginner-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2v0a2 2 0 0 0 2 2h13"/><path d="M9 8h6M9 11.5h4"/></svg></span>
 <div>
 <h2>Nieuw hiermee? Begin hier.</h2>
 <p>Je hoeft niet elke app of instelling te kennen. De installatiegids legt uit wat je nodig hebt, waarop je klikt en wat je daarna hoort te zien.</p>
-<a class="landing-button primary" href="INSTALL.md">Lees de installatiegids ↗</a>
+<a class="landing-button primary" href="INSTALL.md">Lees de installatiegids →</a>
 </div>
 <p class="advanced-route-link"><a href="ADVANCED.md" class="landing-text-link">Geavanceerde instellingen →</a></p>
 </section>
@@ -423,7 +421,7 @@ title: AIO Media Server Manager
 <section class="landing-section landing-end">
 <h2>Jouw media. Rust in het beheer.</h2>
 <p>Zelf gehost. Open source. Gemaakt om je mediatools samen te brengen.</p>
-<a class="landing-button primary" href="INSTALL.md">Aan de slag ↗</a>
+<a class="landing-button primary" href="#install">Installeer AIO ↑</a>
 <a class="landing-button" href="https://github.com/Qballjos/aio-media-server-manager">Bekijk op GitHub</a>
 </section>
 </div>

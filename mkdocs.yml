@@ -44,10 +44,10 @@ theme:
     - toc.follow
 
 extra_javascript:
-  - javascripts/showcase.js?v=liquid-glass-20261125
+  - javascripts/showcase.js?v=landing-polish-20261202
 
 extra_css:
-  - stylesheets/extra.css?v=liquid-glass-20261125
+  - stylesheets/extra.css?v=landing-polish-20261202
 
 plugins:
   - search

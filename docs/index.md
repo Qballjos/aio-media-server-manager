@@ -14,13 +14,13 @@ title: AIO Media Server Manager
 </h1>
 <p class="landing-lead">Install once, choose your apps, and let AIO connect supported tools for you. Start with a guided setup; grow into backups, updates and advanced settings.</p>
 <div class="landing-actions">
-<a class="landing-button primary" href="#install">Install AIO <span aria-hidden="true">↗</span>
+<a class="landing-button primary" href="#install">Install AIO <span aria-hidden="true">↓</span>
 </a>
 <a class="landing-button" href="#app-preview">Explore the dashboard <span aria-hidden="true">↓</span>
 </a>
 </div>
 <div class="hero-proof">
-<span>Docker · Unraid · Synology · TrueNAS</span>
+<span class="hero-platforms" role="img" aria-label="Runs on Docker, Unraid, Synology and TrueNAS"><span class="hero-platform" title="Docker"><img src="__AIO_ASSET__/assets/platforms/docker.svg" alt="" width="20" height="20"></span><span class="hero-platform" title="Unraid"><img src="__AIO_ASSET__/assets/platforms/unraid.svg" alt="" width="20" height="20"></span><span class="hero-platform" title="Synology"><img src="__AIO_ASSET__/assets/platforms/synology.svg" alt="" width="20" height="20"></span><span class="hero-platform" title="TrueNAS"><img src="__AIO_ASSET__/assets/platforms/truenas.svg" alt="" width="20" height="20"></span></span>
 <span>Open source · Self-hosted</span>
 </div>
 </div>
@@ -288,7 +288,6 @@ title: AIO Media Server Manager
 <li><span class="step-number">4</span><div><h3>Make it your own</h3><p>Open your apps from one dashboard. Arrange widgets and configure backups, updates and advanced options when you need them.</p></div></li>
 </ol>
 <div class="section-actions">
-<a class="landing-button primary" href="#install">Choose your server ↓</a>
 <p><a class="landing-text-link" href="ADVANCED.md">Already running a media stack? Review the advanced guides before changing your setup.</a></p>
 </div>
 </section>
@@ -299,7 +298,7 @@ title: AIO Media Server Manager
 <p>Your Home screen is yours to arrange. Try the controls in the preview above, then do the same in AIO.</p>
 <a href="#app-preview" class="landing-text-link" data-try-widgets>Try the widget demo ↑</a>
 </div>
-<ol class="widget-steps">
+<ol class="widget-steps timeline-steps">
 <li>
 <span class="step-number">1</span>
 <div>
@@ -338,7 +337,6 @@ title: AIO Media Server Manager
 <span class="gradient-text">One place to run them.</span>
 </h2>
 <p>Browse Discover, My apps and categories in the sidebar. Choose Open to launch an app; choose its name or icon to see its settings.</p>
-<a class="landing-text-link" href="USAGE.md">Learn the dashboard →</a>
 </div>
 <figure class="feature-shot">
 <img src="__AIO_ASSET__/screenshots/light/catalog.png?v=liquid-glass-20261125" data-theme-image="catalog" alt="Catalog" width="1280" height="720" loading="lazy">
@@ -364,37 +362,37 @@ title: AIO Media Server Manager
 </div>
 <div class="platform-grid">
 <a class="platform-card" href="deploy/UNRAID.md">
-<span class="platform-symbol" aria-hidden="true">▤</span>
+<span class="platform-symbol" aria-hidden="true"><img src="__AIO_ASSET__/assets/platforms/unraid.svg" alt="" width="20" height="20"></span>
 <h3>Unraid</h3>
 <p>Have an Unraid server? Start with the template and SSD download setup.</p>
-<span class="platform-arrow" aria-hidden="true">↗</span>
+<span class="platform-arrow" aria-hidden="true">→</span>
 </a>
 <a class="platform-card" href="deploy/SYNOLOGY.md">
-<span class="platform-symbol" aria-hidden="true">▥</span>
+<span class="platform-symbol" aria-hidden="true"><img src="__AIO_ASSET__/assets/platforms/synology.svg" alt="" width="20" height="20"></span>
 <h3>Synology</h3>
 <p>Using a Synology NAS? Install Container Manager first, then create one project.</p>
-<span class="platform-arrow" aria-hidden="true">↗</span>
+<span class="platform-arrow" aria-hidden="true">→</span>
 </a>
 <a class="platform-card" href="deploy/DOCKER.md">
-<span class="platform-symbol" aria-hidden="true">▰</span>
+<span class="platform-symbol" aria-hidden="true"><img src="__AIO_ASSET__/assets/platforms/docker.svg" alt="" width="20" height="20"></span>
 <h3>Docker</h3>
 <p>Running Docker elsewhere? Use the single-container setup.</p>
-<span class="platform-arrow" aria-hidden="true">↗</span>
+<span class="platform-arrow" aria-hidden="true">→</span>
 </a>
 <a class="platform-card" href="deploy/TRUENAS.md">
-<span class="platform-symbol" aria-hidden="true">▧</span>
+<span class="platform-symbol" aria-hidden="true"><img src="__AIO_ASSET__/assets/platforms/truenas.svg" alt="" width="20" height="20"></span>
 <h3>TrueNAS</h3>
 <p>Using TrueNAS SCALE? Follow the custom app setup.</p>
-<span class="platform-arrow" aria-hidden="true">↗</span>
+<span class="platform-arrow" aria-hidden="true">→</span>
 </a>
 </div>
 </section>
 <section class="landing-section beginner-callout">
-<span class="beginner-symbol" aria-hidden="true">✳</span>
+<span class="beginner-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2v0a2 2 0 0 0 2 2h13"/><path d="M9 8h6M9 11.5h4"/></svg></span>
 <div>
 <h2>New to this? Start here</h2>
 <p>No need to know every app or every setting. The install guide explains what you need, what to click, and what you should see next.</p>
-<a class="landing-button primary" href="INSTALL.md">Read the install guide ↗</a>
+<a class="landing-button primary" href="INSTALL.md">Read the install guide →</a>
 </div>
 <p class="advanced-route-link"><a href="ADVANCED.md" class="landing-text-link">Advanced setup →</a></p>
 </section>
@@ -423,7 +421,7 @@ title: AIO Media Server Manager
 <section class="landing-section landing-end">
 <h2>Your media. A calmer home for it.</h2>
 <p>Self-hosted. Open source. Built to bring your home media tools together.</p>
-<a class="landing-button primary" href="INSTALL.md">Get started ↗</a>
+<a class="landing-button primary" href="#install">Install AIO ↑</a>
 <a class="landing-button" href="https://github.com/Qballjos/aio-media-server-manager">View on GitHub</a>
 </section>
 </div>

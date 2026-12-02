@@ -14,13 +14,13 @@ title: AIO Media Server Manager
 </h1>
 <p class="landing-lead">Installez une fois, choisissez vos applications et laissez AIO relier les outils compatibles. Commencez avec l’assistant, puis configurez sauvegardes, mises à jour et options avancées selon vos besoins.</p>
 <div class="landing-actions">
-<a class="landing-button primary" href="#install">Installer AIO <span aria-hidden="true">↗</span>
+<a class="landing-button primary" href="#install">Installer AIO <span aria-hidden="true">↓</span>
 </a>
 <a class="landing-button" href="#app-preview">Découvrir le tableau de bord <span aria-hidden="true">↓</span>
 </a>
 </div>
 <div class="hero-proof">
-<span>Docker · Unraid · Synology · TrueNAS</span>
+<span class="hero-platforms" role="img" aria-label="Fonctionne sur Docker, Unraid, Synology et TrueNAS"><span class="hero-platform" title="Docker"><img src="__AIO_ASSET__/assets/platforms/docker.svg" alt="" width="20" height="20"></span><span class="hero-platform" title="Unraid"><img src="__AIO_ASSET__/assets/platforms/unraid.svg" alt="" width="20" height="20"></span><span class="hero-platform" title="Synology"><img src="__AIO_ASSET__/assets/platforms/synology.svg" alt="" width="20" height="20"></span><span class="hero-platform" title="TrueNAS"><img src="__AIO_ASSET__/assets/platforms/truenas.svg" alt="" width="20" height="20"></span></span>
 <span>Open source · Self-hosted</span>
 </div>
 </div>
@@ -281,14 +281,13 @@ title: AIO Media Server Manager
 <p class="eyebrow">DE L’INSTALLATION AU QUOTIDIEN</p>
 <h2>Simple pour débuter. De quoi évoluer.</h2>
 </div>
-<ol class="widget-steps">
+<ol class="widget-steps timeline-steps">
 <li><span class="step-number">1</span><div><h3>Installer sur votre serveur</h3><p>Choisissez Docker, Unraid, Synology ou TrueNAS ci-dessous. Le guide explique le stockage, les permissions et le démarrage d’AIO.</p></div></li>
 <li><span class="step-number">2</span><div><h3>Choisir vos applications</h3><p>Créez votre compte administrateur et suivez l’assistant. Choisissez votre serveur média et les outils utiles ; ajoutez-en d’autres plus tard.</p></div></li>
 <li><span class="step-number">3</span><div><h3>Laisser AIO les relier</h3><p>AIO configure les connexions compatibles, les clients de téléchargement et les dossiers des bibliothèques. Vous fournissez vos identifiants et sources média.</p></div></li>
 <li><span class="step-number">4</span><div><h3>Personnaliser votre installation</h3><p>Ouvrez vos applications depuis un tableau de bord. Organisez les widgets et configurez sauvegardes, mises à jour et options avancées à votre rythme.</p></div></li>
 </ol>
 <div class="section-actions">
-<a class="landing-button primary" href="#install">Choisir votre serveur ↓</a>
 <p><a class="landing-text-link" href="ADVANCED.md">Vous avez déjà un serveur média ? Consultez les guides avancés avant de modifier votre installation.</a></p>
 </div>
 </section>
@@ -338,7 +337,6 @@ title: AIO Media Server Manager
 <span class="gradient-text">Un seul endroit pour les gérer.</span>
 </h2>
 <p>Choisissez Découvrir, Mes apps ou une catégorie dans le menu. Ouvrir lance l’app ; son nom ou son icône affiche ses réglages.</p>
-<a class="landing-text-link" href="USAGE.md">Découvrir le tableau de bord →</a>
 </div>
 <figure class="feature-shot">
 <img src="__AIO_ASSET__/screenshots/light/catalog.png?v=liquid-glass-20261125" data-theme-image="catalog" alt="Catalogue" width="1280" height="720" loading="lazy">
@@ -364,37 +362,37 @@ title: AIO Media Server Manager
 </div>
 <div class="platform-grid">
 <a class="platform-card" href="deploy/UNRAID.md">
-<span class="platform-symbol" aria-hidden="true">▤</span>
+<span class="platform-symbol" aria-hidden="true"><img src="__AIO_ASSET__/assets/platforms/unraid.svg" alt="" width="20" height="20"></span>
 <h3>Unraid</h3>
 <p>Unraid ? Commencez par le modèle et le stockage SSD des téléchargements.</p>
-<span class="platform-arrow" aria-hidden="true">↗</span>
+<span class="platform-arrow" aria-hidden="true">→</span>
 </a>
 <a class="platform-card" href="deploy/SYNOLOGY.md">
-<span class="platform-symbol" aria-hidden="true">▥</span>
+<span class="platform-symbol" aria-hidden="true"><img src="__AIO_ASSET__/assets/platforms/synology.svg" alt="" width="20" height="20"></span>
 <h3>Synology</h3>
 <p>Un NAS Synology ? Installez Container Manager, puis créez un projet.</p>
-<span class="platform-arrow" aria-hidden="true">↗</span>
+<span class="platform-arrow" aria-hidden="true">→</span>
 </a>
 <a class="platform-card" href="deploy/DOCKER.md">
-<span class="platform-symbol" aria-hidden="true">▰</span>
+<span class="platform-symbol" aria-hidden="true"><img src="__AIO_ASSET__/assets/platforms/docker.svg" alt="" width="20" height="20"></span>
 <h3>Docker</h3>
 <p>Docker sur un autre serveur ? Utilisez la configuration à un conteneur.</p>
-<span class="platform-arrow" aria-hidden="true">↗</span>
+<span class="platform-arrow" aria-hidden="true">→</span>
 </a>
 <a class="platform-card" href="deploy/TRUENAS.md">
-<span class="platform-symbol" aria-hidden="true">▧</span>
+<span class="platform-symbol" aria-hidden="true"><img src="__AIO_ASSET__/assets/platforms/truenas.svg" alt="" width="20" height="20"></span>
 <h3>TrueNAS</h3>
 <p>TrueNAS SCALE ? Suivez la configuration d’une app personnalisée.</p>
-<span class="platform-arrow" aria-hidden="true">↗</span>
+<span class="platform-arrow" aria-hidden="true">→</span>
 </a>
 </div>
 </section>
 <section class="landing-section beginner-callout">
-<span class="beginner-symbol" aria-hidden="true">✳</span>
+<span class="beginner-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2v0a2 2 0 0 0 2 2h13"/><path d="M9 8h6M9 11.5h4"/></svg></span>
 <div>
 <h2>Vous débutez ? Par ici.</h2>
 <p>Inutile de connaître toutes les apps. Le guide explique les prérequis, où cliquer et le résultat attendu.</p>
-<a class="landing-button primary" href="INSTALL.md">Lire le guide d’installation ↗</a>
+<a class="landing-button primary" href="INSTALL.md">Lire le guide d’installation →</a>
 </div>
 <p class="advanced-route-link"><a href="ADVANCED.md" class="landing-text-link">Configuration avancée →</a></p>
 </section>
@@ -423,7 +421,7 @@ title: AIO Media Server Manager
 <section class="landing-section landing-end">
 <h2>Vos médias. Une gestion plus sereine.</h2>
 <p>Auto-hébergé. Open source. Vos outils média, réunis.</p>
-<a class="landing-button primary" href="INSTALL.md">Commencer ↗</a>
+<a class="landing-button primary" href="#install">Installer AIO ↑</a>
 <a class="landing-button" href="https://github.com/Qballjos/aio-media-server-manager">Voir sur GitHub</a>
 </section>
 </div>

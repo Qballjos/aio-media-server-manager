@@ -253,3 +253,72 @@ body { background-image: var(--aio-page-glow); background-attachment: fixed; }
 
 .visual-nav-pages { grid-column: 2; display: inline-flex; gap: .4rem; align-items: center; }
 .visual-nav-tools { grid-column: 3; display: inline-flex; justify-content: flex-end; align-items: center; gap: .35rem; }
+
+/* Landing design pass: logos, contrast, rhythm and a stronger close. */
+[data-md-color-scheme="slate"] {
+  --aio-card: rgb(32 40 70 / .62);
+  --aio-border: rgb(200 215 255 / .17);
+  --aio-muted: #d0d8e6;
+}
+.md-typeset .eyebrow { font-size: .58rem; letter-spacing: .16em; color: var(--md-typeset-a-color); }
+.landing-section p, .widget-steps p { color: var(--aio-muted); }
+.md-typeset .widget-steps p { font-size: .7rem; line-height: 1.65; }
+.md-typeset .platform-card p { font-size: .7rem; }
+
+/* Hero: real platform marks instead of a small text line. */
+.hero-proof { gap: .6rem; font-size: .58rem; }
+.hero-platforms { display: flex; gap: .45rem; }
+.hero-platform { display: inline-flex; align-items: center; justify-content: center; width: 1.7rem; height: 1.7rem; border-radius: .55rem; background: var(--aio-card); border: 1px solid var(--aio-border); }
+.hero-platform img { width: .95rem; height: .95rem; }
+[data-md-color-scheme="default"] .hero-platform img { filter: invert(1) brightness(.2); }
+.platform-symbol { width: 2.3rem; height: 2.3rem; }
+.platform-symbol img { width: 1.3rem; height: 1.3rem; display: block; }
+.platform-card:hover .platform-arrow { transform: translateX(3px); }
+.platform-arrow { transition: transform .2s; }
+.beginner-symbol { display: flex; color: var(--md-typeset-a-color); background: none; }
+.beginner-symbol svg { width: 5rem; height: 5rem; }
+
+/* Widget how-to reads as a timeline, not a second card grid. */
+.md-typeset ol.widget-steps.timeline-steps:not([hidden]) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.4rem; counter-reset: none; }
+.md-typeset .timeline-steps > li { position: relative; padding: 0 0 0 0; border: 0; border-radius: 0; background: none; }
+.md-typeset .timeline-steps > li::before { content: ""; position: absolute; top: .82rem; left: 2.2rem; right: -1.2rem; height: 2px; background: linear-gradient(90deg, #3b8cff88, transparent); }
+.md-typeset .timeline-steps > li:last-child::before { display: none; }
+.timeline-steps .step-number { box-shadow: 0 0 0 .35rem var(--md-default-bg-color); position: relative; }
+
+/* Current-app screenshot: scale to width so phones never crop its left edge. */
+.preview-panel[data-panel="current"] > img { height: auto; object-fit: initial; }
+
+/* Feature shots: blue glow so the app's glass tones sit with the page accent. */
+.aio-landing .feature-shot { box-shadow: 0 30px 60px -28px #0a6cff66, var(--aio-shadow); }
+
+/* Closing call to action, with donate as a quiet footer on the landing page. */
+.landing-end { margin-top: 5rem; padding: 3rem 1.5rem 2.8rem; border-radius: 1.5rem; border: 1px solid var(--aio-border); background: radial-gradient(ellipse at 50% 0%, #0a6cff33, transparent 70%), var(--aio-card); box-shadow: var(--aio-shadow); }
+.aio-landing + .aio-donate { margin-top: 1.5rem; padding: 1rem 0 0; text-align: center; border-top: 0; }
+.md-typeset .aio-landing + .aio-donate h2 { font-size: .7rem; letter-spacing: .1em; text-transform: uppercase; color: var(--aio-muted); }
+.aio-landing + .aio-donate p { font-size: .62rem; margin: .4rem auto; max-width: 30rem; }
+.aio-landing + .aio-donate .aio-donate__actions { justify-content: center; }
+
+@media (max-width: 1100px) {
+  .md-typeset ol.widget-steps.timeline-steps:not([hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .md-typeset .timeline-steps > li::before { display: none; }
+  .hero-proof { align-items: center; }
+}
+@media (max-width: 760px) {
+  .md-typeset ol.widget-steps.timeline-steps:not([hidden]) { grid-template-columns: 1fr; gap: 1.1rem; }
+  .md-typeset .timeline-steps > li { padding-left: 2.4rem; }
+  .timeline-steps .step-number { position: absolute; left: 0; top: 0; margin: 0; }
+  .md-typeset .timeline-steps > li::before { display: block; top: 1.9rem; bottom: -1.1rem; left: .82rem; right: auto; width: 2px; height: auto; background: linear-gradient(180deg, #3b8cff88, transparent); }
+  .md-typeset .timeline-steps h3 { margin-top: .2rem; }
+  .landing-end { margin-top: 3.5rem; padding: 2rem 1rem; }
+}
+@media (max-width: 420px) {
+  .md-typeset .aio-landing h1 { font-size: 2.15rem; margin-bottom: .9rem; }
+  .md-typeset .landing-lead { font-size: .82rem; }
+  .landing-actions { margin: 1.2rem 0; }
+  .landing-hero { gap: 1.4rem; }
+}
+/* Synology's mark is a wordmark: give it a wider tile so it stays legible. */
+.hero-platform:has(img[src$="synology.svg"]), .platform-symbol:has(img[src$="synology.svg"]) { width: auto; padding: 0 .55rem; }
+.hero-platform img[src$="synology.svg"] { width: 2.6rem; height: auto; }
+.platform-symbol img[src$="synology.svg"] { width: 3.4rem; height: auto; }
+@media (max-width: 760px) { .preview-panel[data-panel="current"] { height: auto; } }
