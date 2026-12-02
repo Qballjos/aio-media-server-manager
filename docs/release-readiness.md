@@ -1,8 +1,29 @@
 # Roadmap and release readiness
 
-Reviewed against **beta commit `542518a`**, pushed on **2 November 2026**. A push
-to beta is not proof of a successful image build or a published stable release. This document distinguishes implementation,
-repeatable tests and acceptance on a real appliance.
+Reviewed against **beta commit `e2697ca`** on **2 December 2026**, for the next
+stable release. A push to beta is not proof of a successful image build or a
+published stable release. This document distinguishes implementation,
+repeatable tests and acceptance on a real appliance. Changes: [CHANGELOG](https://github.com/Qballjos/aio-media-server-manager/blob/main/CHANGELOG.md).
+
+## Verification for the next stable release (2 December 2026)
+
+| Check | Result |
+| --- | --- |
+| Python suite | 977 passed (1 local-only port test fails while a test appliance holds port 9696) |
+| Frontend unit tests, Ruff, production build, strict docs build | Passed |
+| Browser journeys (desktop + mobile Chromium), now under the production CSP and setup gate | 30 passed, including a new page-wide CSP check |
+| CI on `e2697ca`: CodeQL, browser smoke, Nightly image | Passed |
+| Upgrade from stable `bcd6d03` to `e2697ca` on the same data | Admin session kept, no setup prompt, anonymous API blocked |
+| Docker test appliance (macOS arm64 host): clean install with setup token, catalog installs | Passed; Seerr's build needs more memory than Docker Desktop's 4 GB default |
+| OpenVPN with provider login, main-namespace mode | Tunnel up; VPN user exits via the VPN, host via the house line |
+| Kill switch and recovery (OpenVPN daemon killed) | No leak while down; tunnel and apps back after 46 s |
+| Recyclarr v9 sync | `ok` |
+| Native Linux: hardened systemd unit under systemd 257 (Debian 13) | Active, health OK, `NoNewPrivs` set, privilege drop to app user works |
+| Unraid (live) on `e2697ca`, migrated off privileged | WireGuard up, kill switch active, apps running |
+| XPEnology DSM 7.4.1 (live) on `e2697ca`, migrated off privileged | Survived a reboot: tun loaded at boot, VPN and apps back; Plex PID fix applied |
+
+Not yet covered: a genuine Synology unit, TrueNAS SCALE, OpenVPN on a NAS with a
+real provider, Lidarr/NZBGet installs, a real WebDAV destination.
 
 ## Implemented on beta
 
