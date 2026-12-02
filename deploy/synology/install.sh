@@ -174,17 +174,29 @@ if [ -n "${DOWNLOAD_CACHE}" ]; then
       - ${DOWNLOAD_CACHE}/complete:/data/downloads/complete"
 fi
 
-# DSM's VPN uses wireguard-go, which needs /dev/net/tun. Load tun when the node is
-# missing, and map the device only when it exists: a missing device blocks container start.
-if [ ! -c /dev/net/tun ] && [ -f /lib/modules/tun.ko ]; then
-  insmod /lib/modules/tun.ko 2>/dev/null || true
+# The VPN (wireguard-go/OpenVPN) needs the tun module; DSM loads it only on demand.
+# AIO creates /dev/net/tun inside the container itself (see device_cgroup_rules), so
+# the container starts either way; only the VPN needs the module.
+if [ ! -c /dev/net/tun ] && [ -f "${TUN_MODULE:-/lib/modules/tun.ko}" ]; then
+  insmod "${TUN_MODULE:-/lib/modules/tun.ko}" 2>/dev/null || true
 fi
-if [ -c /dev/net/tun ]; then
-  TUN_DEVICE="    devices:
-      - /dev/net/tun:/dev/net/tun"
-else
-  TUN_DEVICE="    # /dev/net/tun is missing: run 'insmod /lib/modules/tun.ko', then map it here for the VPN."
-  echo "Note: /dev/net/tun is missing, so the VPN stays unavailable until it exists (see SYNOLOGY_ADVANCED.md)."
+# DSM forgets loaded modules on reboot. A boot script in /usr/local/etc/rc.d (run by
+# DSM at every start) loads tun again so the optional VPN keeps working.
+RC_DIR="${RC_DIR:-/usr/local/etc/rc.d}"
+TUN_MODULE="${TUN_MODULE:-/lib/modules/tun.ko}"
+if [ -f "${TUN_MODULE}" ] && mkdir -p "${RC_DIR}" 2>/dev/null; then
+  cat > "${RC_DIR}/aio-media-manager-tun.sh" <<RC
+#!/bin/sh
+# Installed by AIO Media Server Manager: load tun at boot for the optional VPN.
+case "\$1" in
+  start) [ -c /dev/net/tun ] || insmod ${TUN_MODULE} 2>/dev/null ;;
+esac
+exit 0
+RC
+  chmod 755 "${RC_DIR}/aio-media-manager-tun.sh"
+fi
+if [ ! -c /dev/net/tun ]; then
+  echo "Note: the tun module is not loaded, so the optional VPN cannot start yet (see SYNOLOGY_ADVANCED.md)."
 fi
 
 cat > "${PROJECT}/docker-compose.yml" <<EOF
@@ -238,7 +250,11 @@ ${CACHE_MOUNTS}
       - SYS_ADMIN
     sysctls:
       net.ipv4.ip_forward: "1"
-${TUN_DEVICE}
+    # The VPN (wireguard-go/OpenVPN) needs /dev/net/tun. AIO creates that node itself;
+    # this rule allows only that device (char 10:200). There is no devices: entry for it,
+    # so the container also starts when DSM has not loaded tun (for example after a reboot).
+    device_cgroup_rules:
+      - "c 10:200 rwm"
     # DSM 7.4 enables AppArmor; its default profile blocks the VPN apps' mount namespace.
     security_opt:
       - apparmor:unconfined

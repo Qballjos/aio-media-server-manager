@@ -125,7 +125,7 @@ sudo chmod 600 /volume1/docker/aio-media-manager/config/cloudflare/tunnel.token
 
 ## Installations existantes : quitter le mode privilégié
 
-Les installations antérieures aux nouveaux réglages lancent le conteneur en mode privilégié avec `SYS_MODULE`. L’image n’a plus besoin que de `NET_ADMIN`, `SYS_ADMIN`, du sysctl `ip_forward` et de `/dev/net/tun`. Le script de migration sauvegarde votre `docker-compose.yml` du projet, l’adapte à ces réglages (ports, chemins, GPU et paramètres supplémentaires conservés) et recrée le conteneur. Le relancer ne change rien.
+Les installations antérieures aux nouveaux réglages lancent le conteneur en mode privilégié avec `SYS_MODULE`. L’image n’a plus besoin que de `NET_ADMIN`, `SYS_ADMIN`, du sysctl `ip_forward`, d’`apparmor:unconfined` et d’une règle `device_cgroup_rules` qui permet à AIO de créer `/dev/net/tun` lui-même (aucun périphérique mappé : le conteneur démarre même si DSM n’a pas chargé `tun`). Un script de démarrage dans `/usr/local/etc/rc.d` recharge `tun` après chaque redémarrage. Le script de migration sauvegarde votre `docker-compose.yml` du projet, l’adapte à ces réglages (ports, chemins, GPU et paramètres supplémentaires conservés) et recrée le conteneur. Le relancer ne change rien.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Qballjos/aio-media-server-manager/main/deploy/synology/migrate.sh -o /tmp/aio-migrate.sh

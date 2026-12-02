@@ -2,7 +2,7 @@
 
 Use this when an AIO Media Server Manager install on a Synology (or XPEnology) NAS was set up before the reduced-privilege defaults. You can follow it on the NAS itself or remotely; you do not need to be on the same network as the person who wrote this guide.
 
-**What changes:** the container stops running privileged with `SYS_MODULE`. It gets only what the optional VPN needs: `NET_ADMIN`, `SYS_ADMIN`, the `net.ipv4.ip_forward` setting, `/dev/net/tun` and `apparmor:unconfined` (DSM 7.4 enables AppArmor, whose default Docker profile stops the VPN apps from starting). Ports, folders, the GPU (`/dev/dri`), environment variables and all your data stay as they are. The image is updated in the same step.
+**What changes:** the container stops running privileged with `SYS_MODULE`. It gets only what the optional VPN needs: `NET_ADMIN`, `SYS_ADMIN`, the `net.ipv4.ip_forward` setting, permission to create the TUN device itself (a `device_cgroup_rules` entry instead of mapping `/dev/net/tun`, so the container always starts) and `apparmor:unconfined` (DSM 7.4 enables AppArmor, whose default Docker profile stops the VPN apps from starting). The script also installs a small boot script, `/usr/local/etc/rc.d/aio-media-manager-tun.sh`, that loads DSM's `tun` module again after every reboot. Ports, folders, the GPU (`/dev/dri`), environment variables and all your data stay as they are. The image is updated in the same step.
 
 **Time needed:** about 10 minutes, mostly the image download.
 
@@ -69,11 +69,12 @@ Pick **one** of the two ways below. Option A needs no SSH and works from the DSM
 | Message | Meaning / what to do |
 |---|---|
 | `Recreated the container without privileged mode.` | Done. |
-| `/dev/net/tun is missing, so the VPN stays unavailable` | The NAS could not load the `tun` module. AIO runs fine; only the VPN is affected. See *VPN* in SYNOLOGY_ADVANCED.md. |
+| `the tun module is not loaded, so the optional VPN cannot start yet` | This NAS has no `tun` module the script could load. AIO itself runs normally; only the VPN cannot be used. |
 | `Container Manager's Docker engine is not ready` | Start Container Manager and run it again. |
 | `No docker-compose.yml at …` | The project folder is different: set `PROJECT=` as shown above. |
-| `… has a custom layout … Edit it by hand` | The compose file was customised beyond the AIO service. Nothing was changed; edit it in Container Manager (remove `privileged` and `SYS_MODULE`, add `SYS_ADMIN`, the `ip_forward` sysctl, `/dev/net/tun` and `security_opt: apparmor:unconfined`). |
+| `… has a custom layout … Edit it by hand` | The compose file was customised beyond the AIO service. Nothing was changed; edit it in Container Manager (remove `privileged`, `SYS_MODULE` and any `/dev/net/tun` device line; add `SYS_ADMIN`, the `ip_forward` sysctl, `device_cgroup_rules: ["c 10:200 rwm"]` and `security_opt: apparmor:unconfined`). |
 | qBittorrent, Prowlarr or Shelfmark crash with `unshare: cannot change root filesystem propagation: Permission denied` | The compose file is missing `apparmor:unconfined` (installs migrated with an earlier version of the script). Run the script again; it adds the line and keeps everything else. |
+| AIO does not start after a NAS reboot (installs migrated with an earlier version of the script) | The old migration mapped `/dev/net/tun`, which DSM only creates after loading `tun`. Run the script again: it removes that mapping and adds the boot script. |
 | `Could not recreate it from SSH` | The file is already updated. In Container Manager: **Project → aio-media-manager → Action → Build**. |
 
 ## If the VPN still fails afterwards

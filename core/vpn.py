@@ -128,15 +128,17 @@ def ensure_tun_device(path: Path | None = None, *, linux: bool | None = None) ->
         logger.warning("Could not create TUN device %s: %s", node, exc)
         return (
             "VPN could not create /dev/net/tun "
-            f"({exc}). Recreate the container with privileged: true, "
+            f"({exc}). The container needs access to the TUN device: add the "
+            "device_cgroup_rules entry \"c 10:200 rwm\" (or map /dev/net/tun), "
             "then save VPN again in Settings → Network."
         )
     if _tun_node_ready(node):
         logger.info("Created TUN device at %s for userspace WireGuard/OpenVPN.", node)
         return None
     return (
-        "VPN needs /dev/net/tun and this kernel did not accept the device node. "
-        "Recreate the container with privileged: true."
+        "VPN needs /dev/net/tun, and the host has not loaded the tun kernel module. "
+        "Load it on the host (Synology: Task Scheduler boot-up task as root running "
+        "`insmod /lib/modules/tun.ko`), then start the VPN again."
     )
 
 

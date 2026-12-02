@@ -63,15 +63,15 @@ services:
       - SYS_ADMIN   # private resolv.conf mount per VPN app; OpenVPN network namespace
     sysctls:
       net.ipv4.ip_forward: "1"   # OpenVPN namespace routing (this container only)
-    # DSM has no WireGuard module, so the VPN uses wireguard-go and needs /dev/net/tun.
-    # DSM often lacks that node until `sudo insmod /lib/modules/tun.ko`, and mapping a
-    # missing device stops the container from starting. Once /dev/net/tun exists, uncomment:
-    # devices:
-    #   - /dev/net/tun:/dev/net/tun
+    # The VPN (wireguard-go/OpenVPN) needs /dev/net/tun. AIO creates that node itself;
+    # this rule allows only that device (char 10:200). There is no devices: entry for it,
+    # so the container also starts when DSM has not loaded tun (for example after a reboot).
+    device_cgroup_rules:
+      - "c 10:200 rwm"
     # DSM 7.4 enables AppArmor; its default profile blocks the VPN apps' mount namespace.
     security_opt:
       - apparmor:unconfined
     # Last resort if the VPN still fails: privileged: true
-    # Uncomment if the NAS has an iGPU and /dev/dri exists (one devices: list with tun):
+    # Uncomment if the NAS has an iGPU and /dev/dri exists:
     # devices:
     #   - /dev/dri:/dev/dri

@@ -52,6 +52,8 @@ def nas(tmp_path):
         TEMPLATE_DIR=str(volume / "templates"),
         SHARE_CONFIG_DIR=str(volume / "shares"),
         CACHE_ROOT=str(volume / "pool"),
+        RC_DIR=str(volume / "rc.d"),
+        TUN_MODULE=str(volume / "no-tun.ko"),
     )
 
     def run(platform, **overrides):
@@ -301,7 +303,8 @@ def _migrate(platform, tmp_path, env):
         p = bin_dir / name
         p.write_text("#!/bin/sh\n" + body + "\n")
         p.chmod(0o755)
-    full = dict(os.environ, PATH=f'{bin_dir}:{os.environ["PATH"]}', RESTART="0", TUN_PATH=str(tmp_path / "no-tun"), **env)
+    defaults = {"RC_DIR": str(tmp_path / "rc.d"), "TUN_MODULE": str(tmp_path / "no-tun.ko")}
+    full = dict(os.environ, PATH=f'{bin_dir}:{os.environ["PATH"]}', RESTART="0", TUN_PATH=str(tmp_path / "no-tun"), **{**defaults, **env})
     return subprocess.run(["sh", str(ROOT / f"deploy/{platform}/migrate.sh")], env=full, text=True, capture_output=True)
 
 
@@ -311,33 +314,38 @@ def test_synology_migration_drops_privileged_and_keeps_settings(tmp_path):
     compose = project / "docker-compose.yml"
     compose.write_text(OLD_SYNOLOGY_COMPOSE)
 
-    result = _migrate("synology", tmp_path, {"PROJECT": str(project), "TUN_PRESENT": "1"})
+    result = _migrate("synology", tmp_path, {"PROJECT": str(project)})
     assert result.returncode == 0, result.stderr
     text = compose.read_text()
     assert "privileged: true\n" not in text.replace("# Last resort if the VPN still fails: privileged: true\n", "")
     assert "SYS_MODULE" not in text
     assert "      - NET_ADMIN\n      - SYS_ADMIN\n" in text
     assert 'net.ipv4.ip_forward: "1"' in text
-    assert "      - /dev/dri:/dev/dri\n      - /dev/net/tun:/dev/net/tun\n" in text
+    assert "    devices:\n      - /dev/dri:/dev/dri\n" in text
+    assert "/dev/net/tun:/dev/net/tun" not in text  # a missing node must never block start
+    assert text.count('      - "c 10:200 rwm"') == 1
     assert text.count("apparmor:unconfined") == 1
     assert '      - "8080:8080"' in text and 'PUID: "1026"' in text
     assert list(project.glob("docker-compose.yml.bak-*"))
 
     # Running it again changes nothing.
-    again = _migrate("synology", tmp_path, {"PROJECT": str(project), "TUN_PRESENT": "1"})
+    again = _migrate("synology", tmp_path, {"PROJECT": str(project)})
     assert again.returncode == 0, again.stderr
     assert compose.read_text() == text
 
 
-def test_synology_migration_without_tun_maps_no_device(tmp_path):
+def test_synology_migration_replaces_tun_mapping_with_cgroup_rule(tmp_path):
     project = tmp_path / "project"
     project.mkdir()
     compose = project / "docker-compose.yml"
-    compose.write_text(OLD_SYNOLOGY_COMPOSE.replace("    devices:\n      - /dev/dri:/dev/dri\n", ""))
+    # An install migrated by an earlier script mapped the host node directly.
+    compose.write_text(OLD_SYNOLOGY_COMPOSE.replace("      - /dev/dri:/dev/dri\n", "      - /dev/net/tun:/dev/net/tun\n"))
     result = _migrate("synology", tmp_path, {"PROJECT": str(project)})
     assert result.returncode == 0, result.stderr
-    assert "/dev/net/tun:/dev/net/tun" not in compose.read_text()
-    assert "missing" in result.stdout
+    text = compose.read_text()
+    assert "/dev/net/tun:/dev/net/tun" not in text and "    devices:" not in text
+    assert '    device_cgroup_rules:\n      - "c 10:200 rwm"\n' in text
+    assert "tun module is not loaded" in result.stdout
 
 
 def test_synology_migration_refuses_custom_layouts(tmp_path):
@@ -414,14 +422,57 @@ def test_synology_install_compose_is_unconfined_for_apparmor(nas):
     assert "\n    privileged: true" not in text
 
 
-def test_synology_migration_is_stable_when_adding_devices(tmp_path):
+def test_synology_migration_is_stable_without_devices(tmp_path):
     project = tmp_path / "project"
     project.mkdir()
     compose = project / "docker-compose.yml"
     compose.write_text(OLD_SYNOLOGY_COMPOSE.replace("    devices:\n      - /dev/dri:/dev/dri\n", ""))
-    first = _migrate("synology", tmp_path, {"PROJECT": str(project), "TUN_PRESENT": "1"})
+    first = _migrate("synology", tmp_path, {"PROJECT": str(project)})
     assert first.returncode == 0, first.stderr
     once = compose.read_text()
-    assert "    devices:\n      - /dev/net/tun:/dev/net/tun\n" in once
-    second = _migrate("synology", tmp_path, {"PROJECT": str(project), "TUN_PRESENT": "1"})
+    assert "    devices:" not in once and '"c 10:200 rwm"' in once
+    second = _migrate("synology", tmp_path, {"PROJECT": str(project)})
     assert second.returncode == 0 and compose.read_text() == once
+
+
+def test_synology_install_never_maps_host_tun(nas):
+    volume, _data, run = nas
+    result = run("synology")
+    assert result.returncode == 0, result.stderr
+    text = (volume / "docker/aio-media-manager/docker-compose.yml").read_text()
+    assert "/dev/net/tun:/dev/net/tun" not in text
+    assert '    device_cgroup_rules:\n      - "c 10:200 rwm"\n' in text
+
+
+def test_synology_migration_installs_tun_boot_script_when_module_exists(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "docker-compose.yml").write_text(OLD_SYNOLOGY_COMPOSE)
+    module = tmp_path / "tun.ko"
+    module.write_text("")
+    result = _migrate("synology", tmp_path, {"PROJECT": str(project), "TUN_MODULE": str(module)})
+    assert result.returncode == 0, result.stderr
+    boot = tmp_path / "rc.d" / "aio-media-manager-tun.sh"
+    assert boot.stat().st_mode & 0o111
+    text = boot.read_text()
+    assert f"insmod {module}" in text and 'case "$1" in' in text
+    check = subprocess.run(["sh", "-n", str(boot)], capture_output=True)
+    assert check.returncode == 0
+
+
+def test_synology_migration_skips_boot_script_without_module(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "docker-compose.yml").write_text(OLD_SYNOLOGY_COMPOSE)
+    result = _migrate("synology", tmp_path, {"PROJECT": str(project)})
+    assert result.returncode == 0, result.stderr
+    assert not (tmp_path / "rc.d" / "aio-media-manager-tun.sh").exists()
+
+
+def test_synology_install_writes_tun_boot_script(nas):
+    volume, _data, run = nas
+    module = volume / "tun.ko"
+    module.write_text("")
+    result = run("synology", TUN_MODULE=str(module))
+    assert result.returncode == 0, result.stderr
+    assert (volume / "rc.d" / "aio-media-manager-tun.sh").exists()

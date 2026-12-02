@@ -2,7 +2,8 @@
 # Move an existing Synology install off privileged mode.
 #
 # Older installs ran the container with `privileged: true` and SYS_MODULE. The
-# current image only needs NET_ADMIN + SYS_ADMIN, ip_forward, /dev/net/tun and
+# current image only needs NET_ADMIN + SYS_ADMIN, ip_forward, access to the TUN
+# device (a cgroup rule, not a device mapping) and
 # apparmor:unconfined (DSM 7.4 enables AppArmor) for the optional VPN. This
 # script rewrites the project's docker-compose.yml (a timestamped backup is kept
 # next to it), keeps every other setting
@@ -38,9 +39,25 @@ if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
   exit 1
 fi
 
-# The VPN (wireguard-go/OpenVPN) needs /dev/net/tun. DSM often loads tun only on demand.
-if [ ! -c "${TUN_PATH}" ] && [ -f /lib/modules/tun.ko ]; then
-  insmod /lib/modules/tun.ko 2>/dev/null || true
+# The VPN (wireguard-go/OpenVPN) needs the tun module; DSM loads it only on demand.
+# The container no longer maps /dev/net/tun (AIO creates it), so it starts either way.
+if [ ! -c "${TUN_PATH}" ] && [ -f "${TUN_MODULE:-/lib/modules/tun.ko}" ]; then
+  insmod "${TUN_MODULE:-/lib/modules/tun.ko}" 2>/dev/null || true
+fi
+# DSM forgets loaded modules on reboot. A boot script in /usr/local/etc/rc.d (run by
+# DSM at every start) loads tun again so the optional VPN keeps working.
+RC_DIR="${RC_DIR:-/usr/local/etc/rc.d}"
+TUN_MODULE="${TUN_MODULE:-/lib/modules/tun.ko}"
+if [ -f "${TUN_MODULE}" ] && mkdir -p "${RC_DIR}" 2>/dev/null; then
+  cat > "${RC_DIR}/aio-media-manager-tun.sh" <<RC
+#!/bin/sh
+# Installed by AIO Media Server Manager: load tun at boot for the optional VPN.
+case "\$1" in
+  start) [ -c /dev/net/tun ] || insmod ${TUN_MODULE} 2>/dev/null ;;
+esac
+exit 0
+RC
+  chmod 755 "${RC_DIR}/aio-media-manager-tun.sh"
 fi
 TUN=no
 if [ -c "${TUN_PATH}" ] || [ "${TUN_PRESENT:-}" = 1 ]; then
@@ -53,7 +70,7 @@ cp -p "${COMPOSE}" "${backup}"
 tmp="$(mktemp "${PROJECT}/.docker-compose.XXXXXX")"
 trap 'rm -f "${tmp}"' EXIT HUP INT TERM
 
-if ! awk -v tun="${TUN}" '
+if ! awk '
 # The generated file has one service whose keys sit at four spaces. The old
 # privilege settings are dropped; devices and security_opt are collected (other
 # entries kept) and every managed block is rewritten at the end of the service,
@@ -64,6 +81,7 @@ if ! awk -v tun="${TUN}" '
     if (line ~ /^      - /) {
       if (in_list == "devices" && line !~ /\/dev\/net\/tun/) kept_dev[++n_dev] = line
       if (in_list == "secopt" && line !~ /apparmor/) kept_sec[++n_sec] = line
+      if (in_list == "cgroup" && line !~ /c 10:200/) kept_cg[++n_cg] = line
       next
     }
     in_list = ""
@@ -80,6 +98,8 @@ if ! awk -v tun="${TUN}" '
   if (line ~ /^    cap_add:/ || line ~ /^    sysctls:/) { skip = 1; next }
   if (line ~ /^    devices:/) { in_list = "devices"; next }
   if (line ~ /^    security_opt:/) { in_list = "secopt"; next }
+  if (line ~ /^    device_cgroup_rules:/) { in_list = "cgroup"; next }
+  if (line ~ /^    # The VPN \(wireguard-go\/OpenVPN\) needs \/dev\/net\/tun/ || line ~ /^    # this rule allows only that device/ || line ~ /^    # so the container also starts when DSM/) next
   if (line ~ /^    # Last resort if the VPN still fails: privileged: true$/) next
   if (line ~ /^    # Not privileged: only what the optional VPN needs/) next
   if (line ~ /^    # DSM 7.4 enables AppArmor/) next
@@ -93,11 +113,16 @@ END {
   print "      - SYS_ADMIN"
   print "    sysctls:"
   print "      net.ipv4.ip_forward: \"1\""
-  if (n_dev || tun == "yes") {
+  if (n_dev) {
     print "    devices:"
     for (i = 1; i <= n_dev; i++) print kept_dev[i]
-    if (tun == "yes") print "      - /dev/net/tun:/dev/net/tun"
   }
+  print "    # The VPN (wireguard-go/OpenVPN) needs /dev/net/tun. AIO creates that node itself;"
+  print "    # this rule allows only that device (char 10:200). There is no devices: entry for it,"
+  print "    # so the container also starts when DSM has not loaded tun (for example after a reboot)."
+  print "    device_cgroup_rules:"
+  for (i = 1; i <= n_cg; i++) print kept_cg[i]
+  print "      - \"c 10:200 rwm\""
   print "    # DSM 7.4 enables AppArmor; its default profile blocks the VPN apps mount namespace."
   print "    security_opt:"
   for (i = 1; i <= n_sec; i++) print kept_sec[i]
@@ -105,7 +130,7 @@ END {
   print "    # Last resort if the VPN still fails: privileged: true"
 }
 ' "${COMPOSE}" > "${tmp}"; then
-  echo "${COMPOSE} has a custom layout (more than the AIO service). Edit it by hand: remove privileged/SYS_MODULE and add NET_ADMIN, SYS_ADMIN, the ip_forward sysctl, /dev/net/tun and security_opt apparmor:unconfined." >&2
+  echo "${COMPOSE} has a custom layout (more than the AIO service). Edit it by hand: remove privileged/SYS_MODULE and add NET_ADMIN, SYS_ADMIN, the ip_forward sysctl, device_cgroup_rules "c 10:200 rwm" and security_opt apparmor:unconfined." >&2
   exit 1
 fi
 
@@ -123,7 +148,8 @@ trap - EXIT HUP INT TERM
 
 echo "Updated ${COMPOSE} (backup: ${backup})."
 if [ "${TUN}" = no ]; then
-  echo "Note: ${TUN_PATH} is missing, so the VPN stays unavailable until it exists (see SYNOLOGY_ADVANCED.md)."
+  echo "Note: the tun module is not loaded, so the optional VPN cannot start yet. AIO itself starts normally."
+  echo "      If ${TUN_MODULE} is missing on this NAS, the VPN cannot be used here."
 fi
 
 if [ "${RESTART}" != 1 ]; then

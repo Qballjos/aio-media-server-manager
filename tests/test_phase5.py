@@ -865,7 +865,7 @@ def test_ensure_tun_device_creates_missing_node(tmp_path: Path, monkeypatch):
     assert node.is_file()
 
 
-def test_ensure_tun_device_reports_privileged_requirement(tmp_path: Path, monkeypatch):
+def test_ensure_tun_device_explains_missing_device_access(tmp_path: Path, monkeypatch):
     node = tmp_path / "net" / "tun"
 
     def fail_mknod(path, mode, dev):
@@ -874,7 +874,7 @@ def test_ensure_tun_device_reports_privileged_requirement(tmp_path: Path, monkey
     monkeypatch.setattr("core.vpn.os.mknod", fail_mknod)
     text = ensure_tun_device(node, linux=True)
     assert text is not None
-    assert "privileged: true" in text
+    assert "c 10:200 rwm" in text
 
 
 def test_vpn_start_failure_explains_missing_wireguard_interface():

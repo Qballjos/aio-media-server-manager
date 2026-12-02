@@ -125,7 +125,7 @@ sudo chmod 600 /volume1/docker/aio-media-manager/config/cloudflare/tunnel.token
 
 ## Bestehende Installationen: Privileged-Modus abschalten
 
-Installationen von vor den neuen Standardwerten laufen privileged mit `SYS_MODULE`. Das Image braucht jetzt nur `NET_ADMIN`, `SYS_ADMIN`, den `ip_forward`-Sysctl und `/dev/net/tun`. Das Migrationsskript sichert deine Projekt-`docker-compose.yml`, stellt sie auf diese Werte um (Ports, Pfade, GPU und eigene Zusatzparameter bleiben erhalten) und erstellt den Container neu. Ein zweiter Lauf ändert nichts.
+Installationen von vor den neuen Standardwerten laufen privileged mit `SYS_MODULE`. Das Image braucht jetzt nur `NET_ADMIN`, `SYS_ADMIN`, den `ip_forward`-Sysctl, `apparmor:unconfined` und eine `device_cgroup_rules`-Regel, mit der AIO `/dev/net/tun` selbst anlegt (kein gemapptes Gerät, der Container startet also auch, wenn DSM `tun` nicht geladen hat). Ein Startskript in `/usr/local/etc/rc.d` lädt `tun` nach jedem Neustart wieder. Das Migrationsskript sichert deine Projekt-`docker-compose.yml`, stellt sie auf diese Werte um (Ports, Pfade, GPU und eigene Zusatzparameter bleiben erhalten) und erstellt den Container neu. Ein zweiter Lauf ändert nichts.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Qballjos/aio-media-server-manager/main/deploy/synology/migrate.sh -o /tmp/aio-migrate.sh

@@ -125,7 +125,7 @@ sudo chmod 600 /volume1/docker/aio-media-manager/config/cloudflare/tunnel.token
 
 ## Bestaande installaties: privileged-modus uitzetten
 
-Installaties van vóór de nieuwe standaard draaien de container privileged met `SYS_MODULE`. De image heeft nu alleen `NET_ADMIN`, `SYS_ADMIN`, de `ip_forward`-sysctl en `/dev/net/tun` nodig. Het migratiescript maakt een back-up van je project-`docker-compose.yml`, zet die om naar deze instellingen (poorten, paden, GPU en je eigen extra parameters blijven staan) en maakt de container opnieuw aan. Twee keer draaien verandert niets.
+Installaties van vóór de nieuwe standaard draaien de container privileged met `SYS_MODULE`. De image heeft nu alleen `NET_ADMIN`, `SYS_ADMIN`, de `ip_forward`-sysctl, `apparmor:unconfined` en een `device_cgroup_rules`-regel nodig waarmee AIO `/dev/net/tun` zelf aanmaakt (geen gekoppeld apparaat, dus de container start ook als DSM `tun` niet heeft geladen). Een opstartscript in `/usr/local/etc/rc.d` laadt `tun` na elke herstart opnieuw. Het migratiescript maakt een back-up van je project-`docker-compose.yml`, zet die om naar deze instellingen (poorten, paden, GPU en je eigen extra parameters blijven staan) en maakt de container opnieuw aan. Twee keer draaien verandert niets.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Qballjos/aio-media-server-manager/main/deploy/synology/migrate.sh -o /tmp/aio-migrate.sh

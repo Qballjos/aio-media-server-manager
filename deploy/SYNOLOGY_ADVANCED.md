@@ -131,7 +131,7 @@ sudo chmod 600 /volume1/docker/aio-media-manager/config/cloudflare/tunnel.token
 
 ## Existing installs: drop privileged mode
 
-Installs made before the reduced-privilege defaults run the container privileged with `SYS_MODULE`. The image now needs only `NET_ADMIN`, `SYS_ADMIN`, the `ip_forward` sysctl and `/dev/net/tun`. The migration script backs up your project `docker-compose.yml`, switches it to those settings (keeping ports, paths, GPU and your own extra parameters) and recreates the container. Running it twice changes nothing.
+Installs made before the reduced-privilege defaults run the container privileged with `SYS_MODULE`. The image now needs only `NET_ADMIN`, `SYS_ADMIN`, the `ip_forward` sysctl, `apparmor:unconfined` and a `device_cgroup_rules` entry that lets AIO create `/dev/net/tun` itself (no device mapping, so the container also starts when DSM has not loaded `tun`). A boot script in `/usr/local/etc/rc.d` loads `tun` again after every reboot. The migration script backs up your project `docker-compose.yml`, switches it to those settings (keeping ports, paths, GPU and your own extra parameters) and recreates the container. Running it twice changes nothing.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Qballjos/aio-media-server-manager/main/deploy/synology/migrate.sh -o /tmp/aio-migrate.sh
