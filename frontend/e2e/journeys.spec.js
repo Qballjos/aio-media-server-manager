@@ -145,7 +145,7 @@ test('notification form still saves after moving between settings sections', asy
   await flow.settings('notifications')
   await page.getByLabel('Warn above (%)', { exact: true }).fill('82')
   await page.getByLabel('Recovered below (%)', { exact: true }).fill('75')
-  await page.locator('form').filter({ has: page.getByRole('heading', { name: 'Storage warning thresholds' }) }).getByRole('button', { name: 'Save', exact: true }).click()
+  await page.locator('form').filter({ has: page.getByText('Storage warning thresholds', { exact: true }) }).getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText('Notifications saved.', { exact: true })).toBeVisible()
   await flow.settings('account')
   await flow.settings('notifications')
@@ -537,10 +537,12 @@ test('passkey registration, sign-in, and removal', async ({ page, context, baseU
   const flow = new SetupFlow(page)
   await flow.complete(url.origin)
   await page.evaluate(() => { location.hash = '/settings/account' })
-  const card = page.getByRole('heading', { name: 'Passkey', exact: true }).locator('../..')
+  const card = page.getByRole('heading', { name: 'Passkeys', exact: true }).locator('../..')
+  await expect(card.getByText('No passkeys are registered yet.', { exact: true })).toBeVisible()
   await card.getByLabel('Current password', { exact: true }).fill(password)
   await card.getByRole('button', { name: 'Add passkey', exact: true }).click()
-  await expect(card.getByText(/A passkey is registered/)).toBeVisible()
+  await expect(card.getByRole('button', { name: 'Remove', exact: true })).toBeVisible()
+  await expect(card.getByText('No passkeys are registered yet.', { exact: true })).toHaveCount(0)
   await assertFitsViewport(page)
 
   await page.evaluate(async () => {
@@ -549,13 +551,18 @@ test('passkey registration, sign-in, and removal', async ({ page, context, baseU
     sessionStorage.removeItem('amm_csrf')
   })
   await page.goto(url.origin)
-  await page.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click()
-  await expect(page.getByRole('searchbox', { name: 'Search', exact: true })).toBeVisible({ timeout: 30000 })
+  // Passkey autofill may sign in on its own before the button is clicked; both paths count.
+  const passkeyButton = page.getByRole('button', { name: 'Sign in with a passkey', exact: true })
+  const signedIn = page.getByRole('searchbox', { name: 'Search', exact: true })
+  await expect(passkeyButton.or(signedIn)).toBeVisible({ timeout: 30000 })
+  if (await passkeyButton.isVisible()) await passkeyButton.click({ timeout: 2000 }).catch(() => {})
+  await expect(signedIn).toBeVisible({ timeout: 30000 })
 
   await page.evaluate(() => { location.hash = '/settings/account' })
+  await card.getByRole('button', { name: 'Remove', exact: true }).click()
   await card.getByLabel('Current password', { exact: true }).fill(password)
   await card.getByRole('button', { name: 'Remove passkey', exact: true }).click()
-  await expect(card.getByRole('button', { name: 'Add passkey', exact: true })).toBeVisible()
+  await expect(card.getByText('No passkeys are registered yet.', { exact: true })).toBeVisible()
 })
 
 test.describe('media-account login', () => {
@@ -711,17 +718,19 @@ test.describe('media-account login', () => {
       })
 
       await page.goto('/#/catalog')
-      await page.getByRole('button', { name: new RegExp(`Sign in with ${provider}`, 'i') }).click()
+      // The login screen first offers a switch to media sign-in, then the provider button.
+      await page.getByRole('button', { name: new RegExp(`Media user\\? Sign in with ${provider}`, 'i') }).click()
+      await page.getByRole('button', { name: new RegExp(`^Sign in with ${provider}$`, 'i') }).click()
       if (provider === 'plex') {
         await expect(page.getByRole('link', { name: 'Open Plex to approve' })).toHaveAttribute('href', 'https://app.plex.tv/auth')
       } else {
         await expect(page.getByText('123456', { exact: true })).toBeVisible()
       }
       await assertFitsViewport(page)
-      await page.getByRole('button', { name: 'Check approval' }).click()
-      await expect(page.getByText('Approval is still pending.')).toBeVisible()
-      await page.getByRole('button', { name: 'Check approval' }).click()
-      await expect(page).toHaveURL(/#\/home$/)
+      // Approval is polled automatically: the fixture answers "pending" once, then signs in.
+      await expect(page.getByRole('status').filter({ hasText: 'Waiting for approval' })).toBeVisible()
+      await expect(page).toHaveURL(/#\/home$/, { timeout: 15000 })
+      expect(approvals).toBeGreaterThanOrEqual(2)
       const greeting = page.getByRole('region', { name: 'Greeting' })
       await expect(greeting.getByRole('heading')).toHaveText(/Good (night|morning|afternoon|evening)/)
       const searchWidget = page.getByRole('region', { name: 'Search', exact: true })
@@ -1122,4 +1131,23 @@ test('regional streaming subscriptions reach the Trending popup', async ({ page 
   await page.reload()
   await expect(settings.getByRole('combobox', { name: 'Streaming country' })).toHaveText('United States')
   await expect(settings.getByRole('checkbox', { name: 'Videoland' })).toHaveCount(0)
+})
+
+test('every page loads under the production CSP without violations', async ({ page, request }) => {
+  const violations = []
+  page.on('console', msg => {
+    if (/Content Security Policy|Refused to (load|execute|apply|connect|frame)/i.test(msg.text())) violations.push(msg.text())
+  })
+  const home = await request.get('/')
+  expect(home.headers()['content-security-policy']).toContain("frame-ancestors 'self'")
+  expect(home.headers()['x-content-type-options']).toBe('nosniff')
+  expect((await request.get('/api/applications')).status()).toBe(403) // API closed until an admin exists
+
+  await new SetupFlow(page).complete()
+  const sections = ['account', 'visuals', 'homepage', 'vpn', 'remote', 'users', 'integrations', 'usenet', 'updates', 'backups', 'notifications', 'system', 'support', 'diagnostics', 'about']
+  for (const hash of ['/home', '/catalog', ...sections.map(id => `/settings/${id}`)]) {
+    await page.evaluate(path => { location.hash = path }, hash)
+    await page.waitForLoadState('networkidle')
+  }
+  expect(violations).toEqual([])
 })

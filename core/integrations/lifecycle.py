@@ -176,13 +176,16 @@ _VPN_RETRY_FIRST = 15.0
 _VPN_RETRY_MAX = 300.0
 _vpn_retry_delay = 0.0
 _vpn_retry_at = 0.0
+# The operator stopped the VPN on purpose: a dropped tunnel must not bring it back.
+_vpn_retry_cancelled = False
 _wire_after_tunnel = False
 
 
 def hold_for_tunnel(names: list[str] | set[str]) -> None:
     """Start these apps once the tunnel is up, and keep retrying the VPN until it is."""
-    global _vpn_retry_delay, _vpn_retry_at, _wire_after_tunnel
+    global _vpn_retry_delay, _vpn_retry_at, _wire_after_tunnel, _vpn_retry_cancelled
     held = {name for name in names if name in VPN_TUNNELED_APPS}
+    _vpn_retry_cancelled = False
     _stopped_for_tunnel.update(held)
     _wire_after_tunnel = _wire_after_tunnel or bool(held)
     _vpn_retry_delay = _VPN_RETRY_FIRST
@@ -191,8 +194,9 @@ def hold_for_tunnel(names: list[str] | set[str]) -> None:
 
 def cancel_vpn_retry() -> None:
     """The operator stopped the VPN on purpose; do not bring it back on our own."""
-    global _vpn_retry_delay
+    global _vpn_retry_delay, _vpn_retry_cancelled
     _vpn_retry_delay = 0.0
+    _vpn_retry_cancelled = True
 
 
 async def _retry_vpn_start() -> bool:
@@ -223,7 +227,7 @@ async def enforce_vpn_isolation(grace: int = 0) -> list[str]:
     so one slow ``wg show`` on a busy host stops nothing. Apps stopped here start again once
     the tunnel is back.
     """
-    global _down_checks, _vpn_retry_delay, _wire_after_tunnel
+    global _down_checks, _vpn_retry_delay, _vpn_retry_at, _vpn_retry_cancelled, _wire_after_tunnel
     # The checks shell out (wg, ip, iptables); keep them off the event loop.
     allowed = await asyncio.to_thread(vpn_manager.tunneled_apps_allowed)
     if not allowed and _vpn_retry_delay and settings.vpn_enabled and time.monotonic() >= _vpn_retry_at:
@@ -231,6 +235,7 @@ async def enforce_vpn_isolation(grace: int = 0) -> list[str]:
     if allowed:
         _down_checks = 0
         _vpn_retry_delay = 0.0
+        _vpn_retry_cancelled = False
         # Keep WebUI proxies alive while the tunnel is up (Docker may race start).
         try:
             await asyncio.to_thread(vpn_manager.refresh_local_forwards)
@@ -271,6 +276,12 @@ async def enforce_vpn_isolation(grace: int = 0) -> list[str]:
             "Stopped %s because VPN is enabled but the tunnel is down; they start again when it is back.",
             ", ".join(stopped),
         )
+    # A tunnel that dropped on its own (daemon died, provider hiccup) is brought back with
+    # backoff; only an operator's Stop VPN leaves it down.
+    if settings.vpn_enabled and not _vpn_retry_cancelled and not _vpn_retry_delay:
+        _vpn_retry_delay = _VPN_RETRY_FIRST
+        _vpn_retry_at = time.monotonic() + _vpn_retry_delay
+        logger.warning("VPN tunnel is down; trying to restore it in %.0fs.", _vpn_retry_delay)
     return stopped
 
 

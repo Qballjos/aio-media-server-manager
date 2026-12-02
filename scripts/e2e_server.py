@@ -323,6 +323,12 @@ def build_app(root: Path, *, preview: bool = False):
         app.mount("/_preview/posters", StaticFiles(directory=demo_posters))
 
     app.mount("/", StaticFiles(directory=Path(__file__).resolve().parents[1] / "frontend" / "dist", html=True))
+    # Same security layer as production, so browser journeys run under the real CSP,
+    # frame/nosniff headers and the pre-setup API gate.
+    from api.app import SecurityHeadersMiddleware, SetupGateMiddleware, content_security_policy
+
+    app.add_middleware(SecurityHeadersMiddleware, csp=content_security_policy())
+    app.add_middleware(SetupGateMiddleware)
     return app
 
 
