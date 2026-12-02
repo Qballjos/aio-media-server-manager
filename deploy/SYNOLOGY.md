@@ -4,7 +4,8 @@ This route is for a **new installation**. You will create one Container Manager 
 
 ## Before you begin
 
-- A Synology NAS that offers **Container Manager** in Package Center.
+- A Synology NAS with **DSM 7.2 or later** that offers **Container Manager** in Package Center (Container Manager itself needs DSM 7.2; its newest versions 7.2.1).
+- The optional VPN also needs DSM's `tun` driver. DSM 7.2 and later include it on the models we know of; Synology publishes no official list. The install script tells you if your NAS lacks it, and everything except the VPN still works.
 - Your own DSM username and password, with administrator rights. Do not assume the example account admin exists.
 - A computer on the same home network. Keep DSM open in your browser.
 

@@ -196,7 +196,11 @@ RC
   chmod 755 "${RC_DIR}/aio-media-manager-tun.sh"
 fi
 if [ ! -c /dev/net/tun ]; then
-  echo "Note: the tun module is not loaded, so the optional VPN cannot start yet (see SYNOLOGY_ADVANCED.md)."
+  if [ ! -f "${TUN_MODULE}" ]; then
+    echo "Note: this DSM version or NAS model has no tun driver (${TUN_MODULE}), so the optional VPN is not supported on this NAS (DSM 7.2 or later includes it on most models). Everything else in AIO works normally."
+  else
+    echo "Note: the tun driver could not be loaded right now. The boot script loads it at the next NAS restart; until then the optional VPN may not start. Everything else in AIO works normally."
+  fi
 fi
 
 cat > "${PROJECT}/docker-compose.yml" <<EOF

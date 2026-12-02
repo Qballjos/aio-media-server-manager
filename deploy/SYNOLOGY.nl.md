@@ -4,7 +4,8 @@ Deze route is voor een **nieuwe installatie**. Je maakt één project in Contain
 
 ## Dit heb je nodig
 
-- Een Synology NAS waarop **Container Manager** beschikbaar is in Package Center.
+- Een Synology NAS met **DSM 7.2 of nieuwer** waarop **Container Manager** beschikbaar is in Package Center (Container Manager zelf vraagt DSM 7.2; de nieuwste versies 7.2.1).
+- De optionele VPN heeft ook de `tun`-driver van DSM nodig. DSM 7.2 en nieuwer hebben die op de modellen die wij kennen; Synology publiceert geen officiële lijst. Het installatiescript meldt het als je NAS hem mist, en alles behalve de VPN werkt dan gewoon.
 - Je eigen DSM-gebruikersnaam en wachtwoord, met beheerdersrechten. Gebruik niet zomaar de voorbeeldnaam `admin`.
 - Een computer op hetzelfde thuisnetwerk. Houd DSM in je browser open.
 

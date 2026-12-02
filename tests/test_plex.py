@@ -259,3 +259,29 @@ async def test_plex_supervisor_cleans_pid_on_every_start(tmp_path, monkeypatch):
             await supervisor.stop("plex", timeout=2)
     finally:
         await supervisor.stop("plex", timeout=2)
+
+
+@pytest.mark.parametrize(("cmdline", "preserved"), [
+    (b"/config/apps/sabnzbd/venv/bin/python\0/config/apps/sabnzbd/SABnzbd.py\0", False),
+    (b"/config/apps/plex/Plex Media Server\0", True),
+    (b"", False),  # kernel thread or zombie
+])
+def test_plex_reused_pid_without_ptrace_uses_cmdline(tmp_path, monkeypatch, cmdline, preserved):
+    """Unprivileged containers cannot read another user's /proc/<pid>/exe (seen on DSM)."""
+    from applications.plex import cleanup_stale_plex_pid
+
+    support = tmp_path / "Plex Media Server"
+    support.mkdir()
+    pid_file = support / "plexmediaserver.pid"
+    pid_file.write_text("421")
+    monkeypatch.setattr(os, "kill", lambda pid, sig: None)
+
+    def no_ptrace(self):
+        raise PermissionError(13, "Permission denied")
+
+    real_read_bytes = Path.read_bytes
+    monkeypatch.setattr(Path, "readlink", no_ptrace)
+    monkeypatch.setattr(Path, "read_bytes", lambda self: cmdline if str(self) == "/proc/421/cmdline" else real_read_bytes(self))
+    cleanup_stale_plex_pid(tmp_path)
+
+    assert pid_file.exists() == preserved

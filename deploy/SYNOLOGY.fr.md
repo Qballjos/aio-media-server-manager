@@ -4,7 +4,8 @@ Cette route concerne une **nouvelle installation**. Vous créez un projet Contai
 
 ## Avant de commencer
 
-- Un Synology proposant Container Manager dans le Centre de paquets.
+- Un Synology sous **DSM 7.2 ou plus récent** proposant Container Manager dans le Centre de paquets (Container Manager lui-même exige DSM 7.2, ses dernières versions 7.2.1).
+- Le VPN facultatif a aussi besoin du pilote `tun` de DSM. DSM 7.2 et suivants l’incluent sur les modèles que nous connaissons ; Synology ne publie pas de liste officielle. Le script d’installation vous prévient s’il manque, et tout sauf le VPN fonctionne quand même.
 - Votre propre compte DSM avec droits administrateur et son mot de passe ; ne supposez pas que le compte admin existe.
 - Un ordinateur sur le même réseau ; gardez DSM ouvert.
 

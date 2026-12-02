@@ -4,7 +4,8 @@ Diese Anleitung gilt für eine **neue Installation**. Du erstellst ein Projekt i
 
 ## Vor dem Start
 
-- Eine Synology mit Container Manager im Paket-Zentrum.
+- Eine Synology mit **DSM 7.2 oder neuer** und Container Manager im Paket-Zentrum (Container Manager selbst braucht DSM 7.2, die neuesten Versionen 7.2.1).
+- Das optionale VPN braucht außerdem den `tun`-Treiber von DSM. DSM 7.2 und neuer enthalten ihn auf den uns bekannten Modellen; Synology veröffentlicht keine offizielle Liste. Das Installationsskript meldet, wenn er fehlt; alles außer dem VPN funktioniert dann trotzdem.
 - Dein eigenes DSM-Konto mit Administratorrechten und dessen Passwort; nicht einfach den Beispielnamen admin verwenden.
 - Ein Computer im selben Heimnetz; DSM bleibt im Browser geöffnet.
 

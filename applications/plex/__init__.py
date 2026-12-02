@@ -21,6 +21,22 @@ _PLEX_LINUX_BUILD = {
 logger = logging.getLogger(__name__)
 
 
+def _process_program_name(pid: int) -> str:
+    """Program name behind *pid*: exe link, or argv[0] when the link is not readable.
+
+    Without CAP_SYS_PTRACE (an unprivileged container) root may not read another
+    user's /proc/<pid>/exe, but /proc/<pid>/cmdline stays world-readable. A
+    process with an empty cmdline (kernel thread, zombie) is not Plex.
+    """
+    proc = Path("/proc") / str(pid)
+    try:
+        return proc.joinpath("exe").readlink().name.removesuffix(" (deleted)")
+    except PermissionError:
+        argv = proc.joinpath("cmdline").read_bytes().split(b"\0", 1)[0]
+        name = Path(argv.decode("utf-8", "replace")).name
+        return name or "<no command line>"
+
+
 def cleanup_stale_plex_pid(support_dir: Path) -> None:
     """Remove a stale PID file, including PIDs reused by other Linux processes."""
     pid_file = support_dir / "Plex Media Server" / "plexmediaserver.pid"
@@ -37,8 +53,7 @@ def cleanup_stale_plex_pid(support_dir: Path) -> None:
             # kill(pid, 0) also succeeds for unrelated processes and Linux thread
             # IDs. Read exe rather than comm, which truncates Plex's name.
             # If procfs is unavailable or unreadable, preserve the file.
-            executable = (Path("/proc") / str(pid) / "exe").readlink()
-            name = executable.name.removesuffix(" (deleted)")
+            name = _process_program_name(pid)
             if not name or name == "Plex Media Server":
                 return
         # Do not remove a file replaced by another Plex startup.

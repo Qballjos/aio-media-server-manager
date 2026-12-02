@@ -345,7 +345,7 @@ def test_synology_migration_replaces_tun_mapping_with_cgroup_rule(tmp_path):
     text = compose.read_text()
     assert "/dev/net/tun:/dev/net/tun" not in text and "    devices:" not in text
     assert '    device_cgroup_rules:\n      - "c 10:200 rwm"\n' in text
-    assert "tun module is not loaded" in result.stdout
+    assert "not supported on this NAS" in result.stdout
 
 
 def test_synology_migration_refuses_custom_layouts(tmp_path):
@@ -476,3 +476,15 @@ def test_synology_install_writes_tun_boot_script(nas):
     result = run("synology", TUN_MODULE=str(module))
     assert result.returncode == 0, result.stderr
     assert (volume / "rc.d" / "aio-media-manager-tun.sh").exists()
+
+
+def test_synology_migration_explains_driver_that_did_not_load(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "docker-compose.yml").write_text(OLD_SYNOLOGY_COMPOSE)
+    module = tmp_path / "tun.ko"
+    module.write_text("")  # present, but insmod cannot load it here
+    result = _migrate("synology", tmp_path, {"PROJECT": str(project), "TUN_MODULE": str(module)})
+    assert result.returncode == 0, result.stderr
+    assert "could not be loaded right now" in result.stdout
+    assert "not supported" not in result.stdout

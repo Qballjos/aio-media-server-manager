@@ -10,6 +10,7 @@ Use this when an AIO Media Server Manager install on a Synology (or XPEnology) N
 
 - You need a DSM account in the **administrators** group, and its password.
 - Container Manager must be installed and the AIO project must be running.
+- DSM 7.2 or later (required by Container Manager). The optional VPN also needs DSM's `tun` driver, which DSM 7.2 and later include on the models we know of; Synology publishes no official list (tested on DSM 7.4.1). If your NAS lacks it, the script says so and only the VPN is unavailable.
 - Find the project folder: **Container Manager → Project → aio-media-manager → Settings** shows the path. The default is `/volume1/docker/aio-media-manager`. Write it down if it is different.
 - Optional but recommended: in AIO, **Settings → Backups → Create backup**.
 
@@ -69,7 +70,8 @@ Pick **one** of the two ways below. Option A needs no SSH and works from the DSM
 | Message | Meaning / what to do |
 |---|---|
 | `Recreated the container without privileged mode.` | Done. |
-| `the tun module is not loaded, so the optional VPN cannot start yet` | This NAS has no `tun` module the script could load. AIO itself runs normally; only the VPN cannot be used. |
+| `this DSM version or NAS model has no tun driver` | Your DSM version or NAS model does not ship the `tun` driver the VPN needs, so the optional VPN is **not supported on this NAS**. AIO and all other apps work normally; just leave the VPN switched off. DSM 7.2 and later include it on the models we know of; on an older DSM, update DSM first. |
+| `the tun driver could not be loaded right now` | The driver exists but did not load this time. The boot script loads it at the next NAS restart; restart the NAS once if you want to use the VPN straight away. Everything else works normally. |
 | `Container Manager's Docker engine is not ready` | Start Container Manager and run it again. |
 | `No docker-compose.yml at …` | The project folder is different: set `PROJECT=` as shown above. |
 | `… has a custom layout … Edit it by hand` | The compose file was customised beyond the AIO service. Nothing was changed; edit it in Container Manager (remove `privileged`, `SYS_MODULE` and any `/dev/net/tun` device line; add `SYS_ADMIN`, the `ip_forward` sysctl, `device_cgroup_rules: ["c 10:200 rwm"]` and `security_opt: apparmor:unconfined`). |

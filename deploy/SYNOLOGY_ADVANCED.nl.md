@@ -104,6 +104,8 @@ ls -l /dev/dri
 
 ## VPN (qBittorrent, Prowlarr, Flaresolverr, Shelfmark)
 
+Vereist de `tun`-driver van DSM, aanwezig in DSM 7.2 en nieuwer op de modellen die wij kennen (Synology publiceert geen officiële lijst; getest op DSM 7.4.1). Het installatie- en migratiescript laden hem en zetten een opstartscript neer zodat hij na elke herstart weer geladen wordt; op een NAS zonder deze driver melden ze dat de VPN daar niet wordt ondersteund.
+
 ```bash
 sudo mkdir -p /volume1/docker/aio-media-manager/config/vpn
 # scp wg0.conf into that directory

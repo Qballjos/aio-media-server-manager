@@ -148,8 +148,11 @@ trap - EXIT HUP INT TERM
 
 echo "Updated ${COMPOSE} (backup: ${backup})."
 if [ "${TUN}" = no ]; then
-  echo "Note: the tun module is not loaded, so the optional VPN cannot start yet. AIO itself starts normally."
-  echo "      If ${TUN_MODULE} is missing on this NAS, the VPN cannot be used here."
+  if [ ! -f "${TUN_MODULE}" ]; then
+    echo "Note: this DSM version or NAS model has no tun driver (${TUN_MODULE}), so the optional VPN is not supported on this NAS (DSM 7.2 or later includes it on most models). Everything else in AIO works normally."
+  else
+    echo "Note: the tun driver could not be loaded right now. The boot script loads it at the next NAS restart; until then the optional VPN may not start. Everything else in AIO works normally."
+  fi
 fi
 
 if [ "${RESTART}" != 1 ]; then
