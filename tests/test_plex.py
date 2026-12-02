@@ -224,7 +224,16 @@ def test_plex_live_pid_with_unknown_executable_is_preserved(tmp_path, monkeypatc
     def unreadable_executable(self):
         raise error()
 
+    real_read_bytes = Path.read_bytes
+
+    def unreadable_cmdline(self):
+        # Keep the test independent of whatever really runs as PID 376 on the host.
+        if str(self) == "/proc/376/cmdline":
+            raise error()
+        return real_read_bytes(self)
+
     monkeypatch.setattr(Path, "readlink", unreadable_executable)
+    monkeypatch.setattr(Path, "read_bytes", unreadable_cmdline)
     cleanup_stale_plex_pid(tmp_path)
 
     assert pid_file.read_text() == "376"
