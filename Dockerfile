@@ -29,7 +29,7 @@ RUN python -m pip install --no-cache-dir poetry poetry-plugin-export \
 
 # Userspace WireGuard for NAS kernels that have no wireguard module (typical on Synology).
 # wg-quick falls back to this binary when `ip link add type wireguard` fails (exit 127 otherwise).
-FROM --platform=$BUILDPLATFORM golang:1.26.11-bookworm AS wggo
+FROM --platform=$BUILDPLATFORM golang:1.27.4-bookworm AS wggo
 ARG TARGETOS
 ARG TARGETARCH
 WORKDIR /src
