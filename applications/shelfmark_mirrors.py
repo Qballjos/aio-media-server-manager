@@ -359,6 +359,18 @@ def _seed_shelfmark_defaults(config_dir: Path) -> None:
             "EXT_BYPASSER_PATH": "/v1",
         })
 
+    if _app_installed("grimmory"):
+        from core.app_web_url import grimmory_browser_url
+        from core.vpn import TORRENT_BRIDGE_HOST, vpn_manager
+
+        grimmory_port = _app_port("grimmory", 6060)
+        host = TORRENT_BRIDGE_HOST if vpn_manager.uses_netns_isolation() else "127.0.0.1"
+        # Library link for the nav button, and the Grimmory API address for its output mode.
+        _fill_shelfmark_settings(settings_path, {
+            "CALIBRE_WEB_URL": grimmory_browser_url(port=grimmory_port).rstrip("/"),
+            "BOOKLORE_HOST": f"http://{host}:{grimmory_port}",
+        })
+
     if _app_installed("prowlarr"):
         prowlarr_path = plugins / "prowlarr_config.json"
         prowlarr = _read_shelfmark_settings(prowlarr_path)
@@ -659,6 +671,12 @@ def write_shelfmark_runner(install_dir: Path, *, port: int) -> Path:
             f"--workers 1 -t 300 -b 0.0.0.0:{port} aio_shelfmark_app:app",
         ],
     )
+
+
+def sync_shelfmark_connections(config_dir: Path) -> None:
+    """Fill every missing app URL (Prowlarr, FlareSolverr, Grimmory) without waiting for a restart."""
+    _seed_shelfmark_defaults(Path(config_dir))
+    sync_shelfmark_audiobook_library_url(Path(config_dir))
 
 
 def prepare_shelfmark_runtime(config_dir: Path, install_dir: Path, *, port: int) -> None:

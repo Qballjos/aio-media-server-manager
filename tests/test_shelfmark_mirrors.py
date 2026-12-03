@@ -311,3 +311,27 @@ def test_prepare_shelfmark_respects_plugin_overrides_and_uses_available_integrat
     prowlarr.write_text('{"PROWLARR_URL": "https://prowlarr.example"}')
     prepare_shelfmark_runtime(tmp_path, tmp_path / "install", port=8084)
     assert json.loads(prowlarr.read_text()) == {"PROWLARR_URL": "https://prowlarr.example"}
+
+
+def test_connections_fill_missing_urls_after_install_and_keep_operator_values(tmp_path, monkeypatch):
+    from applications.shelfmark_mirrors import sync_shelfmark_connections
+
+    monkeypatch.setattr(
+        "applications.shelfmark_mirrors._app_installed", lambda name: name in {"flaresolverr", "prowlarr", "grimmory"}
+    )
+    monkeypatch.setattr("applications.shelfmark_mirrors._app_port", lambda name, default: default)
+    monkeypatch.setattr("core.integrations.credentials.get_application_api_key", lambda *args: "test-key")
+    monkeypatch.setattr("core.app_web_url.grimmory_browser_url", lambda port=6060: f"http://nas:{port}/")
+
+    sync_shelfmark_connections(tmp_path)
+
+    data = json.loads((tmp_path / "settings.json").read_text())
+    assert data["CALIBRE_WEB_URL"] == "http://nas:6060"
+    assert data["BOOKLORE_HOST"].endswith(":6060")
+    assert data["AUDIOBOOK_LIBRARY_URL"] == "http://nas:6060"
+    assert json.loads((tmp_path / "plugins" / "prowlarr_config.json").read_text())["PROWLARR_URL"].endswith(":9696")
+    assert json.loads((tmp_path / "plugins" / "cloudflare_bypass.json").read_text())["EXT_BYPASSER_URL"].endswith(":8191")
+
+    (tmp_path / "settings.json").write_text(json.dumps({**data, "CALIBRE_WEB_URL": "https://books.example"}))
+    sync_shelfmark_connections(tmp_path)
+    assert json.loads((tmp_path / "settings.json").read_text())["CALIBRE_WEB_URL"] == "https://books.example"

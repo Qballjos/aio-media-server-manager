@@ -721,11 +721,13 @@ class IntegrationEngine:
             try:
                 from applications.shelfmark_mirrors import (
                     sync_shelfmark_audiobook_library_url,
+                    sync_shelfmark_connections,
                     sync_shelfmark_download_clients,
                 )
 
                 set_wiring_progress("Connecting Shelfmark downloads and audiobook library")
                 shelf_cfg = _config_dir("shelfmark")
+                sync_shelfmark_connections(shelf_cfg)
                 dl_ok = sync_shelfmark_download_clients(shelf_cfg)
                 lib_ok = sync_shelfmark_audiobook_library_url(shelf_cfg)
                 steps.append(

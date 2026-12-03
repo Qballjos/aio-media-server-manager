@@ -345,6 +345,15 @@ means inherit). A download client does not remove its own errored torrents, and
 SABnzbd and NZBGet failures go through the *arr failed-download handling, so only
 qBittorrent needs the errored rule.
 
+Shelfmark already seeds its basics (universal search, Open Library metadata,
+direct download with mirrors, hardlinks off, qBittorrent and SABnzbd or NZBGet
+with a `books` category, the ingest folder). Auto-Wire now also fills every
+missing app URL right away instead of at the next start: Prowlarr with its key,
+FlareSolverr as the bypasser, and Grimmory's library link and API address
+(`CALIBRE_WEB_URL`, `BOOKLORE_HOST`). It never overwrites a value the operator set.
+Shelfmark has no published recommended values beyond universal search, so no
+rule or review item exists for it.
+
 Researched and deliberately without a rule, with the evidence:
 
 - **Cleanuparr**: its docs (queue cleaner, malware blocker, download cleaner) state
