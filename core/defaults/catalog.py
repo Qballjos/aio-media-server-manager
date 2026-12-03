@@ -93,6 +93,58 @@ def _sabnzbd_rule() -> Rule:
     )
 
 
+# TRaSH SABnzbd Basic Setup (post-processing and duplicate handling). Integers as SABnzbd stores them.
+SAB_TRASH = {
+    "enable_all_par": 0,            # Download all par2 files: off
+    "sfv_check": 1,                 # SFV-based checks: on
+    "safe_postproc": 1,             # Post-process only verified jobs: on
+    "enable_recursive": 1,          # Recursive unpacking: on
+    "flat_unpack": 1,               # Ignore any folders inside archives: on
+    "ignore_samples": 0,            # Leave samples to the Starr apps
+    "deobfuscate_final_filenames": 1,
+    "fail_hopeless_jobs": 1,        # Abort jobs that cannot be completed
+    "pause_on_pwrar": 2,            # Encrypted RAR: abort so the Starr app tries another release
+    "no_dupes": 4,                  # Identical duplicates: tag
+    "no_smart_dupes": 4,            # Smart duplicates: tag
+    "unwanted_extensions_mode": 0,  # Blacklist
+}
+
+
+def _sabnzbd_trash_rule() -> Rule:
+    from core.integrations.arr_app import ConfigUnsupported
+
+    def read(facts: Facts) -> dict[str, Any]:
+        cur = _sab(facts).get_misc_config(list(SAB_TRASH))
+        missing = [k for k, v in cur.items() if v is None]
+        if missing:
+            raise ConfigUnsupported(f"SABnzbd has no {', '.join(missing)}")
+        return {k: int(str(v).strip() or 0) for k, v in cur.items()}
+
+    return Rule(
+        id="sabnzbd.trash_basics", version=1, target="sabnzbd",
+        requires=lambda f: f.answering("sabnzbd"),
+        desired=lambda f: dict(SAB_TRASH), read=read,
+        apply=lambda f, v: _sab(f).set_misc_config(v),
+    )
+
+
+def _servarr_library_rules() -> list[Rule]:
+    """Servarr wiki: rescan after refresh Always (Radarr: recommended, Never not recommended)."""
+    rules = [
+        _servarr_rule(
+            f"arr.rescan_always.{app}", app, "mediamanagement", {"rescanAfterRefresh": "always"},
+            lambda f, app=app: f.answering(app),
+        )
+        for app in ("sonarr", "radarr", "lidarr")
+    ]
+    # Sonarr wiki: "Episode Title Required" is best at "Only for Bulk Season Releases".
+    rules.append(_servarr_rule(
+        "arr.episode_title.sonarr", "sonarr", "mediamanagement", {"episodeTitleRequired": "bulkSeasonReleases"},
+        lambda f: f.answering("sonarr"),
+    ))
+    return rules
+
+
 def _norm_ext(value: Any) -> str:
     items = value if isinstance(value, list) else str(value or "").replace(";", ",").split(",")
     return ", ".join(sorted({str(i).strip().lstrip(".").lower() for i in items if str(i).strip()}))
@@ -389,6 +441,8 @@ def build_rules() -> list[Rule]:
     rules += _profile_cleanup_rules()
     rules += [_qbittorrent_rule(), _nzbget_rule(), *_bazarr_rules()]
     rules.append(_sabnzbd_rule())
+    rules.append(_sabnzbd_trash_rule())
+    rules += _servarr_library_rules()
     rules += [_jellyfin_hwaccel_rule(), _plex_hwaccel_rule()]
     rules += [
         # NeutArr is a file-backed app, so "answering" means installed and running.

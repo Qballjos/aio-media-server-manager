@@ -242,3 +242,22 @@ def test_all_recyclarr_profiles_default_on():
 
     assert all(item["default"] for item in PROFILE_OPTIONS)
     assert all(default_prefs()[item["id"]] for item in PROFILE_OPTIONS)
+
+
+def test_sabnzbd_trash_rule_flags_missing_key_and_writes_no_seeding(monkeypatch):
+    from core.integrations.sabnzbd import SABnzbdClient
+
+    rule = _rule("sabnzbd.trash_basics")
+    facts = _f("sabnzbd")
+    assert rule.requires(facts)
+    monkeypatch.setattr(SABnzbdClient, "get_misc_config", lambda self, keys: {k: "1" for k in keys[:-1]} | {keys[-1]: None})
+    with pytest.raises(ConfigUnsupported):
+        rule.read(facts)
+    monkeypatch.setattr(SABnzbdClient, "get_misc_config", lambda self, keys: {k: "1" for k in keys})
+    assert rule.read(facts)["no_dupes"] == 1
+    assert not any("ratio" in k or "seed" in k for k in rule.desired(facts))
+
+
+def test_servarr_library_rules_need_only_their_app():
+    assert _rule("arr.rescan_always.lidarr").requires(_f("lidarr"))
+    assert not _rule("arr.episode_title.sonarr").requires(_f("radarr"))

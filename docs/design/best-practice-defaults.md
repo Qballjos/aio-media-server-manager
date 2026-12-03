@@ -311,10 +311,38 @@ HD - 720p/1080p) that no series or movie uses. It waits until Recyclarr has
 synced, never touches a profile in use, and never touches profiles the operator
 made. An existing install sees it in review, with the removal as the change.
 
-No researched defaults, so no rules: Seerr, Cleanuparr (own wiring), Recyclarr
-(starter config), Flaresolverr, Grimmory, Shelfmark. Bazarr providers and
-Anti-Captcha need operator accounts and are never set. NZBGet is
-fixture-tested only; the others were read against a live appliance.
+Added in the second research round (TRaSH SABnzbd Basic Setup, Servarr wiki
+source on GitHub):
+
+| Rule | Needs | Values |
+|---|---|---|
+| `sabnzbd.trash_basics` | SABnzbd | verified-only post-processing, SFV checks, recursive unpack, flat unpack, deobfuscate, abort hopeless and encrypted-RAR jobs, tag duplicates, extension blacklist mode |
+| `arr.rescan_always.<app>` | Sonarr, Radarr or Lidarr | rescan folder after refresh: Always (Radarr wiki: recommended; Never not recommended) |
+| `arr.episode_title.sonarr` | Sonarr | episode title required: only for bulk season releases (Sonarr wiki recommendation) |
+
+Researched and deliberately without a rule, with the evidence:
+
+- **Cleanuparr**: its docs (queue cleaner, malware blocker, download cleaner) state
+  no defaults or recommended values, only minimums (strikes at least 3). The
+  download cleaner also deals in seed ratio and time, which belong to Prowlarr.
+- **Seerr**: the docs recommend enabling "Scan" on Radarr and Sonarr servers but
+  give no values for the rest; that one needs the Seerr admin API and a linked
+  server, so it stays with the existing Seerr wiring.
+- **Recyclarr**: schedule defaults to daily at midnight and quality profiles come
+  from the seven defaults above; the docs say settings need no change.
+- **FlareSolverr**: TRaSH says it is currently non-functional, so no proxy wiring
+  is recommended. Only environment defaults exist (log level info).
+- **Grimmory, Shelfmark**: docs list defaults and examples, no recommended
+  values, and no Sonarr or Radarr integration.
+- **Jellyfin, Plex**: docs give hardware transcoding guidance (already covered)
+  and no recommended library values. Plex's support site refuses automated reads.
+- **Lidarr, Prowlarr**: the wiki gives defaults, not recommendations, except
+  Lidarr's rescan setting above. Prowlarr has no recycle bin or media management.
+- **Sonarr and Radarr recycle bin, empty folders, extra files, unmonitor deleted**:
+  the Servarr wiki states "not stated" for each. Personal preference, so no rule.
+
+Bazarr providers and Anti-Captcha need operator accounts and are never set. NZBGet
+is fixture-tested only; the others were read against a live appliance.
 
 ## Failure behavior
 
