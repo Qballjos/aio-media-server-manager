@@ -103,3 +103,16 @@ def test_jellyfin_connection_rule_requires_jellyfin():
     base = dict(installed=frozenset({"sonarr", "jellyfin"}), ports={"sonarr": 1, "jellyfin": 2})
     assert not rule.requires(Facts(running=frozenset({"sonarr"}), **base))
     assert rule.requires(Facts(running=frozenset({"sonarr", "jellyfin"}), **base))
+
+
+def test_neutarr_upgrades_follow_recyclarr(tmp_path):
+    (tmp_path / "sonarr.json").write_text(json.dumps({"hunt_upgrade_items": 1, "keep": 1}))
+    rule = next(r for r in build_rules() if r.id == "neutarr.upgrades.sonarr")
+    base = dict(running=frozenset({"neutarr", "sonarr"}), config_dirs={"neutarr": tmp_path})
+    without = Facts(installed=frozenset({"neutarr", "sonarr"}), **base)
+    with_rec = Facts(installed=frozenset({"neutarr", "sonarr", "recyclarr"}), **base)
+    assert rule.desired(without) == {"hunt_upgrade_items": 0}
+    assert rule.desired(with_rec) == {"hunt_upgrade_items": 1}
+    assert rule.fingerprint(without) != rule.fingerprint(with_rec)
+    rule.apply(without, rule.desired(without))
+    assert json.loads((tmp_path / "sonarr.json").read_text()) == {"hunt_upgrade_items": 0, "keep": 1}

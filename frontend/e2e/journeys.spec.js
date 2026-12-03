@@ -1151,3 +1151,35 @@ test('every page loads under the production CSP without violations', async ({ pa
   }
   expect(violations).toEqual([])
 })
+
+test.describe('Recommended settings', () => {
+  test.use({ serviceWorkers: 'block' })
+  test('can be applied and dismissed @mobile', async ({ page }) => {
+    const flow = new SetupFlow(page)
+    await flow.complete()
+    let items = [
+      { id: 'arr.loglevel.info.sonarr', target: 'sonarr', risk: 'safe', current: { logLevel: 'debug' }, recommended: { logLevel: 'info' } },
+      { id: 'arr.folder_names.plex.radarr', target: 'radarr', risk: 'disruptive', current: { movieFolderFormat: '{Movie Title}' }, recommended: { movieFolderFormat: '{Movie CleanTitle} ({Release Year}) {imdb-{ImdbId}}' } },
+    ]
+    const calls = []
+    await page.route('**/api/integrations/recommendations**', async route => {
+      const request = route.request()
+      if (request.method() === 'GET') return route.fulfill({ json: { items } })
+      const [, id, action] = new URL(request.url()).pathname.match(/recommendations\/(.+)\/(apply|dismiss)$/)
+      calls.push(`${action}:${decodeURIComponent(id)}`)
+      items = items.filter(item => item.id !== decodeURIComponent(id))
+      return route.fulfill({ json: { ok: true } })
+    })
+    await flow.settings('integrations')
+    const panel = page.getByTestId('recommended-settings')
+    await expect(panel.getByRole('heading', { name: 'Recommended settings' })).toBeVisible()
+    await expect(panel.getByText('Sonarr — Log level: Info')).toBeVisible()
+    await expect(panel.getByText(/Existing folders change only when you run Rename/)).toBeVisible()
+    await assertFitsViewport(page)
+    await panel.locator('li').filter({ hasText: 'Log level: Info' }).getByRole('button', { name: 'Apply' }).click()
+    await expect(panel.getByText('Sonarr — Log level: Info')).toHaveCount(0)
+    await panel.getByRole('button', { name: 'Dismiss' }).click()
+    await expect(panel).toHaveCount(0)
+    expect(calls).toEqual(['apply:arr.loglevel.info.sonarr', 'dismiss:arr.folder_names.plex.radarr'])
+  })
+})

@@ -135,6 +135,8 @@ Before an install or manual update, AIO shows storage, maintenance and download-
 
 In **Settings → App connections**, choose **Check my installation** to read back the actual configuration. **Auto-Wire** applies automatic configuration; the check itself changes no app settings. Public starter indexers require an explicit opt-in.
 
+**Recommended settings** appear in **Settings → App connections** when an app's settings differ from what AIO suggests for your installed apps (log levels, Propers and Repacks, NeutArr searches, folder names, Jellyfin library refresh, GPU transcoding). On a brand-new install with an empty library, AIO applies them once. On an existing install nothing changes until you choose **Apply**; **Dismiss** keeps your value for good. A GPU counts only after a test encode on your server succeeds, and Plex needs Plex Pass.
+
 **Settings → Backups** supports encrypted HTTPS/WebDAV copies and safe restore tests in a temporary folder. Keep the encryption password outside the server. **Settings → Notifications** adds disk warning/recovery thresholds and recent incidents. Recyclarr app settings include **Manual configuration** to preserve edited YAML exactly.
 
 See [installation checks and recovery](operations.md) and [sessions, HTTPS and emergency access](security-operations.md).

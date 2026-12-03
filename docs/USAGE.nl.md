@@ -133,6 +133,8 @@ Voor een installatie of handmatige update toont AIO controles voor opslag, onder
 
 Via **Instellingen → App-koppelingen → Mijn installatie controleren** lees je de daadwerkelijk opgeslagen koppelingen terug. **Auto-koppelen** past de automatische configuratie toe; de controle zelf wijzigt geen app-instellingen. Publieke startindexers vereisen een expliciete keuze.
 
+**Aanbevolen instellingen** verschijnen onder **Instellingen → App-koppelingen** als de instellingen van een app afwijken van wat AIO voor je geïnstalleerde apps voorstelt (logniveaus, Propers en Repacks, NeutArr-zoekopdrachten, mapnamen, Jellyfin-bibliotheek verversen, GPU-transcodering). Bij een gloednieuwe installatie met een lege bibliotheek past AIO ze één keer toe. Bij een bestaande installatie verandert er niets tot je **Toepassen** kiest; met **Negeren** houd je je eigen waarde voorgoed. Een GPU telt pas mee nadat een testcodering op je server slaagt, en Plex vereist Plex Pass.
+
 **Instellingen → Back-ups** ondersteunt versleutelde HTTPS/WebDAV-kopieën en veilige hersteltests in een tijdelijke map. Bewaar het versleutelingswachtwoord buiten de server. **Instellingen → Meldingen** bevat opslaggrenzen en recente incidenten. De app-instellingen van Recyclarr hebben een **Handmatige configuratie** om eigen YAML exact te behouden.
 
 Lees [installatiecontrole en herstel](operations.md) en [sessies, HTTPS en noodherstel](security-operations.md).

@@ -253,14 +253,28 @@ def build_rules() -> list[Rule]:
                       lambda f: _neutarr_ok(f)),
         _neutarr_rule(
             "neutarr.sonarr.season_packs", "sonarr.json",
-            {"upgrade_mode": "seasons_packs", "hunt_missing_mode": "seasons_packs",
-             "hunt_missing_items": 2, "hunt_upgrade_items": 1},
+            {"upgrade_mode": "seasons_packs", "hunt_missing_mode": "seasons_packs", "hunt_missing_items": 2},
             lambda f: _neutarr_ok(f, "sonarr"),
         ),
         _neutarr_rule(
             "neutarr.radarr.release_types", "radarr.json",
-            {"release_types": ["digital", "physical"], "hunt_missing_movies": 2, "hunt_upgrade_movies": 1},
+            {"release_types": ["digital", "physical"], "hunt_missing_movies": 2},
             lambda f: _neutarr_ok(f, "radarr"),
         ),
+        # Upgrades only make sense once Recyclarr scores releases; otherwise hunting them is noise.
+        *[
+            Rule(
+                id=f"neutarr.upgrades.{app}", version=1, target="neutarr",
+                requires=lambda f, app=app: _neutarr_ok(f, app),
+                desired=lambda f, key=key: {key: 1 if "recyclarr" in f.installed else 0},
+                read=lambda f, file=file, key=key: {key: read_neutarr_file(f.config_dirs["neutarr"], file).get(key)},
+                apply=lambda f, v, file=file: patch_neutarr_file(f.config_dirs["neutarr"], file, v),
+                fingerprint=lambda f: "recyclarr" if "recyclarr" in f.installed else "none",
+            )
+            for app, file, key in (
+                ("sonarr", "sonarr.json", "hunt_upgrade_items"),
+                ("radarr", "radarr.json", "hunt_upgrade_movies"),
+            )
+        ],
     ]
     return rules

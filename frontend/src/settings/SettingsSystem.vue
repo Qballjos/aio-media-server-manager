@@ -134,7 +134,10 @@ function archName(arch) {
       </div>
       <div>
         <dt>{{ $t('Transcoding') }}</dt>
-        <dd>{{ transcoding.available ? $t("Hardware GPU available") : $t("Software only") }}</dd>
+        <dd>
+          {{ transcoding.available ? $t("Hardware GPU available") : $t("Software only") }}
+          <small v-if="!transcoding.available" class="transcoding-hint">{{ $t("No GPU found. Pass /dev/dri into the container: on Unraid use the Intel/AMD GPU field, on Synology uncomment /dev/dri in docker-compose.yml, with Compose add compose.gpu.yml (compose.nvidia.yml for NVIDIA). Docker Desktop on macOS and Windows has no GPU passthrough.") }}</small>
+        </dd>
       </div>
     </dl>
   </div>

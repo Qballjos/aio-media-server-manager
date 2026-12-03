@@ -133,6 +133,8 @@ Vor Installation oder manuellen Updates zeigt AIO Speicher-, Wartungs- und Downl
 
 Unter **Einstellungen → App-Verbindungen → Installation prüfen** wird die tatsächliche Konfiguration zurückgelesen. **Auto-Verknüpfen** wendet die automatische Konfiguration an; die Prüfung selbst ändert keine App-Einstellungen. Öffentliche Starter-Indexer erfordern eine ausdrückliche Auswahl.
 
+**Empfohlene Einstellungen** erscheinen unter **Einstellungen → App-Verbindungen**, wenn Einstellungen einer App von dem abweichen, was AIO für Ihre installierten Apps vorschlägt (Log-Stufen, Propers und Repacks, NeutArr-Suchen, Ordnernamen, Jellyfin-Bibliothek aktualisieren, GPU-Transcodierung). Bei einer neuen Installation mit leerer Bibliothek wendet AIO sie einmal an. Bei einer bestehenden Installation ändert sich nichts, bis Sie **Anwenden** wählen; mit **Verwerfen** bleibt Ihr Wert dauerhaft erhalten. Eine GPU zählt erst, wenn eine Testkodierung auf Ihrem Server gelingt, und Plex benötigt Plex Pass.
+
 **Einstellungen → Backups** unterstützt verschlüsselte HTTPS/WebDAV-Kopien und Wiederherstellungstests in einem temporären Ordner. Bewahre das Verschlüsselungspasswort außerhalb des Servers auf. **Benachrichtigungen** bietet Speichergrenzen und Vorfallsverlauf. Recyclarr hat einen manuellen Modus zum unveränderten Erhalt eigener YAML-Dateien.
 
 Siehe [Installationsprüfung und Wiederherstellung](operations.md) sowie [Sitzungen, HTTPS und Notfallzugriff](security-operations.md).

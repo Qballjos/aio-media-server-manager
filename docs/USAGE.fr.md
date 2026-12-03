@@ -133,6 +133,8 @@ Avant une installation ou une mise à jour manuelle, AIO vérifie le stockage, l
 
 Dans **Réglages → Connexions des apps → Vérifier mon installation**, AIO relit la configuration effective. **Liaison auto** applique la configuration automatique ; la vérification ne modifie aucun réglage des apps. Les indexeurs publics de départ nécessitent un choix explicite.
 
+**Réglages recommandés** apparaissent dans **Réglages → Connexions des apps** lorsque les réglages d’une app diffèrent de ce qu’AIO suggère pour vos apps installées (niveaux de journal, Propers et Repacks, recherches NeutArr, noms de dossiers, actualisation de la bibliothèque Jellyfin, transcodage GPU). Sur une installation neuve à bibliothèque vide, AIO les applique une fois. Sur une installation existante, rien ne change tant que vous ne choisissez pas **Appliquer** ; **Ignorer** conserve votre valeur définitivement. Un GPU ne compte qu’après la réussite d’un encodage de test sur votre serveur, et Plex exige Plex Pass.
+
 **Réglages → Sauvegardes** propose des copies HTTPS/WebDAV chiffrées et des tests de restauration dans un dossier temporaire. Conservez le mot de passe de chiffrement hors du serveur. **Notifications** inclut des seuils de stockage et l’historique des incidents. Recyclarr propose un mode manuel pour préserver exactement votre YAML.
 
 Voir [vérifications et restauration](operations.md) et [sessions, HTTPS et récupération d’urgence](security-operations.md).
