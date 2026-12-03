@@ -523,6 +523,30 @@ class JellyfinClient:
             logger.debug("Jellyfin ensure_jellyfin_ffmpeg error: %s", exc)
             return False
 
+    def read_encoding(self, keys: list[str]) -> dict[str, Any]:
+        """Current EncodingOptions values; a missing key means this Jellyfin lacks the option."""
+        from core.integrations.arr_app import ConfigUnsupported
+
+        resp = requests.get(f"{self.base_url}/System/Configuration/encoding", headers=self._headers(), timeout=5.0)
+        resp.raise_for_status()
+        cfg = resp.json()
+        missing = [key for key in keys if not isinstance(cfg, dict) or key not in cfg]
+        if missing:
+            raise ConfigUnsupported(f"Jellyfin encoding has no {', '.join(missing)}")
+        return {key: cfg[key] for key in keys}
+
+    def apply_encoding(self, values: dict[str, Any]) -> None:
+        """Read-then-write round trip; only *values* change."""
+        resp = requests.get(f"{self.base_url}/System/Configuration/encoding", headers=self._headers(), timeout=5.0)
+        resp.raise_for_status()
+        cfg = resp.json()
+        cfg.update(values)
+        put = requests.post(
+            f"{self.base_url}/System/Configuration/encoding", headers=self._headers(), json=cfg, timeout=8.0
+        )
+        if put.status_code not in (200, 204):
+            raise RuntimeError(f"Jellyfin encoding update failed ({put.status_code})")
+
     def ensure_local_admin(self, username: str, password: str) -> bool:
         """Create or align a local Jellyfin user with the manager login."""
         self.complete_startup(username, password)

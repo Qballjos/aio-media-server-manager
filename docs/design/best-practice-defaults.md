@@ -266,6 +266,26 @@ Both rules use `fingerprint = hash(sorted(vendor, device, node, verified))`.
 Adding, removing or swapping a GPU makes them due again. On a fresh install
 they apply automatically. On an existing install they go to review.
 
+## Implementation notes (as built)
+
+- **Rules built:** log level, Propers, SABnzbd extensions, NeutArr, folder names
+  (Sonarr uses `tvdb` ids, as TRaSH does), Jellyfin library refresh for Sonarr and
+  Radarr, `jellyfin.hwaccel` and `plex.hwaccel`.
+- **Not built:** `arr.connect.plex` (needs a plex.tv token), `bazarr.refresh.*` and
+  `seerr.media_server` (the Bazarr setting and Seerr's existing wiring are
+  unverified), `arr.propers` for apps beyond Sonarr and Radarr, `neutarr.upgrades`,
+  `neutarr.swaparr.off`, `prowlarr.public_seed_goals`.
+- **Folder-name impact:** changing the format renames nothing by itself. Existing
+  folders change when the operator runs Rename in the app.
+- **Probe:** `core/gpu_probe.py`. Proof runs as the app user, so a group mismatch
+  on NAS platforms shows as a failed test encode. Results are cached per hardware
+  layout for the process lifetime.
+- **Plex:** tone mapping is not set (its preference key is unconfirmed). Plex Pass
+  `False` records `skipped`; unknown waits without a ledger entry.
+- **Not built:** the dashboard note with the platform passthrough fix.
+- **Every setting is guarded:** a key the app does not expose records `skipped`
+  and nothing is written.
+
 ## Failure behavior
 
 - A rule failure never fails wiring. The step is recorded with `ok: false` and

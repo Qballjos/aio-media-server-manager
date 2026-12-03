@@ -12,7 +12,11 @@ from core.integrations.arr_app import (
     servarr_notification_add,
     servarr_notification_exists,
 )
+from core import gpu_probe
+from core.integrations.arr_app import ConfigUnsupported
 from core.integrations.credentials import get_application_api_key
+from core.integrations.jellyfin import JellyfinClient
+from core.integrations.plex import PlexClient
 from core.integrations.hooks import patch_neutarr_file, read_neutarr_file
 from core.integrations.sabnzbd import SABnzbdClient
 
@@ -143,6 +147,86 @@ def _jellyfin_connection_rule(app: str) -> Rule:
     )
 
 
+def _jellyfin_hwaccel_options(gpu: gpu_probe.Gpu) -> dict[str, Any]:
+    """EncodingOptions for the verified capabilities of one device. Software stays the fallback."""
+    ok = gpu.verified
+    opts: dict[str, Any] = {"EnableThrottling": True, "EnableSegmentDeletion": True, "EnableHardwareEncoding": True}
+    if gpu.vendor == "intel":
+        opts.update(
+            HardwareAccelerationType="qsv", QsvDevice=gpu.node, VaapiDevice=gpu.node,
+            EnableDecodingColorDepth10Hevc=bool(ok.get("hevc10_decode")),
+            EnableDecodingColorDepth10Vp9=bool(ok.get("hevc10_decode")),
+            EnableIntelLowPowerH264HwEncoder=gpu.cls != "intel-gen9",
+            EnableIntelLowPowerHevcHwEncoder=gpu.cls != "intel-gen9",
+            EnableVppTonemapping=bool(ok.get("hevc10_decode")),
+            AllowHevcEncoding=gpu.cls in ("intel-gen11plus", "arc"),
+        )
+        if gpu.cls == "arc":
+            opts["AllowAv1Encoding"] = bool(ok.get("av1_encode"))
+    elif gpu.vendor == "nvidia":
+        opts.update(HardwareAccelerationType="nvenc", EnableEnhancedNvdecDecoder=True,
+                    EnableDecodingColorDepth10Hevc=bool(ok.get("hevc10_decode")))
+    elif gpu.vendor == "amd":
+        opts.update(HardwareAccelerationType="vaapi", VaapiDevice=gpu.node)
+    else:
+        opts.update(HardwareAccelerationType="rkmpp")
+    return opts
+
+
+def _jellyfin_hwaccel_rule() -> Rule:
+    def client(facts: Facts) -> JellyfinClient:
+        return JellyfinClient(port=facts.ports["jellyfin"], api_key=get_application_api_key("jellyfin"))
+
+    def best(facts: Facts) -> gpu_probe.Gpu | None:
+        return gpu_probe.choose(facts.gpus)
+
+    def desired(facts: Facts) -> dict[str, Any]:
+        gpu = best(facts)
+        return _jellyfin_hwaccel_options(gpu) if gpu else {}
+
+    return Rule(
+        id="jellyfin.hwaccel", version=1, target="jellyfin",
+        requires=lambda f: f.answering("jellyfin") and best(f) is not None,
+        desired=desired,
+        read=lambda f: client(f).read_encoding(list(desired(f))),
+        apply=lambda f, v: client(f).apply_encoding(v),
+        fingerprint=lambda f: gpu_probe.fingerprint(f.gpus),
+    )
+
+
+def _plex_hwaccel_rule() -> Rule:
+    def client(facts: Facts) -> PlexClient:
+        return PlexClient(port=facts.ports["plex"], config_dir=facts.config_dirs.get("plex"))
+
+    def best(facts: Facts) -> gpu_probe.Gpu | None:
+        gpu = gpu_probe.choose(facts.gpus)
+        return gpu if gpu and gpu.vendor in ("intel", "amd", "nvidia") else None
+
+    def desired(facts: Facts) -> dict[str, Any]:
+        gpu = best(facts)
+        if gpu is None:
+            return {}
+        values: dict[str, Any] = {"HardwareAcceleratedCodecs": True, "HardwareAcceleratedEncoders": True}
+        if gpu.node.startswith("/dev/dri/"):
+            values["HardwareDevicePath"] = gpu.node
+        return values
+
+    def read(facts: Facts) -> dict[str, Any]:
+        # Hardware transcoding is a Plex Pass feature. False is final; None retries later.
+        if facts.plex_pass is False:
+            raise ConfigUnsupported("Plex Pass required")
+        current = client(facts).read_prefs(list(desired(facts)))
+        return {k: (bool(int(v)) if isinstance(desired(facts)[k], bool) else v) for k, v in current.items()}
+
+    return Rule(
+        id="plex.hwaccel", version=1, target="plex",
+        requires=lambda f: f.answering("plex") and best(f) is not None and f.plex_pass is not None,
+        desired=desired, read=read,
+        apply=lambda f, v: client(f).set_prefs(v),
+        fingerprint=lambda f: gpu_probe.fingerprint(f.gpus),
+    )
+
+
 def build_rules() -> list[Rule]:
     rules = [
         _servarr_rule(
@@ -162,6 +246,7 @@ def build_rules() -> list[Rule]:
     rules += _folder_name_rules()
     rules += [_jellyfin_connection_rule(app) for app in ("sonarr", "radarr")]
     rules.append(_sabnzbd_rule())
+    rules += [_jellyfin_hwaccel_rule(), _plex_hwaccel_rule()]
     rules += [
         # NeutArr is a file-backed app, so "answering" means installed and running.
         _neutarr_rule("neutarr.queue_limit", "general.json", {"minimum_download_queue_size": 5},

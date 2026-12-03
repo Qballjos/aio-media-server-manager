@@ -9,6 +9,9 @@ import requests
 
 from core.defaults.catalog import build_rules
 from core.defaults.engine import run_defaults
+from dataclasses import replace
+
+from core import gpu_probe
 from core.defaults.facts import Facts, build_facts
 from core.defaults.ledger import Ledger
 from core.defaults import review
@@ -41,6 +44,19 @@ def count_media(facts: Facts) -> dict[str, int | None]:
     return counts
 
 
+def with_hardware(facts: Facts) -> Facts:
+    """Add the GPU proof and Plex Pass state, only when a media server could use them."""
+    if not (facts.answering("jellyfin") or facts.answering("plex")):
+        return facts
+    gpus = gpu_probe.probe_gpus(arch=facts.arch)
+    plex_pass = None
+    if facts.answering("plex"):
+        from core.integrations.plex import PlexClient
+
+        plex_pass = PlexClient(port=facts.ports["plex"], config_dir=facts.config_dirs.get("plex")).plex_pass()
+    return replace(facts, gpus=gpus, plex_pass=plex_pass)
+
+
 def run_defaults_phase(
     *,
     config_dir: Path,
@@ -54,6 +70,7 @@ def run_defaults_phase(
         installed=installed, running=running, port_for=port_for,
         config_dir_for=config_dir_for, wizard_selections=wizard_selections, apps=APPS,
     )
+    facts = with_hardware(facts)
     return run_defaults(facts, build_rules(), Ledger(Path(config_dir) / LEDGER_NAME), lambda: count_media(facts))
 
 
@@ -66,7 +83,7 @@ def list_recommendations(config_dir: Path) -> list[dict[str, Any]]:
 
 
 def apply_recommendation(config_dir: Path, rule_id: str, **facts_kwargs: Any) -> None:
-    facts = build_facts(apps=APPS, **facts_kwargs)
+    facts = with_hardware(build_facts(apps=APPS, **facts_kwargs))
     review.apply_pending(facts, build_rules(), _ledger(config_dir), rule_id)
 
 
