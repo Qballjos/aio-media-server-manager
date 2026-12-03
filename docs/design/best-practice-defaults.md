@@ -351,6 +351,12 @@ with a `books` category, the ingest folder). Auto-Wire now also fills every
 missing app URL right away instead of at the next start: Prowlarr with its key,
 FlareSolverr as the bypasser, and Grimmory's library link and API address
 (`CALIBRE_WEB_URL`, `BOOKLORE_HOST`). It never overwrites a value the operator set.
+Direct download mirrors (the docs list none, so each source stays silent without
+one) are seeded when missing, taken from the working appliance: Anna's Archive
+`annas-archive.gl`, LibGen `libgen.li`, Z-Library `z-library.sk`, WeLib
+`welib.org`, OceanofPDF `oceanofpdf.com`. The slow sources (WeLib, Z-Library,
+OceanofPDF, Anna's Archive slow) sit behind Cloudflare, so they also need the
+FlareSolverr bypass, which is seeded when FlareSolverr is installed.
 Shelfmark has no published recommended values beyond universal search, so no
 rule or review item exists for it.
 

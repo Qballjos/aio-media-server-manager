@@ -324,6 +324,14 @@ def _fill_shelfmark_settings(path: Path, defaults: dict[str, Any]) -> None:
         write_private_text(path, json.dumps(data | missing, indent=2, sort_keys=True) + "\n")
 
 
+DEFAULT_SOURCE_MIRRORS: dict[str, list[str]] = {
+    "LIBGEN_MIRROR_URLS": ["https://libgen.li"],
+    "ZLIB_MIRROR_URLS": ["https://z-library.sk"],
+    "WELIB_MIRROR_URLS": ["https://welib.org"],
+    "OCEANOFPDF_MIRROR_URLS": ["https://oceanofpdf.com"],
+}
+
+
 def _seed_shelfmark_defaults(config_dir: Path) -> None:
     """Fill missing settings in the files read by Shelfmark's settings tabs."""
     from core.integrations.credentials import get_application_api_key
@@ -350,6 +358,9 @@ def _seed_shelfmark_defaults(config_dir: Path) -> None:
             defaults["AA_MIRROR_URLS"] = legacy.get(
                 "AA_MIRROR_URLS", legacy.get("AA_ADDITIONAL_URLS", ["https://annas-archive.gl"])
             )
+        # The docs ship no mirror lists. Each source, including the slow ones (WeLib, Z-Library,
+        # OceanofPDF), is silent without one. These are filled only when missing.
+        defaults.update(DEFAULT_SOURCE_MIRRORS)
         _fill_shelfmark_settings(plugins / "mirrors.json", defaults)
 
     if _app_installed("flaresolverr"):

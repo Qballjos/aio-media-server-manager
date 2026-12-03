@@ -299,7 +299,9 @@ def test_prepare_shelfmark_respects_plugin_overrides_and_uses_available_integrat
     prepare_shelfmark_runtime(tmp_path, tmp_path / "install", port=8084)
 
     assert json.loads(sources.read_text()) == {"DIRECT_DOWNLOAD_ENABLED": False}
-    assert json.loads(mirrors.read_text()) == {"AA_MIRROR_URLS": [], "AA_BASE_URL": "auto"}
+    kept = json.loads(mirrors.read_text())
+    assert kept["AA_MIRROR_URLS"] == [] and kept["AA_BASE_URL"] == "auto"
+    assert kept["WELIB_MIRROR_URLS"] == ["https://welib.org"]
     assert json.loads(prowlarr.read_text()) == {
         "PROWLARR_ENABLED": True,
         "PROWLARR_URL": "http://127.0.0.1:9697",
@@ -335,3 +337,20 @@ def test_connections_fill_missing_urls_after_install_and_keep_operator_values(tm
     (tmp_path / "settings.json").write_text(json.dumps({**data, "CALIBRE_WEB_URL": "https://books.example"}))
     sync_shelfmark_connections(tmp_path)
     assert json.loads((tmp_path / "settings.json").read_text())["CALIBRE_WEB_URL"] == "https://books.example"
+
+
+def test_direct_download_mirrors_cover_every_source_without_overriding(tmp_path, monkeypatch):
+    from applications.shelfmark_mirrors import sync_shelfmark_connections
+
+    monkeypatch.setattr("applications.shelfmark_mirrors._app_installed", lambda name: False)
+    (tmp_path / "plugins").mkdir()
+    (tmp_path / "plugins" / "mirrors.json").write_text('{"WELIB_MIRROR_URLS": ["https://mine.example"]}')
+
+    sync_shelfmark_connections(tmp_path)
+
+    mirrors = json.loads((tmp_path / "plugins" / "mirrors.json").read_text())
+    assert mirrors["WELIB_MIRROR_URLS"] == ["https://mine.example"]
+    assert mirrors["LIBGEN_MIRROR_URLS"] == ["https://libgen.li"]
+    assert mirrors["ZLIB_MIRROR_URLS"] == ["https://z-library.sk"]
+    assert mirrors["OCEANOFPDF_MIRROR_URLS"] == ["https://oceanofpdf.com"]
+    assert mirrors["AA_MIRROR_URLS"] == ["https://annas-archive.gl"]
