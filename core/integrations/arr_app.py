@@ -302,3 +302,81 @@ class ArrAppClient:
             fields=fields,
             label=self.label,
         )
+
+
+class ConfigUnsupported(Exception):
+    """The app's settings API does not expose a field this rule needs."""
+
+
+def servarr_config_get(base_url: str, headers: dict[str, str], section: str) -> dict[str, Any]:
+    resp = requests.get(f"{base_url}/config/{section}", headers=headers, timeout=5.0)
+    resp.raise_for_status()
+    data = resp.json()
+    if not isinstance(data, dict):
+        raise ConfigUnsupported(f"config/{section} returned no object")
+    return data
+
+
+def servarr_config_read(base_url: str, headers: dict[str, str], section: str, keys: list[str]) -> dict[str, Any]:
+    """Current values of *keys*; a missing key means this app version lacks the setting."""
+    cfg = servarr_config_get(base_url, headers, section)
+    missing = [key for key in keys if key not in cfg]
+    if missing:
+        raise ConfigUnsupported(f"config/{section} has no {', '.join(missing)}")
+    return {key: cfg[key] for key in keys}
+
+
+def servarr_config_apply(
+    base_url: str, headers: dict[str, str], section: str, values: dict[str, Any]
+) -> None:
+    """Read-then-write round trip, like the app's own UI; only *values* change."""
+    cfg = servarr_config_get(base_url, headers, section)
+    cfg.update(values)
+    resp = requests.put(f"{base_url}/config/{section}", headers=headers, json=cfg, timeout=8.0)
+    if resp.status_code not in (200, 201, 202):
+        raise RuntimeError(f"config/{section} update failed ({resp.status_code})")
+
+
+def servarr_notification_exists(base_url: str, headers: dict[str, str], implementation: str) -> bool:
+    resp = requests.get(f"{base_url}/notification", headers=headers, timeout=5.0)
+    resp.raise_for_status()
+    rows = resp.json()
+    return isinstance(rows, list) and any(
+        isinstance(row, dict) and row.get("implementation") == implementation for row in rows
+    )
+
+
+def servarr_notification_add(
+    base_url: str,
+    headers: dict[str, str],
+    *,
+    implementation: str,
+    name: str,
+    fields: dict[str, Any],
+    flags: tuple[str, ...] = ("onGrab", "onDownload", "onUpgrade", "onRename"),
+) -> None:
+    """Create a connection from the app's own schema. No schema entry means unsupported."""
+    resp = requests.get(f"{base_url}/notification/schema", headers=headers, timeout=8.0)
+    resp.raise_for_status()
+    schema = next(
+        (row for row in resp.json() if isinstance(row, dict) and row.get("implementation") == implementation),
+        None,
+    )
+    if schema is None:
+        raise ConfigUnsupported(f"no {implementation} connection in this app version")
+    known = {f.get("name") for f in schema.get("fields") or []}
+    missing = [key for key in fields if key not in known]
+    if missing:
+        raise ConfigUnsupported(f"{implementation} has no field {', '.join(missing)}")
+    for field in schema["fields"]:
+        if field.get("name") in fields:
+            field["value"] = fields[field["name"]]
+    payload = {**schema, "name": name}
+    for flag in flags:
+        if flag in schema:
+            payload[flag] = True
+    post = requests.post(
+        f"{base_url}/notification", headers=headers, params={"forceSave": "true"}, json=payload, timeout=15.0
+    )
+    if post.status_code not in (200, 201):
+        raise RuntimeError(f"notification create failed ({post.status_code})")

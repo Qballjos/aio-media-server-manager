@@ -739,6 +739,24 @@ class IntegrationEngine:
             except Exception as exc:
                 steps.append(_step("shelfmark", "autofill_download_clients", False, str(exc)))
 
+        # Defaults run last, once every connection exists. A failure never fails wiring.
+        try:
+            from core.defaults.runner import run_defaults_phase
+
+            set_wiring_progress("Applying recommended settings")
+            steps.extend(
+                run_defaults_phase(
+                    config_dir=self._settings.config_dir,
+                    installed=self._installed,
+                    running=self._is_app_running,
+                    port_for=self._port,
+                    config_dir_for=_config_dir,
+                    wizard_selections=self._wizard_selections(),
+                )
+            )
+        except Exception as exc:
+            steps.append(_step("defaults", "evaluate_rules", False, type(exc).__name__))
+
         return {"timestamp": time.time(), "status": "completed", "steps": steps, "layout": layout.as_dict()}
 
 

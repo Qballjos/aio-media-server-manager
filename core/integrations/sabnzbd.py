@@ -116,6 +116,19 @@ class SABnzbdClient:
             logger.debug("SABnzbd API %s request error: %s", mode, exc)
             return {"status": False, "error": str(exc)}
 
+    def get_misc_config(self, keys: list[str]) -> dict[str, Any]:
+        data = self._request("get_config", {"section": "misc"})
+        misc = (data.get("config") or {}).get("misc") if isinstance(data, dict) else None
+        if not isinstance(misc, dict) or data.get("status") is False:
+            raise RuntimeError("SABnzbd get_config failed")
+        return {key: misc.get(key) for key in keys}
+
+    def set_misc_config(self, values: dict[str, Any]) -> None:
+        for key, value in values.items():
+            data = self._request("set_config", {"section": "misc", "keyword": key, "value": value})
+            if data.get("status") is False:
+                raise RuntimeError(f"SABnzbd set_config {key} failed")
+
     def get_categories(self) -> list[str]:
         """Fetch list of existing category names."""
         data = self._request("get_cats")

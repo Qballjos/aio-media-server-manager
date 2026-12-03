@@ -1,0 +1,181 @@
+"""Initial rule set: library and download apps, and NeutArr."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from core.defaults.facts import Facts
+from core.defaults.rules import Rule
+from core.integrations.arr_app import (
+    servarr_config_apply,
+    servarr_config_read,
+    servarr_notification_add,
+    servarr_notification_exists,
+)
+from core.integrations.credentials import get_application_api_key
+from core.integrations.hooks import patch_neutarr_file, read_neutarr_file
+from core.integrations.sabnzbd import SABnzbdClient
+
+_API = {"sonarr": "v3", "radarr": "v3", "lidarr": "v1", "prowlarr": "v1"}
+# Unwanted-file blocklist: executables and scripts that never belong in a media download.
+UNWANTED_EXTENSIONS = "exe, com, cmd, bat, scr, msi, vbs, ps1, sh, jar, lnk"
+# SABnzbd action_on_unwanted_extensions: 0 off, 1 pause, 2 abort.
+SAB_ABORT = 2
+
+
+def _servarr(app: str, facts: Facts) -> tuple[str, dict[str, str]]:
+    key = get_application_api_key(app) or ""
+    return (
+        f"http://127.0.0.1:{facts.ports[app]}/api/{_API[app]}",
+        {"Content-Type": "application/json", "X-Api-Key": key},
+    )
+
+
+def _servarr_rule(
+    rule_id: str, app: str, section: str, desired: dict[str, Any], requires, risk: str = "safe"
+) -> Rule:
+    def read(facts: Facts) -> dict[str, Any]:
+        base, headers = _servarr(app, facts)
+        return servarr_config_read(base, headers, section, list(desired))
+
+    def apply(facts: Facts, values: dict[str, Any]) -> None:
+        base, headers = _servarr(app, facts)
+        servarr_config_apply(base, headers, section, values)
+
+    return Rule(
+        id=rule_id, version=1, target=app, requires=requires,
+        desired=lambda facts: dict(desired), read=read, apply=apply, risk=risk,
+    )
+
+
+def _sab(facts: Facts) -> SABnzbdClient:
+    return SABnzbdClient(port=facts.ports["sabnzbd"], api_key=get_application_api_key("sabnzbd"))
+
+
+def _sabnzbd_rule() -> Rule:
+    desired = {
+        "unwanted_extensions": UNWANTED_EXTENSIONS,
+        "action_on_unwanted_extensions": SAB_ABORT,
+    }
+
+    def read(facts: Facts) -> dict[str, Any]:
+        current = _sab(facts).get_misc_config(list(desired))
+        if current["action_on_unwanted_extensions"] is not None:
+            current["action_on_unwanted_extensions"] = int(current["action_on_unwanted_extensions"] or 0)
+        current["unwanted_extensions"] = _norm_ext(current["unwanted_extensions"])
+        return current
+
+    return Rule(
+        id="sabnzbd.unwanted_extensions", version=1, target="sabnzbd",
+        requires=lambda f: f.answering("sabnzbd"),
+        desired=lambda f: {**desired, "unwanted_extensions": _norm_ext(UNWANTED_EXTENSIONS)},
+        read=read,
+        apply=lambda f, v: _sab(f).set_misc_config({**v, "unwanted_extensions": UNWANTED_EXTENSIONS}),
+    )
+
+
+def _norm_ext(value: Any) -> str:
+    items = value if isinstance(value, list) else str(value or "").replace(";", ",").split(",")
+    return ", ".join(sorted({str(i).strip().lstrip(".").lower() for i in items if str(i).strip()}))
+
+
+def _neutarr_rule(rule_id: str, file: str, desired: dict[str, Any], requires) -> Rule:
+    def read(facts: Facts) -> dict[str, Any]:
+        data = read_neutarr_file(facts.config_dirs["neutarr"], file)
+        return {key: data.get(key) for key in desired}
+
+    return Rule(
+        id=rule_id, version=1, target="neutarr", requires=requires,
+        desired=lambda f: dict(desired), read=read,
+        apply=lambda f, v: patch_neutarr_file(f.config_dirs["neutarr"], file, v),
+    )
+
+
+def _neutarr_ok(facts: Facts, *needs: str) -> bool:
+    return facts.answering("neutarr") and all(n in facts.installed for n in needs)
+
+
+# Folder names carry the database id so Plex and Jellyfin match titles reliably (TRaSH Guides).
+FOLDER_FORMATS = {
+    ("plex", "sonarr"): ("seriesFolderFormat", "{Series TitleYear} {tvdb-{TvdbId}}"),
+    ("jellyfin", "sonarr"): ("seriesFolderFormat", "{Series TitleYear} [tvdbid-{TvdbId}]"),
+    ("plex", "radarr"): ("movieFolderFormat", "{Movie CleanTitle} ({Release Year}) {imdb-{ImdbId}}"),
+    ("jellyfin", "radarr"): ("movieFolderFormat", "{Movie CleanTitle} ({Release Year}) [imdbid-{ImdbId}]"),
+}
+
+
+def _folder_name_rules() -> list[Rule]:
+    return [
+        _servarr_rule(
+            f"arr.folder_names.{server}.{app}", app, "naming", {key: fmt},
+            lambda f, app=app, server=server: f.answering(app) and f.primary_media_server == server,
+            risk="disruptive",
+        )
+        for (server, app), (key, fmt) in FOLDER_FORMATS.items()
+    ]
+
+
+def _jellyfin_connection_rule(app: str) -> Rule:
+    """Library refresh: tell Jellyfin when the app imports, upgrades or renames a file.
+
+    Plex needs a plex.tv sign-in token the manager may not hold, so it has no rule here.
+    """
+    def fields(facts: Facts) -> dict[str, Any]:
+        return {
+            "host": "127.0.0.1", "port": facts.ports["jellyfin"], "useSsl": False,
+            "apiKey": get_application_api_key("jellyfin") or "", "notify": False, "updateLibrary": True,
+        }
+
+    def read(facts: Facts) -> dict[str, Any]:
+        base, headers = _servarr(app, facts)
+        return {"jellyfin_connection": servarr_notification_exists(base, headers, "MediaBrowser")}
+
+    def apply(facts: Facts, values: dict[str, Any]) -> None:
+        base, headers = _servarr(app, facts)
+        servarr_notification_add(
+            base, headers, implementation="MediaBrowser", name="Jellyfin (AMM)", fields=fields(facts)
+        )
+
+    return Rule(
+        id=f"arr.connect.jellyfin.{app}", version=1, target=app,
+        requires=lambda f, app=app: f.answering(app) and f.answering("jellyfin"),
+        desired=lambda f: {"jellyfin_connection": True}, read=read, apply=apply,
+    )
+
+
+def build_rules() -> list[Rule]:
+    rules = [
+        _servarr_rule(
+            f"arr.loglevel.info.{app}", app, "host", {"logLevel": "info"},
+            lambda f, app=app: f.answering(app),
+        )
+        for app in ("sonarr", "radarr", "lidarr", "prowlarr")
+    ]
+    rules += [
+        _servarr_rule(
+            f"arr.propers.do_not_prefer.{app}", app, "mediamanagement",
+            {"downloadPropersAndRepacks": "doNotPrefer"},
+            lambda f, app=app: f.answering(app) and "recyclarr" in f.installed,
+        )
+        for app in ("sonarr", "radarr")
+    ]
+    rules += _folder_name_rules()
+    rules += [_jellyfin_connection_rule(app) for app in ("sonarr", "radarr")]
+    rules.append(_sabnzbd_rule())
+    rules += [
+        # NeutArr is a file-backed app, so "answering" means installed and running.
+        _neutarr_rule("neutarr.queue_limit", "general.json", {"minimum_download_queue_size": 5},
+                      lambda f: _neutarr_ok(f)),
+        _neutarr_rule(
+            "neutarr.sonarr.season_packs", "sonarr.json",
+            {"upgrade_mode": "seasons_packs", "hunt_missing_mode": "seasons_packs",
+             "hunt_missing_items": 2, "hunt_upgrade_items": 1},
+            lambda f: _neutarr_ok(f, "sonarr"),
+        ),
+        _neutarr_rule(
+            "neutarr.radarr.release_types", "radarr.json",
+            {"release_types": ["digital", "physical"], "hunt_missing_movies": 2, "hunt_upgrade_movies": 1},
+            lambda f: _neutarr_ok(f, "radarr"),
+        ),
+    ]
+    return rules

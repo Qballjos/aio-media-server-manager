@@ -6,6 +6,7 @@ import { useRoute } from 'vue-router'
 import { resolveSettingsSection, SETTINGS_PAGES } from './settingsNavigation.js'
 import SettingsSidebar from './SettingsSidebar.vue'
 import IntegrationCheck from './IntegrationCheck.vue'
+import RecommendedSettings from './settings/RecommendedSettings.vue'
 import BackupSettings from './settings/BackupSettings.vue'
 import { useBackups } from './composables/useBackups.js'
 import { useSettingsAccount } from './composables/useSettingsAccount.js'
@@ -545,6 +546,7 @@ onBeforeUnmount(() => {
     </template>
     <template v-else-if="section === 'integrations'">
       <IntegrationCheck />
+      <RecommendedSettings />
       <TvConnections />
       <HomeyConnections />
       <div class="glass-card settings-card">

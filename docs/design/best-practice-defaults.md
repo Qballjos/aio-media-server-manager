@@ -116,6 +116,20 @@ retried on the next wiring run. Every other outcome is final until the rule's
   and only became due because of the new app always go to review. One example
   is Sonarr's Propers rule, which becomes due when Recyclarr is installed.
 
+Freshness needs positive evidence; unknown counts as existing (decided at
+implementation):
+
+- With no ledger file, the appliance is fresh only if Sonarr or Radarr answers
+  with zero items and neither holds media. This covers targets that have no
+  media notion (SABnzbd, NeutArr, Prowlarr), so the first beta deploy onto a
+  live appliance goes to review, not auto-apply.
+- With a ledger, a target is fresh only if it was not in the ledger's
+  `apps_seen` list (the app was added later).
+- A rule that failed while fresh stays fresh on retry (`fresh` is stored on the
+  ledger entry).
+- A setting the app version does not expose (`ConfigUnsupported`) is recorded
+  `skipped`, and nothing is written.
+
 ### Operator review
 
 A **Recommended settings** panel lists `pending_review` items. It lives under

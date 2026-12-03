@@ -49,7 +49,7 @@ def write_neutarr_config(
                     "stateful_management_hours": 168,
                     "command_wait_delay": 1,
                     "command_wait_attempts": 600,
-                    "minimum_download_queue_size": 1,
+                    "minimum_download_queue_size": 5,
                     "api_timeout": 120,
                     "ssl_verify": False,
                 },
@@ -69,10 +69,10 @@ def write_neutarr_config(
                     "enabled": bool(sonarr_url and sonarr_key),
                 }
             ],
-            "hunt_missing_items": 1,
+            "hunt_missing_items": 2,
             "hunt_upgrade_items": 1,
-            "upgrade_mode": "episodes",
-            "hunt_missing_mode": "episodes",
+            "upgrade_mode": "seasons_packs",
+            "hunt_missing_mode": "seasons_packs",
             "sleep_duration": 900,
             "monitored_only": True,
             "skip_future_episodes": True,
@@ -90,12 +90,12 @@ def write_neutarr_config(
                     "enabled": bool(radarr_url and radarr_key),
                 }
             ],
-            "hunt_missing_movies": 1,
+            "hunt_missing_movies": 2,
             "hunt_upgrade_movies": 1,
             "sleep_duration": 900,
             "monitored_only": True,
             "skip_future_releases": True,
-            "release_types": ["physical"],
+            "release_types": ["digital", "physical"],
             "release_type": "physical",
             "hourly_cap": 20,
         },
@@ -157,3 +157,20 @@ def _write_hunt_config(path: Path, payload: dict[str, Any]) -> None:
     merged.update({key: value for key, value in current.items() if key != "instances"})
     merged["instances"] = desired
     write_text_nofollow(path, json.dumps(merged, indent=2) + "\n")
+
+
+def read_neutarr_file(config_dir: Path, name: str) -> dict[str, Any]:
+    try:
+        data = json.loads(read_text_nofollow(Path(config_dir) / name))
+    except (OSError, ValueError):
+        raise FileNotFoundError(f"NeutArr {name} not readable") from None
+    if not isinstance(data, dict):
+        raise FileNotFoundError(f"NeutArr {name} is not an object")
+    return data
+
+
+def patch_neutarr_file(config_dir: Path, name: str, values: dict[str, Any]) -> None:
+    """Merge *values* into a NeutArr JSON file, keeping every other key."""
+    data = read_neutarr_file(config_dir, name)
+    data.update(values)
+    write_text_nofollow(Path(config_dir) / name, json.dumps(data, indent=2) + "\n")
