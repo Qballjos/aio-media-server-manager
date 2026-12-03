@@ -57,24 +57,32 @@ def _sab(facts: Facts) -> SABnzbdClient:
 
 
 def _sabnzbd_rule() -> Rule:
-    desired = {
-        "unwanted_extensions": UNWANTED_EXTENSIONS,
-        "action_on_unwanted_extensions": SAB_ABORT,
-    }
+    """Make sure the blocklist holds our extensions. Operator-added ones are never removed."""
+    wanted = _norm_ext(UNWANTED_EXTENSIONS)
+    keys = ["unwanted_extensions", "action_on_unwanted_extensions"]
+
+    def current(facts: Facts) -> dict[str, Any]:
+        cur = _sab(facts).get_misc_config(keys)
+        action = cur["action_on_unwanted_extensions"]
+        return {"unwanted_extensions": _norm_ext(cur["unwanted_extensions"]),
+                "action_on_unwanted_extensions": int(action or 0) if action is not None else None}
 
     def read(facts: Facts) -> dict[str, Any]:
-        current = _sab(facts).get_misc_config(list(desired))
-        if current["action_on_unwanted_extensions"] is not None:
-            current["action_on_unwanted_extensions"] = int(current["action_on_unwanted_extensions"] or 0)
-        current["unwanted_extensions"] = _norm_ext(current["unwanted_extensions"])
-        return current
+        cur = current(facts)
+        # A longer list that already holds ours is a match; show it as ours so it compares equal.
+        if set(wanted.split(", ")) <= set(cur["unwanted_extensions"].split(", ")):
+            cur["unwanted_extensions"] = wanted
+        return cur
+
+    def apply(facts: Facts, values: dict[str, Any]) -> None:
+        merged = sorted(set(wanted.split(", ")) | set(current(facts)["unwanted_extensions"].split(", ")) - {""})
+        _sab(facts).set_misc_config({**values, "unwanted_extensions": ", ".join(merged)})
 
     return Rule(
         id="sabnzbd.unwanted_extensions", version=1, target="sabnzbd",
         requires=lambda f: f.answering("sabnzbd"),
-        desired=lambda f: {**desired, "unwanted_extensions": _norm_ext(UNWANTED_EXTENSIONS)},
-        read=read,
-        apply=lambda f, v: _sab(f).set_misc_config({**v, "unwanted_extensions": UNWANTED_EXTENSIONS}),
+        desired=lambda f: {"unwanted_extensions": wanted, "action_on_unwanted_extensions": SAB_ABORT},
+        read=read, apply=apply,
     )
 
 
@@ -103,8 +111,8 @@ def _neutarr_ok(facts: Facts, *needs: str) -> bool:
 FOLDER_FORMATS = {
     ("plex", "sonarr"): ("seriesFolderFormat", "{Series TitleYear} {tvdb-{TvdbId}}"),
     ("jellyfin", "sonarr"): ("seriesFolderFormat", "{Series TitleYear} [tvdbid-{TvdbId}]"),
-    ("plex", "radarr"): ("movieFolderFormat", "{Movie CleanTitle} ({Release Year}) {imdb-{ImdbId}}"),
-    ("jellyfin", "radarr"): ("movieFolderFormat", "{Movie CleanTitle} ({Release Year}) [imdbid-{ImdbId}]"),
+    ("plex", "radarr"): ("movieFolderFormat", "{Movie CleanTitle} ({Release Year}) {tmdb-{TmdbId}}"),
+    ("jellyfin", "radarr"): ("movieFolderFormat", "{Movie CleanTitle} ({Release Year}) [tmdbid-{TmdbId}]"),
 }
 
 

@@ -69,8 +69,8 @@ def test_folder_name_rules_follow_primary_server():
     assert plex.requires(facts("plex")) and not jelly.requires(facts("plex"))
     assert jelly.requires(facts("jellyfin")) and not plex.requires(facts("jellyfin"))
     assert plex.risk == "disruptive"
-    assert plex.desired(facts("plex")) == {"movieFolderFormat": "{Movie CleanTitle} ({Release Year}) {imdb-{ImdbId}}"}
-    assert jelly.desired(facts("jellyfin"))["movieFolderFormat"].endswith("[imdbid-{ImdbId}]")
+    assert plex.desired(facts("plex")) == {"movieFolderFormat": "{Movie CleanTitle} ({Release Year}) {tmdb-{TmdbId}}"}
+    assert jelly.desired(facts("jellyfin"))["movieFolderFormat"].endswith("[tmdbid-{TmdbId}]")
 
 
 def test_jellyfin_connection_created_from_schema_without_leaking_key(monkeypatch):
@@ -116,3 +116,19 @@ def test_neutarr_upgrades_follow_recyclarr(tmp_path):
     assert rule.fingerprint(without) != rule.fingerprint(with_rec)
     rule.apply(without, rule.desired(without))
     assert json.loads((tmp_path / "sonarr.json").read_text()) == {"hunt_upgrade_items": 0, "keep": 1}
+
+
+def test_sabnzbd_keeps_longer_operator_list(monkeypatch):
+    from core.integrations.sabnzbd import SABnzbdClient
+
+    store = {"unwanted_extensions": "exe, bat, zzz, com, cmd, scr, msi, vbs, ps1, sh, jar, lnk", "action_on_unwanted_extensions": "2"}
+    monkeypatch.setattr(SABnzbdClient, "get_misc_config", lambda self, keys: {k: store[k] for k in keys})
+    monkeypatch.setattr(SABnzbdClient, "set_misc_config", lambda self, v: store.update(v))
+    rule = next(r for r in build_rules() if r.id == "sabnzbd.unwanted_extensions")
+    facts = Facts(installed=frozenset({"sabnzbd"}), running=frozenset({"sabnzbd"}), ports={"sabnzbd": 1})
+    assert rule.read(facts) == rule.desired(facts)  # superset already matches
+    store["unwanted_extensions"] = "zzz, exe"
+    assert rule.read(facts) != rule.desired(facts)
+    rule.apply(facts, rule.desired(facts))
+    assert "zzz" in store["unwanted_extensions"] and "jar" in store["unwanted_extensions"]
+    assert store["action_on_unwanted_extensions"] == 2
