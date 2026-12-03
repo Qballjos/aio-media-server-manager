@@ -408,3 +408,31 @@ def servarr_clients_apply(base_url: str, headers: dict[str, str], values: dict[s
         )
         if put.status_code not in (200, 202):
             raise RuntimeError(f"download client update failed ({put.status_code})")
+
+
+STOCK_QUALITY_PROFILES = frozenset({"Any", "SD", "HD-720p", "HD-1080p", "Ultra-HD", "HD - 720p/1080p"})
+
+
+def servarr_removable_stock_profiles(
+    base_url: str, headers: dict[str, str], library_path: str
+) -> list[dict[str, Any]]:
+    """Unused built-in profiles, but only once other profiles (Recyclarr's) exist.
+
+    Raises when none exist yet, so the rule retries after Recyclarr has synced.
+    """
+    resp = requests.get(f"{base_url}/qualityprofile", headers=headers, timeout=8.0)
+    resp.raise_for_status()
+    profiles = [p for p in resp.json() if isinstance(p, dict)]
+    if not any(p.get("name") not in STOCK_QUALITY_PROFILES for p in profiles):
+        raise RuntimeError("no synced quality profiles yet")
+    items = requests.get(f"{base_url}{library_path}", headers=headers, timeout=20.0)
+    items.raise_for_status()
+    used = {i.get("qualityProfileId") for i in items.json() if isinstance(i, dict)}
+    return [p for p in profiles if p.get("name") in STOCK_QUALITY_PROFILES and p.get("id") not in used]
+
+
+def servarr_delete_profiles(base_url: str, headers: dict[str, str], profiles: list[dict[str, Any]]) -> None:
+    for profile in profiles:
+        resp = requests.delete(f"{base_url}/qualityprofile/{profile['id']}", headers=headers, timeout=8.0)
+        if resp.status_code not in (200, 204):
+            raise RuntimeError(f"quality profile delete failed ({resp.status_code})")

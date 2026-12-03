@@ -8,6 +8,8 @@ from core.defaults.facts import Facts
 from core.defaults.rules import Rule
 from core.integrations.arr_app import (
     servarr_clients_apply,
+    servarr_delete_profiles,
+    servarr_removable_stock_profiles,
     servarr_clients_read,
     servarr_config_apply,
     servarr_config_read,
@@ -274,6 +276,25 @@ def _servarr_download_rules() -> list[Rule]:
     return rules
 
 
+def _profile_cleanup_rules() -> list[Rule]:
+    """Recyclarr's profiles replace the built-in ones. Profiles in use are never touched."""
+    rules = []
+    for app, path in (("sonarr", "/series"), ("radarr", "/movie")):
+        rules.append(Rule(
+            id=f"arr.quality_profiles.recyclarr_only.{app}", version=1, target=app,
+            requires=lambda f, app=app: f.answering(app) and "recyclarr" in f.installed,
+            desired=lambda f: {"stock_profiles": []},
+            read=lambda f, app=app, path=path: {
+                "stock_profiles": sorted(p["name"] for p in servarr_removable_stock_profiles(*_servarr(app, f), path))
+            },
+            apply=lambda f, v, app=app, path=path: servarr_delete_profiles(
+                *_servarr(app, f), servarr_removable_stock_profiles(*_servarr(app, f), path)
+            ),
+            risk="disruptive",
+        ))
+    return rules
+
+
 def _qbittorrent_rule() -> Rule:
     """Category-based save paths. Seeding goals live in Prowlarr, never here."""
     desired = {
@@ -365,6 +386,7 @@ def build_rules() -> list[Rule]:
     rules += _folder_name_rules()
     rules += [_jellyfin_connection_rule(app) for app in ("sonarr", "radarr")]
     rules += _servarr_download_rules()
+    rules += _profile_cleanup_rules()
     rules += [_qbittorrent_rule(), _nzbget_rule(), *_bazarr_rules()]
     rules.append(_sabnzbd_rule())
     rules += [_jellyfin_hwaccel_rule(), _plex_hwaccel_rule()]

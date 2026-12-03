@@ -1,5 +1,6 @@
 /** Plain-words text for each defaults rule. The backend returns rule ids and values only. */
 const FAMILIES = [
+  ["arr.quality_profiles.", { title: "Remove unused built-in quality profiles", reason: "Recyclarr's profiles replace the built-in ones. Profiles that shows still use are kept." }],
   ["arr.mediamanagement.", { title: "Hardlinks and file analysis", reason: "Hardlinks let a download seed and sit in your library without using space twice. File analysis reads video details for accurate quality checks." }],
   ["arr.download_handling.", { title: "Import finished downloads automatically", reason: "The app picks up finished downloads, imports them and searches again when a download fails." }],
   ["arr.clients.remove_finished.", { title: "Clean up finished downloads", reason: "Finished and failed downloads are removed from your download client. Torrents stay until the seed goals set in Prowlarr are met." }],

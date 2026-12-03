@@ -144,7 +144,7 @@ PROFILE_OPTIONS = (
         "id": "sonarr_web_2160p",
         "label": "Sonarr WEB-2160p",
         "guide": "https://trash-guides.info/Sonarr/sonarr-setup-quality-profiles/#web-2160p",
-        "default": False,
+        "default": True,
     },
     {
         "id": "sonarr_anime",
@@ -168,7 +168,7 @@ PROFILE_OPTIONS = (
         "id": "radarr_uhd",
         "label": "Radarr UHD Bluray + WEB",
         "guide": "https://trash-guides.info/Radarr/radarr-setup-quality-profiles/#uhd-bluray-web",
-        "default": False,
+        "default": True,
     },
 )
 

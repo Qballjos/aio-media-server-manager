@@ -303,6 +303,14 @@ ratio, seed time or share limits into a download client** (a test enforces it).
 | `bazarr.upgrades` | Bazarr plus Sonarr or Radarr | upgrade subs and manual subs |
 | `bazarr.subsync.series` / `.movies` | Bazarr plus Sonarr / Radarr | sync on, thresholds 96 / 86 |
 
+Recyclarr profiles: all seven profiles in Settings → Recyclarr (Sonarr Web-1080p,
+older tv shows, WEB-2160p, Anime Remux-1080p; Radarr HD Bluray + WEB, Anime
+Remux-1080p, UHD Bluray + WEB) are on by default. `arr.quality_profiles.recyclarr_only.<app>`
+then removes Servarr's built-in profiles (Any, SD, HD-720p, HD-1080p, Ultra-HD,
+HD - 720p/1080p) that no series or movie uses. It waits until Recyclarr has
+synced, never touches a profile in use, and never touches profiles the operator
+made. An existing install sees it in review, with the removal as the change.
+
 No researched defaults, so no rules: Seerr, Cleanuparr (own wiring), Recyclarr
 (starter config), Flaresolverr, Grimmory, Shelfmark. Bazarr providers and
 Anti-Captcha need operator accounts and are never set. NZBGet is

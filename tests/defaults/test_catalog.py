@@ -207,3 +207,38 @@ def test_bazarr_form_field_names(monkeypatch):
     monkeypatch.setattr(bazarr.requests, "post", lambda u, headers=None, data=None, **k: sent.update(data) or R())
     bazarr.BazarrClient(api_key="k").write_settings({"general.minimum_score": 90, "subsync.use_subsync": True})
     assert sent == {"settings-general-minimum_score": "90", "settings-subsync-use_subsync": "true"}
+
+
+def test_stock_profiles_removed_only_when_unused_and_synced(monkeypatch):
+    from core.integrations import arr_app
+
+    deleted = []
+
+    class R:
+        status_code = 200
+        def __init__(self, data): self._d = data
+        def raise_for_status(self): pass
+        def json(self): return self._d
+
+    profiles = [{"id": 1, "name": "Any"}, {"id": 2, "name": "HD-1080p"}, {"id": 3, "name": "WEB-1080p"}]
+    library = [{"qualityProfileId": 2}]
+
+    def get(url, **kw):
+        return R(profiles if url.endswith("/qualityprofile") else library)
+
+    monkeypatch.setattr(arr_app.requests, "get", get)
+    monkeypatch.setattr(arr_app.requests, "delete", lambda u, **k: deleted.append(u) or R(None))
+    found = arr_app.servarr_removable_stock_profiles("http://x", {}, "/series")
+    assert [p["name"] for p in found] == ["Any"]  # HD-1080p is in use
+    arr_app.servarr_delete_profiles("http://x", {}, found)
+    assert deleted == ["http://x/qualityprofile/1"]
+    profiles[:] = [{"id": 1, "name": "Any"}]  # Recyclarr has not synced yet
+    with pytest.raises(RuntimeError):
+        arr_app.servarr_removable_stock_profiles("http://x", {}, "/series")
+
+
+def test_all_recyclarr_profiles_default_on():
+    from core.recyclarr import PROFILE_OPTIONS, default_prefs
+
+    assert all(item["default"] for item in PROFILE_OPTIONS)
+    assert all(default_prefs()[item["id"]] for item in PROFILE_OPTIONS)

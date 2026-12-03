@@ -831,7 +831,7 @@ def test_optimization_hooks(tmp_path: Path):
     assert "  tv:" in rec_text
     assert "  movies:" in rec_text
     assert "  web-1080p:" not in rec_text
-    assert "d1498e7d189fbe6c7110ceaabb7473e6" not in rec_text
+    assert "d1498e7d189fbe6c7110ceaabb7473e6" in rec_text  # WEB-2160p is on by default
     assert "trash_id: 72dae194fc92bf828f32cde7744e51a1" in rec_text
     assert "trash_id: d1d67249d3890e49bc12e275d989a7e9" in rec_text
     assert "trash_id: 722b624f9af1e492284c4bc842153a38" in rec_text

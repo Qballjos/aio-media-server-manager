@@ -68,7 +68,7 @@ def test_default_yaml_matches_trash_hd_templates(tmp_path: Path):
     assert "20e0fc959f1f1704bed501f23bdae76f" in text
     assert "722b624f9af1e492284c4bc842153a38" in text
     assert "type: movie" in text
-    assert "d1498e7d189fbe6c7110ceaabb7473e6" not in text
+    assert "d1498e7d189fbe6c7110ceaabb7473e6" in text  # WEB-2160p is on by default
     assert "delete_old_custom_formats: true" in text
     assert "replace_existing_custom_formats" not in text
     assert text.count("custom_format_groups:") == 1  # only the older tv shows scores
@@ -76,7 +76,7 @@ def test_default_yaml_matches_trash_hd_templates(tmp_path: Path):
     assert prefs["sonarr_web_1080p"] is True
     assert prefs["sonarr_anime"] is True
     assert prefs["radarr_anime"] is True
-    assert prefs["radarr_uhd"] is False
+    assert prefs["radarr_uhd"] is True
     assert prefs["user_edited"] is False
 
 
@@ -369,6 +369,6 @@ def test_older_tv_shows_profile_gets_720p_and_the_guide_scores(tmp_path: Path):
     # Naming a default group by hand stops its auto-sync, so the enabled guide profile is listed too.
     assert "- name: older tv shows" in unwanted
     assert "- trash_id: 72dae194fc92bf828f32cde7744e51a1" in unwanted
-    assert "d1498e7d189fbe6c7110ceaabb7473e6" not in unwanted  # WEB-2160p is off by default
+    assert "- trash_id: d1498e7d189fbe6c7110ceaabb7473e6" in unwanted  # WEB-2160p is on by default
     without = _render(tmp_path, sonarr_older_tv=False)
     assert "older tv shows" not in without and "custom_format_groups" not in without
