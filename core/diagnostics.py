@@ -6,6 +6,7 @@ import html
 import json
 import logging
 import secrets
+import threading
 import traceback
 from collections import deque
 from datetime import datetime, timedelta, timezone
@@ -28,10 +29,18 @@ def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+_emitting = threading.local()
+
+
 class DiagnosticsLogHandler(logging.Handler):
     def emit(self, record: logging.LogRecord) -> None:
         if record.levelno < logging.ERROR:
             return
+        # Redaction reads the secret store, which logs an error when a secret
+        # cannot be decrypted; without this guard that error re-enters here forever.
+        if getattr(_emitting, "active", False):
+            return
+        _emitting.active = True
         try:
             message = record.getMessage()
             exc = None
@@ -46,6 +55,8 @@ class DiagnosticsLogHandler(logging.Handler):
         except Exception:
             # A logging handler must never raise or log (that would recurse).
             pass
+        finally:
+            _emitting.active = False
 
 
 class DiagnosticsStore:
