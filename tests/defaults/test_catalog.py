@@ -261,3 +261,57 @@ def test_sabnzbd_trash_rule_flags_missing_key_and_writes_no_seeding(monkeypatch)
 def test_servarr_library_rules_need_only_their_app():
     assert _rule("arr.rescan_always.lidarr").requires(_f("lidarr"))
     assert not _rule("arr.episode_title.sonarr").requires(_f("radarr"))
+
+
+def test_plex_library_rules_depend_on_arr_apps(monkeypatch):
+    from core.integrations.plex import PlexClient
+
+    assert _rule("plex.library.scanning").requires(_f("plex"))
+    assert not _rule("plex.library.arr_managed").requires(_f("plex"))
+    assert _rule("plex.library.arr_managed").requires(_f("plex", "sonarr"))
+    vals = {"FSEventLibraryUpdatesEnabled": "1", "FSEventLibraryPartialScanEnabled": "1",
+            "ScheduledLibraryUpdatesEnabled": "0", "autoEmptyTrash": "1"}
+    monkeypatch.setattr(PlexClient, "read_prefs", lambda self, keys: {k: vals[k] for k in keys})
+    facts = _f("plex")
+    rule = _rule("plex.library.scanning")
+    assert rule.read(facts) == rule.desired(facts)
+
+
+def test_seerr_server_rule_reads_default_server_and_needs_recyclarr(monkeypatch):
+    from core.defaults import catalog
+
+    rule = _rule("seerr.arr_server.radarr")
+    assert rule.requires(_f("seerr", "radarr", "recyclarr"))
+    assert not rule.requires(_f("seerr", "radarr"))
+    server = {"id": 0, "isDefault": True, "activeProfileId": 1, "activeProfileName": "Any"}
+    monkeypatch.setattr(catalog, "_seerr_servers", lambda kind: (None, [server]))
+    cur = rule.read(_f("seerr"))
+    assert cur == {"activeProfileName": "Any", "syncEnabled": False, "preventSearch": False}
+    assert rule.desired(_f("seerr"))["activeProfileName"] == "HD Bluray + WEB"
+
+
+def test_profile_cleanup_spares_profiles_seerr_uses(monkeypatch):
+    from core.defaults import catalog
+    from core.integrations import arr_app
+
+    seen = {}
+    monkeypatch.setattr(catalog, "_seerr_servers", lambda kind: (None, [{"activeProfileId": 1}]))
+    monkeypatch.setattr(arr_app, "servarr_removable_stock_profiles",
+                        lambda base, headers, path, keep=frozenset(): seen.setdefault("keep", keep) and [])
+    monkeypatch.setattr(catalog, "servarr_removable_stock_profiles", arr_app.servarr_removable_stock_profiles)
+    monkeypatch.setattr(catalog, "get_application_api_key", lambda app: "k")
+    facts = _f("sonarr", "recyclarr", "seerr")
+    _rule("arr.quality_profiles.recyclarr_only.sonarr").read(facts)
+    assert seen["keep"] == frozenset({1})
+    monkeypatch.setattr(catalog, "_seerr_servers", lambda kind: (_ for _ in ()).throw(RuntimeError("down")))
+    with pytest.raises(RuntimeError):
+        _rule("arr.quality_profiles.recyclarr_only.sonarr").read(facts)
+
+
+def test_seerr_server_rule_keeps_non_stock_profile(monkeypatch):
+    from core.defaults import catalog
+
+    rule = _rule("seerr.arr_server.radarr")
+    server = {"id": 0, "isDefault": True, "activeProfileName": "UHD Bluray + WEB", "syncEnabled": True}
+    monkeypatch.setattr(catalog, "_seerr_servers", lambda kind: (None, [server]))
+    assert rule.read(_f("seerr")) == rule.desired(_f("seerr"))

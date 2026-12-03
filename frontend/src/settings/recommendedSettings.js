@@ -17,14 +17,18 @@ const FAMILIES = [
   ['arr.loglevel.info.', { title: 'Log level: Info', reason: 'Info keeps logs readable and small. Debug logging fills the disk and slows the app.' }],
   ['arr.propers.do_not_prefer.', { title: 'Propers and Repacks: Do not prefer', reason: 'Recyclarr already scores repacks, so the app should not also prefer them.' }],
   ['sabnzbd.unwanted_extensions', { title: 'Block executable downloads', reason: 'Media downloads never contain programs. Aborting them stops malware early.' }],
-  ['sabnzbd.trash_basics', { title: 'Safer SABnzbd post-processing', reason: 'Follows the TRaSH guide: verified-only post-processing, aborting hopeless or encrypted jobs so the Starr app tries another release, and tagging duplicates.' }],
+  ['sabnzbd.trash_basics', { title: 'Safer SABnzbd post-processing', reason: 'Follows the TRaSH guide: verified-only post-processing, aborting hopeless jobs and encrypted archives that no known password opens, so the Starr app tries another release, and tagging duplicates.' }],
+  ['plex.library.scanning', { title: 'Plex: scan on changes, tidy trash', reason: 'Plex rescans when files change and empties the trash after scans, so new imports appear quickly. Periodic full scans are not needed.' }],
+  ['plex.library.arr_managed', { title: 'Plex: let Sonarr and Radarr delete files', reason: 'Deleting through Plex bypasses your *arr apps. With them installed, media deletion in Plex stays off.' }],
+  ['plex.library.thumbnails', { title: 'Plex: skip video preview thumbnails', reason: 'Preview thumbnails use a lot of CPU and disk for little benefit. TRaSH suggests never generating them.' }],
+  ['seerr.arr_server.', { title: 'Seerr: request into a Recyclarr profile', reason: 'Servarr\'s built-in Any profile is removed once Recyclarr has synced. Seerr switches to a Recyclarr profile and turns on library scan and automatic search.' }],
   ['arr.rescan_always.', { title: 'Rescan library folders after refresh', reason: 'Always rescanning keeps the app in step with changes made outside it, such as subtitles from Bazarr.' }],
   ['arr.episode_title.', { title: 'Require episode titles for season packs only', reason: 'The Servarr wiki recommends this. Single episodes still import when the title is not yet known.' }],
   ['neutarr.queue_limit', { title: 'Keep the download queue short', reason: 'NeutArr waits until the queue is small before it searches again.' }],
   ['neutarr.sonarr.season_packs', { title: 'Search whole seasons', reason: 'Season packs need fewer searches than single episodes.' }],
   ['neutarr.radarr.release_types', { title: 'Search digital and physical releases', reason: 'Digital releases usually appear first. Waiting for physical ones only is slow.' }],
 ]
-const APP_NAMES = { sonarr: 'Sonarr', radarr: 'Radarr', lidarr: 'Lidarr', prowlarr: 'Prowlarr', sabnzbd: 'SABnzbd', neutarr: 'NeutArr', jellyfin: 'Jellyfin', plex: 'Plex', bazarr: 'Bazarr', qbittorrent: 'qBittorrent', nzbget: 'NZBGet' }
+const APP_NAMES = { sonarr: 'Sonarr', radarr: 'Radarr', lidarr: 'Lidarr', prowlarr: 'Prowlarr', sabnzbd: 'SABnzbd', neutarr: 'NeutArr', jellyfin: 'Jellyfin', plex: 'Plex', bazarr: 'Bazarr', qbittorrent: 'qBittorrent', nzbget: 'NZBGet', seerr: 'Seerr' }
 
 export function describeRule(item) {
   const family = FAMILIES.find(([prefix]) => item.id.startsWith(prefix))

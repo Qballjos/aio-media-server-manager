@@ -320,6 +320,22 @@ source on GitHub):
 | `arr.rescan_always.<app>` | Sonarr, Radarr or Lidarr | rescan folder after refresh: Always (Radarr wiki: recommended; Never not recommended) |
 | `arr.episode_title.sonarr` | Sonarr | episode title required: only for bulk season releases (Sonarr wiki recommendation) |
 
+| `plex.library.scanning` | Plex | scan on change and partial scan on, periodic scan off, empty trash after scans (TRaSH Plex tips) |
+| `plex.library.arr_managed` | Plex plus Sonarr, Radarr or Lidarr | media deletion in Plex off (TRaSH: let the Starr apps manage files) |
+| `plex.library.thumbnails` | Plex | video preview thumbnails never (TRaSH) |
+
+| `seerr.arr_server.<app>` | Seerr, Sonarr or Radarr, Recyclarr | Seerr's default server uses a Recyclarr profile (Radarr HD Bluray + WEB, Sonarr WEB-1080p), Enable Scan on, automatic search on (Seerr docs recommend scan) |
+
+This one is logic from the installed apps, not a published value: Seerr is wired
+to Servarr's built-in "Any" profile, which `arr.quality_profiles.recyclarr_only`
+removes when unused. The cleanup now spares any profile Seerr uses, and waits when
+Seerr cannot be read.
+
+The SABnzbd encrypted-RAR setting aborts only archives no known password opens:
+SABnzbd's `assembler.py` tries the NZB-name, metadata and password-file passwords
+first and acts only when none works (or the archive is cloaked). The Plex rules
+are fixture-tested only; Plex was not running on the live appliance.
+
 Researched and deliberately without a rule, with the evidence:
 
 - **Cleanuparr**: its docs (queue cleaner, malware blocker, download cleaner) state

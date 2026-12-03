@@ -414,7 +414,7 @@ STOCK_QUALITY_PROFILES = frozenset({"Any", "SD", "HD-720p", "HD-1080p", "Ultra-H
 
 
 def servarr_removable_stock_profiles(
-    base_url: str, headers: dict[str, str], library_path: str
+    base_url: str, headers: dict[str, str], library_path: str, keep_ids: frozenset[int] = frozenset()
 ) -> list[dict[str, Any]]:
     """Unused built-in profiles, but only once other profiles (Recyclarr's) exist.
 
@@ -427,7 +427,7 @@ def servarr_removable_stock_profiles(
         raise RuntimeError("no synced quality profiles yet")
     items = requests.get(f"{base_url}{library_path}", headers=headers, timeout=20.0)
     items.raise_for_status()
-    used = {i.get("qualityProfileId") for i in items.json() if isinstance(i, dict)}
+    used = {i.get("qualityProfileId") for i in items.json() if isinstance(i, dict)} | set(keep_ids)
     return [p for p in profiles if p.get("name") in STOCK_QUALITY_PROFILES and p.get("id") not in used]
 
 

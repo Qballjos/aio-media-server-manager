@@ -7,6 +7,7 @@ from typing import Any
 from core.defaults.facts import Facts
 from core.defaults.rules import Rule
 from core.integrations.arr_app import (
+    STOCK_QUALITY_PROFILES,
     servarr_clients_apply,
     servarr_delete_profiles,
     servarr_removable_stock_profiles,
@@ -25,6 +26,8 @@ from core.integrations.nzbget import NZBGetClient
 from core.integrations.qbittorrent import QBittorrentClient
 from core.integrations.plex import PlexClient
 from core.integrations.hooks import patch_neutarr_file, read_neutarr_file
+import requests
+
 from core.integrations.sabnzbd import SABnzbdClient
 
 _API = {"sonarr": "v3", "radarr": "v3", "lidarr": "v1", "prowlarr": "v1"}
@@ -103,7 +106,9 @@ SAB_TRASH = {
     "ignore_samples": 0,            # Leave samples to the Starr apps
     "deobfuscate_final_filenames": 1,
     "fail_hopeless_jobs": 1,        # Abort jobs that cannot be completed
-    "pause_on_pwrar": 2,            # Encrypted RAR: abort so the Starr app tries another release
+    # Encrypted RAR: abort so the Starr app tries another release. SABnzbd tries every known
+    # password first (NZB name, metadata, password file), so only unlockable jobs are aborted.
+    "pause_on_pwrar": 2,
     "no_dupes": 4,                  # Identical duplicates: tag
     "no_smart_dupes": 4,            # Smart duplicates: tag
     "unwanted_extensions_mode": 0,  # Blacklist
@@ -294,6 +299,32 @@ def _plex_hwaccel_rule() -> Rule:
     )
 
 
+def _plex_library_rules() -> list[Rule]:
+    """TRaSH Plex media server tips. Deletion stays off only when a Servarr app manages the files."""
+    def client(facts: Facts) -> PlexClient:
+        return PlexClient(port=facts.ports["plex"], config_dir=facts.config_dirs.get("plex"))
+
+    def make(rule_id: str, desired: dict[str, Any], requires) -> Rule:
+        def read(facts: Facts) -> dict[str, Any]:
+            cur = client(facts).read_prefs(list(desired))
+            return {k: (bool(int(v)) if isinstance(desired[k], bool) else v) for k, v in cur.items()}
+
+        return Rule(
+            id=rule_id, version=1, target="plex", requires=requires,
+            desired=lambda f: dict(desired), read=read, apply=lambda f, v: client(f).set_prefs(v),
+        )
+
+    managed = lambda f: f.answering("plex") and any(a in f.installed for a in LIBRARY_APPS)
+    return [
+        make("plex.library.scanning", {
+            "FSEventLibraryUpdatesEnabled": True, "FSEventLibraryPartialScanEnabled": True,
+            "ScheduledLibraryUpdatesEnabled": False, "autoEmptyTrash": True,
+        }, lambda f: f.answering("plex")),
+        make("plex.library.arr_managed", {"allowMediaDeletion": False}, managed),
+        make("plex.library.thumbnails", {"GenerateBIFBehavior": "never"}, lambda f: f.answering("plex")),
+    ]
+
+
 DOWNLOADERS = ("qbittorrent", "sabnzbd", "nzbget")
 LIBRARY_APPS = ("sonarr", "radarr", "lidarr")
 
@@ -328,19 +359,92 @@ def _servarr_download_rules() -> list[Rule]:
     return rules
 
 
+# Seerr requests land in the profile Seerr names. Servarr's "Any" is removed once Recyclarr has
+# synced, so Seerr moves to the closest Recyclarr profile first and cleanup spares what Seerr uses.
+SEERR_PROFILE = {"radarr": "HD Bluray + WEB", "sonarr": "WEB-1080p"}
+SEERR_KIND = {"radarr": "radarr", "sonarr": "sonarr"}
+
+
+def _seerr_servers(kind: str) -> tuple[Any, list[dict[str, Any]]]:
+    from core.integrations.seerr import local_seerr_client
+
+    client = local_seerr_client()
+    if client is None:
+        raise RuntimeError("Seerr API key unavailable")
+    resp = client.http.get(f"{client.base_url}/settings/{kind}", headers=client._headers(), timeout=8.0)
+    resp.raise_for_status()
+    return client, [s for s in resp.json() if isinstance(s, dict)]
+
+
+def _seerr_used_profile_ids(app: str) -> frozenset[int]:
+    """Quality profile ids Seerr requests into; raises when Seerr cannot be read so cleanup waits."""
+    try:
+        return frozenset(int(s["activeProfileId"]) for s in _seerr_servers(SEERR_KIND[app])[1] if "activeProfileId" in s)
+    except Exception as exc:  # noqa: BLE001 - any failure means "unknown", which must not delete
+        raise RuntimeError(f"Seerr profiles unreadable: {type(exc).__name__}") from exc
+
+
+def _seerr_server_rule(app: str) -> Rule:
+    from core.integrations.arr_app import ConfigUnsupported
+
+    kind = SEERR_KIND[app]
+    wanted = SEERR_PROFILE[app]
+
+    def default_server(facts: Facts) -> tuple[Any, dict[str, Any]]:
+        client, servers = _seerr_servers(kind)
+        server = next((s for s in servers if s.get("isDefault")), servers[0] if servers else None)
+        if server is None:
+            raise ConfigUnsupported(f"Seerr has no {app} server")
+        return client, server
+
+    def read(facts: Facts) -> dict[str, Any]:
+        _, server = default_server(facts)
+        name = server.get("activeProfileName")
+        # Any profile the operator or Recyclarr made is fine; only Servarr's built-ins get replaced.
+        return {"activeProfileName": wanted if name and name not in STOCK_QUALITY_PROFILES else name,
+                "syncEnabled": bool(server.get("syncEnabled")), "preventSearch": bool(server.get("preventSearch"))}
+
+    def apply(facts: Facts, values: dict[str, Any]) -> None:
+        client, server = default_server(facts)
+        base, headers = _servarr(app, facts)
+        resp = requests.get(f"{base}/qualityprofile", headers=headers, timeout=8.0)
+        resp.raise_for_status()
+        profile = next((p for p in resp.json() if p.get("name") == wanted), None)
+        if profile is None:
+            raise RuntimeError(f"{app} has no {wanted} profile yet")
+        body = {**server, **values, "activeProfileId": profile["id"]}
+        put = client.http.put(f"{client.base_url}/settings/{kind}/{server['id']}",
+                              headers=client._headers(), json=body, timeout=8.0)
+        if put.status_code not in (200, 201):
+            raise RuntimeError(f"Seerr {app} update failed ({put.status_code})")
+
+    return Rule(
+        id=f"seerr.arr_server.{app}", version=1, target="seerr",
+        requires=lambda f: f.answering("seerr") and f.answering(app) and "recyclarr" in f.installed,
+        desired=lambda f: {"activeProfileName": wanted, "syncEnabled": True, "preventSearch": False},
+        read=read, apply=apply,
+    )
+
+
 def _profile_cleanup_rules() -> list[Rule]:
     """Recyclarr's profiles replace the built-in ones. Profiles in use are never touched."""
     rules = []
+
+    def _keep(app: str, facts: Facts) -> frozenset[int]:
+        return _seerr_used_profile_ids(app) if "seerr" in facts.installed else frozenset()
+
     for app, path in (("sonarr", "/series"), ("radarr", "/movie")):
         rules.append(Rule(
             id=f"arr.quality_profiles.recyclarr_only.{app}", version=1, target=app,
             requires=lambda f, app=app: f.answering(app) and "recyclarr" in f.installed,
             desired=lambda f: {"stock_profiles": []},
             read=lambda f, app=app, path=path: {
-                "stock_profiles": sorted(p["name"] for p in servarr_removable_stock_profiles(*_servarr(app, f), path))
+                "stock_profiles": sorted(
+                    p["name"] for p in servarr_removable_stock_profiles(*_servarr(app, f), path, _keep(app, f))
+                )
             },
             apply=lambda f, v, app=app, path=path: servarr_delete_profiles(
-                *_servarr(app, f), servarr_removable_stock_profiles(*_servarr(app, f), path)
+                *_servarr(app, f), servarr_removable_stock_profiles(*_servarr(app, f), path, _keep(app, f))
             ),
             risk="disruptive",
         ))
@@ -438,12 +542,13 @@ def build_rules() -> list[Rule]:
     rules += _folder_name_rules()
     rules += [_jellyfin_connection_rule(app) for app in ("sonarr", "radarr")]
     rules += _servarr_download_rules()
+    rules += [_seerr_server_rule(a) for a in ("sonarr", "radarr")]
     rules += _profile_cleanup_rules()
     rules += [_qbittorrent_rule(), _nzbget_rule(), *_bazarr_rules()]
     rules.append(_sabnzbd_rule())
     rules.append(_sabnzbd_trash_rule())
     rules += _servarr_library_rules()
-    rules += [_jellyfin_hwaccel_rule(), _plex_hwaccel_rule()]
+    rules += [_jellyfin_hwaccel_rule(), _plex_hwaccel_rule(), *_plex_library_rules()]
     rules += [
         # NeutArr is a file-backed app, so "answering" means installed and running.
         _neutarr_rule("neutarr.queue_limit", "general.json", {"minimum_download_queue_size": 5},
