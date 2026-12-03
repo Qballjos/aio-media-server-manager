@@ -383,6 +383,72 @@ def _cleanuparr_rules() -> list[Rule]:
     ]
 
 
+def _grimmory_rules() -> list[Rule]:
+    """Libraries and bookdrop settings so books dropped by Shelfmark are importable.
+
+    Grimmory never imports a bookdrop file by itself, so the libraries are what an import lands in.
+    A login that differs from the AIO one means the operator owns the admin: those rules skip.
+    """
+    from core.integrations.arr_app import ConfigUnsupported
+    from core.integrations.grimmory import GrimmoryClient, GrimmoryLoginDiffers
+    from core.library_layout import LibraryLayout
+    from core.settings import settings as live_settings
+
+    def client(facts: Facts) -> GrimmoryClient:
+        return GrimmoryClient(port=facts.ports["grimmory"])
+
+    def guard(call):
+        try:
+            return call()
+        except GrimmoryLoginDiffers as exc:
+            raise ConfigUnsupported(str(exc)) from None
+
+    def admin_read(facts: Facts) -> dict[str, Any]:
+        return {"setup_completed": guard(lambda: client(facts).setup_completed())}
+
+    def library_rule(rule_id: str, name: str, folder, extra: dict[str, Any]) -> Rule:
+        def path() -> str:
+            return str(getattr(LibraryLayout.from_settings(live_settings), folder))
+
+        def read(facts: Facts) -> dict[str, Any]:
+            libs = guard(lambda: client(facts).libraries())
+            held = any(p.get("path") == path() for lib in libs for p in lib.get("paths") or [])
+            return {"library_for_folder": held}
+
+        def apply(facts: Facts, values: dict[str, Any]) -> None:
+            guard(lambda: client(facts).create_library({
+                "name": name, "paths": [{"path": path()}], "watch": True,
+                "organizationMode": "BOOK_PER_FILE", "metadataSource": "EMBEDDED", **extra,
+            }))
+
+        return Rule(
+            id=rule_id, version=1, target="grimmory", requires=lambda f: f.answering("grimmory"),
+            desired=lambda f: {"library_for_folder": True}, read=read, apply=apply,
+        )
+
+    books_priority = ["EPUB", "AZW3", "MOBI", "PDF", "FB2", "CBX", "AUDIOBOOK"]
+
+    def settings_read(facts: Facts) -> dict[str, Any]:
+        return {"metadataDownloadOnBookdrop": bool(guard(lambda: client(facts).settings()).get("metadataDownloadOnBookdrop"))}
+
+    return [
+        Rule(
+            id="grimmory.admin", version=1, target="grimmory", requires=lambda f: f.answering("grimmory"),
+            desired=lambda f: {"setup_completed": True}, read=admin_read,
+            apply=lambda f, v: guard(lambda: client(f).create_admin()),
+        ),
+        library_rule("grimmory.library.books", "Books", "books", {"formatPriority": books_priority}),
+        library_rule("grimmory.library.comics", "Comics", "comics",
+                     {"formatPriority": ["CBX"], "allowedFormats": ["CBX"]}),
+        Rule(
+            id="grimmory.bookdrop.metadata", version=1, target="grimmory",
+            requires=lambda f: f.answering("grimmory"),
+            desired=lambda f: {"metadataDownloadOnBookdrop": True}, read=settings_read,
+            apply=lambda f, v: guard(lambda: client(f).put_settings({"METADATA_DOWNLOAD_ON_BOOKDROP": True})),
+        ),
+    ]
+
+
 DOWNLOADERS = ("qbittorrent", "sabnzbd", "nzbget")
 LIBRARY_APPS = ("sonarr", "radarr", "lidarr")
 
@@ -606,7 +672,7 @@ def build_rules() -> list[Rule]:
     rules.append(_sabnzbd_rule())
     rules.append(_sabnzbd_trash_rule())
     rules += _servarr_library_rules()
-    rules += [_jellyfin_hwaccel_rule(), _plex_hwaccel_rule(), *_plex_library_rules(), *_cleanuparr_rules()]
+    rules += [_jellyfin_hwaccel_rule(), _plex_hwaccel_rule(), *_plex_library_rules(), *_cleanuparr_rules(), *_grimmory_rules()]
     rules += [
         # NeutArr is a file-backed app, so "answering" means installed and running.
         _neutarr_rule("neutarr.queue_limit", "general.json", {"minimum_download_queue_size": 5},

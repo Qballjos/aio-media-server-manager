@@ -338,3 +338,32 @@ def test_cleanuparr_rules_follow_installed_apps(monkeypatch):
     facts = _f("cleanuparr", "sonarr")
     seeker.apply(facts, seeker.desired(facts))
     assert store["configuration/seeker"]["instances"][0]["enabled"] is True
+
+
+def test_grimmory_rules_create_libraries_and_skip_foreign_admin(monkeypatch):
+    from core.integrations.grimmory import GrimmoryClient, GrimmoryLoginDiffers
+
+    created = []
+    libs = [{"id": 1, "paths": [{"path": "/elsewhere"}]}]
+    monkeypatch.setattr(GrimmoryClient, "libraries", lambda self: libs)
+    monkeypatch.setattr(GrimmoryClient, "create_library", lambda self, body: created.append(body))
+    monkeypatch.setattr(GrimmoryClient, "setup_completed", lambda self: True)
+    monkeypatch.setattr(GrimmoryClient, "settings", lambda self: {"metadataDownloadOnBookdrop": True})
+    facts = _f("grimmory")
+
+    rule = _rule("grimmory.library.books")
+    assert rule.read(facts) == {"library_for_folder": False}
+    rule.apply(facts, rule.desired(facts))
+    body = created[0]
+    assert body["watch"] is True and body["organizationMode"] == "BOOK_PER_FILE"
+    assert body["metadataSource"] == "EMBEDDED" and body["paths"][0]["path"].endswith("books")
+    assert _rule("grimmory.library.comics").desired(facts)["library_for_folder"] is True
+    assert _rule("grimmory.admin").read(facts) == {"setup_completed": True}
+    assert _rule("grimmory.bookdrop.metadata").read(facts) == {"metadataDownloadOnBookdrop": True}
+
+    def refuse(self):
+        raise GrimmoryLoginDiffers("no")
+
+    monkeypatch.setattr(GrimmoryClient, "libraries", refuse)
+    with pytest.raises(ConfigUnsupported):
+        rule.read(facts)

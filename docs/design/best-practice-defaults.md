@@ -360,6 +360,18 @@ FlareSolverr bypass, which is seeded when FlareSolverr is installed.
 Shelfmark has no published recommended values beyond universal search, so no
 rule or review item exists for it.
 
+| `grimmory.admin` | Grimmory | creates the first administrator from the AIO login (8+ characters) when setup was never completed |
+| `grimmory.library.books` / `.comics` | Grimmory | a watched library on the managed books and comics folders, one book per file, embedded metadata |
+| `grimmory.bookdrop.metadata` | Grimmory | metadata fetched for files dropped in the bookdrop |
+
+Grimmory (source read at grimmory-tools/grimmory) has no auto-import: every
+bookdrop file waits for the UI or `POST /api/v1/bookdrop/imports/finalize`, so
+these rules prepare the library an import lands in and do not import anything.
+If the AIO login does not open Grimmory, its admin belongs to the operator and
+the rules record "skipped". The upload naming pattern is left at Grimmory's own
+default, which already makes one folder per book. Not verified against a live
+Grimmory: the AIO login there is unknown, so only fixtures cover these rules.
+
 Researched and deliberately without a rule, with the evidence:
 
 - **Cleanuparr**: its docs (queue cleaner, malware blocker, download cleaner) state

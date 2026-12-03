@@ -20,7 +20,7 @@ from core.integrations.credentials import get_application_api_key
 LEDGER_NAME = "defaults_state.json"
 APPS = (
     "sonarr", "radarr", "lidarr", "prowlarr", "sabnzbd", "neutarr", "recyclarr",
-    "plex", "jellyfin", "qbittorrent", "cleanuparr", "seerr", "bazarr",
+    "plex", "jellyfin", "qbittorrent", "cleanuparr", "seerr", "bazarr", "grimmory",
 )
 _MEDIA_LISTS = {"sonarr": "/api/v3/series", "radarr": "/api/v3/movie"}
 

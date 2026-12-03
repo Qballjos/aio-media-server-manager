@@ -24,13 +24,16 @@ const FAMILIES = [
   ['seerr.arr_server.', { title: 'Seerr: request into a Recyclarr profile', reason: 'Servarr\'s built-in Any profile is removed once Recyclarr has synced. Seerr switches to a Recyclarr profile and turns on library scan and automatic search.' }],
   ['cleanuparr.errored_downloads', { title: 'Cleanuparr: remove errored downloads', reason: 'Downloads that qBittorrent reports as errored are removed after 3 strikes, so the *arr app can search again.' }],
   ['cleanuparr.seeker', { title: 'Cleanuparr: search for missing items', reason: 'The Seeker searches for missing and upgradable items on its own. It stays off when NeutArr is installed, because both would search.' }],
+  ['grimmory.admin', { title: 'Grimmory: create the administrator', reason: 'Grimmory has no account yet. It gets the AIO administrator login so the other Grimmory defaults can be set.' }],
+  ['grimmory.library.', { title: 'Grimmory: add a library for imports', reason: 'Books dropped in the bookdrop folder are imported into a library. This adds one for the managed folder, watched for changes and reading embedded metadata.' }],
+  ['grimmory.bookdrop.metadata', { title: 'Grimmory: fetch metadata for dropped books', reason: 'Books arriving in the bookdrop folder, for example from Shelfmark, get cover and details looked up before you import them.' }],
   ['arr.rescan_always.', { title: 'Rescan library folders after refresh', reason: 'Always rescanning keeps the app in step with changes made outside it, such as subtitles from Bazarr.' }],
   ['arr.episode_title.', { title: 'Require episode titles for season packs only', reason: 'The Servarr wiki recommends this. Single episodes still import when the title is not yet known.' }],
   ['neutarr.queue_limit', { title: 'Keep the download queue short', reason: 'NeutArr waits until the queue is small before it searches again.' }],
   ['neutarr.sonarr.season_packs', { title: 'Search whole seasons', reason: 'Season packs need fewer searches than single episodes.' }],
   ['neutarr.radarr.release_types', { title: 'Search digital and physical releases', reason: 'Digital releases usually appear first. Waiting for physical ones only is slow.' }],
 ]
-const APP_NAMES = { sonarr: 'Sonarr', radarr: 'Radarr', lidarr: 'Lidarr', prowlarr: 'Prowlarr', sabnzbd: 'SABnzbd', neutarr: 'NeutArr', jellyfin: 'Jellyfin', plex: 'Plex', bazarr: 'Bazarr', qbittorrent: 'qBittorrent', nzbget: 'NZBGet', seerr: 'Seerr', cleanuparr: 'Cleanuparr' }
+const APP_NAMES = { sonarr: 'Sonarr', radarr: 'Radarr', lidarr: 'Lidarr', prowlarr: 'Prowlarr', sabnzbd: 'SABnzbd', neutarr: 'NeutArr', jellyfin: 'Jellyfin', plex: 'Plex', bazarr: 'Bazarr', qbittorrent: 'qBittorrent', nzbget: 'NZBGet', seerr: 'Seerr', cleanuparr: 'Cleanuparr', grimmory: 'Grimmory' }
 
 export function describeRule(item) {
   const family = FAMILIES.find(([prefix]) => item.id.startsWith(prefix))
