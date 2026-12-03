@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import re
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 from urllib.parse import urlparse
 
 import requests
@@ -28,6 +28,33 @@ class BazarrClient:
         if self.api_key:
             headers["X-API-KEY"] = self.api_key
         return headers
+
+    def read_settings(self, wanted: dict[str, list[str]]) -> dict[str, Any]:
+        """Values keyed ``section.key``; a missing key means this Bazarr lacks the setting."""
+        from core.integrations.arr_app import ConfigUnsupported
+
+        resp = requests.get(f"{self.base_url}/system/settings", headers=self._headers(), timeout=8.0)
+        resp.raise_for_status()
+        data = resp.json()
+        out: dict[str, Any] = {}
+        for section, keys in wanted.items():
+            for key in keys:
+                if key not in (data.get(section) or {}):
+                    raise ConfigUnsupported(f"Bazarr has no {section}.{key}")
+                out[f"{section}.{key}"] = data[section][key]
+        return out
+
+    def write_settings(self, values: dict[str, Any]) -> None:
+        """Save through Bazarr's own settings API, as its UI does."""
+        form = {
+            f"settings-{name.replace('.', '-', 1)}": (str(v).lower() if isinstance(v, bool) else str(v))
+            for name, v in values.items()
+        }
+        resp = requests.post(
+            f"{self.base_url}/system/settings", headers=self._headers(form=True), data=form, timeout=10.0
+        )
+        if resp.status_code not in (200, 204):
+            raise RuntimeError(f"Bazarr settings update failed ({resp.status_code})")
 
     def pair_sonarr(self, sonarr_url: str, api_key: str, config_dir=None) -> bool:
         ok, _api_ok = self._pair("sonarr", sonarr_url, api_key, config_dir)

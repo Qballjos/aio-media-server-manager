@@ -132,3 +132,78 @@ def test_sabnzbd_keeps_longer_operator_list(monkeypatch):
     rule.apply(facts, rule.desired(facts))
     assert "zzz" in store["unwanted_extensions"] and "jar" in store["unwanted_extensions"]
     assert store["action_on_unwanted_extensions"] == 2
+
+
+def _f(*apps, **kw):
+    return Facts(installed=frozenset(apps), running=frozenset(apps),
+                 ports={a: 1 for a in apps}, **kw)
+
+
+def _rule(rule_id):
+    return next(r for r in build_rules() if r.id == rule_id)
+
+
+def test_no_download_client_rule_writes_seeding():
+    """Seeding goals live in Prowlarr; no rule may set share limits or seed time."""
+    banned = ("max_ratio", "max_seeding", "share_limit", "seed", "ratio")
+    for rule in build_rules():
+        for key in rule.desired(_f("sonarr", "radarr", "qbittorrent", "bazarr", "nzbget", "sabnzbd", "neutarr", "recyclarr")):
+            assert not any(b in str(key).lower() for b in banned), (rule.id, key)
+
+
+def test_rules_depend_on_the_apps_that_work_together():
+    assert not _rule("qbittorrent.category_paths").requires(_f("qbittorrent"))
+    assert _rule("qbittorrent.category_paths").requires(_f("qbittorrent", "sonarr"))
+    assert not _rule("arr.download_handling.sonarr").requires(_f("sonarr"))
+    assert _rule("arr.download_handling.sonarr").requires(_f("sonarr", "sabnzbd"))
+    assert not _rule("bazarr.score.movies").requires(_f("bazarr", "sonarr"))
+    assert _rule("bazarr.score.movies").requires(_f("bazarr", "radarr"))
+    assert _rule("bazarr.score.series").requires(_f("bazarr", "sonarr"))
+    assert not _rule("bazarr.upgrades").requires(_f("bazarr"))
+
+
+def test_servarr_clients_read_and_apply(monkeypatch):
+    from core.integrations import arr_app
+
+    clients = [{"id": 1, "removeCompletedDownloads": True, "removeFailedDownloads": False},
+               {"id": 2, "removeCompletedDownloads": True, "removeFailedDownloads": True}]
+    puts = []
+
+    class R:
+        status_code = 200
+        def raise_for_status(self): pass
+        def json(self): return clients
+
+    monkeypatch.setattr(arr_app.requests, "get", lambda *a, **k: R())
+    monkeypatch.setattr(arr_app.requests, "put", lambda u, json=None, **k: puts.append((u, json["removeFailedDownloads"])) or R())
+    keys = ("removeCompletedDownloads", "removeFailedDownloads")
+    assert arr_app.servarr_clients_read("http://x", {}, keys) == {"removeCompletedDownloads": True, "removeFailedDownloads": False}
+    arr_app.servarr_clients_apply("http://x", {}, {k: True for k in keys})
+    assert puts == [("http://x/downloadclient/1", True)]  # client 2 already matched
+
+
+def test_nzbget_read_flags_missing_option_and_writes_yes():
+    from core.integrations.nzbget import NZBGetClient
+
+    store = {"CrcCheck": "no", "ParQuick": "yes"}
+    c = NZBGetClient.__new__(NZBGetClient)
+    c._call = lambda m, p=None: ([{"Name": k, "Value": v} for k, v in store.items()] if m == "config"
+                                 else store.__setitem__(p[0], p[1]) or True)
+    assert c.read_config(["CrcCheck"]) == {"CrcCheck": "no"}
+    with pytest.raises(ConfigUnsupported):
+        c.read_config(["DirectRename"])
+    c.write_config({"CrcCheck": "yes"})
+    assert store["CrcCheck"] == "yes"
+
+
+def test_bazarr_form_field_names(monkeypatch):
+    from core.integrations import bazarr
+
+    sent = {}
+
+    class R:
+        status_code = 204
+
+    monkeypatch.setattr(bazarr.requests, "post", lambda u, headers=None, data=None, **k: sent.update(data) or R())
+    bazarr.BazarrClient(api_key="k").write_settings({"general.minimum_score": 90, "subsync.use_subsync": True})
+    assert sent == {"settings-general-minimum_score": "90", "settings-subsync-use_subsync": "true"}

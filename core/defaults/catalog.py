@@ -7,6 +7,8 @@ from typing import Any
 from core.defaults.facts import Facts
 from core.defaults.rules import Rule
 from core.integrations.arr_app import (
+    servarr_clients_apply,
+    servarr_clients_read,
     servarr_config_apply,
     servarr_config_read,
     servarr_notification_add,
@@ -15,7 +17,10 @@ from core.integrations.arr_app import (
 from core import gpu_probe
 from core.integrations.arr_app import ConfigUnsupported
 from core.integrations.credentials import get_application_api_key
+from core.integrations.bazarr import BazarrClient
 from core.integrations.jellyfin import JellyfinClient
+from core.integrations.nzbget import NZBGetClient
+from core.integrations.qbittorrent import QBittorrentClient
 from core.integrations.plex import PlexClient
 from core.integrations.hooks import patch_neutarr_file, read_neutarr_file
 from core.integrations.sabnzbd import SABnzbdClient
@@ -235,6 +240,112 @@ def _plex_hwaccel_rule() -> Rule:
     )
 
 
+DOWNLOADERS = ("qbittorrent", "sabnzbd", "nzbget")
+LIBRARY_APPS = ("sonarr", "radarr", "lidarr")
+
+
+def _has_downloader(facts: Facts) -> bool:
+    return any(facts.answering(d) for d in DOWNLOADERS)
+
+
+def _servarr_download_rules() -> list[Rule]:
+    """Hardlinks and download handling; needs a downloader to be worth setting."""
+    rules = []
+    for app in ("sonarr", "radarr"):
+        rules.append(_servarr_rule(
+            f"arr.mediamanagement.{app}", app, "mediamanagement",
+            {"copyUsingHardlinks": True, "enableMediaInfo": True},
+            lambda f, app=app: f.answering(app),
+        ))
+        rules.append(_servarr_rule(
+            f"arr.download_handling.{app}", app, "downloadclient",
+            {"enableCompletedDownloadHandling": True, "autoRedownloadFailed": True},
+            lambda f, app=app: f.answering(app) and _has_downloader(f),
+        ))
+        keys = ("removeCompletedDownloads", "removeFailedDownloads")
+        # Torrents are removed only once Prowlarr's seed goals are met; seeding is never set here.
+        rules.append(Rule(
+            id=f"arr.clients.remove_finished.{app}", version=1, target=app,
+            requires=lambda f, app=app: f.answering(app) and _has_downloader(f),
+            desired=lambda f: {k: True for k in keys},
+            read=lambda f, app=app: servarr_clients_read(*_servarr(app, f), keys),
+            apply=lambda f, v, app=app: servarr_clients_apply(*_servarr(app, f), v),
+        ))
+    return rules
+
+
+def _qbittorrent_rule() -> Rule:
+    """Category-based save paths. Seeding goals live in Prowlarr, never here."""
+    desired = {
+        "auto_tmm_enabled": True, "category_changed_tmm_enabled": True,
+        "save_path_changed_tmm_enabled": True, "anonymous_mode": False, "add_trackers_enabled": False,
+    }
+
+    def client(f: Facts) -> QBittorrentClient:
+        return QBittorrentClient(port=f.ports["qbittorrent"])
+
+    return Rule(
+        id="qbittorrent.category_paths", version=1, target="qbittorrent",
+        requires=lambda f: f.answering("qbittorrent") and any(a in f.installed for a in LIBRARY_APPS),
+        desired=lambda f: dict(desired),
+        read=lambda f: client(f).read_prefs(list(desired)),
+        apply=lambda f, v: client(f).write_prefs(v),
+    )
+
+
+NZBGET_DESIRED = {
+    "CrcCheck": "yes", "ParQuick": "yes", "ParRename": "yes", "RarRename": "yes", "DirectRename": "yes",
+    "ReorderFiles": "yes", "DupeCheck": "yes", "NzbCleanupDisk": "yes", "UnpackCleanupDisk": "yes",
+    "ContinuePartial": "yes",
+}
+
+
+def _nzbget_rule() -> Rule:
+    def client(f: Facts) -> NZBGetClient:
+        return NZBGetClient(port=f.ports["nzbget"])
+
+    return Rule(
+        id="nzbget.checks_and_cleanup", version=1, target="nzbget",
+        requires=lambda f: f.answering("nzbget"),
+        desired=lambda f: dict(NZBGET_DESIRED),
+        read=lambda f: {k: str(v).lower() for k, v in client(f).read_config(list(NZBGET_DESIRED)).items()},
+        apply=lambda f, v: client(f).write_config(v),
+    )
+
+
+def _bazarr_rules() -> list[Rule]:
+    def client(f: Facts) -> BazarrClient:
+        return BazarrClient(port=f.ports["bazarr"], api_key=get_application_api_key("bazarr"))
+
+    def rule(rule_id: str, desired: dict[str, Any], requires) -> Rule:
+        wanted: dict[str, list[str]] = {}
+        for name in desired:
+            section, key = name.split(".", 1)
+            wanted.setdefault(section, []).append(key)
+        return Rule(
+            id=rule_id, version=1, target="bazarr",
+            requires=lambda f: f.answering("bazarr") and requires(f),
+            desired=lambda f: dict(desired),
+            read=lambda f: client(f).read_settings(wanted),
+            apply=lambda f, v: client(f).write_settings(v),
+        )
+
+    return [
+        # Scores follow TRaSH Guides: higher than Bazarr's default keeps out subs that will not sync.
+        rule("bazarr.score.series", {"general.minimum_score": 90}, lambda f: "sonarr" in f.installed),
+        rule("bazarr.score.movies", {"general.minimum_score_movie": 80}, lambda f: "radarr" in f.installed),
+        rule("bazarr.upgrades", {"general.upgrade_subs": True, "general.upgrade_manual": True},
+             lambda f: "sonarr" in f.installed or "radarr" in f.installed),
+        rule("bazarr.subsync.series",
+             {"subsync.use_subsync": True, "subsync.use_subsync_threshold": True, "subsync.subsync_threshold": 96},
+             lambda f: "sonarr" in f.installed),
+        rule("bazarr.subsync.movies",
+             {"subsync.use_subsync": True, "subsync.use_subsync_movie_threshold": True,
+              "subsync.subsync_movie_threshold": 86},
+             lambda f: "radarr" in f.installed),
+    ]
+
+
 def build_rules() -> list[Rule]:
     rules = [
         _servarr_rule(
@@ -253,6 +364,8 @@ def build_rules() -> list[Rule]:
     ]
     rules += _folder_name_rules()
     rules += [_jellyfin_connection_rule(app) for app in ("sonarr", "radarr")]
+    rules += _servarr_download_rules()
+    rules += [_qbittorrent_rule(), _nzbget_rule(), *_bazarr_rules()]
     rules.append(_sabnzbd_rule())
     rules += [_jellyfin_hwaccel_rule(), _plex_hwaccel_rule()]
     rules += [

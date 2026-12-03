@@ -1,5 +1,13 @@
 /** Plain-words text for each defaults rule. The backend returns rule ids and values only. */
 const FAMILIES = [
+  ["arr.mediamanagement.", { title: "Hardlinks and file analysis", reason: "Hardlinks let a download seed and sit in your library without using space twice. File analysis reads video details for accurate quality checks." }],
+  ["arr.download_handling.", { title: "Import finished downloads automatically", reason: "The app picks up finished downloads, imports them and searches again when a download fails." }],
+  ["arr.clients.remove_finished.", { title: "Clean up finished downloads", reason: "Finished and failed downloads are removed from your download client. Torrents stay until the seed goals set in Prowlarr are met." }],
+  ["qbittorrent.category_paths", { title: "Save downloads by category", reason: "Each app gets its own download folder, so imports stay fast and anonymous mode and extra trackers stay off." }],
+  ["nzbget.checks_and_cleanup", { title: "Safer checks and tidy downloads", reason: "Better error checks, quick par verification, renaming of obfuscated files and cleanup of archives after unpacking." }],
+  ["bazarr.score.", { title: "Minimum subtitle score", reason: "Subtitles that match the release poorly are skipped. A higher score avoids subtitles that never sync." }],
+  ["bazarr.upgrades", { title: "Upgrade subtitles later", reason: "Bazarr replaces subtitles with better ones it finds in the following days." }],
+  ["bazarr.subsync.", { title: "Fix subtitle timing automatically", reason: "Bazarr re-times subtitles that score below the threshold, using the audio or an embedded track." }],
   ['neutarr.upgrades.', { title: 'Hunt upgrades only with Recyclarr', reason: 'Upgrade searches need quality scores from Recyclarr. Without it they only add noise.' }],
   ['jellyfin.hwaccel', { title: 'Use your graphics hardware for transcoding', reason: 'A test encode on this server worked, so Jellyfin can transcode on the GPU instead of the CPU.' }],
   ['plex.hwaccel', { title: 'Use your graphics hardware for transcoding', reason: 'A test encode on this server worked, so Plex can transcode on the GPU instead of the CPU.' }],
@@ -12,7 +20,7 @@ const FAMILIES = [
   ['neutarr.sonarr.season_packs', { title: 'Search whole seasons', reason: 'Season packs need fewer searches than single episodes.' }],
   ['neutarr.radarr.release_types', { title: 'Search digital and physical releases', reason: 'Digital releases usually appear first. Waiting for physical ones only is slow.' }],
 ]
-const APP_NAMES = { sonarr: 'Sonarr', radarr: 'Radarr', lidarr: 'Lidarr', prowlarr: 'Prowlarr', sabnzbd: 'SABnzbd', neutarr: 'NeutArr', jellyfin: 'Jellyfin', plex: 'Plex' }
+const APP_NAMES = { sonarr: 'Sonarr', radarr: 'Radarr', lidarr: 'Lidarr', prowlarr: 'Prowlarr', sabnzbd: 'SABnzbd', neutarr: 'NeutArr', jellyfin: 'Jellyfin', plex: 'Plex', bazarr: 'Bazarr', qbittorrent: 'qBittorrent', nzbget: 'NZBGet' }
 
 export function describeRule(item) {
   const family = FAMILIES.find(([prefix]) => item.id.startsWith(prefix))

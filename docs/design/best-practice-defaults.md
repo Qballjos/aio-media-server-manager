@@ -286,6 +286,28 @@ they apply automatically. On an existing install they go to review.
 - **Every setting is guarded:** a key the app does not expose records `skipped`
   and nothing is written.
 
+## Researched defaults for the other apps
+
+Sources: TRaSH Guides (qBittorrent, NZBGet, Bazarr), checked against the live
+setting names. **Seeding goals are managed in Prowlarr only; no rule writes
+ratio, seed time or share limits into a download client** (a test enforces it).
+
+| Rule | Needs | Values |
+|---|---|---|
+| `arr.mediamanagement.<app>` | Sonarr or Radarr | hardlinks on, file analysis on |
+| `arr.download_handling.<app>` | app plus a downloader | completed download handling on, redownload failed on |
+| `arr.clients.remove_finished.<app>` | app plus a downloader | remove completed and failed on every client |
+| `qbittorrent.category_paths` | qBittorrent plus an *arr app | automatic torrent management, category save paths, anonymous mode off, no extra trackers |
+| `nzbget.checks_and_cleanup` | NZBGet | CRC check, quick par, renames, cleanup after unpack |
+| `bazarr.score.series` / `.movies` | Bazarr plus Sonarr / Radarr | minimum score 90 / 80 |
+| `bazarr.upgrades` | Bazarr plus Sonarr or Radarr | upgrade subs and manual subs |
+| `bazarr.subsync.series` / `.movies` | Bazarr plus Sonarr / Radarr | sync on, thresholds 96 / 86 |
+
+No researched defaults, so no rules: Seerr, Cleanuparr (own wiring), Recyclarr
+(starter config), Flaresolverr, Grimmory, Shelfmark. Bazarr providers and
+Anti-Captcha need operator accounts and are never set. NZBGet is
+fixture-tested only; the others were read against a live appliance.
+
 ## Failure behavior
 
 - A rule failure never fails wiring. The step is recorded with `ok: false` and

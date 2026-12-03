@@ -96,6 +96,25 @@ class NZBGetClient:
             logger.debug("NZBGet %s error: %s", method, exc)
             return None
 
+    def read_config(self, keys: list[str]) -> dict[str, Any]:
+        """Current nzbget.conf values; a missing option means this NZBGet lacks it."""
+        from core.integrations.arr_app import ConfigUnsupported
+
+        config = self._call("config")
+        if not isinstance(config, list):
+            raise RuntimeError("NZBGet config unreadable")
+        by_name = {str(i.get("Name")): i.get("Value") for i in config if isinstance(i, dict)}
+        missing = [k for k in keys if k not in by_name]
+        if missing:
+            raise ConfigUnsupported(f"NZBGet has no {', '.join(missing)}")
+        return {k: by_name[k] for k in keys}
+
+    def write_config(self, values: dict[str, Any]) -> None:
+        for key, value in values.items():
+            result = self._call("configset", [key, value])
+            if result is None or result is False:
+                raise RuntimeError(f"NZBGet could not set {key}")
+
     def add_category(self, name: str, dest_dir: str = "") -> bool:
         config = self._call("config") or []
         names = [

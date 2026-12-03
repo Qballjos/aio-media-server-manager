@@ -380,3 +380,31 @@ def servarr_notification_add(
     )
     if post.status_code not in (200, 201):
         raise RuntimeError(f"notification create failed ({post.status_code})")
+
+
+def servarr_clients_read(base_url: str, headers: dict[str, str], keys: tuple[str, ...]) -> dict[str, Any]:
+    """True per key only when every download client has it on."""
+    resp = requests.get(f"{base_url}/downloadclient", headers=headers, timeout=5.0)
+    resp.raise_for_status()
+    clients = [c for c in resp.json() if isinstance(c, dict)]
+    if not clients:
+        raise ConfigUnsupported("no download client yet")
+    missing = [k for k in keys if any(k not in c for c in clients)]
+    if missing:
+        raise ConfigUnsupported(f"download client has no {', '.join(missing)}")
+    return {k: all(bool(c[k]) for c in clients) for k in keys}
+
+
+def servarr_clients_apply(base_url: str, headers: dict[str, str], values: dict[str, Any]) -> None:
+    resp = requests.get(f"{base_url}/downloadclient", headers=headers, timeout=5.0)
+    resp.raise_for_status()
+    for client in resp.json():
+        if not isinstance(client, dict) or all(client.get(k) == v for k, v in values.items()):
+            continue
+        client.update(values)
+        put = requests.put(
+            f"{base_url}/downloadclient/{client['id']}", headers=headers,
+            params={"forceSave": "true"}, json=client, timeout=10.0,
+        )
+        if put.status_code not in (200, 202):
+            raise RuntimeError(f"download client update failed ({put.status_code})")

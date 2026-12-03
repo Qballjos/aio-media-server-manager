@@ -212,6 +212,29 @@ class QBittorrentClient:
             logger.debug("qBittorrent set_webui_login error: %s", exc)
         return False
 
+    def read_prefs(self, keys: list[str]) -> dict[str, Any]:
+        """Current WebUI preferences; a missing key means this qBittorrent lacks the option."""
+        from core.integrations.arr_app import ConfigUnsupported
+
+        if not self.login():
+            raise RuntimeError("qBittorrent login failed")
+        resp = self.session.get(f"{self.base_url}/app/preferences", timeout=5.0)
+        resp.raise_for_status()
+        prefs = resp.json()
+        missing = [k for k in keys if k not in prefs]
+        if missing:
+            raise ConfigUnsupported(f"qBittorrent has no {', '.join(missing)}")
+        return {k: prefs[k] for k in keys}
+
+    def write_prefs(self, values: dict[str, Any]) -> None:
+        if not self.login():
+            raise RuntimeError("qBittorrent login failed")
+        resp = self.session.post(
+            f"{self.base_url}/app/setPreferences", data={"json": json.dumps(values)}, timeout=8.0
+        )
+        if resp.status_code != 200:
+            raise RuntimeError(f"qBittorrent preferences update failed ({resp.status_code})")
+
     def get_categories(self) -> dict[str, Any]:
         """Fetch existing categories."""
         try:
