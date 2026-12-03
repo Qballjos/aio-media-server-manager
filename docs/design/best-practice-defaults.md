@@ -336,6 +336,15 @@ SABnzbd's `assembler.py` tries the NZB-name, metadata and password-file password
 first and acts only when none works (or the archive is cloaked). The Plex rules
 are fixture-tested only; Plex was not running on the live appliance.
 
+| `cleanuparr.errored_downloads` | Cleanuparr, qBittorrent, Sonarr or Radarr | errored downloads removed after 3 strikes (docs minimum) |
+| `cleanuparr.seeker` | Cleanuparr, Sonarr or Radarr | proactive Seeker search on only when NeutArr is absent (both would search otherwise) |
+
+Cleanuparr's one-time setup already runs the queue cleaner, malware blocker and a
+public stall rule live. Failed imports use the global 6 strikes (the per-app -1
+means inherit). A download client does not remove its own errored torrents, and
+SABnzbd and NZBGet failures go through the *arr failed-download handling, so only
+qBittorrent needs the errored rule.
+
 Researched and deliberately without a rule, with the evidence:
 
 - **Cleanuparr**: its docs (queue cleaner, malware blocker, download cleaner) state

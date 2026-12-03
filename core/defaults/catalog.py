@@ -325,6 +325,64 @@ def _plex_library_rules() -> list[Rule]:
     ]
 
 
+def _cleanuparr_rules() -> list[Rule]:
+    """Make Cleanuparr act on what the installed apps can support.
+
+    Errored cleaning needs a client that reports errors (qBittorrent); the docs set the minimum at
+    3 strikes. Proactive Seeker search duplicates NeutArr, so it runs only when NeutArr is absent.
+    """
+    from core.integrations.cleanuparr import CleanuparrClient
+
+    def client(facts: Facts) -> CleanuparrClient:
+        return CleanuparrClient(port=facts.ports["cleanuparr"])
+
+    def errored_read(facts: Facts) -> dict[str, Any]:
+        cur = client(facts).request("GET", "configuration/queue_cleaner")
+        return {"errored_max_strikes": (cur.get("errored") or {}).get("maxStrikes")}
+
+    def errored_apply(facts: Facts, values: dict[str, Any]) -> None:
+        api = client(facts)
+        cur = api.request("GET", "configuration/queue_cleaner")
+        errored = {**(cur.get("errored") or {}), "maxStrikes": values["errored_max_strikes"]}
+        api.request("PUT", "configuration/queue_cleaner", {**cur, "errored": errored})
+        if errored_read(facts) != values:
+            raise RuntimeError("Cleanuparr did not save the errored download setting")
+
+    def seeker_wanted(facts: Facts) -> bool:
+        return "neutarr" not in facts.installed
+
+    def seeker_read(facts: Facts) -> dict[str, Any]:
+        cur = client(facts).request("GET", "configuration/seeker")
+        instances = cur.get("instances") or []
+        return {"proactiveSearchEnabled": bool(cur.get("proactiveSearchEnabled")),
+                "instancesEnabled": bool(instances) and all(i.get("enabled") for i in instances)}
+
+    def seeker_apply(facts: Facts, values: dict[str, Any]) -> None:
+        api = client(facts)
+        cur = api.request("GET", "configuration/seeker")
+        instances = [{**i, "enabled": values["instancesEnabled"]} for i in cur.get("instances") or []]
+        api.request("PUT", "configuration/seeker",
+                    {**cur, "proactiveSearchEnabled": values["proactiveSearchEnabled"], "instances": instances})
+        if seeker_read(facts) != values:
+            raise RuntimeError("Cleanuparr did not save the Seeker setting")
+
+    arr = lambda f: any(a in f.installed for a in ("sonarr", "radarr"))
+    return [
+        Rule(
+            id="cleanuparr.errored_downloads", version=1, target="cleanuparr",
+            requires=lambda f: f.answering("cleanuparr") and f.answering("qbittorrent") and arr(f),
+            desired=lambda f: {"errored_max_strikes": 3}, read=errored_read, apply=errored_apply,
+        ),
+        Rule(
+            id="cleanuparr.seeker", version=1, target="cleanuparr",
+            requires=lambda f: f.answering("cleanuparr") and arr(f),
+            desired=lambda f: {"proactiveSearchEnabled": seeker_wanted(f), "instancesEnabled": seeker_wanted(f)},
+            read=seeker_read, apply=seeker_apply,
+            fingerprint=lambda f: "neutarr" if "neutarr" in f.installed else "alone",
+        ),
+    ]
+
+
 DOWNLOADERS = ("qbittorrent", "sabnzbd", "nzbget")
 LIBRARY_APPS = ("sonarr", "radarr", "lidarr")
 
@@ -548,7 +606,7 @@ def build_rules() -> list[Rule]:
     rules.append(_sabnzbd_rule())
     rules.append(_sabnzbd_trash_rule())
     rules += _servarr_library_rules()
-    rules += [_jellyfin_hwaccel_rule(), _plex_hwaccel_rule(), *_plex_library_rules()]
+    rules += [_jellyfin_hwaccel_rule(), _plex_hwaccel_rule(), *_plex_library_rules(), *_cleanuparr_rules()]
     rules += [
         # NeutArr is a file-backed app, so "answering" means installed and running.
         _neutarr_rule("neutarr.queue_limit", "general.json", {"minimum_download_queue_size": 5},

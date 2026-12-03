@@ -315,3 +315,26 @@ def test_seerr_server_rule_keeps_non_stock_profile(monkeypatch):
     server = {"id": 0, "isDefault": True, "activeProfileName": "UHD Bluray + WEB", "syncEnabled": True}
     monkeypatch.setattr(catalog, "_seerr_servers", lambda kind: (None, [server]))
     assert rule.read(_f("seerr")) == rule.desired(_f("seerr"))
+
+
+def test_cleanuparr_rules_follow_installed_apps(monkeypatch):
+    from core.integrations.cleanuparr import CleanuparrClient
+
+    errored = _rule("cleanuparr.errored_downloads")
+    assert errored.requires(_f("cleanuparr", "qbittorrent", "sonarr"))
+    assert not errored.requires(_f("cleanuparr", "sabnzbd", "sonarr"))
+    seeker = _rule("cleanuparr.seeker")
+    assert seeker.desired(_f("cleanuparr", "sonarr")) == {"proactiveSearchEnabled": True, "instancesEnabled": True}
+    assert seeker.desired(_f("cleanuparr", "sonarr", "neutarr")) == {"proactiveSearchEnabled": False, "instancesEnabled": False}
+
+    store = {"configuration/seeker": {"proactiveSearchEnabled": False, "instances": [{"id": "a", "enabled": False}]}}
+
+    def fake(self, method, path, data=None, **kw):
+        if method == "PUT":
+            store[path] = data
+        return store[path]
+
+    monkeypatch.setattr(CleanuparrClient, "request", fake)
+    facts = _f("cleanuparr", "sonarr")
+    seeker.apply(facts, seeker.desired(facts))
+    assert store["configuration/seeker"]["instances"][0]["enabled"] is True
