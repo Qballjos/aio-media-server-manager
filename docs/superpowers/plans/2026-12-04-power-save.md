@@ -29,6 +29,9 @@
 - Crash mid-quiet: state file exists at startup, apps get restored before anything else.
 - A hold that fails for one app must not stop the others, and a failed restore must keep that app in the state file for retry.
 - Disabling the feature while quiet mode is active restores apps immediately.
+- A download that blips on and off must not flap quiet mode: entering requires 10 continuous idle minutes (`IDLE_MINUTES = 10`); leaving on activity is immediate.
+- Seeding, paused or completed torrents are not activity; only items with `speed_bps > 0` are.
+- Repair after a crash must run only after apps are booted; leftover state entries are retried on every non-quiet tick and dropped for apps no longer installed.
 
 ---
 
@@ -51,18 +54,19 @@
 ### Task 2: Window, idle check and state machine
 
 **Files:**
-- Create: `core/power_save.py`
+- Create: `core/power_state.py` (no imports from other `core` modules, so the loops can import it without cycles), `core/power_save.py`
 - Test: `tests/test_power_save.py`
 
 **Interfaces:**
 - Consumes: Task 1 settings; `core.update_schedule.local_now`, `parse_hhmm`; `core.homepage_queues.homepage_downloads()`; `core.homepage_status.now_playing(host)`; `core.maintenance.pause_reason()`.
 - Produces:
-  - `in_window(now: datetime, start: str, end: str, days: str) -> bool`
-  - `activity_reason() -> str | None` (`"download"`, `"playback"`, `"maintenance"`, or None)
-  - `class PowerSave` with `async tick(self) -> None`, `is_quiet(self) -> bool`, `status(self) -> dict` (keys `enabled`, `quiet`, `in_window`, `blocked_reason`, `held` as `{app: "held"|"unsupported"|"failed"}`, `window`)
-  - module-level `power_save = PowerSave()` and `def scaled(base: float, quiet: float) -> float` returning `quiet` when `power_save.is_quiet()` else `base`.
+  - `core/power_state.py`: `set_quiet(value: bool) -> None`, `is_quiet() -> bool`, `scaled(base: float, quiet: float) -> float` (returns `quiet` when quiet else `base`).
+  - `core/power_save.py`: `IDLE_MINUTES = 10`; `in_window(now: datetime, start: str, end: str, days: str) -> bool`
+  - `activity_reason() -> str | None` (`"download"`, `"playback"`, `"maintenance"`, or None). Download activity means any item from `homepage_downloads()["downloads"]` with `speed_bps > 0` (items also carry `status`; seeding, paused and completed items have speed 0 and do not count). Playback means `now_playing("127.0.0.1")` is non-empty.
+  - `class PowerSave` with `async tick(self, now: datetime | None = None) -> None`, `is_quiet(self) -> bool`, `status(self) -> dict` (keys `enabled`, `quiet`, `in_window`, `blocked_reason`, `idle_minutes`, `held` as `{app: "held"|"unsupported"|"failed"}`, `window`). `tick` enters quiet mode only after activity has been absent for `IDLE_MINUTES` continuous minutes while in-window; any activity, leaving the window or disabling the feature ends it at once. It calls `power_state.set_quiet`.
+  - module-level `power_save = PowerSave()`.
 
-- [ ] **Step 1: Write failing tests** in `tests/test_power_save.py`: `test_window_same_day`, `test_window_crosses_midnight` (23:00-06:00, true at 02:00, false at 12:00), `test_window_start_equals_end_is_off`, `test_window_days_use_start_day` (a Friday-night window still covers Saturday 02:00 when the days string has Friday), `test_tick_enters_quiet_when_idle` (monkeypatch `activity_reason` to None and the hold registry to a fake), `test_tick_blocked_by_activity_sets_reason`, `test_activity_during_quiet_restores`, `test_disable_while_quiet_restores`.
+- [ ] **Step 1: Write failing tests** in `tests/test_power_save.py`: `test_window_same_day`, `test_window_crosses_midnight` (23:00-06:00, true at 02:00, false at 12:00), `test_window_start_equals_end_is_off`, `test_window_days_use_start_day` (a Friday-night window still covers Saturday 02:00 when the days string has Friday), `test_tick_enters_quiet_when_idle` (monkeypatch `activity_reason` to None and the hold registry to a fake), `test_tick_blocked_by_activity_sets_reason`, `test_activity_during_quiet_restores`, `test_disable_while_quiet_restores`, `test_requires_ten_idle_minutes_before_quiet` (9 idle minutes: not quiet; 10: quiet), `test_activity_blip_resets_idle_clock`, `test_seeding_item_is_not_activity` (item with `speed_bps` 0 and status `"seeding"`).
 - [ ] **Step 2: Run** `poetry run pytest tests/test_power_save.py -q`. Expected: FAIL (module missing).
 - [ ] **Step 3: Implement** `core/power_save.py`. The days check uses the date the window started (for a post-midnight time, yesterday's weekday). `activity_reason` runs the blocking calls through `asyncio.to_thread` inside `tick`. `tick` calls `power_hold.hold_all()` on entry and `power_hold.restore_all()` on exit; `status()["held"]` reflects the last result.
 - [ ] **Step 4: Run** the same command. Expected: PASS.
@@ -82,7 +86,7 @@
   - `async def restore_all() -> dict[str, str]` (an app whose restore fails stays in the state file)
   - `async def repair_on_startup() -> None` (restores anything left in the state file)
   - state file `power_save_held.json` under `AMM_CONFIG_DIR`, written before the first change per app.
-- Holders (verify each endpoint against the app's API while implementing; unverified ones raise `NotSupported`): `sonarr` and `radarr` set `rssSyncInterval` to 0 via `servarr_config_read` / `servarr_config_apply` on section `indexer`; `jellyfin` removes scheduled library-scan triggers via `/ScheduledTasks` and restores them; `plex` turns off scheduled library updates via its prefs API and restores the old value; `prowlarr` is `NotSupported` unless a setting is found.
+- Holders. The controller verifies the exact endpoints and parameter names against the official docs before dispatching this task and writes them into the task brief; anything unverified raises `NotSupported`. Targets: `sonarr` and `radarr` set `rssSyncInterval` to 0 via `servarr_config_read` / `servarr_config_apply` on section `indexer`; `jellyfin` removes scheduled library-scan triggers via `/ScheduledTasks` and restores them; `plex` turns off scheduled library updates and holds its maintenance (butler) window via its prefs API, restoring the old values; `prowlarr` is `NotSupported` unless a setting is found.
 
 - [ ] **Step 1: Write failing tests** with fake holders and `tmp_path` config dir: `test_hold_saves_originals_before_change` (state file exists even if hold raises midway), `test_failed_hold_does_not_stop_others`, `test_unsupported_reported`, `test_failed_restore_stays_in_state_file`, `test_repair_on_startup_restores_leftover_state`, `test_sonarr_holder_sets_interval_zero_and_restores` (mock `requests` with the existing test helpers; assert PUT bodies).
 - [ ] **Step 2: Run** `poetry run pytest tests/test_power_hold.py -q`. Expected: FAIL.
@@ -93,14 +97,14 @@
 ### Task 4: Wire the loop, slow the loops, defer scheduled jobs
 
 **Files:**
-- Modify: `api/app.py` (start `power_save_loop`, call `repair_on_startup()` before it, restore on shutdown)
+- Modify: `api/app.py` (in `_boot_apps`, start `power_save_loop` and call `repair_on_startup()` only after `_boot_apps_in_order()` returns, because apps are not up before that; on shutdown call `restore_all()` before the supervisor stops the child apps, checking the lifespan teardown order first). The loop also retries leftover state entries on every non-quiet tick and drops entries for apps no longer installed.
 - Modify: `core/power_save.py` (add `async power_save_loop(interval: float = 60.0)`)
 - Modify: `core/notifications.py` (`CHECK_SECONDS` uses at lines ~1280 and 1295), `core/supervisor.py:561`, `core/integrations/lifecycle.py:297`, `core/downloads_pause.py:134` (use `scaled(base, quiet)`)
 - Modify: `core/update_schedule.py` (`_tick` scheduled branch) and `core/backup_jobs.py` (scheduled `due`/tick path near line 316)
 - Test: `tests/test_power_save.py`, `tests/test_update_schedule.py`, `tests/test_backups.py`
 
 **Interfaces:**
-- Consumes: `scaled`, `power_save.is_quiet()` from Task 2.
+- Consumes: `core.power_state.scaled` and `is_quiet` from Task 2 (loops import only `core.power_state`, never `core.power_save`).
 - Produces: scheduled update/backup ticks return `{"status": "paused", "reason": "power_save"}` while quiet; `force_check`/`force_apply` and manual backups are unaffected (do not add the reason to `core.maintenance.pause_reason`, which also blocks manual actions).
 
 - [ ] **Step 1: Write failing tests**: `test_scaled_returns_quiet_value_only_when_quiet`, `test_scheduled_update_tick_defers_in_quiet_mode` and `test_force_check_runs_in_quiet_mode` in `tests/test_update_schedule.py`, `test_scheduled_backup_defers_but_manual_runs` in `tests/test_backups.py`, `test_deferred_job_runs_after_window` (after quiet ends, `schedule_due` still reports due since `last_at` is older than today's slot).
