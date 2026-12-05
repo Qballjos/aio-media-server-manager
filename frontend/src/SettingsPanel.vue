@@ -491,6 +491,8 @@ onBeforeUnmount(() => {
 
     <BackupSettings v-else-if="section === 'backups'" :controller="backupController" :form="form" :snapshot="snapshot" :saving="saving" :format-bytes="formatBytes" :format-when="formatWhen" @save="patchSettings" />
 
+    <SettingsCleanup v-else-if="section === 'cleanup'" />
+
     <SettingsVpn v-else-if="section === 'vpn'" />
     <SettingsRemote v-else-if="section === 'remote'" />
 
