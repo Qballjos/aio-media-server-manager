@@ -37,6 +37,8 @@ class ApplicationUpdater:
     def latest_version(self, plugin: BaseApplication) -> str | None:
         if plugin.manifest.install_method == InstallMethod.PYPI:
             return None
+        if hasattr(plugin, "latest_version"):
+            return plugin.latest_version()
         if not plugin.manifest.github_repo:
             return None
         release = self.github.get_latest_release(plugin.manifest.github_repo)

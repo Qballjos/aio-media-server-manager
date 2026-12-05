@@ -45,6 +45,7 @@ class AppSettingsPatch(BaseModel):
     autostart: bool | None = None
     vuetorrent: bool | None = None
     vuetorrent_update: bool | None = None
+    plex_beta: bool | None = None
     api_key: str | None = None
     restart: bool = True
 
@@ -442,6 +443,10 @@ def _application_settings(plugin, request: Request) -> dict[str, Any]:
         payload["vuetorrent_version"] = installed_meta(plugin.config_dir).get("version")
         payload["vuetorrent_path"] = str(vuetorrent_dir(plugin.config_dir))
         payload["vuetorrent_help"] = VUETORRENT_HELP
+    if plugin.name == "plex":
+        from applications.plex import plex_beta_enabled
+
+        payload["plex_beta"] = plex_beta_enabled()
     if plugin.name in API_KEY_APPS:
         from core.crypto import secret_store
 
@@ -479,6 +484,7 @@ async def patch_application_settings(
         and body.autostart is None
         and body.vuetorrent is None
         and body.vuetorrent_update is None
+        and body.plex_beta is None
         and body.api_key is None
     ):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No settings to change.")
@@ -532,6 +538,14 @@ async def patch_application_settings(
                     "Check its settings and publish again."
                 ),
             }
+
+    if body.plex_beta is not None:
+        if plugin.name != "plex":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Beta releases are only available for Plex.",
+            )
+        set_app_option("plex", "beta", bool(body.plex_beta))
 
     vuetorrent_changed = False
     if body.vuetorrent is not None or body.vuetorrent_update:

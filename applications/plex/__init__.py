@@ -8,6 +8,7 @@ import requests
 
 from applications.base import BaseApplication
 from applications.manifest import AppCategory, AppManifest, AppTier, InstallMethod
+from core.app_prefs import app_option
 from core.crypto import secret_store
 from core.installer.arch import detect_system_arch, detect_system_os, filename_has_cpu_arch, score_asset_match
 from core.installer.installer import AppInstaller, InstallResult
@@ -72,6 +73,38 @@ def plex_linux_build(host_arch: str | None = None) -> str:
     if build is None:
         raise RuntimeError(f"Plex Media Server Linux builds are not published for {arch}.")
     return build
+
+
+_PLEX_DOWNLOADS_URL = "https://plex.tv/api/downloads/5.json"
+
+
+def plex_beta_enabled() -> bool:
+    return app_option("plex", "beta", default=False)
+
+
+def plex_linux_download(build: str, *, beta: bool, token: str | None = None) -> tuple[dict, str]:
+    """Official Linux release for *build* and its version, from the stable or the Plex Pass (beta) channel.
+
+    The beta feed needs the Plex account token of a Plex Pass member; without one Plex serves stable.
+    """
+    params = {}
+    headers = {}
+    if beta:
+        if not token:
+            raise RuntimeError("Plex beta needs the Plex server to be signed in to a Plex Pass account.")
+        params["channel"] = "plexpass"
+        headers["X-Plex-Token"] = token
+    response = requests.get(_PLEX_DOWNLOADS_URL, params=params, headers=headers, timeout=30)
+    response.raise_for_status()
+    linux = response.json().get("computer", {}).get("Linux", {})
+    releases = linux.get("releases", [])
+    match = next(
+        (i for i in releases if i.get("build") == build and i.get("distro") in ("debian", "ubuntu", "linux")),
+        None,
+    ) or next((i for i in releases if i.get("build") == build), None)
+    if match is None:
+        raise RuntimeError(f"No official Plex Media Server binary found for {build}.")
+    return match, str(linux.get("version") or "plex")
 
 
 MANIFEST = AppManifest(
@@ -174,27 +207,25 @@ class PlexApp(BaseApplication):
     def build_start_command(self, executable: Path) -> list[str]:
         return [str(executable)]
 
+    def _account_token(self) -> str | None:
+        from core.integrations.plex import PlexClient
+
+        return PlexClient(config_dir=self.config_dir).token
+
+    def _release(self) -> tuple[dict, str]:
+        return plex_linux_download(
+            plex_linux_build(), beta=plex_beta_enabled(), token=self._account_token()
+        )
+
+    def latest_version(self) -> str:
+        return self._release()[1]
+
     def install(self) -> InstallResult:
         self.require_host_arch()
         installer = AppInstaller()
         arch = detect_system_arch().value
-        build = plex_linux_build(arch)
-        payload = requests.get("https://plex.tv/api/downloads/5.json", timeout=30).json()
-        releases = payload.get("computer", {}).get("Linux", {}).get("releases", [])
-        match = next(
-            (
-                item
-                for item in releases
-                if item.get("build") == build and item.get("distro") in ("debian", "ubuntu", "linux")
-            ),
-            None,
-        )
-        if match is None:
-            match = next((item for item in releases if item.get("build") == build), None)
-        if match is None:
-            raise RuntimeError(f"No official Plex Media Server binary found for {arch} ({build}).")
+        match, version = self._release()
         url = match["url"]
-        version = str(payload.get("computer", {}).get("Linux", {}).get("version") or "plex")
         filename = url.split("?")[0].rstrip("/").split("/")[-1]
         host_arch = detect_system_arch()
         if filename_has_cpu_arch(filename) and score_asset_match(filename, host_arch, detect_system_os()) < 0:

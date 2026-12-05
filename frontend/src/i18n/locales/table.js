@@ -1409,6 +1409,8 @@ export const TABLE = {
   "Tunnel up": ["Tunnel verbonden", "Tunnel verbunden", "Tunnel connecté"],
   "Turn on Support share, or open Settings from localhost, to view captured errors.": ["Schakel Tijdelijke toegang voor support in, of open Instellingen vanaf localhost, om vastgelegde fouten te bekijken.", "Temporären Supportzugriff aktivieren oder die Einstellungen über localhost öffnen, um erfasste Fehler zu sehen.", "Activez l’accès temporaire à l’assistance ou ouvrez les réglages depuis localhost pour consulter les erreurs enregistrées."],
   "Update VueTorrent": ["VueTorrent bijwerken", "VueTorrent aktualisieren", "Mettre VueTorrent à jour"],
+  "Plex Pass beta releases": ["Plex Pass-bètaversies", "Plex-Pass-Betaversionen", "Versions bêta Plex Pass"],
+  "Update to Plex Pass beta builds instead of stable ones. Needs a Plex Pass account signed in on the server.": ["Werk bij naar Plex Pass-bètabuilds in plaats van stabiele. Vereist een Plex Pass-account dat op de server is aangemeld.", "Auf Plex-Pass-Beta-Builds statt stabile aktualisieren. Erfordert ein auf dem Server angemeldetes Plex-Pass-Konto.", "Mettre à jour vers les versions bêta Plex Pass plutôt que stables. Nécessite un compte Plex Pass connecté sur le serveur."],
   "Updating VueTorrent…": ["VueTorrent bijwerken…", "VueTorrent wird aktualisiert…", "Mise à jour de VueTorrent…"],
   "Updating…": ["Bijwerken…", "Wird aktualisiert…", "Mise à jour…"],
   "Upload backup": ["Back-up uploaden", "Backup hochladen", "Téléverser une sauvegarde"],

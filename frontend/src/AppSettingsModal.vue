@@ -54,6 +54,7 @@ const settingsForm = ref({
   port: 0,
   autostart: true,
   vuetorrent: false,
+  plexBeta: false,
   apiKey: '',
   recyclarrYaml: '',
   recyclarrOriginalYaml: '',
@@ -86,6 +87,7 @@ async function loadSettings(service) {
       port: data.port,
       autostart: data.autostart,
       vuetorrent: !!data.vuetorrent,
+      plexBeta: !!data.plex_beta,
       apiKey: '',
       recyclarrYaml: '',
       recyclarrOriginalYaml: '',
@@ -203,6 +205,9 @@ async function saveAppSettings() {
     }
     if (settingsApp.value.name === 'qbittorrent') {
       payload.vuetorrent = !!settingsForm.value.vuetorrent
+    }
+    if (settingsApp.value.name === 'plex') {
+      payload.plex_beta = !!settingsForm.value.plexBeta
     }
     if (['jellyfin', 'seerr', 'cleanuparr'].includes(settingsApp.value.name) && String(settingsForm.value.apiKey || '').trim()) {
       payload.api_key = String(settingsForm.value.apiKey).trim()
@@ -466,6 +471,21 @@ watch(
               {{ $t('Optional. Saved keys are used for') }}
               {{ settingsApp.name === 'cleanuparr' ? $t('Automatic app connections') : settingsApp.name === 'seerr' ? $t('Home search and requests') : $t('Recently added') }}{{ $t('. Leave empty to keep the current key.') }}
             </p>
+          </div>
+          <div v-if="settingsApp.name === 'plex'" class="ui-switch-row">
+            <div class="ui-switch-copy">
+              <strong>{{ $t('Plex Pass beta releases') }}</strong>
+              <span>{{ $t('Update to Plex Pass beta builds instead of stable ones. Needs a Plex Pass account signed in on the server.') }}</span>
+            </div>
+            <button
+              type="button"
+              class="ui-switch"
+              role="switch"
+              :aria-checked="settingsForm.plexBeta ? 'true' : 'false'"
+              @click="settingsForm.plexBeta = !settingsForm.plexBeta"
+            >
+              <span class="ui-switch-thumb"></span>
+            </button>
           </div>
           <div v-if="settingsApp.name === 'qbittorrent'" class="ui-switch-row">
             <div class="ui-switch-copy">
