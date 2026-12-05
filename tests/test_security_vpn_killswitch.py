@@ -41,9 +41,28 @@ def _manager(tmp_path: Path, monkeypatch, *, blackhole: bool, owner: bool) -> Vp
 
 
 def test_start_gate_refuses_without_any_kill_switch(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr("core.vpn_routing.time.sleep", lambda _s: None)
     mgr = _manager(tmp_path, monkeypatch, blackhole=False, owner=False)
     with pytest.raises(VpnIsolationError, match="kill switch"):
         mgr.assert_can_start_tunneled_app("qbittorrent")
+
+
+def test_kill_switch_check_survives_one_failed_ip_call(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr("core.vpn_routing.time.sleep", lambda _s: None)
+    mgr = _manager(tmp_path, monkeypatch, blackhole=True, owner=False)
+    real_ip = mgr._ip
+    calls = {"n": 0}
+
+    def flaky_ip(args):
+        if args[:2] == ["route", "show"]:
+            calls["n"] += 1
+            if calls["n"] == 1:
+                return CompletedProcess(args, 1, "", "timed out")
+        return real_ip(args)
+
+    monkeypatch.setattr(mgr, "_ip", flaky_ip)
+    mgr.assert_can_start_tunneled_app("qbittorrent")
+    assert calls["n"] == 2
 
 
 @pytest.mark.parametrize(("blackhole", "owner"), [(True, False), (False, True), (True, True)])

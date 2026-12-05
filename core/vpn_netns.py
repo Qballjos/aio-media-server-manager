@@ -12,6 +12,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from core.iptables_backend import iptables_binary
 from core.vpn_proxy import vpn_webui_proxy
 from core.vpn_config import (
     TORRENT_NETNS,
@@ -71,7 +72,7 @@ class VpnNetnsMixin:
         return None
 
     def _ns_iptables(self, args: list[str]) -> subprocess.CompletedProcess[str]:
-        iptables = shutil.which("iptables")
+        iptables = iptables_binary("iptables")
         ip = shutil.which("ip")
         if iptables is None or ip is None:
             return subprocess.CompletedProcess(args, 1, "", "iptables not found")
@@ -223,7 +224,7 @@ class VpnNetnsMixin:
 
     def _apply_netns_kill_switch(self) -> None:
         """Drop any non-bridge WAN from tunneled apps."""
-        if shutil.which("iptables") is None:
+        if iptables_binary("iptables") is None:
             logger.warning("iptables not found; cannot install the torrent VPN kill switch.")
             return
         self._ns_iptables(["-N", _KS_CHAIN])
@@ -354,7 +355,7 @@ class VpnNetnsMixin:
             self._host_iptables(["-I", "FORWARD", "1", *established[1:]])
 
     def _forward_local_ports_dnat(self, ports: dict[str, int]) -> None:
-        iptables = shutil.which("iptables")
+        iptables = iptables_binary("iptables")
         if not iptables:
             logger.warning("iptables not found; VPN WebUIs may be unreachable.")
             return

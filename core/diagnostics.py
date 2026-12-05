@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from core.file_io import write_private_text
+from core.iptables_backend import iptables_binary
 from core.log_redactor import redact_log_line
 from core.settings import settings
 from core.version import app_version
@@ -216,7 +217,7 @@ class DiagnosticsStore:
             payload["wg_quick"] = shutil.which("wg-quick")
             payload["openvpn"] = shutil.which("openvpn")
             payload["iproute"] = shutil.which("ip")
-            payload["iptables"] = shutil.which("iptables")
+            payload["iptables"] = iptables_binary("iptables")
             return payload
         except Exception:
             return {"error": "VPN diagnostics unavailable."}

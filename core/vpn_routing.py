@@ -12,8 +12,10 @@ import ipaddress
 import os
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
+from core.iptables_backend import iptables_binary
 from core.vpn_dns import LISTEN_HOST as _VPN_DNS_CACHE
 from core.vpn_config import (
     TORRENT_NETNS,
@@ -46,6 +48,10 @@ from core.vpn_config import (
 )
 
 logger = logging.getLogger("core.vpn")
+
+
+_KILL_SWITCH_CHECK_ATTEMPTS = 3
+_KILL_SWITCH_CHECK_DELAY = 1.0
 
 
 class VpnRoutingMixin:
@@ -381,7 +387,19 @@ class VpnRoutingMixin:
                     )
 
     def _uid_kill_switch_in_place(self) -> bool:
-        """True when the table-200 blackhole or the owner-match OUTPUT jump is installed."""
+        """True when the table-200 blackhole or the owner-match OUTPUT jump is installed.
+
+        ``ip`` can time out or fail while a small NAS is swapping, so a miss is
+        retried before it counts; one stalled call must not block tunneled apps.
+        """
+        for attempt in range(_KILL_SWITCH_CHECK_ATTEMPTS):
+            if attempt:
+                time.sleep(_KILL_SWITCH_CHECK_DELAY)
+            if self._uid_kill_switch_present():
+                return True
+        return False
+
+    def _uid_kill_switch_present(self) -> bool:
         routes = self._ip(["route", "show", "table", str(_VPN_TABLE)])
         if routes.returncode == 0:
             for line in (routes.stdout or "").splitlines():
@@ -519,7 +537,7 @@ class VpnRoutingMixin:
         self._ip(["link", "delete", "wg0"])
 
     def _host_iptables(self, args: list[str]) -> subprocess.CompletedProcess[str]:
-        iptables = shutil.which("iptables")
+        iptables = iptables_binary("iptables")
         if iptables is None:
             return subprocess.CompletedProcess(args, 1, "", "iptables not found")
         try:
@@ -528,7 +546,7 @@ class VpnRoutingMixin:
             return subprocess.CompletedProcess(args, 1, "", str(exc))
 
     def _host_ip6tables(self, args: list[str]) -> subprocess.CompletedProcess[str]:
-        ip6tables = shutil.which("ip6tables")
+        ip6tables = iptables_binary("ip6tables")
         if ip6tables is None:
             return subprocess.CompletedProcess(args, 1, "", "ip6tables not found")
         try:
