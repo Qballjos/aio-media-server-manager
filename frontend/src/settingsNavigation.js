@@ -17,7 +17,7 @@ export const SETTINGS_GROUPS = [
   { label: 'Maintenance', items: [
     { id: 'updates', label: 'Updates', icon: 'refresh', description: 'Keep your apps and manager up to date.', keywords: 'github token schedule update planning bijwerken' },
     { id: 'backups', label: 'Backups', icon: 'database', description: 'Protect your settings and restore a backup.', keywords: 'backup restore retention schedule herstellen bewaren' },
-    { id: 'cleanup', label: 'Cleanup', icon: 'database', description: 'Free space and shrink app databases.', keywords: 'cleanup clean shrink vacuum database space leftovers logs opruimen verkleinen' },
+    { id: 'cleanup', label: 'Cleanup', icon: 'broom', description: 'Free space and shrink app databases.', keywords: 'cleanup clean shrink vacuum database space leftovers logs opruimen verkleinen' },
     { id: 'notifications', label: 'Notifications', icon: 'bell', description: 'Choose how and when you receive notifications.', keywords: 'discord email smtp events meldingen berichten' },
   ] },
   { label: 'System', items: [
