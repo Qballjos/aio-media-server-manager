@@ -121,9 +121,9 @@ test('failed update restores settings and reports rollback without a success toa
   await page.goto('/#/catalog')
   await page.getByRole('button', { name: 'More actions for Sonarr', exact: true }).click()
   await page.locator('.card-menu').getByRole('button', { name: 'Update', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: 'Ready to proceed? — sonarr' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Update sonarr?' })).toBeVisible()
   const completed = page.waitForResponse(response => response.url().endsWith('/api/applications/sonarr/update') && response.request().method() === 'POST')
-  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Update', exact: true }).click()
   const response = await completed
   expect(response.ok()).toBe(true)
   const outcome = await response.json()

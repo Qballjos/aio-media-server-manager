@@ -12,6 +12,8 @@ import { t } from './i18n/index.js'
 import UiSelect from './UiSelect.vue'
 import InstallationActivity from './InstallationActivity.vue'
 import PreflightReview from './PreflightReview.vue'
+import UpdateDialog from './UpdateDialog.vue'
+import { useUpdateRun } from './composables/useUpdateRun.js'
 
 const props = defineProps({
   catalogApps: { type: Array, default: () => [] },
@@ -37,6 +39,7 @@ const iconFailed = ref({})
 const openCardMenu = ref('')
 const activity = ref(null)
 const preflightReview = ref(null)
+const updateRun = useUpdateRun()
 async function retryJob(job) {
   if (job.status === 'rollback_failed') { showToast(t('Resolve incomplete recovery before retrying the update.'), 'error'); return }
   const service = combinedServices.value.find(item => item.name === job.name)
@@ -398,17 +401,10 @@ async function restartApp(name) {
 async function updateApp(name) {
   if (preflightReview.value && !(await preflightReview.value.review(name, 'update'))) return
   actionLoading.value[name] = 'update'
+  const label = combinedServices.value.find(item => item.name === name)?.displayName || name
   try {
-    const res = await apiRequest(`/api/applications/${name}/update`, { method: 'POST' })
-    const data = await readJson(res)
-    if (res.ok && data.status === 'updated') {
-      showToast(t('Updated {name} to {version}', { name, version: data.version || t('latest') }), 'success')
-      await props.refreshDashboard()
-    } else {
-      showToast(apiError(data, t('Update failed for {name}', { name })), 'error')
-    }
-  } catch (err) {
-    showToast(t('Error updating {name}: {message}', { name, message: err.message }), 'error')
+    const result = await updateRun.start(name, label)
+    if (result.ok) await props.refreshDashboard()
   } finally {
     delete actionLoading.value[name]
     await activity.value?.refresh()
@@ -540,6 +536,7 @@ onUnmounted(() => {
 
 <template>
   <PreflightReview ref="preflightReview" />
+  <UpdateDialog :run="updateRun.run" @close="updateRun.close" />
         <div
           v-if="vpnUnprotected"
           class="alert-banner alert-error"

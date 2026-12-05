@@ -21,7 +21,7 @@ function catalog() {
     defineEmits: () => (...args) => emitted.push(args),
     useRoute: () => route,
     useRouter: () => ({ replace: ({ query }) => { route.query = query } }),
-    useToasts: () => ({}),
+    useToasts: () => ({}), useUpdateRun: () => ({ run: {}, start: async () => ({ ok: true }), close: () => {} }),
     appIconSrc: name => `/app-icons/${name}.svg`, appWebUrl: () => '', t: text => text,
     watch: () => {}, onMounted: () => {}, onUnmounted: () => {},
   })
