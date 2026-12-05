@@ -12,7 +12,7 @@ const FAMILIES = [
   ['neutarr.upgrades.', { title: 'Hunt upgrades only with Recyclarr', reason: 'Upgrade searches need quality scores from Recyclarr. Without it they only add noise.' }],
   ['jellyfin.hwaccel', { title: 'Use your graphics hardware for transcoding', reason: 'A test encode on this server worked, so Jellyfin can transcode on the GPU instead of the CPU.' }],
   ['plex.hwaccel', { title: 'Use your graphics hardware for transcoding', reason: 'A test encode on this server worked, so Plex can transcode on the GPU instead of the CPU.' }],
-  ['arr.connect.jellyfin.', { title: 'Refresh Jellyfin after imports', reason: 'Jellyfin updates its library as soon as a new file arrives, without waiting for a scheduled scan.' }],
+  ['arr.connect.jellyfin.', { title: 'Refresh Jellyfin after imports', reason: 'Jellyfin rescans an item as soon as the app adds, upgrades, renames or deletes it, without waiting for a scheduled scan. A connection with a key Jellyfin no longer accepts is repaired.' }],
   ['arr.folder_names.', { title: 'Folder names with a database id', reason: 'Plex and Jellyfin match titles more reliably when the folder name holds the database id.', impact: 'New folders use this format. Existing folders change only when you run Rename in the app, and your media server rescans them.' }],
   ['arr.loglevel.info.', { title: 'Log level: Info', reason: 'Info keeps logs readable and small. Debug logging fills the disk and slows the app.' }],
   ['arr.propers.do_not_prefer.', { title: 'Propers and Repacks: Do not prefer', reason: 'Recyclarr already scores repacks, so the app should not also prefer them.' }],

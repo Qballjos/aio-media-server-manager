@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from typing import Any
 
 from core.defaults.facts import Facts
@@ -15,7 +16,11 @@ from core.integrations.arr_app import (
     servarr_config_apply,
     servarr_config_read,
     servarr_notification_add,
-    servarr_notification_exists,
+    servarr_notification_schema,
+    servarr_notification_test,
+    servarr_notification_update,
+    servarr_notifications,
+    servarr_supported_events,
 )
 from core import gpu_probe
 from core.integrations.arr_app import ConfigUnsupported
@@ -191,31 +196,85 @@ def _folder_name_rules() -> list[Rule]:
     ]
 
 
-def _jellyfin_connection_rule(app: str) -> Rule:
-    """Library refresh: tell Jellyfin when the app imports, upgrades or renames a file.
+# Events after which the app asks Jellyfin to rescan the changed item: new files, upgrades,
+# renames and deletes. Grab, health and app-update events change nothing on disk. Each app
+# version gets the subset its schema supports (supportsOn…), so Lidarr's names need no guess.
+LIBRARY_EVENTS = frozenset({
+    "onDownload", "onUpgrade", "onRename", "onImportComplete",
+    "onSeriesAdd", "onSeriesDelete", "onEpisodeFileDelete", "onEpisodeFileDeleteForUpgrade",
+    "onMovieDelete", "onMovieFileDelete", "onMovieFileDeleteForUpgrade",
+    "onReleaseImport", "onArtistAdd", "onArtistDelete", "onAlbumDelete", "onTrackRetag",
+})
+_LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 
+
+def _jellyfin_row(rows: list[dict[str, Any]], port: int) -> dict[str, Any] | None:
+    """The connection that reaches this appliance's Jellyfin: same port, loopback host first.
+
+    A connection on another port points at some other Jellyfin and is left alone. One on the
+    same port through a LAN address is the operator's own and is reused with its host kept.
+    """
+    def fields(row: dict[str, Any]) -> dict[str, Any]:
+        return {f.get("name"): f.get("value") for f in row.get("fields") or []}
+
+    same_port = [r for r in rows if str(fields(r).get("port")) == str(port)]
+    same_port.sort(key=lambda r: str(fields(r).get("host")) not in _LOOPBACK)
+    return same_port[0] if same_port else None
+
+
+def _jellyfin_connection_rule(app: str) -> Rule:
+    """Library refresh: tell Jellyfin when the app adds, upgrades, renames or deletes a file.
+
+    The check runs the app's own connection test, so a dead API key counts as a mismatch. The
+    fingerprint follows Jellyfin's key, so a reinstalled Jellyfin makes the rule due again.
     Plex needs a plex.tv sign-in token the manager may not hold, so it has no rule here.
     """
-    def fields(facts: Facts) -> dict[str, Any]:
-        return {
-            "host": "127.0.0.1", "port": facts.ports["jellyfin"], "useSsl": False,
-            "apiKey": get_application_api_key("jellyfin") or "", "notify": False, "updateLibrary": True,
-        }
+    def events(schema: dict[str, Any]) -> tuple[str, ...]:
+        return tuple(sorted(LIBRARY_EVENTS & servarr_supported_events(schema)))
+
+    def state(facts: Facts) -> tuple[str, dict[str, str], tuple[str, ...], dict[str, Any] | None]:
+        base, headers = _servarr(app, facts)
+        schema = servarr_notification_schema(base, headers, "MediaBrowser")
+        row = _jellyfin_row(servarr_notifications(base, headers, "MediaBrowser"), facts.ports["jellyfin"])
+        return base, headers, events(schema), row
 
     def read(facts: Facts) -> dict[str, Any]:
-        base, headers = _servarr(app, facts)
-        return {"jellyfin_connection": servarr_notification_exists(base, headers, "MediaBrowser")}
+        base, headers, wanted, row = state(facts)
+        if row is None:
+            return {"jellyfin_connection": False, "library_refresh": False, "connection_works": False}
+        update_library = any(f.get("name") == "updateLibrary" and f.get("value") is True for f in row["fields"])
+        return {
+            "jellyfin_connection": True,
+            "library_refresh": update_library and all(row.get(e) is True for e in wanted),
+            "connection_works": servarr_notification_test(base, headers, row),
+        }
 
     def apply(facts: Facts, values: dict[str, Any]) -> None:
-        base, headers = _servarr(app, facts)
+        base, headers, wanted, row = state(facts)
+        key = get_application_api_key("jellyfin") or ""
+        if row is not None:
+            changes: dict[str, Any] = {"updateLibrary": True}
+            if key and not servarr_notification_test(base, headers, row):
+                changes["apiKey"] = key  # repairs a key Jellyfin no longer accepts
+            servarr_notification_update(base, headers, row, fields=changes, flags=wanted)
+            return
         servarr_notification_add(
-            base, headers, implementation="MediaBrowser", name="Jellyfin (AMM)", fields=fields(facts)
+            base, headers, implementation="MediaBrowser", name="Jellyfin (AMM)", flags=wanted,
+            fields={
+                "host": "127.0.0.1", "port": facts.ports["jellyfin"], "useSsl": False,
+                "apiKey": key, "notify": False, "updateLibrary": True,
+            },
         )
 
+    def fingerprint(facts: Facts) -> str:
+        key = get_application_api_key("jellyfin") or ""
+        return hashlib.sha256(f"{facts.ports.get('jellyfin')}:{key}".encode()).hexdigest()[:12]
+
     return Rule(
-        id=f"arr.connect.jellyfin.{app}", version=1, target=app,
+        id=f"arr.connect.jellyfin.{app}", version=2, target=app,
         requires=lambda f, app=app: f.answering(app) and f.answering("jellyfin"),
-        desired=lambda f: {"jellyfin_connection": True}, read=read, apply=apply,
+        desired=lambda f: {"jellyfin_connection": True, "library_refresh": True, "connection_works": True},
+        read=read, apply=apply, fingerprint=fingerprint,
     )
 
 
@@ -664,7 +723,7 @@ def build_rules() -> list[Rule]:
         for app in ("sonarr", "radarr")
     ]
     rules += _folder_name_rules()
-    rules += [_jellyfin_connection_rule(app) for app in ("sonarr", "radarr")]
+    rules += [_jellyfin_connection_rule(app) for app in ("sonarr", "radarr", "lidarr")]
     rules += _servarr_download_rules()
     rules += [_seerr_server_rule(a) for a in ("sonarr", "radarr")]
     rules += _profile_cleanup_rules()

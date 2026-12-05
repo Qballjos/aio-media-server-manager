@@ -337,13 +337,61 @@ def servarr_config_apply(
         raise RuntimeError(f"config/{section} update failed ({resp.status_code})")
 
 
-def servarr_notification_exists(base_url: str, headers: dict[str, str], implementation: str) -> bool:
+def servarr_notifications(base_url: str, headers: dict[str, str], implementation: str) -> list[dict[str, Any]]:
+    """The app's connections of one kind (Settings → Connect). Secret fields come back masked."""
     resp = requests.get(f"{base_url}/notification", headers=headers, timeout=5.0)
     resp.raise_for_status()
     rows = resp.json()
-    return isinstance(rows, list) and any(
-        isinstance(row, dict) and row.get("implementation") == implementation for row in rows
+    if not isinstance(rows, list):
+        return []
+    return [row for row in rows if isinstance(row, dict) and row.get("implementation") == implementation]
+
+
+def servarr_notification_schema(base_url: str, headers: dict[str, str], implementation: str) -> dict[str, Any]:
+    """The app's template for one connection kind. No schema entry means unsupported."""
+    resp = requests.get(f"{base_url}/notification/schema", headers=headers, timeout=8.0)
+    resp.raise_for_status()
+    schema = next(
+        (row for row in resp.json() if isinstance(row, dict) and row.get("implementation") == implementation),
+        None,
     )
+    if schema is None:
+        raise ConfigUnsupported(f"no {implementation} connection in this app version")
+    return schema
+
+
+def servarr_supported_events(schema: dict[str, Any]) -> set[str]:
+    """Event flags (onDownload, onRename, …) this connection kind supports in this app version."""
+    return {f"on{key[len('supportsOn'):]}" for key, value in schema.items() if key.startswith("supportsOn") and value}
+
+
+def servarr_notification_test(base_url: str, headers: dict[str, str], row: dict[str, Any]) -> bool:
+    """Run the app's own connection test. A masked secret is filled in by the app itself."""
+    resp = requests.post(f"{base_url}/notification/test", headers=headers, json=row, timeout=20.0)
+    return resp.status_code in (200, 201, 202, 204)
+
+
+def servarr_notification_update(
+    base_url: str,
+    headers: dict[str, str],
+    row: dict[str, Any],
+    *,
+    fields: dict[str, Any],
+    flags: tuple[str, ...] = (),
+) -> None:
+    """Change only *fields* and turn on *flags* in an existing connection; the rest stays as it is."""
+    payload = {**row, "fields": [dict(f) for f in row.get("fields") or []]}
+    for field in payload["fields"]:
+        if field.get("name") in fields:
+            field["value"] = fields[field["name"]]
+    for flag in flags:
+        payload[flag] = True
+    resp = requests.put(
+        f"{base_url}/notification/{row['id']}", headers=headers, params={"forceSave": "true"}, json=payload,
+        timeout=15.0,
+    )
+    if resp.status_code not in (200, 201, 202):
+        raise RuntimeError(f"notification update failed ({resp.status_code})")
 
 
 def servarr_notification_add(
@@ -356,14 +404,7 @@ def servarr_notification_add(
     flags: tuple[str, ...] = ("onGrab", "onDownload", "onUpgrade", "onRename"),
 ) -> None:
     """Create a connection from the app's own schema. No schema entry means unsupported."""
-    resp = requests.get(f"{base_url}/notification/schema", headers=headers, timeout=8.0)
-    resp.raise_for_status()
-    schema = next(
-        (row for row in resp.json() if isinstance(row, dict) and row.get("implementation") == implementation),
-        None,
-    )
-    if schema is None:
-        raise ConfigUnsupported(f"no {implementation} connection in this app version")
+    schema = servarr_notification_schema(base_url, headers, implementation)
     known = {f.get("name") for f in schema.get("fields") or []}
     missing = [key for key in fields if key not in known]
     if missing:
@@ -373,7 +414,7 @@ def servarr_notification_add(
             field["value"] = fields[field["name"]]
     payload = {**schema, "name": name}
     for flag in flags:
-        if flag in schema:
+        if flag in schema or flag in servarr_supported_events(schema):
             payload[flag] = True
     post = requests.post(
         f"{base_url}/notification", headers=headers, params={"forceSave": "true"}, json=payload, timeout=15.0
