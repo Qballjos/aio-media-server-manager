@@ -201,6 +201,13 @@ class ApplicationUpdater:
         finally:
             if discard_previous and previous_install.exists():
                 _discard_later(previous_install)
+            if discard_previous and self.settings.cleanup_after_update:
+                from core.cleanup import drop_update_backup
+
+                try:
+                    await asyncio.to_thread(drop_update_backup, self.settings, plugin.name)
+                except Exception as exc:  # the update itself worked; a leftover snapshot is harmless
+                    logger.warning("Could not remove the update snapshot for %s: %s", plugin.name, exc)
 
     def _wait_healthy(self, plugin: BaseApplication, timeout: float = 45.0) -> bool:
         url = plugin.health_check_url()

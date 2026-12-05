@@ -44,6 +44,7 @@ _PERSISTED_KEYS = (
     "update_time",
     "update_weekday",
     "update_day_of_month",
+    "cleanup_after_update",
     "backup_schedule",
     "backup_time",
     "backup_weekday",
@@ -82,6 +83,7 @@ _PERSISTED_ENV = {
     "update_time": ("AMM_UPDATE_TIME",),
     "update_weekday": ("AMM_UPDATE_WEEKDAY",),
     "update_day_of_month": ("AMM_UPDATE_DAY",),
+    "cleanup_after_update": ("AMM_CLEANUP_AFTER_UPDATE",),
     "backup_schedule": ("AMM_BACKUP_SCHEDULE",),
     "backup_time": ("AMM_BACKUP_TIME",),
     "backup_weekday": ("AMM_BACKUP_WEEKDAY",),
@@ -287,6 +289,11 @@ class Settings(BaseSettings):
         validation_alias="AMM_UPDATE_WEEKDAY",
     )
     update_day_of_month: int = Field(default=1, ge=1, le=28, validation_alias="AMM_UPDATE_DAY")
+    cleanup_after_update: bool = Field(
+        default=False,
+        description="Delete an app's pre-update settings snapshot once its update succeeded.",
+        validation_alias="AMM_CLEANUP_AFTER_UPDATE",
+    )
 
     # ------------------------------------------------------------------
     # Validators
@@ -416,6 +423,7 @@ class Settings(BaseSettings):
             "update_time": self.update_time,
             "update_weekday": self.update_weekday,
             "update_day_of_month": self.update_day_of_month,
+            "cleanup_after_update": self.cleanup_after_update,
             "backup_schedule": self.backup_schedule,
             "backup_time": self.backup_time,
             "backup_weekday": self.backup_weekday,

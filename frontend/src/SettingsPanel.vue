@@ -46,6 +46,7 @@ const SettingsVisuals = defineAsyncComponent(() => import('./settings/SettingsVi
 const SettingsAccount = defineAsyncComponent(() => import('./settings/SettingsAccount.vue'))
 const SettingsSystem = defineAsyncComponent(() => import('./settings/SettingsSystem.vue'))
 const SettingsUpdates = defineAsyncComponent(() => import('./settings/SettingsUpdates.vue'))
+const SettingsCleanup = defineAsyncComponent(() => import('./settings/SettingsCleanup.vue'))
 const SettingsVpn = defineAsyncComponent(() => import('./settings/SettingsVpn.vue'))
 const SettingsRemote = defineAsyncComponent(() => import('./settings/SettingsRemote.vue'))
 const SettingsUsenet = defineAsyncComponent(() => import('./settings/SettingsUsenet.vue'))

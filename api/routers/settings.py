@@ -170,6 +170,7 @@ class SettingsPatch(BaseModel):
     update_time: Optional[str] = None
     update_weekday: Optional[int] = Field(default=None, ge=0, le=6)
     update_day_of_month: Optional[int] = Field(default=None, ge=1, le=28)
+    cleanup_after_update: Optional[bool] = None
     backup_schedule: Optional[str] = None
     backup_time: Optional[str] = None
     backup_weekday: Optional[int] = Field(default=None, ge=0, le=6)
@@ -411,6 +412,8 @@ async def patch_settings(body: SettingsPatch, request: Request) -> dict[str, Any
         settings.update_weekday = int(body.update_weekday) % 7
     if body.update_day_of_month is not None:
         settings.update_day_of_month = body.update_day_of_month
+    if body.cleanup_after_update is not None:
+        settings.cleanup_after_update = body.cleanup_after_update
     if body.backup_schedule is not None:
         from core.update_schedule import normalize_check_schedule
 
