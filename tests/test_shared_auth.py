@@ -125,6 +125,28 @@ def test_set_neutarr_login_enables_lan_bypass(tmp_path: Path):
     assert "192.168.0.0/16" in data["local_bypass_cidrs"]
 
 
+@patch("core.integrations.local_auth.requests.post")
+def test_set_neutarr_login_creates_first_user_with_setup_token(mock_post, tmp_path: Path):
+    (tmp_path / ".setup-token").write_text("tok123\n", encoding="utf-8")
+    mock_post.return_value = MagicMock(status_code=201)
+    assert set_neutarr_login(tmp_path, "amm", "SharedPass123!", port=9705) is True
+    url = mock_post.call_args.args[0]
+    body = mock_post.call_args.kwargs["json"]
+    assert url == "http://127.0.0.1:9705/api/auth/setup"
+    assert body == {
+        "username": "amm",
+        "password": "SharedPass123!",
+        "confirm_password": "SharedPass123!",
+        "setup_token": "tok123",
+    }
+
+
+@patch("core.integrations.local_auth.requests.post")
+def test_set_neutarr_login_skips_setup_without_token(mock_post, tmp_path: Path):
+    assert set_neutarr_login(tmp_path, "amm", "SharedPass123!") is True
+    mock_post.assert_not_called()
+
+
 @patch("requests.put")
 @patch("requests.get")
 def test_set_servarr_forms_auth_restarts_app_when_auth_method_changes(mock_get, mock_put, monkeypatch):

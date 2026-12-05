@@ -144,7 +144,12 @@ def apply_shared_local_logins(
             _step(
                 "neutarr",
                 "set_shared_login",
-                set_neutarr_login(config_dir_for("neutarr"), username, password),
+                set_neutarr_login(
+                    config_dir_for("neutarr"),
+                    username,
+                    password,
+                    port=port_for("neutarr", 9705),
+                ),
                 username,
             )
         )
@@ -162,8 +167,8 @@ def apply_shared_local_logins(
     return steps
 
 
-def set_neutarr_login(config_dir: Path, username: str, password: str) -> bool:
-    """Keep NeutArr LAN bypass and record the manager identity for the first-run UI."""
+def set_neutarr_login(config_dir: Path, username: str, password: str, *, port: int = 9705) -> bool:
+    """Keep NeutArr LAN bypass and create its first account with the manager login."""
     root = Path(config_dir)
     root.mkdir(parents=True, exist_ok=True)
     general = root / "general.json"
@@ -179,6 +184,32 @@ def set_neutarr_login(config_dir: Path, username: str, password: str) -> bool:
         ["127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"],
     )
     write_text_nofollow(general, json.dumps(data, indent=2) + "\n")
+    _create_neutarr_first_user(root, username, password, port)
+    return True
+
+
+def _create_neutarr_first_user(config_dir: Path, username: str, password: str, port: int) -> bool:
+    """Complete NeutArr's first-run setup; the token file only exists while no user does."""
+    token = read_neutarr_setup_token(config_dir)
+    if not token:
+        return False
+    try:
+        resp = requests.post(
+            f"http://127.0.0.1:{port}/api/auth/setup",
+            json={
+                "username": username,
+                "password": password,
+                "confirm_password": password,
+                "setup_token": token,
+            },
+            timeout=8.0,
+        )
+    except requests.RequestException as exc:
+        logger.debug("NeutArr first-user setup failed: %s", exc)
+        return False
+    if resp.status_code not in (200, 201):
+        logger.warning("NeutArr first-user setup returned HTTP %s", resp.status_code)
+        return False
     return True
 
 
