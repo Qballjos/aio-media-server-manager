@@ -472,6 +472,23 @@ def test_homepage_jellyfin_recent_has_poster_proxy(tmp_path):
     assert "abc" in snap["recent"][0]["poster"]
 
 
+def test_homepage_jellyfin_recent_skips_virtual_placeholder_episodes(tmp_path):
+    catalog = FakeCatalog([_plugin("jellyfin", 8096, tmp_path)])
+    rows = [
+        {"Id": "v1", "Name": "Missing", "Type": "Episode", "SeriesName": "Bleach", "SeriesId": "s1", "LocationType": "Virtual", "DateCreated": "2026-12-05T10:00:48"},
+        {"Id": "r1", "Name": "Real", "Type": "Movie", "ProductionYear": 2021, "DateCreated": "2026-09-01"},
+    ]
+    with (
+        patch("core.homepage.ApplicationCatalog", return_value=catalog),
+        patch("core.homepage._running_names", return_value={"jellyfin"}),
+        patch("core.homepage.get_application_api_key", return_value="k"),
+        patch("core.homepage._fetch_json", return_value=({"Items": rows}, None)) as fetch,
+    ):
+        snap = homepage_snapshot("nas.local", force=True)
+    assert [item["title"] for item in snap["recent"]] == ["Real"]
+    assert any(c.kwargs.get("params", {}).get("IsMissing") == "false" for c in fetch.call_args_list)
+
+
 def _episode(series: str, season: int, episode: int, when: str, **extra):
     item = {
         "source": "jellyfin",

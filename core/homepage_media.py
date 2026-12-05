@@ -289,6 +289,7 @@ def _collect_jellyfin_recent(
                 "SortBy": "DateCreated",
                 "SortOrder": "Descending",
                 "IncludeItemTypes": "Movie,Episode,Season",
+                "IsMissing": "false",  # Jellyfin's placeholder episodes get a fresh DateCreated on every refresh
                 "StartIndex": str(start),
                 "Limit": str(_JELLYFIN_RECENT_PAGE),
                 "Fields": "DateCreated,PrimaryImageAspectRatio,SeriesName,ChildCount,RecursiveItemCount,IndexNumber,ParentIndexNumber",
@@ -300,7 +301,9 @@ def _collect_jellyfin_recent(
         rows = data.get("Items") if isinstance(data, dict) else None
         if not isinstance(rows, list):
             break
-        items.extend(_jellyfin_recent_row(row, web) for row in rows if isinstance(row, dict))
+        items.extend(
+            _jellyfin_recent_row(row, web) for row in rows if isinstance(row, dict) and row.get("LocationType") != "Virtual"
+        )
         if len(rows) < _JELLYFIN_RECENT_PAGE or len(collapse_recent_series(items)) >= 20:
             break
     items = collapse_recent_series(items)[:20]
