@@ -1279,7 +1279,7 @@ def test_a_failing_source_keeps_the_last_good_items():
     assert fresh["requests"] == []  # really empty stays empty
 
 
-def test_radarr_calendar_uses_only_digital_release():
+def test_radarr_calendar_uses_earliest_home_release():
     from core.homepage import _parse_radarr_calendar
 
     rows = [
@@ -1288,7 +1288,14 @@ def test_radarr_calendar_uses_only_digital_release():
         {"title": "Digital", "inCinemas": "2026-08-01T00:00:00Z", "digitalRelease": "2026-09-24T00:00:00Z"},
     ]
     items = _parse_radarr_calendar(rows)
-    assert [(item["title"], item["when"]) for item in items] == [("Digital", "2026-09-24T00:00:00Z")]
+    assert [(item["title"], item["when"]) for item in items] == [
+        ("Physical Only", "2026-09-21T00:00:00Z"),
+        ("Digital", "2026-09-24T00:00:00Z"),
+    ]
+    both = _parse_radarr_calendar(
+        [{"title": "Both", "digitalRelease": "2026-10-05T00:00:00Z", "physicalRelease": "2026-10-01T00:00:00Z"}]
+    )
+    assert both[0]["when"] == "2026-10-01T00:00:00Z"
 
 
 def test_collapse_sends_season_numbers_for_translation():

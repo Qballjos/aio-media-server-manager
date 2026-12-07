@@ -155,10 +155,11 @@ def _parse_radarr_calendar(data: Any) -> list[dict[str, Any]]:
     for row in data:
         if not isinstance(row, dict):
             continue
-        # Only the digital release counts; cinema and physical dates are not shown.
-        when = row.get("digitalRelease")
-        if not when:
+        # Cinema dates are never shown; use the earlier of the digital and physical releases.
+        dates = [str(row[key]) for key in ("digitalRelease", "physicalRelease") if row.get(key)]
+        if not dates:
             continue
+        when = min(dates, key=lambda value: _iso_when(value))
         title = row.get("title") or "Movie"
         items.append(
             {
