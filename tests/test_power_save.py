@@ -247,3 +247,11 @@ async def test_manual_release_while_quiet_reholds_after_idle(window, idle, calls
     await ps.tick(NIGHT + timedelta(minutes=12))
     assert ps.is_quiet()
     assert calls["hold"] == 2
+
+
+async def test_tick_publishes_window_state(window, idle, calls):
+    ps = PowerSave()
+    await ps.tick(NIGHT)
+    assert power_state.window_active() is True
+    await ps.tick(datetime(2026, 12, 4, 12, 0))
+    assert power_state.window_active() is False

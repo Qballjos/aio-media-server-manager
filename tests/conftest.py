@@ -10,6 +10,20 @@ def _fast_bcrypt(monkeypatch):
     monkeypatch.setattr(bcrypt, "gensalt", lambda rounds=4, prefix=b"2b": _gensalt(4, prefix))
 
 
+@pytest.fixture(autouse=True)
+def _reset_power_save_state():
+    """Quiet, window and shutdown flags are process-wide; keep one test's value out of the next."""
+    from core import power_hold, power_state
+
+    power_state.set_quiet(False)
+    power_state.set_window(False)
+    power_hold._closing = False
+    yield
+    power_state.set_quiet(False)
+    power_state.set_window(False)
+    power_hold._closing = False
+
+
 ADMIN_PASSWORD = "StrongPassword123!"
 
 

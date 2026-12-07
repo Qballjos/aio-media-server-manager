@@ -248,11 +248,14 @@ def create_app() -> FastAPI:
         from core import power_hold
         from core.power_save import power_save_loop
 
-        try:
-            await power_hold.repair_on_startup()
-        except Exception as exc:
-            logger.warning("Power save startup repair failed: %s", type(exc).__name__)
-        asyncio.create_task(power_save_loop())
+        async def _power_save_boot() -> None:
+            try:
+                await power_hold.repair_on_startup()
+            except Exception as exc:
+                logger.warning("Power save startup repair failed: %s", type(exc).__name__)
+            await power_save_loop()
+
+        asyncio.create_task(_power_save_boot())
         asyncio.create_task(vpn_isolation_loop())
         asyncio.create_task(scheduler_loop())
         asyncio.create_task(resume_when_due_loop())

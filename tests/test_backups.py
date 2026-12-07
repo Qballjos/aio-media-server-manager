@@ -429,3 +429,28 @@ async def test_manual_backup_releases_held_apps_before_creating(scheduled_jobs):
     jobs.start_backup("manual")
     await jobs.wait()
     assert events == ["restore", "create"]
+
+
+@pytest.mark.asyncio
+async def test_scheduled_backup_waits_for_window_end_not_quiet_end(scheduled_jobs, monkeypatch):
+    from core import power_state
+
+    jobs, events = scheduled_jobs
+    utc = ZoneInfo("UTC")
+    jobs.state_file.parent.mkdir(parents=True, exist_ok=True)
+    jobs.state_file.write_text(json.dumps({"last_scheduled_at": datetime(2026, 12, 3, 23, 40, tzinfo=utc).timestamp()}))
+
+    _clock(monkeypatch, datetime(2026, 12, 4, 23, 45, tzinfo=utc))
+    power_state.set_quiet(True)
+    power_state.set_window(True)
+    assert await jobs.tick() == "paused"
+
+    # Quiet ends but the window is still open: the deferred backup stays held.
+    power_state.set_quiet(False)
+    assert await jobs.tick() == "paused"
+    assert "create" not in events
+
+    power_state.set_window(False)
+    _clock(monkeypatch, datetime(2026, 12, 5, 7, 30, tzinfo=utc))
+    assert await jobs.tick() == "backed_up"
+    assert events.count("create") == 1

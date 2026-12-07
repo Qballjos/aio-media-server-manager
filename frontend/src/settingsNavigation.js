@@ -17,7 +17,7 @@ export const SETTINGS_GROUPS = [
   { label: 'Maintenance', items: [
     { id: 'updates', label: 'Updates', icon: 'refresh', description: 'Keep your apps and manager up to date.', keywords: 'github token schedule update planning bijwerken' },
     { id: 'backups', label: 'Backups', icon: 'database', description: 'Protect your settings and restore a backup.', keywords: 'backup restore retention schedule herstellen bewaren' },
-    { id: 'power-save', label: 'Power save', icon: 'moon', description: 'Pause selected apps during quiet hours to save power.', keywords: 'power save quiet hours sleep night energy idle stroom stille uren nacht slaap energiebesparing pauze' },
+    { id: 'power-save', label: 'Power save', icon: 'moon', description: 'Hold background tasks in some apps during quiet hours to save power.', keywords: 'power save quiet hours sleep night energy idle stroom stille uren nacht slaap energiebesparing pauze' },
     { id: 'cleanup', label: 'Cleanup', icon: 'broom', description: 'Free space and shrink app databases.', keywords: 'cleanup clean shrink vacuum database space leftovers logs opruimen verkleinen' },
     { id: 'notifications', label: 'Notifications', icon: 'bell', description: 'Choose how and when you receive notifications.', keywords: 'discord email smtp events meldingen berichten' },
   ] },

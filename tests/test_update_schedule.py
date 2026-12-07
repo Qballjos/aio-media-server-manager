@@ -268,3 +268,52 @@ async def test_force_check_runs_in_quiet_mode(tmp_path: Path, monkeypatch):
         report = await sched.tick(force_check=True)
     check.assert_called_once()
     assert report["status"] == "checked"
+
+
+@pytest.mark.asyncio
+async def test_scheduled_update_waits_for_window_end_not_quiet_end(tmp_path: Path, monkeypatch):
+    from core import power_state
+
+    sched = _quiet_scheduler(tmp_path, monkeypatch)
+    utc = ZoneInfo("UTC")
+    sched.save_state({**sched.load_state(), "last_check_at": datetime(2026, 12, 3, 23, 40, tzinfo=utc).timestamp()})
+
+    _set_clock(monkeypatch, datetime(2026, 12, 4, 23, 45, tzinfo=utc))
+    power_state.set_quiet(True)
+    power_state.set_window(True)
+    with patch.object(sched, "check_installed", return_value={}) as check:
+        await sched.tick()
+    check.assert_not_called()
+
+    power_state.set_quiet(False)
+    with patch.object(sched, "check_installed", return_value={}) as check:
+        report = await sched.tick()
+    check.assert_not_called()
+    assert report == {"status": "paused", "reason": "power_save"}
+
+    power_state.set_window(False)
+    _set_clock(monkeypatch, datetime(2026, 12, 5, 7, 30, tzinfo=utc))
+    with patch.object(sched, "check_installed", return_value={}) as check:
+        report = await sched.tick()
+    check.assert_called_once()
+    assert report["status"] == "checked"
+
+
+@pytest.mark.asyncio
+async def test_manual_check_in_quiet_mode_does_not_start_scheduled_apply(tmp_path: Path, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from core import power_state
+
+    sched = _quiet_scheduler(tmp_path, monkeypatch)
+    monkeypatch.setattr(sched.settings, "update_apply_schedule", "daily")
+    _set_clock(monkeypatch, datetime(2026, 12, 4, 23, 45, tzinfo=ZoneInfo("UTC")))
+    power_state.set_quiet(True)
+    apply = AsyncMock(return_value={"results": []})
+    with patch.object(sched, "check_installed", return_value={}) as check, \
+            patch.object(sched, "_apply_available", new=apply):
+        report = await sched.tick(force_check=True)
+    check.assert_called_once()
+    apply.assert_not_called()
+    assert report["status"] == "checked"
+    assert json.loads(sched.state_file.read_text(encoding="utf-8"))["deferred_apply"] is True

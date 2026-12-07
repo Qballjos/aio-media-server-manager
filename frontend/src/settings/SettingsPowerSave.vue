@@ -29,11 +29,11 @@ const statusLine = computed(() => {
   const s = status.value
   if (!s) return ''
   if (!s.enabled) return t('Off. Apps keep running as usual.')
-  if (s.quiet) return t('Quiet hours are active. Held apps are paused.')
+  if (s.quiet) return t('Quiet hours are active. Background tasks are on hold.')
   if (!s.in_window) return t('Outside the quiet hours.')
-  if (s.blocked_reason === 'download') return t('Not paused yet: a download is running.')
-  if (s.blocked_reason === 'playback') return t('Not paused yet: something is playing.')
-  if (s.blocked_reason === 'maintenance') return t('Not paused yet: a backup, restore or update is running.')
+  if (s.blocked_reason === 'download') return t('Not quiet yet: a download is running.')
+  if (s.blocked_reason === 'playback') return t('Not quiet yet: something is playing.')
+  if (s.blocked_reason === 'maintenance') return t('Not quiet yet: a backup, restore or update is running.')
   return t('Waiting for {minutes} of {total} idle minutes.', { minutes: s.idle_minutes, total: IDLE_MINUTES })
 })
 
@@ -95,7 +95,7 @@ onBeforeUnmount(() => {
   <div class="glass-card settings-card">
     <div class="settings-card-head">
       <h3>{{ $t('Power save') }}</h3>
-      <p>{{ $t('During quiet hours, the manager pauses background work in some apps to save power. Apps resume when the window ends or when activity starts.') }}</p>
+      <p>{{ $t('During quiet hours, the manager holds scheduled background tasks in some apps to save power. Apps keep running. The tasks resume when the window ends or when activity starts.') }}</p>
     </div>
 
     <p v-if="statusLoading" class="share-meta" role="status">{{ $t('Checking the current state…') }}</p>
@@ -114,7 +114,7 @@ onBeforeUnmount(() => {
       <div class="ui-switch-row">
         <div class="ui-switch-copy">
           <strong id="power-save-enabled-label">{{ $t('Quiet hours') }}</strong>
-          <span>{{ $t('Off by default. Pauses apps only when no download, playback or maintenance is running.') }}</span>
+          <span>{{ $t('Off by default. Starts only when no download, playback or maintenance is running.') }}</span>
         </div>
         <button
           type="button"
@@ -136,7 +136,7 @@ onBeforeUnmount(() => {
           <input v-model="form.power_save_end" type="time" class="ui-input font-mono" />
         </label>
       </div>
-      <p v-if="!timesDiffer" class="settings-hint" role="alert">{{ $t('Start and end time must be different.') }}</p>
+      <p v-if="!timesDiffer" class="ui-field-hint" role="alert">{{ $t('Start and end time must be different.') }}</p>
 
       <div class="ui-field">
         <span id="power-save-days-label">{{ $t('Days') }}</span>
@@ -151,7 +151,7 @@ onBeforeUnmount(() => {
             @click="toggleDay(day.value)"
           >{{ $t(day.label) }}</button>
         </div>
-        <span class="settings-hint">{{ $t('At least one day stays selected.') }}</span>
+        <span class="ui-field-hint">{{ $t('At least one day stays selected.') }}</span>
       </div>
 
       <button type="submit" class="ui-btn ui-btn-primary" :disabled="!canSave">{{ $t('Save') }}</button>

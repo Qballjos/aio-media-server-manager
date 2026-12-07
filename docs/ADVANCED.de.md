@@ -27,15 +27,15 @@ Diese Seiten behandeln eigene Konfigurationen und technische Fehlersuche. Sie si
 
 ## Energiesparen (Ruhezeit)
 
-Energiesparen pausiert ausgewählte Apps in einem täglichen Zeitfenster, um Strom zu sparen. Es ist standardmäßig aus. Aktivieren Sie es unter Einstellungen → Energiesparen und wählen Sie Beginn- und Endzeit sowie die Tage.
+Energiesparen hält geplante Hintergrundaufgaben in einigen Apps während eines täglichen Zeitfensters zurück, um Strom zu sparen. Die Apps laufen weiter. Es ist standardmäßig aus. Aktivieren Sie es unter Einstellungen → Energiesparen und wählen Sie Beginn- und Endzeit sowie die Tage.
 
-Während der Ruhezeit hält der Manager diese Apps an und stellt sie danach wieder her:
+Während der Ruhezeit hält der Manager diese Aufgaben in den Apps unten zurück und stellt sie danach wieder her:
 
 - Sonarr und Radarr: das RSS-Synchronisationsintervall wird auf 0 gesetzt.
 - Jellyfin: Auslöser für Bibliotheksscans werden entfernt. Andere Jellyfin-Aufgaben bleiben unverändert.
 - Plex: nur geplante Bibliotheksaktualisierungen. Server, die diese Einstellung nicht mehr anbieten, zeigen „nicht unterstützt“. Das Wartungsfenster bleibt unverändert.
 - Prowlarr: nicht unterstützt.
 
-Die Ruhezeit beginnt erst nach 10 Minuten ohne Download, Wiedergabe oder Wartung. Sobald eine dieser Aktivitäten startet, werden die Apps sofort wiederhergestellt. VPN- und Tunnel-Warnungen und -Prüfungen laufen während der Ruhezeit seltener.
+Die Ruhezeit beginnt erst nach 10 Minuten ohne Download, Wiedergabe oder Wartung. Sobald eine dieser Aktivitäten startet, endet die Ruhezeit sofort und die zurückgehaltenen Aufgaben werden fortgesetzt. Während der Ruhezeit läuft die VPN-Isolationsprüfung alle 30 Sekunden statt alle 5, Benachrichtigungsprüfungen (einschließlich VPN- und Tunnel-Warnungen) alle 5 Minuten statt jede Minute, und Neustarts nach einem Absturz können einige Sekunden länger dauern. Geplante Backups und Update-Prüfungen, die in die Ruhezeit fallen, laufen nach Ende des Zeitfensters.
 
 Die Variablen `AMM_POWER_SAVE_ENABLED`, `AMM_POWER_SAVE_START`, `AMM_POWER_SAVE_END` und `AMM_POWER_SAVE_DAYS` (Wochentagsnummern, Montag = 0) entsprechen den Feldern in den Einstellungen.

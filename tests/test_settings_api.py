@@ -480,3 +480,22 @@ def test_power_save_invalid_env_falls_back_to_default(tmp_path: Path, monkeypatc
                    media_dir=tmp_path / "media", install_dir=tmp_path / "apps")
     assert cfg.power_save_start == "01:00"
     assert cfg.power_save_days == "0,1,2,3,4,5,6"
+
+
+def test_disabling_power_save_restores_held_apps_at_once(tmp_path: Path, monkeypatch):
+    from core import power_hold, power_state
+
+    client, _ = _client(tmp_path, monkeypatch)
+    headers = _auth_headers(client)
+    restored: list[bool] = []
+
+    async def restore_all():
+        restored.append(True)
+        return {}
+
+    monkeypatch.setattr(power_hold, "restore_all", restore_all)
+    power_state.set_quiet(True)
+    res = client.patch("/api/settings", json={"power_save_enabled": False}, headers=headers)
+    assert res.status_code == 200
+    assert restored == [True]
+    assert power_state.is_quiet() is False

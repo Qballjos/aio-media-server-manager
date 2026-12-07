@@ -54,15 +54,21 @@ class PowerSave:
         self._blocked_reason: str | None = None
         self._held: dict[str, str] = {}
         self._releases = power_hold.releases
+        self._lock = asyncio.Lock()
 
     def is_quiet(self) -> bool:
         return power_state.is_quiet()
 
     async def tick(self, now: datetime | None = None) -> None:
+        async with self._lock:
+            await self._tick(now)
+
+    async def _tick(self, now: datetime | None = None) -> None:
         local = local_now(settings.timezone, now=now)
         self._in_window = settings.power_save_enabled and in_window(
             local, settings.power_save_start, settings.power_save_end, settings.power_save_days
         )
+        power_state.set_window(self._in_window)
         self._blocked_reason = None
         if not self._in_window:
             self._idle_since = None

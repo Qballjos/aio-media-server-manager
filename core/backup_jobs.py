@@ -12,7 +12,7 @@ from typing import Any, Awaitable, Callable, Optional
 
 from core.backup_manager import MANAGER_SECTION, BackupManager
 from core.maintenance import backup_in_progress, pause_reason
-from core.power_state import is_quiet
+from core.power_state import is_quiet, window_active
 from core.settings import Settings, settings
 from core.vpn import VPN_TUNNELED_APPS, VpnIsolationError, vpn_manager
 
@@ -337,12 +337,12 @@ class BackupJobs:
         if self.busy or pause_reason():
             return "paused"
         due = self.due(setup_completed_at=wizard_engine.completed_at())
-        if is_quiet():
+        # A backup due during quiet hours runs after the window ends, not at the first non-quiet tick.
+        deferred = self.settings.backup_schedule != "off" and bool(self.load_state().get("deferred"))
+        if is_quiet() or (window_active() and deferred):
             if due:
                 self._set_deferred(True)
             return "paused"
-        # A backup due during quiet hours runs on the first non-quiet tick.
-        deferred = self.settings.backup_schedule != "off" and bool(self.load_state().get("deferred"))
         if not (due or deferred):
             return "idle"
         try:

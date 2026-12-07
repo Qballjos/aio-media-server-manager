@@ -27,15 +27,15 @@ Deze pagina’s zijn voor een aangepaste opstelling en technisch uitzoekwerk. He
 
 ## Energiebesparing (stille uren)
 
-Energiebesparing pauzeert geselecteerde apps tijdens een dagelijks tijdvenster om stroom te besparen. Standaard staat het uit. Zet het aan via Instellingen → Energiebesparing en kies de begin- en eindtijd en de dagen.
+Energiebesparing houdt geplande achtergrondtaken in sommige apps vast tijdens een dagelijks tijdvenster om stroom te besparen. Apps blijven draaien. Standaard staat het uit. Zet het aan via Instellingen → Energiebesparing en kies de begin- en eindtijd en de dagen.
 
-Tijdens stille uren houdt de manager deze apps vast en herstelt ze daarna:
+Tijdens stille uren houdt de manager deze taken in de apps hieronder vast en herstelt ze daarna:
 
 - Sonarr en Radarr: het RSS-synchronisatie-interval wordt op 0 gezet.
 - Jellyfin: bibliotheekscans worden verwijderd. Andere Jellyfin-taken blijven ongemoeid.
 - Plex: alleen geplande bibliotheekupdates. Servers die deze instelling niet meer tonen, krijgen "niet ondersteund". Het onderhoudsvenster blijft ongemoeid.
 - Prowlarr: niet ondersteund.
 
-Stille uren beginnen pas na 10 minuten zonder download, afspelen of onderhoud. Zodra een van die activiteiten start, worden de apps meteen hersteld. VPN- en tunnelmeldingen en -controles draaien tijdens stille uren minder vaak.
+Stille uren beginnen pas na 10 minuten zonder download, afspelen of onderhoud. Zodra een van die activiteiten start, eindigen de stille uren meteen en worden de vastgehouden taken hervat. Tijdens stille uren draait de VPN-isolatiecontrole elke 30 seconden in plaats van elke 5, draaien meldingscontroles (inclusief VPN- en tunnelmeldingen) elke 5 minuten in plaats van elke minuut, en kan een herstart na een crash een paar seconden langer duren. Geplande back-ups en updatecontroles die in stille uren vallen, draaien na afloop van het venster.
 
 De variabelen `AMM_POWER_SAVE_ENABLED`, `AMM_POWER_SAVE_START`, `AMM_POWER_SAVE_END` en `AMM_POWER_SAVE_DAYS` (weekdagnummers, maandag = 0) komen overeen met de velden in Instellingen.

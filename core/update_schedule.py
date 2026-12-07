@@ -20,7 +20,7 @@ from core.appliance_update import (
 )
 from core.installer.github import GitHubRateLimitError, GitHubReleaseClient
 from core.maintenance import pause_reason, update_in_progress
-from core.power_state import is_quiet
+from core.power_state import is_quiet, window_active
 from core.settings import Settings, settings
 from core.supervisor import ProcessState, ProcessSupervisor
 from core.updater import ApplicationUpdater
@@ -366,7 +366,6 @@ class UpdateScheduler:
         check = normalize_check_schedule(self.settings.update_check_schedule)
         apply = normalize_apply_schedule(self.settings.update_apply_schedule)
         apply_kind = check if apply == "same" else apply
-        scheduled = not (force_check or force_apply)
         due_check = schedule_due(
             schedule=check,
             last_at=state.get("last_check_at"),
@@ -385,15 +384,23 @@ class UpdateScheduler:
             weekday=self.settings.update_weekday,
             day_of_month=self.settings.update_day_of_month,
         )
-        if scheduled:
-            if is_quiet():
+        deferred_check = check != "off" and bool(state.get("deferred_check"))
+        deferred_apply = apply_kind != "off" and bool(state.get("deferred_apply"))
+        # A job deferred during quiet hours runs after the window ends, not at the first non-quiet tick.
+        held = is_quiet() or (window_active() and (deferred_check or deferred_apply))
+        if not (force_check or force_apply):
+            if held:
                 flags = {key: True for key, due in (("deferred_check", due_check), ("deferred_apply", due_apply)) if due}
                 if flags:
                     self._set_deferred(**flags)
                 return {"status": "paused", "reason": "power_save"}
-            # A job deferred during quiet hours runs on the first non-quiet tick.
-            due_check = due_check or (check != "off" and bool(state.get("deferred_check")))
-            due_apply = due_apply or (apply_kind != "off" and bool(state.get("deferred_apply")))
+            due_check = due_check or deferred_check
+            due_apply = due_apply or deferred_apply
+        elif held and not force_apply:
+            # A manual check must not start a scheduled apply during quiet hours.
+            if due_apply:
+                self._set_deferred(deferred_apply=True)
+            due_apply = False
         ran_check = False
         report: dict[str, Any] = {"status": "idle"}
         if force_check or due_check:

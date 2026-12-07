@@ -449,6 +449,14 @@ async def patch_settings(body: SettingsPatch, request: Request) -> dict[str, Any
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Could not save settings: {exc}") from exc
 
+    if any(v is not None for v in (body.power_save_enabled, body.power_save_start, body.power_save_end, body.power_save_days)):
+        try:
+            from core.power_save import power_save
+
+            await power_save.tick()
+        except Exception as exc:
+            logger.warning("Power save update failed: %s", type(exc).__name__)
+
     if body.vpn_enabled is True and not vpn_was_enabled:
         from core.integrations.lifecycle import bring_up_vpn
 
