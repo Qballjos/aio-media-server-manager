@@ -58,3 +58,17 @@ The user picked B.
 ## Verification
 
 Backend unit tests for window logic, idle gating, hold and restore (including crash repair), and loop interval selection. Frontend unit tests where applicable and the frontend build. No browser walkthroughs unless asked (user's lean-verification preference). Report which app hold hooks were verified only against mocks versus a real app.
+
+## As built (2026-12-07)
+
+Decisions taken during implementation, with the reason where it is not obvious.
+
+- Holds: Sonarr and Radarr `rssSyncInterval = 0`; Jellyfin `RefreshLibrary` task triggers cleared and restored; Plex `ScheduledLibraryUpdatesEnabled = false`, only when the server's own preferences report it; Prowlarr not supported. Tested against mocks only.
+- Not held: Sonarr and Radarr periodic refresh (no setting); the Plex maintenance window (setting names not confirmed in official docs, and it can only be moved); other Jellyfin tasks (a daily-trigger task inside the window would never run).
+- The appliance's own Plex defaults already set scheduled library updates off, so the Plex hold changes nothing unless the operator turned them on. Newer Plex servers that replaced the setting show "not supported".
+- Originals are saved before the change; a second hold never overwrites them.
+- Shutdown restore runs in the process supervisor before apps stop (under `main.py` the API lifespan does not run on SIGTERM), capped at 5 seconds. Startup repair covers a miss.
+- Backups, backup restores and app updates restore held settings first, so snapshots never capture them. Quiet mode then ends and can start again after the idle wait.
+- A scheduled job that falls due while quiet is remembered and runs after the window ends, including slots between the window start and midnight.
+- No Compose or NAS template changes; the `AMM_POWER_SAVE_*` variables are documented in `.env.example` and `docs/ADVANCED*.md`.
+- The setting has its own "Power save" section under Settings, Maintenance.
