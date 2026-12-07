@@ -16,18 +16,9 @@ on:
       - "tests/**"
       - "scripts/e2e_server.py"
       - ".github/workflows/ci.yml"
+  # No path filter on PRs: main requires these checks, and a required check
+  # that is skipped by a path filter never reports, which blocks the PR.
   pull_request:
-    paths:
-      - "main.py"
-      - "pyproject.toml"
-      - "poetry.lock"
-      - "api/**"
-      - "applications/**"
-      - "core/**"
-      - "frontend/**"
-      - "tests/**"
-      - "scripts/e2e_server.py"
-      - ".github/workflows/ci.yml"
   workflow_dispatch:
   workflow_call:
 

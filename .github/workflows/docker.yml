@@ -54,8 +54,10 @@ concurrency:
   queue: max
 
 jobs:
+  # PRs already run ci.yml directly; running it again here only duplicates it.
   tests:
     name: Tests
+    if: github.event_name != 'pull_request'
     uses: ./.github/workflows/ci.yml
 
   version:
@@ -234,9 +236,17 @@ jobs:
           fi
 
   docker-pr:
-    name: Docker build (PR)
-    runs-on: ubuntu-latest
+    name: Docker build (PR) ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
     if: github.event_name == 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-latest
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Read version
@@ -247,10 +257,10 @@ jobs:
           context: .
           push: false
           load: false
-          platforms: linux/amd64
+          platforms: ${{ matrix.platform }}
           tags: aio-media-manager:ci
           build-args: |
             AMM_GIT_SHA=${{ github.sha }}
             AMM_VERSION=${{ env.AMM_VERSION }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=pr-${{ matrix.platform }}
+          cache-to: type=gha,mode=max,scope=pr-${{ matrix.platform }}
