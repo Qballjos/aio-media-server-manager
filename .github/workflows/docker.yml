@@ -54,8 +54,10 @@ concurrency:
   queue: max
 
 jobs:
+  # PRs already run ci.yml directly; running it again here only duplicates it.
   tests:
     name: Tests
+    if: github.event_name != 'pull_request'
     uses: ./.github/workflows/ci.yml
 
   version:
