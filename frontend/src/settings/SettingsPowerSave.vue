@@ -94,7 +94,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="glass-card settings-card">
     <div class="settings-card-head">
-      <h3>{{ $t('Power save') }}</h3>
+      <h3>{{ $t('Schedule') }}</h3>
       <p>{{ $t('During quiet hours, the manager holds scheduled background tasks in some apps to save power. Apps keep running. The tasks resume when the window ends or when activity starts.') }}</p>
     </div>
 
@@ -146,10 +146,11 @@ onBeforeUnmount(() => {
             :key="day.value"
             type="button"
             class="ui-btn ui-btn-ghost power-save-day"
+            :class="{ 'is-active': selectedDays.has(day.value) }"
             :aria-pressed="selectedDays.has(day.value) ? 'true' : 'false'"
             :disabled="selectedDays.has(day.value) && selectedDays.size === 1"
             @click="toggleDay(day.value)"
-          >{{ $t(day.label) }}</button>
+          ><span class="power-save-check" aria-hidden="true">✓</span>{{ $t(day.label) }}</button>
         </div>
         <span class="ui-field-hint">{{ $t('At least one day stays selected.') }}</span>
       </div>
@@ -167,10 +168,9 @@ onBeforeUnmount(() => {
 .power-save-held li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
 .power-save-times { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .9rem; }
 .power-save-days { display: flex; flex-wrap: wrap; gap: .5rem; }
-.power-save-day { min-height: 44px; }
-.power-save-day[aria-pressed="true"] {
-  background: var(--pill-bg);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
-  color: var(--text-heading);
-}
+.power-save-day { min-height: 44px; gap: .35rem; }
+.power-save-day:not(.is-active) { color: var(--text-muted); background: transparent; }
+.power-save-day:not(.is-active) .power-save-check { visibility: hidden; }
+/* The last selected day is disabled so it cannot be cleared; it must still read as selected. */
+.power-save-day.is-active:disabled { opacity: 1; }
 </style>
