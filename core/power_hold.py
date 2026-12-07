@@ -29,6 +29,8 @@ logger = logging.getLogger(__name__)
 STATE_FILE = "power_save_held.json"
 _LOCK = threading.Lock()
 _closing = False
+# Counts manual release_for_maintenance() calls so power save can notice that held apps were restored.
+releases = 0
 
 
 class NotSupported(Exception):
@@ -277,6 +279,8 @@ async def restore_for_shutdown() -> dict[str, str]:
 
 async def release_for_maintenance() -> None:
     """Put held apps back before a backup, restore or update touches their data. Never blocks the action."""
+    global releases
+    releases += 1
     try:
         await restore_all()
     except Exception as exc:

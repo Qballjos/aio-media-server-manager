@@ -47,6 +47,7 @@ const SettingsAccount = defineAsyncComponent(() => import('./settings/SettingsAc
 const SettingsSystem = defineAsyncComponent(() => import('./settings/SettingsSystem.vue'))
 const SettingsUpdates = defineAsyncComponent(() => import('./settings/SettingsUpdates.vue'))
 const SettingsCleanup = defineAsyncComponent(() => import('./settings/SettingsCleanup.vue'))
+const SettingsPowerSave = defineAsyncComponent(() => import('./settings/SettingsPowerSave.vue'))
 const SettingsVpn = defineAsyncComponent(() => import('./settings/SettingsVpn.vue'))
 const SettingsRemote = defineAsyncComponent(() => import('./settings/SettingsRemote.vue'))
 const SettingsUsenet = defineAsyncComponent(() => import('./settings/SettingsUsenet.vue'))
@@ -98,6 +99,10 @@ const form = ref({
   update_time: '04:00',
   update_weekday: 0,
   update_day_of_month: 1,
+  power_save_enabled: false,
+  power_save_start: '01:00',
+  power_save_end: '07:00',
+  power_save_days: '0,1,2,3,4,5,6',
   brand_title: 'AIO Media Server Manager',
   header_logo_only: false,
   accent_color: DEFAULT_ACCENT,
@@ -240,6 +245,10 @@ function applySettingsPayload(data) {
   form.value.update_time = updates.time || '04:00'
   form.value.update_weekday = updates.weekday ?? 0
   form.value.update_day_of_month = updates.day_of_month || 1
+  form.value.power_save_enabled = !!data.power_save_enabled
+  form.value.power_save_start = data.power_save_start || '01:00'
+  form.value.power_save_end = data.power_save_end || '07:00'
+  form.value.power_save_days = data.power_save_days || '0,1,2,3,4,5,6'
   const bak = data.backups || {}
   form.value.backup_schedule = bak.schedule || 'off'
   form.value.backup_time = bak.time || '03:30'
@@ -492,6 +501,8 @@ onBeforeUnmount(() => {
     <BackupSettings v-else-if="section === 'backups'" :controller="backupController" :form="form" :snapshot="snapshot" :saving="saving" :format-bytes="formatBytes" :format-when="formatWhen" @save="patchSettings" />
 
     <SettingsCleanup v-else-if="section === 'cleanup'" />
+
+    <SettingsPowerSave v-else-if="section === 'power-save'" />
 
     <SettingsVpn v-else-if="section === 'vpn'" />
     <SettingsRemote v-else-if="section === 'remote'" />

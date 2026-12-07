@@ -53,6 +53,7 @@ class PowerSave:
         self._in_window = False
         self._blocked_reason: str | None = None
         self._held: dict[str, str] = {}
+        self._releases = power_hold.releases
 
     def is_quiet(self) -> bool:
         return power_state.is_quiet()
@@ -82,6 +83,13 @@ class PowerSave:
             return
 
         if self.is_quiet():
+            if power_hold.releases != self._releases:
+                # A backup, restore or update put held apps back; treat it as activity and re-hold after the idle wait.
+                self._blocked_reason = "maintenance"
+                self._idle_since = None
+                self._idle_minutes = 0
+                await self._leave_quiet()
+                return
             # Already quiet with no activity: nothing to restore and nothing to re-hold.
             return
         if self._idle_since is None:
@@ -92,6 +100,7 @@ class PowerSave:
             await self._restore_leftovers()
             return
         self._held = await power_hold.hold_all()
+        self._releases = power_hold.releases
         power_state.set_quiet(True)
 
     async def _leave_quiet(self) -> None:

@@ -41,6 +41,7 @@ from api.routers import settings as settings_router
 from api.routers import support as support_router
 from api.routers import system as system_router
 from api.routers import cleanup as cleanup_router
+from api.routers import power_save as power_save_router
 from api.routers import updates as updates_router
 from api.routers import usenet as usenet_router
 from api.routers import wizard as wizard_router
@@ -392,6 +393,7 @@ def create_app() -> FastAPI:
     app.include_router(integrations_router.router)
     app.include_router(logs_router.router)
     app.include_router(cleanup_router.router)
+    app.include_router(power_save_router.router)
     app.include_router(system_router.router)
     app.include_router(settings_router.router)
     app.include_router(support_router.router)

@@ -24,3 +24,18 @@ Deze pagina’s zijn voor een aangepaste opstelling en technisch uitzoekwerk. He
 
 - [Cloudflare Tunnel](deploy/CLOUDFLARE.md)
 - [Cloudflare Access](deploy/CLOUDFLARE_ACCESS.md)
+
+## Energiebesparing (stille uren)
+
+Energiebesparing pauzeert geselecteerde apps tijdens een dagelijks tijdvenster om stroom te besparen. Standaard staat het uit. Zet het aan via Instellingen → Energiebesparing en kies de begin- en eindtijd en de dagen.
+
+Tijdens stille uren houdt de manager deze apps vast en herstelt ze daarna:
+
+- Sonarr en Radarr: het RSS-synchronisatie-interval wordt op 0 gezet.
+- Jellyfin: bibliotheekscans worden verwijderd. Andere Jellyfin-taken blijven ongemoeid.
+- Plex: alleen geplande bibliotheekupdates. Servers die deze instelling niet meer tonen, krijgen "niet ondersteund". Het onderhoudsvenster blijft ongemoeid.
+- Prowlarr: niet ondersteund.
+
+Stille uren beginnen pas na 10 minuten zonder download, afspelen of onderhoud. Zodra een van die activiteiten start, worden de apps meteen hersteld. VPN- en tunnelmeldingen en -controles draaien tijdens stille uren minder vaak.
+
+De variabelen `AMM_POWER_SAVE_ENABLED`, `AMM_POWER_SAVE_START`, `AMM_POWER_SAVE_END` en `AMM_POWER_SAVE_DAYS` (weekdagnummers, maandag = 0) komen overeen met de velden in Instellingen.

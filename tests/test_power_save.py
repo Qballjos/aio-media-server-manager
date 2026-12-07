@@ -225,3 +225,25 @@ async def test_power_save_loop_survives_a_failed_tick(monkeypatch):
     with pytest.raises(asyncio.CancelledError):
         await power_save.power_save_loop()
     assert ticks["count"] == 2
+
+
+async def test_manual_release_while_quiet_reholds_after_idle(window, idle, calls):
+    ps = PowerSave()
+    await ps.tick(NIGHT - timedelta(minutes=10))
+    await ps.tick(NIGHT)
+    assert ps.is_quiet()
+
+    # A manual backup or update releases held apps through power_hold.
+    await power_hold.release_for_maintenance()
+    await ps.tick(NIGHT + timedelta(minutes=1))
+    assert not ps.is_quiet()
+    assert ps.status()["blocked_reason"] == "maintenance"
+    assert not power_state.is_quiet()
+
+    # Idle clock restarts, so the apps are held again only after the idle wait.
+    await ps.tick(NIGHT + timedelta(minutes=2))
+    await ps.tick(NIGHT + timedelta(minutes=11))
+    assert not ps.is_quiet()
+    await ps.tick(NIGHT + timedelta(minutes=12))
+    assert ps.is_quiet()
+    assert calls["hold"] == 2

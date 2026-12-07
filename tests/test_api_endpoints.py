@@ -1299,3 +1299,15 @@ def test_admin_request_options_and_submit_filter_selected_seasons(client, monkey
     assert not sent
     assert client.post("/api/homepage/request", headers=headers, json={**payload, "seasons": [3]}).status_code == 200
     assert sent[0]["seasons"] == [3]
+
+
+def test_power_save_status_requires_auth_and_returns_shape(client: TestClient):
+    """Quiet-hours status is admin-only and returns the status() shape the Settings card reads."""
+    create_admin_session(client)
+    anonymous = TestClient(create_app())
+    assert anonymous.get("/api/power-save/status").status_code == 401
+
+    body = client.get("/api/power-save/status").json()
+    assert set(body) == {"enabled", "quiet", "in_window", "blocked_reason", "idle_minutes", "held", "window"}
+    assert set(body["window"]) == {"start", "end", "days"}
+    assert body["enabled"] is False

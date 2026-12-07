@@ -24,3 +24,18 @@ Ces pages concernent les réglages personnalisés et le dépannage technique. Ce
 
 - [Cloudflare Tunnel](deploy/CLOUDFLARE.md)
 - [Cloudflare Access](deploy/CLOUDFLARE_ACCESS.md)
+
+## Économie d’énergie (heures calmes)
+
+L’économie d’énergie met en pause certaines applications pendant une plage horaire quotidienne pour réduire la consommation. Elle est désactivée par défaut. Activez-la dans Paramètres → Économie d’énergie, puis choisissez l’heure de début et de fin ainsi que les jours.
+
+Pendant les heures calmes, le gestionnaire met ces applications en attente puis les rétablit :
+
+- Sonarr et Radarr : l’intervalle de synchronisation RSS passe à 0.
+- Jellyfin : les déclencheurs d’analyse de la bibliothèque sont retirés. Les autres tâches Jellyfin ne sont pas modifiées.
+- Plex : seulement les mises à jour planifiées de la bibliothèque. Les serveurs qui n’exposent plus ce réglage affichent « non prise en charge ». La fenêtre de maintenance n’est pas modifiée.
+- Prowlarr : non prise en charge.
+
+Les heures calmes ne commencent qu’après 10 minutes sans téléchargement, lecture ni maintenance. Dès qu’une de ces activités démarre, les applications sont rétablies immédiatement. Les alertes et vérifications VPN et tunnel s’exécutent moins souvent pendant les heures calmes.
+
+Les variables `AMM_POWER_SAVE_ENABLED`, `AMM_POWER_SAVE_START`, `AMM_POWER_SAVE_END` et `AMM_POWER_SAVE_DAYS` (numéros de jour, lundi = 0) correspondent aux champs des paramètres.
