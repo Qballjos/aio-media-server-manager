@@ -425,3 +425,58 @@ def test_password_change_still_requires_current_password(tmp_path, monkeypatch):
     res = client.patch('/api/auth/account', headers=headers, json={'current_password': 'StrongPassword123!', 'new_password': 'ChangedPassword123!'})
     assert res.status_code == 200
     assert auth_manager.verify_password('admin', 'ChangedPassword123!')
+
+
+def test_power_save_defaults_off(tmp_path: Path, monkeypatch):
+    client, _ = _client(tmp_path, monkeypatch)
+    headers = _auth_headers(client)
+    data = client.get("/api/settings", headers=headers).json()
+    assert data["power_save_enabled"] is False
+    assert data["power_save_start"] == "01:00"
+    assert data["power_save_end"] == "07:00"
+    assert data["power_save_days"] == "0,1,2,3,4,5,6"
+
+
+def test_power_save_patch_roundtrip(tmp_path: Path, monkeypatch):
+    client, cfg = _client(tmp_path, monkeypatch)
+    headers = _auth_headers(client)
+    patched = client.patch(
+        "/api/settings",
+        json={
+            "power_save_enabled": True,
+            "power_save_start": "23:30",
+            "power_save_end": "06:15",
+            "power_save_days": "0,1,2,3,4",
+        },
+        headers=headers,
+    )
+    assert patched.status_code == 200
+    data = client.get("/api/settings", headers=headers).json()
+    assert data["power_save_enabled"] is True
+    assert data["power_save_start"] == "23:30"
+    assert data["power_save_end"] == "06:15"
+    assert data["power_save_days"] == "0,1,2,3,4"
+    assert cfg.power_save_enabled is True
+
+
+def test_power_save_rejects_bad_time(tmp_path: Path, monkeypatch):
+    client, _ = _client(tmp_path, monkeypatch)
+    headers = _auth_headers(client)
+    res = client.patch("/api/settings", json={"power_save_start": "25:99"}, headers=headers)
+    assert res.status_code == 422
+
+
+def test_power_save_rejects_bad_days(tmp_path: Path, monkeypatch):
+    client, _ = _client(tmp_path, monkeypatch)
+    headers = _auth_headers(client)
+    res = client.patch("/api/settings", json={"power_save_days": "1,9"}, headers=headers)
+    assert res.status_code == 422
+
+
+def test_power_save_invalid_env_falls_back_to_default(tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("AMM_POWER_SAVE_START", "25:99")
+    monkeypatch.setenv("AMM_POWER_SAVE_DAYS", "1,9")
+    cfg = Settings(config_dir=tmp_path / "config", download_dir=tmp_path / "downloads",
+                   media_dir=tmp_path / "media", install_dir=tmp_path / "apps")
+    assert cfg.power_save_start == "01:00"
+    assert cfg.power_save_days == "0,1,2,3,4,5,6"

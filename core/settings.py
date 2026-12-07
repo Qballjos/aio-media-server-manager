@@ -49,6 +49,10 @@ _PERSISTED_KEYS = (
     "backup_time",
     "backup_weekday",
     "backup_day_of_month",
+    "power_save_enabled",
+    "power_save_start",
+    "power_save_end",
+    "power_save_days",
 )
 # Wizard / Settings values in amm_config.json beat compose defaults such as
 # AMM_VPN_ENABLED=false / AMM_CLOUDFLARE_TUNNEL_ENABLED=false, otherwise a
@@ -88,6 +92,10 @@ _PERSISTED_ENV = {
     "backup_time": ("AMM_BACKUP_TIME",),
     "backup_weekday": ("AMM_BACKUP_WEEKDAY",),
     "backup_day_of_month": ("AMM_BACKUP_DAY",),
+    "power_save_enabled": ("AMM_POWER_SAVE_ENABLED",),
+    "power_save_start": ("AMM_POWER_SAVE_START",),
+    "power_save_end": ("AMM_POWER_SAVE_END",),
+    "power_save_days": ("AMM_POWER_SAVE_DAYS",),
 }
 
 
@@ -296,6 +304,18 @@ class Settings(BaseSettings):
     )
 
     # ------------------------------------------------------------------
+    # Power save (quiet hours)
+    # ------------------------------------------------------------------
+    power_save_enabled: bool = Field(default=False, validation_alias="AMM_POWER_SAVE_ENABLED")
+    power_save_start: str = Field(default="01:00", validation_alias="AMM_POWER_SAVE_START")
+    power_save_end: str = Field(default="07:00", validation_alias="AMM_POWER_SAVE_END")
+    power_save_days: str = Field(
+        default="0,1,2,3,4,5,6",
+        description="Comma list of weekday numbers (Monday=0) the power save window starts on.",
+        validation_alias="AMM_POWER_SAVE_DAYS",
+    )
+
+    # ------------------------------------------------------------------
     # Validators
     # ------------------------------------------------------------------
 
@@ -330,6 +350,20 @@ class Settings(BaseSettings):
     def _apply_sched(cls, v: Any) -> str:
         item = str(v or "off").strip().lower()
         return item if item in {"off", "same", "daily", "weekly", "monthly"} else "off"
+
+    @field_validator("power_save_start", "power_save_end", mode="before")
+    @classmethod
+    def _power_save_hhmm(cls, v: Any, info: Any) -> str:
+        fallback = "01:00" if info.field_name == "power_save_start" else "07:00"
+        text = str(v or fallback).strip()
+        match = re.match(r"^([01]\d|2[0-3]):([0-5]\d)$", text)
+        return text if match else fallback
+
+    @field_validator("power_save_days", mode="before")
+    @classmethod
+    def _power_save_days(cls, v: Any) -> str:
+        text = str(v or "").replace(" ", "")
+        return text if re.match(r"^[0-6](,[0-6])*$", text) else "0,1,2,3,4,5,6"
 
     @field_validator("update_time", "backup_time", mode="before")
     @classmethod
@@ -428,6 +462,10 @@ class Settings(BaseSettings):
             "backup_time": self.backup_time,
             "backup_weekday": self.backup_weekday,
             "backup_day_of_month": self.backup_day_of_month,
+            "power_save_enabled": self.power_save_enabled,
+            "power_save_start": self.power_save_start,
+            "power_save_end": self.power_save_end,
+            "power_save_days": self.power_save_days,
         }
 
     def save(self) -> None:

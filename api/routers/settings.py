@@ -175,6 +175,10 @@ class SettingsPatch(BaseModel):
     backup_time: Optional[str] = None
     backup_weekday: Optional[int] = Field(default=None, ge=0, le=6)
     backup_day_of_month: Optional[int] = Field(default=None, ge=1, le=28)
+    power_save_enabled: Optional[bool] = None
+    power_save_start: Optional[str] = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    power_save_end: Optional[str] = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    power_save_days: Optional[str] = Field(default=None, pattern=r"^[0-6](,[0-6])*$")
 
 
 def _apply_timezone(value: str) -> None:
@@ -250,6 +254,10 @@ def public_settings() -> dict[str, Any]:
         "bind_mounts_editable": False,
         "updates": _public_updates(),
         "backups": _public_backups(),
+        "power_save_enabled": settings.power_save_enabled,
+        "power_save_start": settings.power_save_start,
+        "power_save_end": settings.power_save_end,
+        "power_save_days": settings.power_save_days,
         "branding": branding_mod.public_branding(),
     }
 
@@ -427,6 +435,14 @@ async def patch_settings(body: SettingsPatch, request: Request) -> dict[str, Any
         settings.backup_weekday = int(body.backup_weekday) % 7
     if body.backup_day_of_month is not None:
         settings.backup_day_of_month = body.backup_day_of_month
+    if body.power_save_enabled is not None:
+        settings.power_save_enabled = body.power_save_enabled
+    if body.power_save_start is not None:
+        settings.power_save_start = body.power_save_start
+    if body.power_save_end is not None:
+        settings.power_save_end = body.power_save_end
+    if body.power_save_days is not None:
+        settings.power_save_days = body.power_save_days
 
     try:
         settings.save()
