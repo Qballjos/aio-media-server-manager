@@ -64,6 +64,8 @@ Cloudflare zeigt Installationsbefehle für Docker, Windows und so weiter. **Füh
 
 Beim Container-Boot startet AIO zuerst das VPN (falls aktiv) und die Katalog-Apps, dann `cloudflared` zuletzt, damit er keine Origins abfragt, die noch starten. Das Dashboard ist erreichbar, während das noch läuft. Nach dem Assistenten der Ersteinrichtung startet der Tunnel weiterhin sofort, wenn Sie fertig sind (vor oder mit dem VPN), damit Sie Hostnamen gleich veröffentlichen können.
 
+AIO hält `cloudflared` außerdem aktuell: Einmal täglich, zur Update-Zeit, lädt es eine neuere Version, falls vorhanden, und startet den Tunnel neu. Verbindet sich die neue Version nicht, kehrt die vorherige zurück. Abschalten unter **cloudflared aktuell halten** oder mit `AMM_CLOUDFLARED_AUTO_UPDATE=false`.
+
 Bleibt es bei **Tunnel down**? Prüfen Sie die cloudflared-Protokolle unter Katalog/Diagnose, ausgehenden Zugriff auf Cloudflare (Port **7844**) und dass nichts anderes dasselbe Token nutzt.
 
 ---

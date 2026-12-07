@@ -4,11 +4,16 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import shutil
+import subprocess
 from pathlib import Path
+from functools import lru_cache
 from typing import Any
 from urllib.error import URLError
 from urllib.request import urlopen
+
+from packaging.version import Version
 
 from core.settings import Settings, settings
 from core.supervisor import ProcessSupervisor, ProcessState, RestartPolicy
@@ -16,11 +21,31 @@ from core.supervisor import ProcessSupervisor, ProcessState, RestartPolicy
 logger = logging.getLogger(__name__)
 
 PROCESS_NAME = "cloudflared"
+# Downloaded updates. Root-owned and outside /config, because cloudflared runs as root.
+MANAGED_DIR = Path("/var/lib/amm-cloudflared")
+
+
+@lru_cache(maxsize=8)
+def _probe_version(path: str, modified: int) -> Version | None:
+    try:
+        out = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    found = re.search(r"version (\d+\.\d+\.\d+)", out)
+    return Version(found.group(1)) if found else None
+
+
+def version_of(path: str | Path | None) -> Version | None:
+    try:
+        return _probe_version(str(path), os.stat(path).st_mtime_ns) if path else None
+    except OSError:
+        return None
 
 
 class CloudflareTunnelManager:
-    def __init__(self, app_settings: Settings | None = None) -> None:
+    def __init__(self, app_settings: Settings | None = None, *, managed_dir: Path = MANAGED_DIR) -> None:
         self.settings = app_settings or settings
+        self.managed_binary = managed_dir / "cloudflared"
 
     @property
     def token_file(self) -> Path:
@@ -68,7 +93,14 @@ class CloudflareTunnelManager:
         return bool(self.read_token())
 
     def binary_path(self) -> str | None:
-        return shutil.which("cloudflared")
+        """The downloaded update while it is newer than the image's copy, otherwise the image's copy."""
+        bundled = shutil.which("cloudflared")
+        if self.settings.cloudflared_auto_update:
+            managed = version_of(self.managed_binary)
+            current = version_of(bundled)
+            if managed and (not current or managed > current):
+                return str(self.managed_binary)
+        return bundled
 
     def _process_state(self) -> str:
         try:
@@ -95,6 +127,8 @@ class CloudflareTunnelManager:
             "token_saved": has_token,
             "token_file": str(self.token_file),
             "binary_present": bool(self.binary_path()),
+            "version": str(version_of(self.binary_path()) or ""),
+            "auto_update": self.settings.cloudflared_auto_update,
             "process": process,
             "running": running,
             "connected": ready,

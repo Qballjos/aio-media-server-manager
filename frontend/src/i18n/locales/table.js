@@ -1,5 +1,8 @@
 /** English source text → [Nederlands, Deutsch, Français]. */
 export const TABLE = {
+  "Keep cloudflared up to date": ["cloudflared bijgewerkt houden", "cloudflared aktuell halten", "Garder cloudflared à jour"],
+  "Checks once a day at the update time. A new version briefly restarts the tunnel.": ["Controleert eenmaal per dag op het updatetijdstip. Bij een nieuwe versie herstart de tunnel even.", "Prüft einmal täglich zur Update-Zeit. Bei einer neuen Version startet der Tunnel kurz neu.", "Vérifie une fois par jour à l’heure des mises à jour. Une nouvelle version redémarre brièvement le tunnel."],
+  "Version {version}": ["Versie {version}", "Version {version}", "Version {version}"],
   "Loading request options…": ["Aanvraagopties laden…", "Anfrageoptionen werden geladen…", "Chargement des options de demande…"],
   "This film is already available.": ["Deze film is al beschikbaar.", "Dieser Film ist bereits verfügbar.", "Ce film est déjà disponible."],
   "Request seasons": ["Seizoenen aanvragen", "Staffeln anfragen", "Demander des saisons"],

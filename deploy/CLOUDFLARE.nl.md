@@ -64,6 +64,8 @@ Cloudflare toont installatiecommando’s voor Docker, Windows, enzovoort. **Draa
 
 Bij containerboot brengt AIO eerst de VPN (als die aan staat) en de catalogus-apps omhoog, en start `cloudflared` als laatste zodat die geen origins raakt die nog starten. Het dashboard is bereikbaar terwijl dat nog loopt. Na de wizard van de eerste start start de tunnel nog steeds meteen als je klaar bent (vóór of samen met de VPN), zodat je hostnamen meteen kunt publiceren.
 
+AIO houdt `cloudflared` ook bijgewerkt: eenmaal per dag, op het updatetijdstip, downloadt het een nieuwere versie als die er is en herstart het de tunnel. Maakt de nieuwe versie geen verbinding, dan komt de vorige terug. Zet dit uit bij **cloudflared bijgewerkt houden** of met `AMM_CLOUDFLARED_AUTO_UPDATE=false`.
+
 Blijft het op **Tunnel down** hangen? Kijk in de cloudflared-logs bij Catalogus/Diagnose, of uitgaand verkeer naar Cloudflare (poort **7844**) mag, en of niets anders dezelfde token gebruikt.
 
 ---

@@ -39,6 +39,7 @@ _PERSISTED_KEYS = (
     "vpn_protocol",
     "vpn_config_path",
     "cloudflare_tunnel_enabled",
+    "cloudflared_auto_update",
     "update_check_schedule",
     "update_apply_schedule",
     "update_time",
@@ -65,6 +66,7 @@ _FILE_WINS_KEYS = frozenset(
         "vpn_protocol",
         "vpn_config_path",
         "cloudflare_tunnel_enabled",
+        "cloudflared_auto_update",
     }
 )
 
@@ -82,6 +84,7 @@ _PERSISTED_ENV = {
     "vpn_protocol": ("AMM_VPN_PROTOCOL",),
     "vpn_config_path": ("AMM_VPN_CONFIG",),
     "cloudflare_tunnel_enabled": ("AMM_CLOUDFLARE_TUNNEL_ENABLED",),
+    "cloudflared_auto_update": ("AMM_CLOUDFLARED_AUTO_UPDATE",),
     "update_check_schedule": ("AMM_UPDATE_CHECK_SCHEDULE",),
     "update_apply_schedule": ("AMM_UPDATE_APPLY_SCHEDULE",),
     "update_time": ("AMM_UPDATE_TIME",),
@@ -257,6 +260,11 @@ class Settings(BaseSettings):
     cloudflare_tunnel_enabled: bool = Field(
         default=False,
         validation_alias="AMM_CLOUDFLARE_TUNNEL_ENABLED",
+    )
+    cloudflared_auto_update: bool = Field(
+        default=True,
+        description="Download new cloudflared releases daily while the tunnel is enabled.",
+        validation_alias="AMM_CLOUDFLARED_AUTO_UPDATE",
     )
     cloudflare_tunnel_token: str = Field(
         default="",
@@ -452,6 +460,7 @@ class Settings(BaseSettings):
             "vpn_protocol": self.vpn_protocol,
             "vpn_config_path": str(self.vpn_config_path) if self.vpn_config_path else "",
             "cloudflare_tunnel_enabled": self.cloudflare_tunnel_enabled,
+            "cloudflared_auto_update": self.cloudflared_auto_update,
             "update_check_schedule": self.update_check_schedule,
             "update_apply_schedule": self.update_apply_schedule,
             "update_time": self.update_time,

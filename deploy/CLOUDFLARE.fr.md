@@ -64,6 +64,8 @@ Cloudflare affiche des commandes d’installation pour Docker, Windows, et ainsi
 
 Au démarrage du conteneur, AIO démarre d’abord le VPN (s’il est activé) et les apps du catalogue, puis `cloudflared` en dernier pour qu’il ne sonde pas des origines encore en démarrage. Le tableau de bord reste joignable pendant ce temps. Après l’assistant de première exécution, le tunnel démarre toujours dès que vous terminez (avant ou avec le VPN), pour pouvoir publier les noms d’hôte tout de suite.
 
+AIO garde aussi `cloudflared` à jour : une fois par jour, à l’heure des mises à jour, il télécharge une version plus récente s’il y en a une et redémarre le tunnel. Si la nouvelle version ne se connecte pas, la précédente revient. Désactivez-le avec **Garder cloudflared à jour** ou `AMM_CLOUDFLARED_AUTO_UPDATE=false`.
+
 Bloqué sur **Tunnel down** ? Regardez les journaux cloudflared dans Catalogue/Diagnostic, l’accès sortant vers Cloudflare (port **7844**), et qu’aucun autre processus n’utilise le même jeton.
 
 ---

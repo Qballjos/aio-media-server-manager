@@ -70,6 +70,7 @@ export function useSettingsRemote({ form, error, notice, patchSettings, apiReque
   async function saveCloudflare() {
     const ok = await patchSettings({
       cloudflare_tunnel_enabled: form.value.cloudflare_tunnel_enabled,
+      cloudflared_auto_update: form.value.cloudflared_auto_update,
       cloudflare_tunnel_token: form.value.cloudflare_tunnel_token || undefined,
       trusted_proxies: form.value.trusted_proxies,
       public_app_base_domain: form.value.public_app_base_domain
