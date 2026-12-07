@@ -64,6 +64,8 @@ Cloudflare shows install commands for Docker, Windows, etc. **Do not run those o
 
 On container boot, AIO brings up the VPN (if enabled) and the catalog apps first, then starts `cloudflared` last so it does not probe origins that are still starting. The dashboard is reachable while that is still happening. After the first-run wizard, the tunnel still starts as soon as you finish the wizard (before or with the VPN), so you can publish hostnames right away.
 
+AIO also keeps `cloudflared` up to date: once a day, at the update time, it downloads a newer release if there is one and restarts the tunnel. If the new version does not connect, the previous one comes back. Switch it off under **Keep cloudflared up to date** or with `AMM_CLOUDFLARED_AUTO_UPDATE=false`.
+
 Stuck on **Tunnel down**? Check cloudflared logs in Catalog/Diagnostics, outbound access to Cloudflare (port **7844**), and that nothing else is using the same token.
 
 ---

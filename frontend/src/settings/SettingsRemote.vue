@@ -54,6 +54,16 @@ const {
           <span class="ui-switch-thumb"></span>
         </button>
       </div>
+      <div class="ui-switch-row">
+        <div class="ui-switch-copy">
+          <strong>{{ $t('Keep cloudflared up to date') }}</strong>
+          <span>{{ $t('Checks once a day at the update time. A new version briefly restarts the tunnel.') }}</span>
+          <span v-if="tunnelLive.version">{{ $t('Version {version}', { version: tunnelLive.version }) }}</span>
+        </div>
+        <button type="button" class="ui-switch" role="switch" :aria-label="$t('Keep cloudflared up to date')" :aria-checked="form.cloudflared_auto_update ? 'true' : 'false'" @click="form.cloudflared_auto_update = !form.cloudflared_auto_update">
+          <span class="ui-switch-thumb"></span>
+        </button>
+      </div>
       <label class="ui-field">
         {{ $t('Tunnel token') }}
         <span class="ui-field-hint">

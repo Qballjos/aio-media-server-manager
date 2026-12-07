@@ -87,6 +87,7 @@ const form = ref({
   vpn_config_path: '',
   vpn_config_text: '',
   cloudflare_tunnel_enabled: false,
+  cloudflared_auto_update: true,
   cloudflare_tunnel_token: '',
   cloudflare_api_token: '',
   trusted_proxies: '',
@@ -232,6 +233,7 @@ function applySettingsPayload(data) {
   const tunnel = data.cloudflare_tunnel || {}
   tunnelLive.value = tunnel
   form.value.cloudflare_tunnel_enabled = !!tunnel.enabled
+  form.value.cloudflared_auto_update = tunnel.auto_update !== false
   form.value.cloudflare_tunnel_token = ''
   githubConfigured.value = !!data.github_token_configured
   form.value.github_token = ''

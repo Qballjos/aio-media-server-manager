@@ -440,6 +440,14 @@ async def scheduler_loop() -> None:
         except Exception:
             logger.exception("Scheduled backup tick failed")
         try:
+            from core.cloudflared_update import cloudflared_updater
+
+            await cloudflared_updater.tick()
+        except Exception:
+            logger.exception("cloudflared update failed")
+            from core.notifications import notify
+            await asyncio.to_thread(notify, "update_failures", "cloudflared update failed", "The current version keeps running. See the appliance log.", "problem")
+        try:
             await scheduler.tick()
         except GitHubRateLimitError as exc:
             logger.warning("Scheduled update check hit GitHub rate limit: %s", exc)

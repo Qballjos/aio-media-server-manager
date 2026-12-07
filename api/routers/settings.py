@@ -158,6 +158,7 @@ class SettingsPatch(BaseModel):
     vpn_username: Optional[str] = None
     vpn_password: Optional[str] = None
     cloudflare_tunnel_enabled: Optional[bool] = None
+    cloudflared_auto_update: Optional[bool] = None
     cloudflare_tunnel_token: Optional[str] = None
     trusted_proxies: Optional[str] = None
     public_app_base_domain: Optional[str] = None
@@ -382,6 +383,8 @@ async def patch_settings(body: SettingsPatch, request: Request) -> dict[str, Any
         )
     if body.cloudflare_tunnel_enabled is not None:
         settings.cloudflare_tunnel_enabled = body.cloudflare_tunnel_enabled
+    if body.cloudflared_auto_update is not None:
+        settings.cloudflared_auto_update = body.cloudflared_auto_update
     if body.cloudflare_tunnel_token:
         settings.cloudflare_tunnel_token = body.cloudflare_tunnel_token.strip()
         cloudflare_tunnel.persist_token()
