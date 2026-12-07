@@ -112,6 +112,9 @@ async def main() -> None:
 
     cleanup_download_cache(settings.cache_dir)
 
+    # Created before the API thread: signal handlers only install on the main thread.
+    supervisor = ProcessSupervisor.get()
+
     # ------------------------------------------------------------------
     # API server (background thread)
     # ------------------------------------------------------------------
@@ -124,13 +127,11 @@ async def main() -> None:
     # ------------------------------------------------------------------
     # Keep the event loop alive (supervisor lives here)
     # ------------------------------------------------------------------
-    supervisor = ProcessSupervisor.get()
     logger.info("Process supervisor ready. Waiting for events…")
 
     try:
-        # Run forever — SIGTERM/SIGINT are caught by the supervisor and
-        # will call loop.stop() after gracefully stopping all processes.
-        await asyncio.Event().wait()
+        # Returns once the supervisor has handled SIGTERM/SIGINT and stopped all processes.
+        await supervisor.wait_until_stopped()
     except asyncio.CancelledError:
         pass
 

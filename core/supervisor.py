@@ -151,6 +151,7 @@ class ProcessSupervisor:
         self._entries: dict[str, ProcessEntry] = {}
         self._lock = asyncio.Lock()
         self._shutting_down = False
+        self._stopped = asyncio.Event()
         self._start_order: list[str] = []  # Ordered list for reverse-shutdown
         self._subscribers: list[tuple[asyncio.Queue, str | None]] = []
 
@@ -181,6 +182,10 @@ class ProcessSupervisor:
         if running is not None:
             raise RuntimeError("Cannot block the process supervisor event loop.")
         return asyncio.run(coro)
+
+    async def wait_until_stopped(self) -> None:
+        """Block until a SIGTERM/SIGINT shutdown has stopped every process."""
+        await self._stopped.wait()
 
     async def start(
         self,
@@ -647,8 +652,8 @@ class ProcessSupervisor:
                     logger.error("Error stopping '%s': %s", name, exc)
 
         logger.info("All processes stopped.")
-        # Give the event loop a chance to clean up before the process exits
-        asyncio.get_event_loop().stop()
+        # Let main() return; stopping the loop here would make asyncio.run() raise.
+        self._stopped.set()
 
 
 def _pid_alive(pid: int | None) -> bool:
