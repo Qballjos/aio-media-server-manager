@@ -1,6 +1,5 @@
 name: Docker
 
-# Every main push is a stable release, including documentation-only changes.
 # A stable image and release are built only when something that ships in the image
 # changed. Documentation, the website (docs.yml) and NAS scripts are served from the
 # repository, so pushing only those to main does not create an identical release.
@@ -26,6 +25,7 @@ on:
       - "tests/test_release_version.py"
       - ".github/actions/scan-image/**"
       - ".github/workflows/docker.yml"
+      - "!**/*.md"
   # No path filter on PRs: required checks that never run block the PR; docker-pr skips its build steps instead.
   pull_request:
   workflow_dispatch:
@@ -240,7 +240,7 @@ jobs:
         run: |
           set -euo pipefail
           # Keep in step with on.push.paths above. HEAD is the PR merge commit.
-          changed=$(git diff --name-only --no-renames HEAD^1 HEAD -- Dockerfile .dockerignore main.py pyproject.toml poetry.lock logo-aio-media-manager.png api applications core frontend packaging scripts/e2e_server.py scripts/release_version.py tests/test_release_version.py .github/actions/scan-image .github/workflows/docker.yml)
+          changed=$(git diff --name-only --no-renames HEAD^1 HEAD -- Dockerfile .dockerignore main.py pyproject.toml poetry.lock logo-aio-media-manager.png api applications core frontend packaging scripts/e2e_server.py scripts/release_version.py tests/test_release_version.py .github/actions/scan-image .github/workflows/docker.yml ':(exclude,glob)**/*.md')
           if [ -n "$changed" ]; then image=true; else image=false; echo "No image files changed; skipping the build."; fi
           echo "image=$image" >> "$GITHUB_OUTPUT"
       - name: Read version

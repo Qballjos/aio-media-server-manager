@@ -21,6 +21,7 @@ on:
       - ".github/workflows/ci.yml"
       - ".github/actions/scan-image/**"
       - ".github/workflows/nightly.yml"
+      - "!**/*.md"
   workflow_dispatch:
 
 permissions:
