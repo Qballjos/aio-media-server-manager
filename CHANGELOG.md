@@ -56,6 +56,8 @@ Everything on `beta` since the last stable release (`bcd6d03`).
 
 ### Fixes
 
+- FlareSolverr no longer crash-loops with `HTTP Error 403` behind the VPN: the
+  manager downloads its chromedriver outside the tunnel and keeps it.
 - Plex starts after a reboot even when its old PID now belongs to another app.
 - Recyclarr sync works with Recyclarr v9.
 - Synology installs keep starting after a reboot (TUN created by AIO itself).

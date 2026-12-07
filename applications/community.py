@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+import io
+import logging
 import os
+import re
 import secrets
 import shutil
 import stat
+import subprocess
+import urllib.request
+import zipfile
 from pathlib import Path
 
 from applications.base import SimpleApplication
@@ -20,7 +26,14 @@ from core.installer import AppInstaller, InstallResult
 from core.library_layout import LibraryLayout
 from core.settings import settings as default_settings
 
+logger = logging.getLogger(__name__)
+
 GRIMMORY_DB_SECRET = "grimmory_database_password"
+
+# FlareSolverr skips its own chromedriver download only when this path exists.
+FLARESOLVERR_DRIVER_LINK = Path("/app/chromedriver")
+CHROME_FOR_TESTING = "https://googlechromelabs.github.io/chrome-for-testing"
+CHROMEDRIVER_BUCKET = "https://storage.googleapis.com/chrome-for-testing-public"
 
 
 def grimmory_database_password() -> str:
@@ -68,7 +81,48 @@ class FlaresolverrApp(SimpleApplication):
         from core.vpn import vpn_manager
 
         self._prepare_runtime_permissions(executable.parent)
+        self._provide_chromedriver(executable.parent)
         return vpn_manager.wrap_isolated_command(super().build_start_command(executable))
+
+    @staticmethod
+    def _provide_chromedriver(runtime: Path) -> None:
+        """Fetch chromedriver from the manager, which is not behind the VPN.
+
+        FlareSolverr otherwise downloads it on every start through the tunnel,
+        where Google answers some VPN exits with 403 and the app crash-loops.
+        """
+        from core.vpn import vpn_manager
+        from core.vpn_isolation import VPN_APP_UID
+
+        link = FLARESOLVERR_DRIVER_LINK
+        chrome = runtime / "_internal" / "chrome" / "chrome"
+        if not chrome.is_file() or not link.parent.is_dir() or (link.exists() and not link.is_symlink()):
+            return
+        try:
+            link.unlink(missing_ok=True)  # never leave a driver for an older Chrome
+            output = subprocess.run(
+                [str(chrome), "--version"], capture_output=True, text=True, timeout=15, check=True
+            ).stdout
+            major = re.search(r"(\d+)(?:\.\d+){3}", output).group(1)
+            driver = runtime / f"aio-chromedriver-{major}"
+            if not driver.is_file():
+                with urllib.request.urlopen(f"{CHROME_FOR_TESTING}/LATEST_RELEASE_{major}", timeout=30) as reply:
+                    version = reply.read().decode().strip()
+                url = f"{CHROMEDRIVER_BUCKET}/{version}/linux64/chromedriver-linux64.zip"
+                with urllib.request.urlopen(url, timeout=60) as reply:
+                    archive = zipfile.ZipFile(io.BytesIO(reply.read()))
+                partial = driver.with_suffix(".part")
+                partial.write_bytes(archive.read("chromedriver-linux64/chromedriver"))
+                partial.chmod(0o755)
+                partial.replace(driver)
+            # FlareSolverr patches the driver in place, so its user must own it.
+            # Without VPN the supervisor chowns the install tree to PUID itself.
+            if vpn_manager.settings.vpn_enabled and os.geteuid() == 0:
+                os.chown(driver, VPN_APP_UID, -1)
+            link.symlink_to(driver)
+        except Exception as exc:  # FlareSolverr can still try its own download
+            # ERROR so it reaches the debug report.
+            logger.error("Could not provide chromedriver for FlareSolverr from %s: %s", CHROMEDRIVER_BUCKET, exc)
 
     @staticmethod
     def _prepare_runtime_permissions(runtime: Path) -> None:
