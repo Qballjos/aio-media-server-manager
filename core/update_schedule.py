@@ -20,6 +20,7 @@ from core.appliance_update import (
 )
 from core.installer.github import GitHubRateLimitError, GitHubReleaseClient
 from core.maintenance import pause_reason, update_in_progress
+from core.power_state import is_quiet
 from core.settings import Settings, settings
 from core.supervisor import ProcessState, ProcessSupervisor
 from core.updater import ApplicationUpdater
@@ -296,6 +297,9 @@ class UpdateScheduler:
         targets = state.get("available") or []
         results: list[dict[str, Any]] = []
         with update_in_progress():
+            from core.power_hold import release_for_maintenance
+
+            await release_for_maintenance()
             for item in targets:
                 name = item.get("name")
                 if not name or (wanted is not None and str(name).lower() not in wanted):
@@ -341,6 +345,17 @@ class UpdateScheduler:
         async with self._operation_lock:
             return await self._tick(force_check=force_check, force_apply=force_apply)
 
+    def _set_deferred(self, **flags: bool) -> None:
+        # Only ever sets True. A fresh load keeps fields written by a concurrent check or apply.
+        state = self.load_state()
+        state.update(flags)
+        self.save_state(state)
+
+    def _clear_deferred(self, key: str) -> None:
+        state = self.load_state()
+        if state.pop(key, None) is not None:
+            self.save_state(state)
+
     async def _tick(self, *, force_check: bool = False, force_apply: bool = False) -> dict[str, Any]:
         paused = pause_reason()
         if paused and not force_check:
@@ -351,9 +366,8 @@ class UpdateScheduler:
         check = normalize_check_schedule(self.settings.update_check_schedule)
         apply = normalize_apply_schedule(self.settings.update_apply_schedule)
         apply_kind = check if apply == "same" else apply
-        ran_check = False
-        report: dict[str, Any] = {"status": "idle"}
-        if force_check or schedule_due(
+        scheduled = not (force_check or force_apply)
+        due_check = schedule_due(
             schedule=check,
             last_at=state.get("last_check_at"),
             now=now,
@@ -361,25 +375,37 @@ class UpdateScheduler:
             minute=minute,
             weekday=self.settings.update_weekday,
             day_of_month=self.settings.update_day_of_month,
-        ):
+        )
+        due_apply = apply_kind != "off" and schedule_due(
+            schedule=apply_kind,
+            last_at=state.get("last_apply_at"),
+            now=now,
+            hour=hour,
+            minute=minute,
+            weekday=self.settings.update_weekday,
+            day_of_month=self.settings.update_day_of_month,
+        )
+        if scheduled:
+            if is_quiet():
+                flags = {key: True for key, due in (("deferred_check", due_check), ("deferred_apply", due_apply)) if due}
+                if flags:
+                    self._set_deferred(**flags)
+                return {"status": "paused", "reason": "power_save"}
+            # A job deferred during quiet hours runs on the first non-quiet tick.
+            due_check = due_check or (check != "off" and bool(state.get("deferred_check")))
+            due_apply = due_apply or (apply_kind != "off" and bool(state.get("deferred_apply")))
+        ran_check = False
+        report: dict[str, Any] = {"status": "idle"}
+        if force_check or due_check:
+            self._clear_deferred("deferred_check")
             report.update(await asyncio.to_thread(self.check_installed))
             ran_check = True
             report["status"] = "checked"
-        should_apply = force_apply or (
-            apply_kind != "off"
-            and schedule_due(
-                schedule=apply_kind,
-                last_at=state.get("last_apply_at"),
-                now=now,
-                hour=hour,
-                minute=minute,
-                weekday=self.settings.update_weekday,
-                day_of_month=self.settings.update_day_of_month,
-            )
-        )
+        should_apply = force_apply or due_apply
         if should_apply:
             if paused:
                 return {"status": "paused", "reason": paused, **report}
+            self._clear_deferred("deferred_apply")
             if not ran_check and not (self.load_state().get("available") or []):
                 report.update(await asyncio.to_thread(self.check_installed))
             applied = await self._apply_available()

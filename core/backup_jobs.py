@@ -12,6 +12,7 @@ from typing import Any, Awaitable, Callable, Optional
 
 from core.backup_manager import MANAGER_SECTION, BackupManager
 from core.maintenance import backup_in_progress, pause_reason
+from core.power_state import is_quiet
 from core.settings import Settings, settings
 from core.vpn import VPN_TUNNELED_APPS, VpnIsolationError, vpn_manager
 
@@ -19,6 +20,12 @@ logger = logging.getLogger(__name__)
 
 _STATE_NAME = "backup_state.json"
 _BACKUP_FAILURE = "Backup operation failed. Check storage access and external backup settings, then retry."
+
+
+async def _release_held_apps() -> None:
+    from core.power_hold import release_for_maintenance
+
+    await release_for_maintenance()
 
 
 class BackupBusyError(RuntimeError):
@@ -110,6 +117,7 @@ class BackupJobs:
         job["stage"] = "archiving"
         try:
             with backup_in_progress():
+                await _release_held_apps()
                 result = await asyncio.to_thread(
                     self.manager.create_backup, label, kind=kind, progress=self._progress(job)
                 )
@@ -135,6 +143,7 @@ class BackupJobs:
         job = self._begin(action, name)
         async def work():
             with backup_in_progress():
+                await _release_held_apps()
                 job["stage"] = {"export": "encrypting and uploading", "import": "downloading and decrypting", "drill": "testing restore in a temporary folder"}[action]
                 return await asyncio.to_thread(functions[action], name)
         return self._launch(job, work)
@@ -171,6 +180,7 @@ class BackupJobs:
 
         wanted = None if not sections or "all" in sections else {s.lower() for s in sections}
         with backup_in_progress():
+            await _release_held_apps()
             job["stage"] = "verifying"
             check = await asyncio.to_thread(self.manager.verify_backup, name, self._progress(job))
             if not check.get("ok"):
@@ -257,6 +267,21 @@ class BackupJobs:
         data.setdefault("last_warnings", 0)
         return data
 
+    def _set_deferred(self, value: bool) -> None:
+        state = self.load_state()
+        if value:
+            state["deferred"] = True
+        else:
+            state.pop("deferred", None)
+        self._write_state(state)
+
+    def _write_state(self, state: dict[str, Any]) -> None:
+        try:
+            self.state_file.parent.mkdir(parents=True, exist_ok=True)
+            self.state_file.write_text(json.dumps(state, indent=2), encoding="utf-8")
+        except OSError as exc:
+            logger.debug("Could not write %s: %s", self.state_file, exc)
+
     def _record(self, kind: str, *, ok: bool, name: str = "", error: str = "", warnings: int = 0) -> None:
         state = self.load_state()
         now = time.time()
@@ -270,11 +295,7 @@ class BackupJobs:
             state["last_warnings"] = warnings
         else:
             state["last_error"] = error
-        try:
-            self.state_file.parent.mkdir(parents=True, exist_ok=True)
-            self.state_file.write_text(json.dumps(state, indent=2), encoding="utf-8")
-        except OSError as exc:
-            logger.debug("Could not write %s: %s", self.state_file, exc)
+        self._write_state(state)
 
     def public_status(self) -> dict[str, Any]:
         from core.update_schedule import parse_hhmm
@@ -315,12 +336,21 @@ class BackupJobs:
 
         if self.busy or pause_reason():
             return "paused"
-        if not self.due(setup_completed_at=wizard_engine.completed_at()):
+        due = self.due(setup_completed_at=wizard_engine.completed_at())
+        if is_quiet():
+            if due:
+                self._set_deferred(True)
+            return "paused"
+        # A backup due during quiet hours runs on the first non-quiet tick.
+        deferred = self.settings.backup_schedule != "off" and bool(self.load_state().get("deferred"))
+        if not (due or deferred):
             return "idle"
         try:
             self.start_backup("scheduled", kind="scheduled")
         except BackupBusyError:
             return "paused"
+        # Cleared before the job task runs, so no later write can bring it back.
+        self._set_deferred(False)
         await self.wait()
         return "backed_up"
 

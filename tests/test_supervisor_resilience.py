@@ -236,3 +236,32 @@ async def test_restart_watcher_isolates_spawn_failure(monkeypatch):
 def test_child_log_level_respects_explicit_severity(line, stream, expected):
     from core.supervisor import _child_log_level
     assert _child_log_level(line, stream) == expected
+
+
+@pytest.mark.asyncio
+async def test_shutdown_restores_power_save_before_stopping_apps(monkeypatch):
+    import signal
+    from unittest.mock import MagicMock
+
+    from core import power_hold
+    from core.supervisor import ProcessEntry, ProcessSpec
+
+    supervisor = ProcessSupervisor.get()
+    entry = ProcessEntry(ProcessSpec('jellyfin', ['valid']), state=ProcessState.RUNNING)
+    order = []
+
+    async def restore():
+        order.append('restore')
+        return {}
+
+    async def do_stop(item, timeout=None):
+        order.append('stop')
+
+    monkeypatch.setattr(supervisor, '_entries', {'jellyfin': entry})
+    monkeypatch.setattr(supervisor, '_start_order', ['jellyfin'])
+    monkeypatch.setattr(supervisor, '_shutting_down', False)
+    monkeypatch.setattr(supervisor, '_do_stop', do_stop)
+    monkeypatch.setattr(power_hold, 'restore_for_shutdown', restore)
+    monkeypatch.setattr('core.supervisor.asyncio.get_event_loop', lambda: MagicMock())
+    await supervisor._shutdown(signal.SIGTERM)
+    assert order == ['restore', 'stop']

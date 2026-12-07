@@ -304,3 +304,57 @@ def test_jellyfin_holder_clears_and_restores_triggers(env, monkeypatch):
     assert run(power_hold.restore_all()) == {"jellyfin": "restored"}
     assert posts[-1] == ("http://127.0.0.1:8989/ScheduledTasks/abc%2F1/Triggers", triggers)
     assert not env.state_file.exists()
+
+
+def test_shutdown_sets_closing_without_taking_the_lock(env, monkeypatch):
+    class ForbiddenLock:
+        def __enter__(self):
+            raise AssertionError("shutdown must not wait for _LOCK on the event loop")
+
+        def __exit__(self, *exc):
+            return False
+
+    async def fake_restore_all():
+        return {}
+
+    monkeypatch.setattr(power_hold, "_LOCK", ForbiddenLock())
+    monkeypatch.setattr(power_hold, "restore_all", fake_restore_all)
+    assert run(power_hold.restore_for_shutdown()) == {}
+    assert power_hold._closing is True
+
+
+def test_hold_stops_once_shutdown_starts(env):
+    env.add("first")
+    env.add("second")
+    first = Recorder()
+    second = Recorder()
+
+    def read_then_close(plugin):
+        power_hold._closing = True
+        return {"value": 1}
+
+    env.holder("first", (read_then_close, first.apply, first.restore))
+    env.holder("second", second.as_holder())
+
+    assert run(power_hold.hold_all()) == {"first": "held"}
+    assert second.reads == 0
+
+
+def test_release_for_maintenance_restores_held_app(env):
+    env.add("fake")
+    rec = Recorder(originals={"value": 30})
+    env.holder("fake", rec.as_holder())
+    run(power_hold.hold_all())
+
+    run(power_hold.release_for_maintenance())
+
+    assert rec.restored == [{"value": 30}]
+    assert not env.state_file.exists()
+
+
+def test_release_for_maintenance_never_raises(monkeypatch):
+    async def broken():
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(power_hold, "restore_all", broken)
+    run(power_hold.release_for_maintenance())

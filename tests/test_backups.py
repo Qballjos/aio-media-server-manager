@@ -8,6 +8,7 @@ import sqlite3
 import tarfile
 from datetime import datetime, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -341,3 +342,90 @@ def test_hashed_assets_are_cached_as_immutable(tmp_path: Path):
         response = client.get(f"/assets/{built[0].name}")
         assert response.status_code == 200
         assert response.headers["cache-control"] == "public, max-age=31536000, immutable"
+
+
+@pytest.fixture(autouse=True)
+def events(monkeypatch):
+    """Record restore and create calls in order. Stubbing restore keeps the global power-save state file untouched."""
+    from core import power_hold
+
+    log: list[str] = []
+
+    async def restore_all():
+        log.append("restore")
+        return {}
+
+    monkeypatch.setattr(power_hold, "restore_all", restore_all)
+    return log
+
+
+@pytest.fixture
+def scheduled_jobs(tmp_path: Path, monkeypatch, events):
+    from core import power_state
+
+    cfg = _settings(tmp_path, backup_schedule="daily", backup_time="23:30", timezone="UTC")
+    jobs = BackupJobs(cfg)
+
+    def create_backup(*args, **kwargs):
+        events.append("create")
+        return {"name": "fake-backup", "warnings": []}
+
+    monkeypatch.setattr(jobs.manager, "create_backup", create_backup)
+    monkeypatch.setattr("core.backup_jobs.pause_reason", lambda: None)
+    monkeypatch.setattr("core.wizard.wizard_engine.completed_at", lambda: None)
+    monkeypatch.setattr(power_state, "_quiet", False)
+    return jobs, events
+
+
+def _clock(monkeypatch, when: datetime) -> None:
+    monkeypatch.setattr("core.update_schedule.local_now", lambda tz, *, now=None: when)
+
+
+@pytest.mark.asyncio
+async def test_scheduled_backup_defers_but_manual_runs(scheduled_jobs, monkeypatch):
+    from core import power_state
+
+    jobs, events = scheduled_jobs
+    utc = ZoneInfo("UTC")
+    jobs.state_file.parent.mkdir(parents=True, exist_ok=True)
+    jobs.state_file.write_text(json.dumps({"last_scheduled_at": datetime(2026, 12, 3, 23, 40, tzinfo=utc).timestamp()}))
+
+    _clock(monkeypatch, datetime(2026, 12, 4, 23, 45, tzinfo=utc))
+    monkeypatch.setattr(power_state, "_quiet", True)
+    assert await jobs.tick() == "paused"
+    assert "create" not in events
+    assert json.loads(jobs.state_file.read_text(encoding="utf-8"))["deferred"] is True
+
+    jobs.start_backup("manual")
+    await jobs.wait()
+    assert events.count("create") == 1
+
+
+@pytest.mark.asyncio
+async def test_deferred_backup_runs_on_first_non_quiet_tick(scheduled_jobs, monkeypatch):
+    from core import power_state
+
+    jobs, events = scheduled_jobs
+    utc = ZoneInfo("UTC")
+    jobs.state_file.parent.mkdir(parents=True, exist_ok=True)
+    jobs.state_file.write_text(json.dumps({"last_scheduled_at": datetime(2026, 12, 3, 23, 40, tzinfo=utc).timestamp()}))
+
+    _clock(monkeypatch, datetime(2026, 12, 4, 23, 45, tzinfo=utc))
+    monkeypatch.setattr(power_state, "_quiet", True)
+    assert await jobs.tick() == "paused"
+
+    # Dec 5 07:30 is before that day's 23:30 slot, so only the deferred flag makes the backup due.
+    _clock(monkeypatch, datetime(2026, 12, 5, 7, 30, tzinfo=utc))
+    assert not jobs.due()
+    monkeypatch.setattr(power_state, "_quiet", False)
+    assert await jobs.tick() == "backed_up"
+    assert events.count("create") == 1
+    assert "deferred" not in json.loads(jobs.state_file.read_text(encoding="utf-8"))
+
+
+@pytest.mark.asyncio
+async def test_manual_backup_releases_held_apps_before_creating(scheduled_jobs):
+    jobs, events = scheduled_jobs
+    jobs.start_backup("manual")
+    await jobs.wait()
+    assert events == ["restore", "create"]

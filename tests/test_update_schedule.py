@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -192,3 +193,78 @@ def test_a_manual_update_leaves_the_update_list(tmp_path: Path):
     sched.forget_applied("radarr", {"name": "radarr", "status": "rolled_back"})
     sched.forget_applied("bazarr", {"name": "bazarr", "status": "skipped", "reason": "already_current"})
     assert [item["name"] for item in sched.public_status()["available"]] == ["radarr"]
+
+
+def _quiet_scheduler(tmp_path: Path, monkeypatch) -> UpdateScheduler:
+    cfg = Settings(
+        config_dir=tmp_path / "config",
+        download_dir=tmp_path / "dl",
+        media_dir=tmp_path / "media",
+        install_dir=tmp_path / "apps",
+        update_check_schedule="daily",
+        update_apply_schedule="off",
+        update_time="23:30",
+        timezone="UTC",
+    )
+    cfg.initialise()
+    monkeypatch.setattr("core.update_schedule.pause_reason", lambda: None)
+    return UpdateScheduler(app_settings=cfg)
+
+
+def _set_clock(monkeypatch, when: datetime) -> None:
+    monkeypatch.setattr("core.update_schedule.local_now", lambda tz, *, now=None: when)
+
+
+@pytest.mark.asyncio
+async def test_scheduled_update_tick_defers_in_quiet_mode(tmp_path: Path, monkeypatch):
+    from core import power_state
+
+    sched = _quiet_scheduler(tmp_path, monkeypatch)
+    _set_clock(monkeypatch, datetime(2026, 12, 4, 23, 45, tzinfo=ZoneInfo("UTC")))
+    monkeypatch.setattr(power_state, "_quiet", True)
+    with patch.object(sched, "check_installed", return_value={}) as check:
+        report = await sched.tick()
+    check.assert_not_called()
+    assert report == {"status": "paused", "reason": "power_save"}
+    assert json.loads(sched.state_file.read_text(encoding="utf-8"))["deferred_check"] is True
+
+
+@pytest.mark.asyncio
+async def test_deferred_update_check_runs_after_window(tmp_path: Path, monkeypatch):
+    from core import power_state
+
+    sched = _quiet_scheduler(tmp_path, monkeypatch)
+    utc = ZoneInfo("UTC")
+    # Last check ran the previous evening, before the 23:30 slot of Dec 3.
+    sched.save_state({**sched.load_state(), "last_check_at": datetime(2026, 12, 3, 23, 40, tzinfo=utc).timestamp()})
+
+    _set_clock(monkeypatch, datetime(2026, 12, 4, 23, 45, tzinfo=utc))
+    monkeypatch.setattr(power_state, "_quiet", True)
+    with patch.object(sched, "check_installed", return_value={}):
+        await sched.tick()
+
+    # Morning of Dec 5 is before that day's slot, so only the deferred flag makes the check due.
+    morning = datetime(2026, 12, 5, 7, 30, tzinfo=utc)
+    assert not schedule_due(
+        schedule="daily", last_at=sched.load_state()["last_check_at"], now=morning, hour=23, minute=30
+    )
+    _set_clock(monkeypatch, morning)
+    monkeypatch.setattr(power_state, "_quiet", False)
+    with patch.object(sched, "check_installed", return_value={}) as check:
+        report = await sched.tick()
+    check.assert_called_once()
+    assert report["status"] == "checked"
+    assert "deferred_check" not in json.loads(sched.state_file.read_text(encoding="utf-8"))
+
+
+@pytest.mark.asyncio
+async def test_force_check_runs_in_quiet_mode(tmp_path: Path, monkeypatch):
+    from core import power_state
+
+    sched = _quiet_scheduler(tmp_path, monkeypatch)
+    _set_clock(monkeypatch, datetime(2026, 12, 4, 23, 45, tzinfo=ZoneInfo("UTC")))
+    monkeypatch.setattr(power_state, "_quiet", True)
+    with patch.object(sched, "check_installed", return_value={}) as check:
+        report = await sched.tick(force_check=True)
+    check.assert_called_once()
+    assert report["status"] == "checked"

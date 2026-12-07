@@ -689,6 +689,9 @@ async def update_application(name: str, request: Request) -> dict[str, Any]:
     from core.preflight import PreflightError
     try:
         with update_in_progress():
+            from core.power_hold import release_for_maintenance
+
+            await release_for_maintenance()
             outcome = await updater.update(plugin)
     except PreflightError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc

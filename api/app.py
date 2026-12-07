@@ -222,6 +222,12 @@ def create_app() -> FastAPI:
         yield
         if not boot.done():
             boot.cancel()
+        try:
+            from core import power_hold
+
+            await asyncio.wait_for(power_hold.restore_for_shutdown(), 5)
+        except Exception as exc:  # the supervisor and startup repair cover a miss
+            logger.warning("Power save restore at teardown failed: %s", type(exc).__name__)
         logger.info("FastAPI application shutting down.")
 
     async def _boot_apps() -> None:
@@ -238,6 +244,14 @@ def create_app() -> FastAPI:
         from core.downloads_pause import resume_when_due_loop
         from core.notifications import notifications_loop
 
+        from core import power_hold
+        from core.power_save import power_save_loop
+
+        try:
+            await power_hold.repair_on_startup()
+        except Exception as exc:
+            logger.warning("Power save startup repair failed: %s", type(exc).__name__)
+        asyncio.create_task(power_save_loop())
         asyncio.create_task(vpn_isolation_loop())
         asyncio.create_task(scheduler_loop())
         asyncio.create_task(resume_when_due_loop())

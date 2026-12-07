@@ -30,6 +30,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Sequence
 
+from core.power_state import scaled
+
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
@@ -558,7 +560,7 @@ class ProcessSupervisor:
         """
         try:
             while not self._shutting_down:
-                await asyncio.sleep(1.0)
+                await asyncio.sleep(scaled(1.0, 5.0))
                 now = time.monotonic()
                 async with self._locked():
                     for entry in list(self._entries.values()):
@@ -628,6 +630,13 @@ class ProcessSupervisor:
             return
         self._shutting_down = True
         logger.info("Received %s — shutting down all supervised processes…", sig.name)
+        try:
+            # Before any app stops: restoring held settings needs the apps still running.
+            from core import power_hold
+
+            await asyncio.wait_for(power_hold.restore_for_shutdown(), 5)
+        except Exception as exc:  # startup repair covers a miss
+            logger.warning("Power save restore at shutdown failed: %s", type(exc).__name__)
 
         for name in reversed(self._start_order):
             entry = self._entries.get(name)

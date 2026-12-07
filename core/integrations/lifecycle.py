@@ -15,6 +15,7 @@ from core.integrations.engine import WIRE_AFTER_INSTALL, integration_engine
 from core.integrations.local_auth import apply_shared_local_logins
 from core.integrations.sessions import SERVARR_APPS
 from core.install_jobs import set_job, set_wiring_progress
+from core.power_state import scaled
 from core.settings import settings
 from core.supervisor import ProcessSupervisor
 from core.vpn import VPN_TUNNELED_APPS, VpnIsolationError, vpn_manager
@@ -294,7 +295,7 @@ async def vpn_isolation_loop(interval: float = 5.0, grace: int = 2) -> None:
             raise
         except Exception as exc:
             logger.warning("VPN isolation check failed: %s", exc)
-        await asyncio.sleep(interval)
+        await asyncio.sleep(scaled(interval, 30.0))
 
 
 async def start_tunneled_apps(names: list[str] | None = None) -> list[str]:

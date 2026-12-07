@@ -69,7 +69,11 @@ class PowerSave:
             await self._leave_quiet()
             return
 
-        reason = await asyncio.to_thread(activity_reason)
+        try:
+            reason = await asyncio.to_thread(activity_reason)
+        except Exception as exc:
+            logger.warning("power save activity check failed: %s", type(exc).__name__)
+            reason = "maintenance"
         if reason:
             self._blocked_reason = reason
             self._idle_since = None
@@ -77,15 +81,18 @@ class PowerSave:
             await self._leave_quiet()
             return
 
+        if self.is_quiet():
+            # Already quiet with no activity: nothing to restore and nothing to re-hold.
+            return
         if self._idle_since is None:
             self._idle_since = local
-        self._idle_minutes = int((local - self._idle_since).total_seconds() // 60)
+        # Elapsed time, not wall-clock difference: a DST fall-back would otherwise go negative.
+        self._idle_minutes = int((local.timestamp() - self._idle_since.timestamp()) // 60)
         if self._idle_minutes < IDLE_MINUTES:
             await self._restore_leftovers()
             return
-        if not self.is_quiet():
-            self._held = await power_hold.hold_all()
-            power_state.set_quiet(True)
+        self._held = await power_hold.hold_all()
+        power_state.set_quiet(True)
 
     async def _leave_quiet(self) -> None:
         await self._restore_leftovers()
@@ -96,7 +103,9 @@ class PowerSave:
             result = await power_hold.restore_all()
         except Exception as exc:
             logger.warning("power save restore failed: %s", type(exc).__name__)
-            result = {"restore": "failed"}
+            # Keep the apps we know are held and mark them failed so the next pass retries.
+            self._held = {app: "failed" for app in self._held}
+            return
         self._held = {app: state for app, state in result.items() if state == "failed"}
 
     def status(self) -> dict[str, Any]:
@@ -116,3 +125,15 @@ class PowerSave:
 
 
 power_save = PowerSave()
+
+
+async def power_save_loop(interval: float = 60.0) -> None:
+    """Run the quiet-hours tick forever. A failed tick is logged and the loop keeps going."""
+    while True:
+        try:
+            await power_save.tick()
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            logger.warning("power save tick failed: %s", type(exc).__name__)
+        await asyncio.sleep(interval)

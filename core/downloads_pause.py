@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from core.power_state import scaled
 from core.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -131,4 +132,4 @@ async def resume_when_due_loop(interval: float = 30.0) -> None:
             raise
         except Exception as exc:
             logger.warning("Timed download resume failed: %s", exc)
-        await asyncio.sleep(interval)
+        await asyncio.sleep(scaled(interval, 120.0))

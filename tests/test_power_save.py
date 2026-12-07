@@ -1,4 +1,5 @@
-from datetime import datetime, timedelta
+import asyncio
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -157,3 +158,70 @@ async def test_seeding_item_is_not_activity(window, calls, monkeypatch):
         lambda: {"downloads": [{"speed_bps": 0, "status": "seeding"}]},
     )
     assert activity_reason() is None
+
+
+def test_scaled_returns_quiet_value_only_when_quiet():
+    assert power_state.scaled(60.0, 300.0) == 60.0
+    power_state.set_quiet(True)
+    assert power_state.scaled(60.0, 300.0) == 300.0
+
+
+async def test_failed_restore_marks_known_apps_failed(window, idle, calls, monkeypatch):
+    ps = PowerSave()
+    ps._held = {"jellyfin": "held", "sonarr": "held"}
+
+    async def broken():
+        raise RuntimeError("api down")
+
+    monkeypatch.setattr(power_hold, "restore_all", broken)
+    idle["reason"] = "playback"
+    await ps.tick(NIGHT)
+    assert ps.status()["held"] == {"jellyfin": "failed", "sonarr": "failed"}
+
+
+async def test_activity_check_error_counts_as_maintenance(window, calls, monkeypatch):
+    def broken():
+        raise RuntimeError("probe failed")
+
+    monkeypatch.setattr(power_save, "activity_reason", broken)
+    ps = PowerSave()
+    await ps.tick(NIGHT - timedelta(minutes=10))
+    await ps.tick(NIGHT)
+    assert not ps.is_quiet()
+    assert ps.status()["blocked_reason"] == "maintenance"
+
+
+async def test_quiet_survives_dst_fall_back(window, idle, calls, monkeypatch):
+    # 2026-11-01 in New York: 01:20 EDT is 05:20 UTC, and 01:10 EST is 06:10 UTC (second 01:xx hour).
+    monkeypatch.setattr(settings, "timezone", "America/New_York")
+    ps = PowerSave()
+    await ps.tick(datetime(2026, 11, 1, 5, 20, tzinfo=timezone.utc))
+    await ps.tick(datetime(2026, 11, 1, 5, 35, tzinfo=timezone.utc))
+    assert ps.is_quiet()
+    restores_before = calls["restore"]
+
+    await ps.tick(datetime(2026, 11, 1, 6, 10, tzinfo=timezone.utc))
+    assert ps.is_quiet()
+    assert calls["restore"] == restores_before
+
+
+async def test_power_save_loop_survives_a_failed_tick(monkeypatch):
+    ticks = {"count": 0}
+    sleeps = {"count": 0}
+
+    async def tick():
+        ticks["count"] += 1
+        if ticks["count"] == 1:
+            raise RuntimeError("boom")
+
+    async def sleep(delay):
+        assert delay == 60.0
+        sleeps["count"] += 1
+        if sleeps["count"] == 2:
+            raise asyncio.CancelledError
+
+    monkeypatch.setattr(power_save.power_save, "tick", tick)
+    monkeypatch.setattr(power_save.asyncio, "sleep", sleep)
+    with pytest.raises(asyncio.CancelledError):
+        await power_save.power_save_loop()
+    assert ticks["count"] == 2

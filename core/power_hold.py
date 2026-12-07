@@ -188,6 +188,8 @@ def _hold_all_sync() -> dict[str, str]:
         running = _running()
         results: dict[str, str] = {}
         for name, (read, apply, _restore) in HOLDERS.items():
+            if _closing:
+                break
             if not catalog.has(name):
                 continue
             plugin = catalog.get(name)
@@ -263,11 +265,22 @@ async def restore_all() -> dict[str, str]:
 
 
 async def restore_for_shutdown() -> dict[str, str]:
-    """Stop any further holds, then restore everything that is held."""
+    """Stop any further holds, then restore everything that is held.
+
+    Does not take _LOCK here: a hold in progress holds it, and waiting for it on the event loop
+    would stall shutdown past its time cap. restore_all takes the lock inside its worker thread.
+    """
     global _closing
-    with _LOCK:
-        _closing = True
+    _closing = True
     return await restore_all()
+
+
+async def release_for_maintenance() -> None:
+    """Put held apps back before a backup, restore or update touches their data. Never blocks the action."""
+    try:
+        await restore_all()
+    except Exception as exc:
+        logger.warning("power save release before maintenance failed: %s", type(exc).__name__)
 
 
 async def repair_on_startup() -> None:

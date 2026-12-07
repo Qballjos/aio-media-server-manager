@@ -43,6 +43,7 @@ from urllib.parse import urlsplit
 import requests
 
 from core.crypto import secret_store
+from core.power_state import scaled
 from core.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -1292,4 +1293,4 @@ async def notifications_loop() -> None:
             await asyncio.to_thread(digest_tick)
         except Exception as exc:
             logger.warning("Notification digest failed: %s", exc)
-        await asyncio.sleep(CHECK_SECONDS)
+        await asyncio.sleep(scaled(CHECK_SECONDS, 300))
