@@ -1,6 +1,5 @@
 name: Docker
 
-# Every main push is a stable release, including documentation-only changes.
 # A stable image and release are built only when something that ships in the image
 # changed. Documentation, the website (docs.yml) and NAS scripts are served from the
 # repository, so pushing only those to main does not create an identical release.
@@ -26,24 +25,9 @@ on:
       - "tests/test_release_version.py"
       - ".github/actions/scan-image/**"
       - ".github/workflows/docker.yml"
+      - "!**/*.md"
+  # No path filter on PRs: required checks that never run block the PR; docker-pr skips its build steps instead.
   pull_request:
-    paths:
-      - "Dockerfile"
-      - ".dockerignore"
-      - "main.py"
-      - "pyproject.toml"
-      - "poetry.lock"
-      - "logo-aio-media-manager.png"
-      - "api/**"
-      - "applications/**"
-      - "core/**"
-      - "frontend/**"
-      - "packaging/**"
-      - "scripts/e2e_server.py"
-      - "scripts/release_version.py"
-      - "tests/test_release_version.py"
-      - ".github/actions/scan-image/**"
-      - ".github/workflows/docker.yml"
   workflow_dispatch:
 
 permissions:
@@ -249,10 +233,23 @@ jobs:
             runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - name: Detect image changes
+        id: changes
+        run: |
+          set -euo pipefail
+          # Keep in step with on.push.paths above. HEAD is the PR merge commit.
+          changed=$(git diff --name-only --no-renames HEAD^1 HEAD -- Dockerfile .dockerignore main.py pyproject.toml poetry.lock logo-aio-media-manager.png api applications core frontend packaging scripts/e2e_server.py scripts/release_version.py tests/test_release_version.py .github/actions/scan-image .github/workflows/docker.yml ':(exclude,glob)**/*.md')
+          if [ -n "$changed" ]; then image=true; else image=false; echo "No image files changed; skipping the build."; fi
+          echo "image=$image" >> "$GITHUB_OUTPUT"
       - name: Read version
+        if: steps.changes.outputs.image == 'true'
         run: echo "AMM_VERSION=$(awk '/^version = /{gsub(/"/,"",$3); print $3; exit}' pyproject.toml)" >> "$GITHUB_ENV"
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      - if: steps.changes.outputs.image == 'true'
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - if: steps.changes.outputs.image == 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: false
