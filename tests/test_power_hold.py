@@ -2,13 +2,17 @@
 
 import asyncio
 import json
+from datetime import datetime
 
 import pytest
 import requests
 
-from core import power_hold
+from core import power_hold, power_state, update_schedule
 from core.power_hold import NotSupported
 from core.settings import settings
+
+# Wednesday, Bazarr weekday 2, at 10:00 local time (outside the 01:00-07:00 test window).
+NOW = datetime(2026, 12, 9, 10, 0)
 
 REAL_HOLDERS = dict(power_hold.HOLDERS)
 
@@ -358,3 +362,170 @@ def test_release_for_maintenance_never_raises(monkeypatch):
 
     monkeypatch.setattr(power_hold, "restore_all", broken)
     run(power_hold.release_for_maintenance())
+
+
+QUIET_BAZARR = {
+    "sonarr.full_update": "Manually",
+    "sonarr.full_update_day": "0",
+    "sonarr.full_update_hour": "3",
+    "radarr.full_update": "Manually",
+    "radarr.full_update_day": "1",
+    "radarr.full_update_hour": "3",
+    "general.wanted_search_frequency": "6",
+    "general.wanted_search_frequency_movie": "876000",
+    "general.upgrade_frequency": "876000",
+}
+
+DUE_BAZARR = {
+    "sonarr.full_update": "Daily",
+    "sonarr.full_update_day": "0",
+    "sonarr.full_update_hour": "3",
+    "radarr.full_update": "Weekly",
+    "radarr.full_update_day": "1",
+    "radarr.full_update_hour": "3",
+    "general.wanted_search_frequency": "24",
+    "general.wanted_search_frequency_movie": "6",
+    "general.upgrade_frequency": "876000",
+}
+
+
+class FakeBazarr:
+    """Bazarr's settings and tasks API. Settings are stored as the strings its form would save."""
+
+    def __init__(self, values):
+        self.store = dict(values)
+        self.tasks = []
+        self.fail_tasks = set()
+
+    def get(self, url, headers=None, timeout=None):
+        assert url.endswith("/api/system/settings")
+        assert headers["X-API-KEY"] == "BKEY"
+        nested = {}
+        for key, value in self.store.items():
+            section, name = key.split(".", 1)
+            nested.setdefault(section, {})[name] = value
+        return _Resp(nested)
+
+    def post(self, url, headers=None, data=None, timeout=None):
+        if url.endswith("/system/tasks"):
+            self.tasks.append(data["taskid"])
+            return _Resp(None, 500 if data["taskid"] in self.fail_tasks else 204)
+        assert url.endswith("/api/system/settings")
+        for field, value in data.items():
+            section, name = field[len("settings-") :].split("-", 1)
+            self.store[f"{section}.{name}"] = value
+        return _Resp(None, 204)
+
+
+def use_bazarr(env, monkeypatch, values, *, window_active=False):
+    monkeypatch.setattr(power_hold, "HOLDERS", {"bazarr": REAL_HOLDERS["bazarr"]})
+    monkeypatch.setattr(power_hold, "get_application_api_key", lambda name, *a, **k: "BKEY")
+    monkeypatch.setattr(power_state, "_window", window_active)
+    monkeypatch.setattr(update_schedule, "local_now", lambda tz, **k: NOW)
+    monkeypatch.setattr(settings, "power_save_start", "01:00")
+    monkeypatch.setattr(settings, "power_save_end", "07:00")
+    monkeypatch.setattr(settings, "power_save_days", "0,1,2,3,4,5,6")
+    fake = FakeBazarr(values)
+    monkeypatch.setattr(requests, "get", fake.get)
+    monkeypatch.setattr(requests, "post", fake.post)
+    env.add("bazarr", port=6767)
+    return fake
+
+
+def test_bazarr_holder_sets_manual_and_never_and_restores(env, monkeypatch):
+    fake = use_bazarr(env, monkeypatch, QUIET_BAZARR)
+
+    assert run(power_hold.hold_all()) == {"bazarr": "held"}
+    assert fake.store["sonarr.full_update"] == "Manually"
+    assert fake.store["radarr.full_update"] == "Manually"
+    assert fake.store["general.wanted_search_frequency"] == "876000"
+    assert fake.store["general.wanted_search_frequency_movie"] == "876000"
+    assert fake.store["general.upgrade_frequency"] == "876000"
+    assert env.state() == {"bazarr": QUIET_BAZARR}
+
+    assert run(power_hold.restore_all()) == {"bazarr": "restored"}
+    assert fake.store == QUIET_BAZARR
+    assert fake.tasks == []
+    assert not env.state_file.exists()
+
+
+def test_bazarr_catch_up_runs_due_jobs_after_window(env, monkeypatch):
+    fake = use_bazarr(env, monkeypatch, DUE_BAZARR)
+    env.state_file.write_text(json.dumps({"bazarr": DUE_BAZARR}), encoding="utf-8")
+
+    assert run(power_hold.restore_all()) == {"bazarr": "restored"}
+    assert fake.store == DUE_BAZARR
+    assert fake.tasks == ["series_full_scan_subtitles", "wanted_search_missing_subtitles_series"]
+
+
+def test_bazarr_catch_up_skipped_inside_window(env, monkeypatch):
+    fake = use_bazarr(env, monkeypatch, DUE_BAZARR, window_active=True)
+    env.state_file.write_text(json.dumps({"bazarr": DUE_BAZARR}), encoding="utf-8")
+
+    assert run(power_hold.restore_all()) == {"bazarr": "restored"}
+    assert fake.store == DUE_BAZARR
+    assert fake.tasks == []
+
+
+def test_bazarr_catch_up_needs_scan_hour_in_window_and_long_interval(env, monkeypatch):
+    values = dict(DUE_BAZARR)
+    values.update(
+        {
+            "sonarr.full_update_hour": "12",
+            "radarr.full_update_day": "2",
+            "radarr.full_update_hour": "5",
+            "general.wanted_search_frequency": "876000",
+            "general.wanted_search_frequency_movie": "168",
+            "general.upgrade_frequency": "24",
+        }
+    )
+    fake = use_bazarr(env, monkeypatch, values)
+    env.state_file.write_text(json.dumps({"bazarr": values}), encoding="utf-8")
+
+    assert run(power_hold.restore_all()) == {"bazarr": "restored"}
+    assert fake.tasks == ["movies_full_scan_subtitles", "wanted_search_missing_subtitles_movies", "upgrade_subtitles"]
+
+
+def test_bazarr_failed_catch_up_does_not_fail_restore(env, monkeypatch, caplog):
+    fake = use_bazarr(env, monkeypatch, DUE_BAZARR)
+    fake.fail_tasks.add("series_full_scan_subtitles")
+    env.state_file.write_text(json.dumps({"bazarr": DUE_BAZARR}), encoding="utf-8")
+
+    assert run(power_hold.restore_all()) == {"bazarr": "restored"}
+    assert fake.store == DUE_BAZARR
+    assert fake.tasks == ["series_full_scan_subtitles", "wanted_search_missing_subtitles_series"]
+    assert not env.state_file.exists()
+    assert "series_full_scan_subtitles" in caplog.text
+    assert "RuntimeError" in caplog.text
+
+
+def use_neutarr(env, monkeypatch, tmp_path):
+    monkeypatch.setattr(power_hold, "HOLDERS", {"neutarr": REAL_HOLDERS["neutarr"]})
+    plugin = env.add("neutarr")
+    plugin.config_dir = tmp_path / "neutarr"
+    plugin.config_dir.mkdir()
+    return plugin.config_dir
+
+
+def test_neutarr_holder_pauses_existing_files_and_restores(env, monkeypatch, tmp_path):
+    folder = use_neutarr(env, monkeypatch, tmp_path)
+    (folder / "sonarr.json").write_text(json.dumps({"enabled": True, "instances": []}), encoding="utf-8")
+    (folder / "radarr.json").write_text(json.dumps({"instances": []}), encoding="utf-8")
+
+    assert run(power_hold.hold_all()) == {"neutarr": "held"}
+    assert json.loads((folder / "sonarr.json").read_text(encoding="utf-8")) == {"enabled": False, "instances": []}
+    assert json.loads((folder / "radarr.json").read_text(encoding="utf-8")) == {"instances": [], "enabled": False}
+    assert not (folder / "lidarr.json").exists()
+    assert env.state() == {"neutarr": {"sonarr.json": True, "radarr.json": True}}
+
+    assert run(power_hold.restore_all()) == {"neutarr": "restored"}
+    assert json.loads((folder / "sonarr.json").read_text(encoding="utf-8"))["enabled"] is True
+    assert json.loads((folder / "radarr.json").read_text(encoding="utf-8"))["enabled"] is True
+    assert not env.state_file.exists()
+
+
+def test_neutarr_without_hunt_files_is_unsupported(env, monkeypatch, tmp_path):
+    use_neutarr(env, monkeypatch, tmp_path)
+
+    assert run(power_hold.hold_all()) == {"neutarr": "unsupported"}
+    assert not env.state_file.exists()

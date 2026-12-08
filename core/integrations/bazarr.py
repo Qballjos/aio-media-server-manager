@@ -56,6 +56,14 @@ class BazarrClient:
         if resp.status_code not in (200, 204):
             raise RuntimeError(f"Bazarr settings update failed ({resp.status_code})")
 
+    def run_task(self, task_id: str) -> None:
+        """Start one of Bazarr's scheduled jobs, as its Tasks page does."""
+        resp = requests.post(
+            f"{self.base_url}/system/tasks", headers=self._headers(form=True), data={"taskid": task_id}, timeout=10.0
+        )
+        if resp.status_code not in (200, 204):
+            raise RuntimeError(f"Bazarr task {task_id} failed ({resp.status_code})")
+
     def pair_sonarr(self, sonarr_url: str, api_key: str, config_dir=None) -> bool:
         ok, _api_ok = self._pair("sonarr", sonarr_url, api_key, config_dir)
         return ok
