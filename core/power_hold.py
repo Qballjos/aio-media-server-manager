@@ -20,7 +20,6 @@ from urllib.parse import quote
 
 import requests
 
-from core import power_state
 from core.integrations.arr_app import ConfigUnsupported, servarr_config_apply, servarr_config_read
 from core.integrations.bazarr import BazarrClient
 from core.integrations.credentials import get_application_api_key
@@ -190,6 +189,19 @@ def _bazarr_scan_due(saved: dict[str, Any], section: str, now: datetime) -> bool
     return in_window(scan_at, settings.power_save_start, settings.power_save_end, settings.power_save_days)
 
 
+def _in_quiet_window() -> bool:
+    # Computed here: the startup repair restores before the first tick has set any window flag.
+    from core.power_save import in_window
+    from core.update_schedule import local_now
+
+    return settings.power_save_enabled and in_window(
+        local_now(settings.timezone),
+        settings.power_save_start,
+        settings.power_save_end,
+        settings.power_save_days,
+    )
+
+
 def _bazarr_catch_up(client: BazarrClient, saved: dict[str, Any]) -> None:
     from core.update_schedule import local_now
 
@@ -209,7 +221,7 @@ def _bazarr_catch_up(client: BazarrClient, saved: dict[str, Any]) -> None:
 def _bazarr_restore(plugin, saved: dict[str, Any]) -> None:
     client = _bazarr_client(plugin)
     client.write_settings(saved)
-    if not power_state.window_active():
+    if not _in_quiet_window():
         _bazarr_catch_up(client, saved)
 
 

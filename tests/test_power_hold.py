@@ -7,7 +7,7 @@ from datetime import datetime
 import pytest
 import requests
 
-from core import power_hold, power_state, update_schedule
+from core import power_hold, update_schedule
 from core.power_hold import NotSupported
 from core.settings import settings
 
@@ -417,11 +417,11 @@ class FakeBazarr:
         return _Resp(None, 204)
 
 
-def use_bazarr(env, monkeypatch, values, *, window_active=False):
+def use_bazarr(env, monkeypatch, values, *, now=NOW):
     monkeypatch.setattr(power_hold, "HOLDERS", {"bazarr": REAL_HOLDERS["bazarr"]})
     monkeypatch.setattr(power_hold, "get_application_api_key", lambda name, *a, **k: "BKEY")
-    monkeypatch.setattr(power_state, "_window", window_active)
-    monkeypatch.setattr(update_schedule, "local_now", lambda tz, **k: NOW)
+    monkeypatch.setattr(update_schedule, "local_now", lambda tz, **k: now)
+    monkeypatch.setattr(settings, "power_save_enabled", True)
     monkeypatch.setattr(settings, "power_save_start", "01:00")
     monkeypatch.setattr(settings, "power_save_end", "07:00")
     monkeypatch.setattr(settings, "power_save_days", "0,1,2,3,4,5,6")
@@ -459,10 +459,11 @@ def test_bazarr_catch_up_runs_due_jobs_after_window(env, monkeypatch):
 
 
 def test_bazarr_catch_up_skipped_inside_window(env, monkeypatch):
-    fake = use_bazarr(env, monkeypatch, DUE_BAZARR, window_active=True)
+    fake = use_bazarr(env, monkeypatch, DUE_BAZARR, now=NOW.replace(hour=3))
     env.state_file.write_text(json.dumps({"bazarr": DUE_BAZARR}), encoding="utf-8")
 
-    assert run(power_hold.restore_all()) == {"bazarr": "restored"}
+    # As after a restart in quiet hours: the repair runs before any power save tick.
+    run(power_hold.repair_on_startup())
     assert fake.store == DUE_BAZARR
     assert fake.tasks == []
 
