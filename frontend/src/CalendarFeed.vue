@@ -1,9 +1,9 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import HomeCalendarWidget from './HomeCalendarWidget.vue'
 import { apiJson } from './api.js'
 
-const props = defineProps({ wide: Boolean, phone: Boolean, member: Boolean })
+const props = defineProps({ wide: Boolean, phone: Boolean, member: Boolean, refreshKey: { type: Number, default: 0 } })
 const snapshot = ref({ calendar: [] })
 const loading = ref(true)
 const error = ref(false)
@@ -60,6 +60,11 @@ async function load(range = visibleRange, next = nextRange, own = ownRequests, p
     if (current === revision) loading.value = false
   }
 }
+
+watch(() => props.refreshKey, () => {
+  cache.clear()
+  load()
+})
 </script>
 
 <template>

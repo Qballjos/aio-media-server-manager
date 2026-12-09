@@ -183,8 +183,13 @@ def test_homepage_stale_snapshot_returns_immediately(tmp_path, monkeypatch):
         patch("threading.Thread", side_effect=fake_thread),
     ):
         homepage_snapshot("nas.local")
-        homepage_snapshot("nas.local")
+        stale = homepage_snapshot("nas.local")
+        fresh = homepage_snapshot("nas.local", force=True)
     from core import homepage as homepage_mod
+
+    # Old data says so, and the browser asks again at once instead of at its next poll.
+    assert stale["stale"] is True
+    assert "stale" not in fresh
 
     assert started == [homepage_mod._refresh_snapshot]
 

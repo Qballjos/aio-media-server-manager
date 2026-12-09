@@ -15,6 +15,7 @@ import HomeGreeting from './HomeGreeting.vue'
 import HomeGrid from './HomeGrid.vue'
 import HomePoster from './HomePoster.vue'
 import HomeGridSheet from './HomeGridSheet.vue'
+import PullToRefresh from './PullToRefresh.vue'
 import { openApp } from './appOpen.js'
 import { startGuardedInterval } from './pageVisible.js'
 import { formatBytes, formatUptime } from './format.js'
@@ -574,7 +575,7 @@ async function loadSnapshot(force = false) {
         waiting: data.waiting || [],
       }
       homeSnapshotCache.snapshot = snapshot.value
-      if (data.partial || (data.waiting || []).length) {
+      if (data.partial || data.stale || (data.waiting || []).length) {
         // Ask again soon instead of waiting for the 20-second poll.
         const delay = partialRetryDelay(partialAttempts++)
         if (delay !== null && !partialTimer) {
@@ -595,7 +596,15 @@ async function loadSnapshot(force = false) {
   } finally {
     loading.value = false
   }
-  if (force) loadDownloads()
+  if (force) await loadDownloads()
+}
+
+const calendarRefresh = ref(0)
+
+/** Pull to refresh: skip the server's cache and reload every widget now. */
+function refreshHome() {
+  calendarRefresh.value++
+  return Promise.all([loadSnapshot(true), loadStatus(), loadOther()])
 }
 
 async function loadInstallJobs() {
@@ -807,6 +816,7 @@ onUnmounted(() => {
 
 <template>
   <section class="home-shell" :class="{ 'has-floating-dock': !loading && snapshot.apps.length && !dockHidden, 'is-arranging': editing }" :style="{ '--home-dock-height': `${dockHeight}px` }">
+    <PullToRefresh :refresh="refreshHome" :disabled="loading || editing" />
     <div v-if="loading" class="home-skeleton" role="status" :aria-label="$t('Loading Home')">
       <div class="home-dock glass-pill" aria-hidden="true">
         <div class="home-dock-row">
@@ -1132,7 +1142,7 @@ onUnmounted(() => {
         </article>
       </template>
       <template #calendar>
-        <CalendarFeed :wide="calendarWide" :phone="calendarPhone" v-slot="{ notes }">
+        <CalendarFeed :refresh-key="calendarRefresh" :wide="calendarWide" :phone="calendarPhone" v-slot="{ notes }">
           <ul v-if="widgetDebug && notes.length" class="home-debug">
             <li v-for="(note, idx) in notes" :key="idx">
               <span class="home-debug-state" :data-state="note.state">{{ note.state }}</span>

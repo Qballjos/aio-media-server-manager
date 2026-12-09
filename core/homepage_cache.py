@@ -53,23 +53,27 @@ def homepage_snapshot(host: str, *, force: bool = False, scheme: str = "http", i
 
     cached = _cached_copy(ident)
     if cached is not None:
-        snap, age = cached
-        if age >= hp._CACHE_TTL:
-            _schedule_refresh(host, scheme, include_calendar)
-        return _with_live_launcher(snap, host, scheme)
+        return _serve_cached(cached, host, scheme, include_calendar)
 
     with _lock_for(ident):
         cached = _cached_copy(ident)
         if cached is not None:
-            snap, age = cached
-            if age >= hp._CACHE_TTL:
-                _schedule_refresh(host, scheme, include_calendar)
-            return _with_live_launcher(snap, host, scheme)
+            return _serve_cached(cached, host, scheme, include_calendar)
         # Cold miss: return launcher immediately; fill widgets in the background.
         shell = _launcher_shell(host, scheme)
         _snapshots[ident] = _SnapshotEntry(shell, time.monotonic() - hp._CACHE_TTL)
         _schedule_refresh(host, scheme, include_calendar)
         return copy.deepcopy(shell)
+
+
+def _serve_cached(cached: tuple[dict[str, Any], float], host: str, scheme: str, include_calendar: bool) -> dict[str, Any]:
+    """Answer from the cache at once. Old data starts a rebuild and is marked ``stale``,
+    so the browser asks again shortly instead of at its next poll."""
+    snap, age = cached
+    if age >= hp._CACHE_TTL:
+        _schedule_refresh(host, scheme, include_calendar)
+        snap["stale"] = True
+    return _with_live_launcher(snap, host, scheme)
 
 
 def _with_live_launcher(snapshot: dict[str, Any], host: str, scheme: str) -> dict[str, Any]:

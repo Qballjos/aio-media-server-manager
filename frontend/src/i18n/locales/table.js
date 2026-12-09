@@ -592,6 +592,7 @@ export const TABLE = {
   'Folder': ['Map', 'Ordner', 'Dossier'],
   'Language profile': ['Taalprofiel', 'Sprachprofil', 'Profil de langue'],
   'Loading Home': ['Start laden', 'Start wird geladen', 'Chargement de l’accueil'],
+  'Refreshing Home': ['Start vernieuwen', 'Start wird aktualisiert', 'Actualisation de l’accueil'],
   'Apps': ['Apps', 'Apps', 'Apps'],
   'Widget debug': ['Widget-debug', 'Widget-Debug', 'Débogage des widgets'],
   'Dark': ['Donker', 'Dunkel', 'Sombre'],

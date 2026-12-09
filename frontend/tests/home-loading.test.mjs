@@ -60,6 +60,20 @@ test('home shows the cached snapshot at once and refetches a partial one without
   assert.equal(again.snapshot.value.apps[0].name, 'seerr')
 })
 
+test('home asks again at once when the server answered with old data', async () => {
+  homeSnapshotCache.snapshot = null
+  const timers = []
+  let stale = true
+  const home = panel(async () => ({ ok: true, data: { apps: [], stale } }), timers)
+  await home.loadSnapshot()
+  assert.equal(timers.length, 1)
+  assert.equal(timers[0].delay, 800)
+
+  stale = false
+  await timers[0].fn()
+  assert.equal(timers.length, 1)
+})
+
 test('recently added series tiles show the episode code under the series name', () => {
   const { recentDetail } = useHomeRails({ snapshot: ref({ trending: [], recent: [] }), withPublicUrls: x => x, mediaTypeMatches: () => true })
   const single = { detail: 'S02E05 The Hunt', seasonNumber: 2, episodeFrom: 5, episodeTo: 5 }
