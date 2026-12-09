@@ -34,6 +34,8 @@ While quiet hours are active, the manager holds these tasks and restores them af
 - Sonarr and Radarr: the RSS sync interval is set to 0.
 - Jellyfin: library scan triggers are removed. Other Jellyfin tasks are untouched.
 - Plex: scheduled library updates only. Servers that no longer expose this setting show "not supported". The maintenance window is untouched.
+- Bazarr: the scheduled subtitle disk index and subtitle searches are paused. A disk index that falls in quiet hours runs after the window ends.
+- NeutArr: hunting for Sonarr, Radarr and Lidarr is paused.
 - Prowlarr: not supported.
 
 Quiet hours start only after 10 minutes without a download, playback or maintenance. Any of these ends quiet hours at once and the held tasks resume. During quiet hours the VPN isolation check runs every 30 seconds instead of every 5, notification checks (including VPN and tunnel alerts) run every 5 minutes instead of every minute, and crash restarts can take a few seconds longer. Scheduled backups and update checks that fall in quiet hours run after the window ends.
