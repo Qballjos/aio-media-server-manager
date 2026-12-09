@@ -106,6 +106,7 @@ PROMPT.md
 DUMB/
 DUMB_docs/
 /LOCAL_NOTES.md
+/memory/
 
 # ===========================
 # MkDocs (assembled + build output)
