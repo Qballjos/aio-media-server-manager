@@ -118,11 +118,29 @@ def test_patch_bazarr_auth_yaml_only_updates_auth_section(tmp_path: Path):
     assert text.count(bazarr_password_hash("SharedPass123!")) == 1
 
 
-def test_set_neutarr_login_enables_lan_bypass(tmp_path: Path):
+def test_set_neutarr_login_requires_login_for_local_addresses(tmp_path: Path):
+    # The Cloudflare tunnel connects from 127.0.0.1, so a local bypass opens NeutArr to the internet.
+    general = tmp_path / "general.json"
+    general.write_text(
+        json.dumps({"local_access_bypass": True, "auth_mode": "local_bypass", "ui_theme": "dark"}),
+        encoding="utf-8",
+    )
     assert set_neutarr_login(tmp_path, "amm", "SharedPass123!") is True
+    data = json.loads(general.read_text(encoding="utf-8"))
+    assert data == {"local_access_bypass": False, "auth_mode": "login", "ui_theme": "dark"}
+
+
+def test_neutarr_start_closes_local_bypass_on_existing_install(tmp_path: Path, monkeypatch):
+    from applications.base import SimpleApplication
+    from applications.extended import NeutarrApp
+
+    (tmp_path / "general.json").write_text('{"local_access_bypass": true}', encoding="utf-8")
+    monkeypatch.setattr(SimpleApplication, "start_command", lambda self: ["neutarr"])
+    app = NeutarrApp()
+    app.config_dir = tmp_path
+    assert app.start_command() == ["neutarr"]
     data = json.loads((tmp_path / "general.json").read_text(encoding="utf-8"))
-    assert data["local_access_bypass"] is True
-    assert "192.168.0.0/16" in data["local_bypass_cidrs"]
+    assert data["local_access_bypass"] is False
 
 
 @patch("core.integrations.local_auth.requests.post")
