@@ -1,4 +1,5 @@
 version: 2
+# Minor and patch bumps are grouped into one weekly PR per ecosystem; majors stay separate.
 # Version updates go through beta before a stable release.
 # GitHub security-update PRs always target the repository's default branch.
 updates:
@@ -8,6 +9,13 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
+    groups:
+      python-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
 
   - package-ecosystem: npm
     target-branch: beta
@@ -19,6 +27,13 @@ updates:
     ignore:
       - dependency-name: "vue-router"
         update-types: ["version-update:semver-major"]
+    groups:
+      frontend-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
 
   - package-ecosystem: github-actions
     target-branch: beta
@@ -31,12 +46,25 @@ updates:
       codeql:
         patterns:
           - "github/codeql-action*"
+      actions-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
 
   - package-ecosystem: docker
     target-branch: beta
     directory: /
     schedule:
       interval: weekly
+    groups:
+      docker-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
     # Seerr requires Node 22 (`engines.node: ^22.19.0`). The appliance copies
     # Node from node:*-bookworm-slim for Seerr; frontend build uses node:22-alpine.
     # Do not open major bumps past 22 until Seerr’s engines change.
