@@ -357,6 +357,12 @@ class NeutarrApp(SimpleApplication):
             "PYTHONPATH": str(self.install_dir),
         }
 
+    def start_command(self) -> list[str]:
+        from core.integrations.local_auth import require_neutarr_login
+
+        require_neutarr_login(self.config_dir)
+        return super().start_command()
+
     def install(self) -> InstallResult:
         self.require_host_arch()
         installer = AppInstaller()

@@ -37,7 +37,7 @@ def write_neutarr_config(
                     "check_for_updates": True,
                     "enable_notifications": False,
                     "notification_level": "info",
-                    "local_access_bypass": True,
+                    "local_access_bypass": False,
                     "proxy_auth_bypass": False,
                     "local_bypass_cidrs": [
                         "127.0.0.0/8",

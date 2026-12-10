@@ -91,6 +91,7 @@ Still yours to finish:
 - A Plex account.
 - NeutArr's first-run setup token (below), until that account exists.
 - Signing in to Jellyfin and NZBGet. On the LAN, **Open** already signs in Sonarr, Radarr, Lidarr, Prowlarr, qBittorrent, SABnzbd, Bazarr, and Seerr as the manager admin. Public hostnames always show the app's own login.
+- Signing in to NeutArr and Shelfmark with your AIO username and password. Both ask for it on the LAN too, because the Cloudflare Tunnel reaches apps from a local address.
 - Seerr's admin and first-run wizard are completed for you from that shared login (through Jellyfin, or a claimed Plex).
 
 VPN, Cloudflare Tunnel, Recyclarr, NeutArr, and backups are optional.
@@ -137,7 +138,7 @@ If **Open** fails:
 
 1. In **Catalog**, click **Open** for Shelfmark. In Shelfmark's own **Settings**, check that the ebook destination points to the AIO downloads folder under `complete/books`. If you use Grimmory, this is its automatic import inbox. Keep it separate from the permanent books library.
 2. AIO fills in Universal Search with Open Library as the metadata provider. Check that the download source you want is available. If you use Prowlarr, test its connection and check which indexers are available. Check the selected torrent or Usenet client and its book category. AIO can prefill client settings for qBittorrent, SABnzbd or NZBGet when available.
-3. Enable authentication before sharing or publishing Shelfmark. If other users should request books for approval, configure their accounts and the request policy for each source. [Shelfmark authentication and user roles](https://github.com/calibrain/shelfmark#-authentication)
+3. Sign in with your AIO username and password. When Shelfmark starts with authentication off, AIO turns on its built-in login. After you change your AIO password, restart Shelfmark to apply it; a password set for that account inside Shelfmark is replaced by the AIO one. A login method you chose yourself (OIDC, proxy or Calibre-Web) and other accounts are left alone. If other users should request books for approval, configure their accounts and the request policy for each source. [Shelfmark authentication and user roles](https://github.com/calibrain/shelfmark#-authentication)
 4. Try a book you have permission to download. Check that Shelfmark finishes the download and, if using Grimmory, that the book appears in the library after import. Repeat with an audiobook if you use that workflow.
 
 ### Direct downloads and mirrors

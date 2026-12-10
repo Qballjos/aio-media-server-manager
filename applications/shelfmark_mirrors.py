@@ -9,9 +9,11 @@ empty strings instead of hard crashes.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
+import secrets
 import shutil
 import subprocess
 import sys
@@ -21,8 +23,11 @@ from urllib.parse import urlparse
 
 from applications.install_helpers import create_venv, run_app_tool, venv_bin, write_runner
 from core.file_io import write_private_text
+from core.storage import read_text_nofollow
 
 logger = logging.getLogger(__name__)
+
+_PBKDF2_ROUNDS = 600_000
 
 _MIRROR_LIST_KEYS = (
     "AA_MIRROR_URLS",
@@ -306,7 +311,7 @@ def _app_installed(name: str) -> bool:
 
 def _read_shelfmark_settings(path: Path) -> dict[str, Any] | None:
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(read_text_nofollow(path))
     except FileNotFoundError:
         return {}
     except (OSError, UnicodeError, json.JSONDecodeError):
@@ -690,8 +695,55 @@ def sync_shelfmark_connections(config_dir: Path) -> None:
     sync_shelfmark_audiobook_library_url(Path(config_dir))
 
 
+def _shelfmark_password_hash(password: str, salt: str) -> str:
+    """Werkzeug's PBKDF2 format, which Shelfmark verifies against."""
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), _PBKDF2_ROUNDS).hex()
+    return f"pbkdf2:sha256:{_PBKDF2_ROUNDS}${salt}${digest}"
+
+
+def require_shelfmark_login(config_dir: Path) -> None:
+    """Give a Shelfmark without authentication the AIO login, and keep its password current.
+
+    Shelfmark ships with authentication off, which makes every visitor an admin.
+    It creates or updates the local admin from these keys at every startup. A
+    login method or account the operator chose is left alone.
+    """
+    from core.shared_credentials import shared_admin_credentials
+
+    path = Path(config_dir) / "plugins" / "security.json"
+    data = _read_shelfmark_settings(path)
+    if data is None:
+        return
+    method = str(data.get("AUTH_METHOD") or "none").strip().lower()
+    if method not in ("none", "builtin"):
+        return
+    creds = shared_admin_credentials()
+    if creds is None:
+        if method == "none":
+            logger.warning("Shelfmark has no login: sign in to AIO once, then restart Shelfmark")
+        return
+    username, password = creds
+    if method == "builtin":
+        if data.get("BUILTIN_USERNAME") != username:
+            return
+        stored = str(data.get("BUILTIN_PASSWORD_HASH") or "")
+        parts = stored.split("$")
+        if len(parts) == 3 and secrets.compare_digest(stored, _shelfmark_password_hash(password, parts[1])):
+            return
+    data.update(
+        {
+            "AUTH_METHOD": "builtin",
+            "BUILTIN_USERNAME": username,
+            "BUILTIN_PASSWORD_HASH": _shelfmark_password_hash(password, secrets.token_hex(16)),
+        }
+    )
+    write_private_text(path, json.dumps(data, indent=2, sort_keys=True) + "\n")
+    logger.info("Set Shelfmark's login to the AIO account")
+
+
 def prepare_shelfmark_runtime(config_dir: Path, install_dir: Path, *, port: int) -> None:
     """Sanitize settings and ensure the hardened launcher exists (install + each start)."""
+    require_shelfmark_login(config_dir)
     sanitize_shelfmark_settings(config_dir)
     _seed_shelfmark_defaults(config_dir)
     sync_shelfmark_audiobook_library_url(config_dir)

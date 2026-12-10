@@ -91,6 +91,7 @@ Nog zelf af te maken:
 - Een Plex-account.
 - Het setup-token van de eerste start van NeutArr (hieronder), tot dat account bestaat.
 - Aanmelden bij Jellyfin en NZBGet. Op het LAN meldt **Open** je al aan bij Sonarr, Radarr, Lidarr, Prowlarr, qBittorrent, SABnzbd, Bazarr en Seerr als de beheerder van de manager. Publieke hostnamen tonen altijd de eigen aanmelding van de app.
+- Aanmelden bij NeutArr en Shelfmark met je AIO-gebruikersnaam en -wachtwoord. Beide vragen dit ook op het LAN, omdat de Cloudflare Tunnel de apps vanaf een lokaal adres bereikt.
 - De beheerder en de wizard van de eerste start van Seerr worden voor je afgerond vanuit die gedeelde login (via Jellyfin, of een geclaimde Plex).
 
 VPN, Cloudflare Tunnel, Recyclarr, NeutArr en back-ups zijn optioneel.
@@ -137,7 +138,7 @@ Als **Open** faalt:
 
 1. Klik bij Shelfmark in de **Catalogus** op **Open**. Controleer in de **Settings** van Shelfmark of de bestemming voor e-books verwijst naar `complete/books` onder de AIO-downloadmap. Gebruik je Grimmory, dan is dit de inbox voor automatische import. Houd deze map gescheiden van de permanente boekenbibliotheek.
 2. AIO vult Universal Search met Open Library als zoekprovider in. Controleer of de gewenste downloadbron beschikbaar is. Gebruik je Prowlarr, test dan de verbinding en controleer welke indexers beschikbaar zijn. Controleer ook de gekozen torrent- of Usenet-client en de boekencategorie. AIO kan de clientinstellingen voor qBittorrent, SABnzbd of NZBGet invullen als die beschikbaar zijn.
-3. Schakel authenticatie in voordat je Shelfmark deelt of publiceert. Wil je aanvragen van andere gebruikers eerst goedkeuren, maak dan hun accounts aan en stel per bron het aanvraagbeleid in. [Authenticatie en gebruikersrollen in Shelfmark](https://github.com/calibrain/shelfmark#-authentication)
+3. Meld je aan met je AIO-gebruikersnaam en -wachtwoord. Start Shelfmark met authenticatie uit, dan zet AIO de ingebouwde login aan. Heb je je AIO-wachtwoord gewijzigd, herstart dan Shelfmark om het over te nemen; een wachtwoord dat je in Shelfmark zelf voor dat account instelt, wordt vervangen door dat van AIO. Een zelf gekozen methode (OIDC, proxy of Calibre-Web) en andere accounts blijven behouden. Wil je aanvragen van andere gebruikers eerst goedkeuren, maak dan hun accounts aan en stel per bron het aanvraagbeleid in. [Authenticatie en gebruikersrollen in Shelfmark](https://github.com/calibrain/shelfmark#-authentication)
 4. Test met een boek dat je mag downloaden. Controleer of Shelfmark de download voltooit en, als je Grimmory gebruikt, of het boek na import in de bibliotheek verschijnt. Herhaal dit met een audioboek als je die workflow gebruikt.
 
 ### Direct Downloads en mirrors

@@ -168,24 +168,34 @@ def apply_shared_local_logins(
 
 
 def set_neutarr_login(config_dir: Path, username: str, password: str, *, port: int = 9705) -> bool:
-    """Keep NeutArr LAN bypass and create its first account with the manager login."""
+    """Require NeutArr's login and create its first account with the manager login."""
     root = Path(config_dir)
     root.mkdir(parents=True, exist_ok=True)
-    general = root / "general.json"
-    try:
-        data = json.loads(read_text_nofollow(general)) if general.is_file() else {}
-    except json.JSONDecodeError:
-        data = {}
-    if not isinstance(data, dict):
-        data = {}
-    data["local_access_bypass"] = True
-    data.setdefault(
-        "local_bypass_cidrs",
-        ["127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"],
-    )
-    write_text_nofollow(general, json.dumps(data, indent=2) + "\n")
+    require_neutarr_login(root)
     _create_neutarr_first_user(root, username, password, port)
     return True
+
+
+def require_neutarr_login(config_dir: Path) -> None:
+    """Turn off NeutArr's local-address bypass.
+
+    The Cloudflare tunnel connects from 127.0.0.1, so the bypass would let any
+    internet visitor in without a login.
+    """
+    general = Path(config_dir) / "general.json"
+    if not general.is_file():
+        return  # NeutArr's own default requires a login
+    try:
+        data = json.loads(read_text_nofollow(general))
+    except json.JSONDecodeError:
+        return
+    if not isinstance(data, dict) or not data.get("local_access_bypass"):
+        return
+    data["local_access_bypass"] = False
+    if data.get("auth_mode") == "local_bypass":
+        data["auth_mode"] = "login"
+    write_text_nofollow(general, json.dumps(data, indent=2) + "\n")
+    logger.info("Turned off NeutArr's local-address login bypass")
 
 
 def _create_neutarr_first_user(config_dir: Path, username: str, password: str, port: int) -> bool:
