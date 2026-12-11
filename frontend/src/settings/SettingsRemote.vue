@@ -19,8 +19,8 @@ const {
   addCloudflareAccess,
   previewHostnameUrl,
 } = remote
-// Uninstalled apps only stay while still exposed, so they can be switched off.
-const shownRoutes = computed(() => hostnameRoutes.value.filter((row) => row.installed || row.enabled))
+// Only installed apps are listed. An uninstalled app that was still exposed is switched off on save.
+const shownRoutes = computed(() => hostnameRoutes.value.filter((row) => row.installed))
 </script>
 
 <template>

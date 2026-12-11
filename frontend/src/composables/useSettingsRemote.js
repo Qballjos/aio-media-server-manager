@@ -100,7 +100,7 @@ export function useSettingsRemote({
         subdomain: String(row.subdomain || row.default_subdomain || row.name)
           .trim()
           .toLowerCase(),
-        enabled: !!row.enabled,
+        enabled: !!row.enabled && !!row.installed,
       }
     }
     return hostnames
