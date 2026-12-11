@@ -34,7 +34,9 @@ export const HOME_BLOCKS = [
   ['trending', 'Trending'],
   ['apps', 'Dock'],
 ]
+// 'holyarrs' is not an old block, but removing that widget is remembered in the same hidden list.
 const IDS = HOME_BLOCKS.map(([id]) => id)
+const HIDEABLE = [...IDS, 'holyarrs']
 const KEY = 'amm-home-layout'
 const HIDDEN_KEY = 'amm-home-hidden'
 const SIZES_KEY = 'amm-home-sizes'
@@ -49,7 +51,7 @@ function complete(list) {
 }
 
 function known(list) {
-  return [...new Set((Array.isArray(list) ? list : []).filter((id) => IDS.includes(id)))]
+  return [...new Set((Array.isArray(list) ? list : []).filter((id) => HIDEABLE.includes(id)))]
 }
 
 /** Card widths in grid columns (4 = a third, 6 = half, 12 = full); cards not listed share a row. */
@@ -146,9 +148,23 @@ async function patch(body) {
   }
 }
 
+/** Set by Home when HolyArrs is installed: it covers the media side, so Home starts on downloads and the server. */
+export const holyHome = ref(false)
+const HOLY_DESKTOP = [
+  { id: 'greeting', x: 0, y: 0, w: 12, h: 1 },
+  { id: 'searchbar', x: 0, y: 1, w: 12, h: 1 },
+  { id: 'holyarrs', x: 0, y: 2, w: 12, h: 1 },
+  { id: 'downloads', x: 0, y: 3, w: 6, h: 4 },
+  { id: 'other', x: 6, y: 3, w: 6, h: 4 },
+  { id: 'server', x: 0, y: 7, w: 4, h: 3 },
+  { id: 'attention', x: 4, y: 7, w: 4, h: 3 },
+  { id: 'storage', x: 8, y: 7, w: 4, h: 3 },
+]
+
 /** Desktop as arranged, or as the old order-and-width Home looked. */
 function desktopBase() {
   if (homeGrid.value.desktop) return homeGrid.value.desktop
+  if (holyHome.value) return normalizeLayout(HOLY_DESKTOP, 'desktop')
   const legacy = normalizeLayout(
     fromLegacy({ order: homeLayout.value, sizes: homeSizes.value, hidden: homeHidden.value }),
     'desktop',
@@ -201,6 +217,18 @@ export async function saveHomeHidden(list) {
   homeHidden.value = known(list)
   cache(HIDDEN_KEY, homeHidden.value)
   await patch({ homepage_hidden: homeHidden.value })
+}
+
+/** A Home arranged before HolyArrs was installed gets its widget on top, until someone removes it. */
+export function withHolyarrs(layout, bp) {
+  if (homeHidden.value.includes('holyarrs') || layout.some((item) => item.id === 'holyarrs')) return layout
+  const [w, h] = WIDGETS.holyarrs.size[bp]
+  return [{ id: 'holyarrs', x: 0, y: 0, w, h }, ...layout.map((item) => ({ ...item, y: item.y + h }))]
+}
+
+export function setHolyarrsHidden(hidden) {
+  const rest = homeHidden.value.filter((id) => id !== 'holyarrs')
+  return saveHomeHidden(hidden ? [...rest, 'holyarrs'] : rest)
 }
 
 /** The dock is not part of the grid; whether it shows is kept with the hidden blocks, leaving the others as they are. */

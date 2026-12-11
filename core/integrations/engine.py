@@ -22,7 +22,7 @@ from core.integrations.hooks import (
     write_neutarr_config,
     write_recyclarr_config,
 )
-from core.recyclarr import run_sync
+from core.recyclarr import recyclarr_targets, run_sync
 from core.integrations.jellyfin import JellyfinClient
 from core.integrations.local_auth import apply_shared_local_logins
 from core.integrations.nzbget import NZBGetClient, nzbget_credentials
@@ -39,6 +39,7 @@ from core.integrations.seerr import SeerrClient, seerr_admin_login
 from core.integrations.sonarr import SonarrClient
 from core.integrations.usenet import load_usenet_server
 from core.vpn import vpn_manager
+from core.profile import visual_preferences
 from core.library_layout import (
     DOWNLOAD_CATEGORIES,
     LIBRARY_FOLDERS,
@@ -55,6 +56,7 @@ logger = logging.getLogger(__name__)
 WIRE_AFTER_INSTALL = frozenset(
     {
         "cleanuparr",
+        "holyarrs",
         "sonarr",
         "radarr",
         "lidarr",
@@ -72,6 +74,7 @@ WIRE_AFTER_INSTALL = frozenset(
 
 _STATUS_APPS = (
     "cleanuparr",
+    "holyarrs",
     "sabnzbd",
     "nzbget",
     "qbittorrent",
@@ -89,6 +92,10 @@ _STATUS_APPS = (
 
 
 _starter_indexers_lock = threading.Lock()
+
+
+# Seerr last: it names the Sonarr and Radarr that are read before it.
+HOLYARRS_IMPORTS = ("sonarr", "radarr", "lidarr", "bazarr", "seerr")
 
 
 class IntegrationEngine:
@@ -127,6 +134,24 @@ class IntegrationEngine:
         from core.vpn import TORRENT_BRIDGE_HOST
 
         return TORRENT_BRIDGE_HOST
+
+    def holyarrs_import_sources(self) -> list[dict[str, str]]:
+        """The installed apps HolyArrs can import, with the address and key it needs."""
+        sources = []
+        for name in HOLYARRS_IMPORTS:
+            if not self._installed(name):
+                continue
+            plugin = self._catalog.get(name)
+            sources.append(
+                {
+                    "kind": name,
+                    "name": plugin.manifest.display_name,
+                    # HolyArrs shares Prowlarr's network.
+                    "url": f"http://{self._prowlarr_client_host(name)}:{plugin.port}",
+                    "key": get_application_api_key(name) or "",
+                }
+            )
+        return sources
 
     def _downloaders_for_arr(self, *, sab_key: str | None) -> list[str]:
         """Register every installed, running downloader *Arr can talk to."""
@@ -298,6 +323,127 @@ class IntegrationEngine:
             steps.append(_step("plex", "claim_server", result, detail))
         # Codes work once and expire after four minutes.
         secret_store.delete_secret("plex_claim")
+        return steps
+
+    def _wire_holyarrs(self, layout, *, sab_key: str | None) -> list[dict[str, Any]]:
+        from core.integrations.holyarrs import HolyarrsClient, wire_holyarrs
+
+        plugin = self._catalog.get("holyarrs")
+        api = HolyarrsClient(port=plugin.port)
+
+        def url(name: str, port: int) -> str:
+            # HolyArrs shares Prowlarr's network, so the same addresses apply.
+            host = (
+                "127.0.0.1" if name == "prowlarr" else self._prowlarr_client_host(name)
+            )
+            return f"http://{host}:{self._port(name, port)}"
+
+        downloaders: list[dict[str, Any]] = []
+        for name in self._downloaders_for_arr(sab_key=sab_key):
+            if name == "qbittorrent":
+                user, secret = qbittorrent_credentials()
+                entry = {"name": "qBittorrent", "url": url(name, 8081)}
+                entry.update(username=user, secret=secret)
+            elif name == "nzbget":
+                user, secret = nzbget_credentials()
+                entry = {"name": "NZBGet", "url": url(name, 6789)}
+                entry.update(username=user, secret=secret)
+            else:
+                entry = {"name": "SABnzbd", "url": url(name, 8085), "secret": sab_key}
+            if any(self._installed(app) for app in ("sonarr", "radarr", "lidarr")):
+                # Left out, HolyArrs picks their categories and takes over each
+                # other's downloads. Empty makes it use its own "holyarrs".
+                entry.update(category_movies="", category_shows="", category_music="")
+            downloaders.append({"kind": name, **entry})
+
+        media_servers: list[dict[str, Any]] = []
+        removed_servers: list[tuple[str, str]] = []
+        for name, label, port in (
+            ("jellyfin", "Jellyfin", 8096),
+            ("plex", "Plex", 32400),
+        ):
+            if not self._installed(name):
+                removed_servers.append((label, url(name, port)))
+            if not (self._installed(name) and self._is_app_running(name)):
+                continue
+            token = (
+                get_application_api_key(name)
+                if name == "jellyfin"
+                else PlexClient(
+                    port=self._port(name, port),
+                    config_dir=self._catalog.get(name).config_dir,
+                ).token
+            )
+            if token:
+                media_servers.append(
+                    {
+                        "kind": name,
+                        "name": label,
+                        "url": url(name, port),
+                        "token": token,
+                    }
+                )
+
+        prowlarr = None
+        prowlarr_key = get_application_api_key("prowlarr")
+        if (
+            self._installed("prowlarr")
+            and self._is_app_running("prowlarr")
+            and prowlarr_key
+        ):
+            prowlarr = {
+                "url": url("prowlarr", 9696),
+                "key": prowlarr_key,
+                "callback_url": f"http://127.0.0.1:{plugin.port}",
+            }
+
+        steps = wire_holyarrs(
+            api,
+            folders=[
+                (str(layout.movies), "movie"),
+                (str(layout.tv), "show"),
+                (str(layout.anime), "show"),
+                (str(layout.music), "music"),
+            ],
+            downloaders=downloaders,
+            media_servers=media_servers,
+            prowlarr=prowlarr,
+            removed_servers=removed_servers,
+            # The dashboard language, with English as the fallback everyone has.
+            subtitle_languages=list(
+                dict.fromkeys(filter(None, [visual_preferences()["locale"], "en"]))
+            ),
+        )
+        # The key was accepted, so the owner exists: drop the login files.
+        plugin.owner_ready_marker.touch()
+        plugin.forget_login_files()
+        failed = any(step["status"] == "failed" for step in steps)
+        shared = shared_admin_credentials()
+        if shared and self._installed("recyclarr"):
+            try:
+                made = api.make_recyclarr_keys(*shared)
+                if made:
+                    steps.append(
+                        _step("holyarrs", "connect_recyclarr", True, ", ".join(made))
+                    )
+            except Exception as exc:
+                logger.warning("Could not connect Recyclarr to HolyArrs: %s", exc)
+                steps.append(_step("holyarrs", "connect_recyclarr", False, str(exc)))
+        if shared and not failed:
+            try:
+                if api.finish_setup(*shared):
+                    steps.append(_step("holyarrs", "finish_setup", True, shared[0]))
+            except Exception as exc:
+                # Not fatal: the user can click through HolyArrs's setup screen.
+                logger.warning("Could not finish HolyArrs setup: %s", exc)
+        steps.append(
+            _step(
+                "holyarrs",
+                "connect_applications",
+                not failed,
+                "some connections failed" if failed else "connections configured",
+            )
+        )
         return steps
 
     def get_wiring_status(self) -> dict[str, Any]:
@@ -886,16 +1032,38 @@ class IntegrationEngine:
             )
 
         try:
+            neu_path = write_neutarr_config(
+                (
+                    self._catalog.get("neutarr").config_dir
+                    if self._catalog.has("neutarr")
+                    else self._settings.config_dir / "neutarr"
+                ),
+                sonarr_url=sonarr_url,
+                sonarr_key=sonarr_key or "",
+                radarr_url=radarr_url,
+                radarr_key=radarr_key or "",
+                lidarr_url=lidarr_url if self._installed("lidarr") else "",
+                lidarr_key=lidarr_key or "",
+            )
+            steps.append(_step("neutarr", "write_starter_config", True, str(neu_path)))
+        except Exception as exc:
+            steps.append(_step("neutarr", "write_starter_config", False, str(exc)))
+
+        if not self._skip_unavailable(steps, "holyarrs", "connect_applications"):
+            set_wiring_progress("Connecting HolyArrs to downloads and media")
+            try:
+                steps.extend(self._wire_holyarrs(layout, sab_key=sab_key))
+            except Exception as exc:
+                steps.append(_step("holyarrs", "connect_applications", False, str(exc)))
+
+        try:
             rec_path = write_recyclarr_config(
                 (
                     self._catalog.get("recyclarr").config_dir
                     if self._catalog.has("recyclarr")
                     else self._settings.config_dir / "recyclarr"
                 ),
-                sonarr_url=sonarr_url,
-                sonarr_key=sonarr_key or "",
-                radarr_url=radarr_url,
-                radarr_key=radarr_key or "",
+                **recyclarr_targets(self._catalog),
             )
             steps.append(_step("recyclarr", "write_trash_config", True, str(rec_path)))
             rec_plugin = (
@@ -919,24 +1087,6 @@ class IntegrationEngine:
                 steps.append(_step("recyclarr", "sync_trash", True, "not installed"))
         except Exception as exc:
             steps.append(_step("recyclarr", "write_trash_config", False, str(exc)))
-
-        try:
-            neu_path = write_neutarr_config(
-                (
-                    self._catalog.get("neutarr").config_dir
-                    if self._catalog.has("neutarr")
-                    else self._settings.config_dir / "neutarr"
-                ),
-                sonarr_url=sonarr_url,
-                sonarr_key=sonarr_key or "",
-                radarr_url=radarr_url,
-                radarr_key=radarr_key or "",
-                lidarr_url=lidarr_url if self._installed("lidarr") else "",
-                lidarr_key=lidarr_key or "",
-            )
-            steps.append(_step("neutarr", "write_starter_config", True, str(neu_path)))
-        except Exception as exc:
-            steps.append(_step("neutarr", "write_starter_config", False, str(exc)))
 
         if not self._skip_unavailable(steps, "cleanuparr", "connect_applications"):
             from core.integrations.cleanuparr import wire_cleanuparr

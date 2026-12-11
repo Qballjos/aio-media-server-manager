@@ -38,6 +38,17 @@ export const WIDGETS = {
       [12, 1, 'Full'],
     ],
   },
+  holyarrs: {
+    label: 'HolyArrs',
+    min: [2, 1],
+    max: [12, 2],
+    size: { desktop: [12, 1], tablet: [8, 1], phone: [4, 1] },
+    presets: [
+      [3, 1, 'Small'],
+      [6, 1, 'Half'],
+      [12, 1, 'Full'],
+    ],
+  },
   recent: {
     label: 'Recently added',
     min: [3, 3],

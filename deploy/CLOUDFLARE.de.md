@@ -117,6 +117,7 @@ Nachdem das Connector-Token gespeichert ist (Schritt 3):
 | `prowlarr.example.com` | `http://127.0.0.1:9696` |
 | `neutarr.example.com` | `http://127.0.0.1:9705` |
 | `cleanuparr.example.com` | `http://127.0.0.1:11011` |
+| `holyarrs.example.com` | `http://127.0.0.1:6262` |
 | `plex.example.com` | `http://127.0.0.1:32400` |
 
 Flaresolverr und Recyclarr werden nicht als öffentliche Hostnamen angeboten. Recyclarr ist eine Kommandozeilen-Synchronisation. Flaresolverr wird im Gerät von Prowlarr genutzt. Weitere Ports: [Installieren → Ports](../docs/INSTALL.md#ports).

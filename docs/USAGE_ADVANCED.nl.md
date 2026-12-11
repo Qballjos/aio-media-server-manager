@@ -341,6 +341,21 @@ De image werkt die apps niet vanzelf bij. Lees de release-opmerkingen op GitHub 
 - Toegang van buitenaf: [Cloudflare Tunnel](deploy/CLOUDFLARE.md)
 - De deur op slot voor publieke URL’s: [Cloudflare Access](deploy/CLOUDFLARE_ACCESS.md)
 
+### HolyArrs
+
+Experimenteel. [HolyArrs](https://holyarrs.com/) doet het werk van Sonarr, Radarr, Lidarr, Bazarr en Seerr in één app. Bij een nieuwe installatie kies je dus het een of het ander. Staat HolyArrs erop, dan installeert AIO die apps niet meer (en ook niet NeutArr en Cleanuparr, die alleen daarmee werken). Het draait op poort **6262**, met configuratie in `/config/holyarrs`. Voeg bij bestaande Compose-installaties `6262:6262` toe en maak de AIO-container opnieuw aan.
+
+**Overstappen van Sonarr, Radarr, Lidarr, Bazarr en Seerr:** installeer HolyArrs er vanuit de Catalogus naast en druk op Home in de HolyArrs-widget op **Importeren**. AIO vult hun adressen en API-sleutels in, laat zien wat er overkomt en start de import na je bevestiging. HolyArrs leest de oude apps alleen en verplaatst geen bestanden. Het gebruikt een eigen downloadcategorie, dus ze pakken elkaars downloads niet op. **Oude apps verwijderen** verschijnt alleen voor apps die geïmporteerd zijn. Dat verwijdert ze met hun instellingen, dus controleer eerst in HolyArrs of alles is overgekomen; mediabestanden blijven bewaard. Wil je precies kiezen wat overkomt, gebruik dan **Settings > Import from other apps** in HolyArrs.
+
+**Je Recyclarr-profielen behouden:** Recyclarr blijft. AIO zet de Sonarr- en Radarr-API van HolyArrs aan en stuurt je Recyclarr-profielen naar HolyArrs zodra Sonarr of Radarr verwijderd is. In een zelf geschreven `recyclarr.yml` veranderen alleen het adres en de sleutel. HolyArrs weigert een profiel te wijzigen met dezelfde naam als een profiel dat het zelf heeft gemaakt. De import vanaf Home laat de profielen daarom weg; importeer je in HolyArrs zelf, zet dan **Bring formats and scores** uit. **Oude apps verwijderen** voert daarna zelf de sync uit en geeft elke titel weer het profiel met dezelfde naam als voorheen.
+
+AIO maakt het eigenaarsaccount met je gedeelde beheerderslogin en voegt daarna je mediamappen, geïnstalleerde downloadclients, Jellyfin of Plex en Prowlarr toe. Prowlarr blijft nuttig: HolyArrs heeft het nodig voor de meeste torrentsites.
+
+- HolyArrs zoekt zelf bij indexers, dus het gebruikt de VPN net als Prowlarr en start niet zonder werkende tunnel als de VPN aan staat.
+- Met de VPN aan draait HolyArrs als gebruiker 910 in je PGID-groep. AIO geeft die groep schrijfrechten op de film-, serie-, anime- en muziekmappen (alleen op mappen, niet op bestanden).
+- Titels en artwork komen standaard van de metadataserver van het HolyArrs-project. In de instellingen kun je een eigen TMDB-sleutel gebruiken.
+- Wijzig je het wachtwoord in HolyArrs, dan vervalt de API-sleutel van AIO. HolyArrs blijft werken, maar AIO kan de koppelingen niet meer bijwerken.
+
 ### Cleanuparr
 
 Installeer **Cleanuparr** via Catalogus of selecteer de app bij de optionele wizard-apps. AIO beheert de app als proces op Linux amd64/arm64, op poort **11011**, met configuratie in `/config/cleanuparr`. Voeg bij bestaande Compose-installaties `11011:11011` toe en maak de AIO-container opnieuw aan. De test- en GPU-overlays nemen deze poort over.

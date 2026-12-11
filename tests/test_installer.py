@@ -726,7 +726,7 @@ def test_launch_argv_prefixes_python_scripts(tmp_path: Path):
     assert launch_argv(binary, ["-nobrowser"]) == [str(binary), "-nobrowser"]
 
 
-def test_bazarr_start_uses_python_not_raw_script(tmp_path: Path):
+def test_bazarr_start_uses_python_not_raw_script(tmp_path: Path, monkeypatch):
     from applications.extended import BazarrApp
 
     install_root = tmp_path / "apps"
@@ -742,6 +742,9 @@ def test_bazarr_start_uses_python_not_raw_script(tmp_path: Path):
     main.write_text("print('bazarr')\n", encoding="utf-8")
 
     app = BazarrApp(base_config_dir=tmp_path / "config", base_install_dir=install_root)
+    # The runtime check would run the fake Python as the app user, who cannot
+    # reach pytest's private temp folder.
+    monkeypatch.setattr(app, "_ensure_runtime", lambda: venv_python)
     cmd = app.start_command()
     runner = install_root / "bazarr" / "run-bazarr"
     assert runner.is_file()

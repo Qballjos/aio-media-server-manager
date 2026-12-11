@@ -12,6 +12,7 @@ import {
   BREAKPOINTS,
   GRID_IDS,
   WIDGETS,
+  holyHome,
   collapseEmptyRows,
   dockHidden,
   firstFree,
@@ -23,9 +24,12 @@ import {
   resolve,
   restoreGrid,
   saveGridLayout,
+  setHolyarrsHidden,
   viewportBp,
+  withHolyarrs,
 } from './homeLayout.js'
 import UiSelect from './UiSelect.vue'
+import HolyarrsWidget from './HolyarrsWidget.vue'
 import CalendarFeed from './CalendarFeed.vue'
 import HomeEditBar from './HomeEditBar.vue'
 import HomeGreeting from './HomeGreeting.vue'
@@ -178,8 +182,25 @@ let installPoll = null
 const hasCalendarSource = computed(() =>
   (snapshot.value.apps || []).some((app) => app.name === 'sonarr' || app.name === 'radarr'),
 )
+// HolyArrs does its own requests, calendar and discovery, so those widgets have nothing to read.
+const holyApp = computed(() => (snapshot.value.apps || []).find((app) => app.name === 'holyarrs'))
+// While the old apps are still there (to import from), their widgets stay.
+const holyOnly = computed(
+  () =>
+    !!holyApp.value && !snapshot.value.apps.some((app) => ['sonarr', 'radarr', 'seerr'].includes(app.name)),
+)
+watch(holyOnly, (only) => (holyHome.value = only), { immediate: true })
+const replacedWidgets = computed(() => {
+  if (!holyApp.value) return ['holyarrs']
+  if (!holyOnly.value) return []
+  const gone = ['recent', 'calendar', 'requests', 'trending', 'approvals']
+  // Search is left with Prowlarr only.
+  if (!snapshot.value.apps.some((app) => app.name === 'prowlarr')) gone.push('searchbar')
+  return gone
+})
 const hasWidgets = computed(
   () =>
+    holyApp.value ||
     snapshot.value.calendar.length ||
     snapshot.value.downloads.length ||
     otherDownloads.value.length ||
@@ -306,7 +327,10 @@ const previewOptions = computed(() => BP_ORDER.slice(0, BP_ORDER.indexOf(viewpor
 const previewing = computed(() => activeBp.value !== viewportBp.value)
 /** A widget just added lights up for a moment. */
 const highlight = ref('')
-const gridLayout = computed(() => layoutFor(activeBp.value))
+const gridLayout = computed(() => {
+  const layout = layoutFor(activeBp.value)
+  return holyApp.value ? withHolyarrs(layout, activeBp.value) : layout
+})
 
 /** Outside edit mode a widget shows when there is something in it, or it is still loading. */
 const widgetHasContent = computed(() => {
@@ -314,25 +338,25 @@ const widgetHasContent = computed(() => {
   return {
     greeting: true,
     searchbar: true,
+    holyarrs: true,
     recent: !!(s.recent.length || (hasMediaServer.value && isPending('recent'))),
     requests: !!(s.requests.length || (s.seerr.available && isPending('requests'))),
     trending: !!(s.trending.length || (s.seerr.available && isPending('trending'))),
     calendar: hasCalendarSource.value,
     approvals: pendingRequests.value.length > 0,
-    downloads: !!(s.downloads.length || downloadPause.value.paused),
+    downloads: !!(s.downloads.length || downloadPause.value.paused || holyOnly.value),
     playing: hasMediaServer.value,
     storage: true,
     server: true,
     attention: true,
-    other: otherDownloads.value.length > 0,
+    other: !!(otherDownloads.value.length || holyOnly.value),
   }
 })
 // Empty widgets leave Home outside edit mode, and the rows they had to themselves close up.
 const shownLayout = computed(() => {
-  if (editing.value) return gridLayout.value
-  return collapseEmptyRows(
-    gridLayout.value.filter((item) => widgetDebug.value || widgetHasContent.value[item.id]),
-  )
+  const layout = gridLayout.value.filter((item) => !replacedWidgets.value.includes(item.id))
+  if (editing.value) return layout
+  return collapseEmptyRows(layout.filter((item) => widgetDebug.value || widgetHasContent.value[item.id]))
 })
 
 function onGridChange(layout) {
@@ -344,7 +368,11 @@ const sheet = ref(null)
 const sheetItem = computed(() =>
   sheet.value?.mode === 'widget' ? gridLayout.value.find((item) => item.id === sheet.value.id) || null : null,
 )
-const missingIds = computed(() => GRID_IDS.filter((id) => !gridLayout.value.some((item) => item.id === id)))
+const missingIds = computed(() =>
+  GRID_IDS.filter(
+    (id) => !replacedWidgets.value.includes(id) && !gridLayout.value.some((item) => item.id === id),
+  ),
+)
 const elsewhere = computed(() => {
   const out = {}
   for (const id of missingIds.value) {
@@ -380,12 +408,16 @@ function removeWidget(id) {
     gridLayout.value.filter((item) => item.id !== id),
   )
   if (sheet.value?.id === id) sheet.value = null
+  if (id === 'holyarrs') setHolyarrsHidden(true)
   showToast(
     t('{name} removed from {size}', {
       name: t(WIDGETS[id].label),
       size: t(BREAKPOINTS[activeBp.value].label),
     }),
-    () => restoreGrid(before),
+    () => {
+      restoreGrid(before)
+      if (id === 'holyarrs') setHolyarrsHidden(false)
+    },
   )
 }
 
@@ -395,6 +427,7 @@ function openWidget(id) {
 
 /** A widget lands in the first free spot of each chosen screen size, lights up and scrolls into view. */
 function addWidget(id, everySize) {
+  if (id === 'holyarrs') setHolyarrsHidden(false)
   for (const bp of everySize ? BP_ORDER : [activeBp.value]) {
     const layout = layoutFor(bp)
     if (layout.some((item) => item.id === id)) continue
@@ -755,6 +788,13 @@ const {
   requestTitle,
   confirmRequest,
 } = useHomeSearch({ snapshot, shownLayout, activeBp, trendingMore, loadSnapshot, apiRequest, readJson })
+watch(
+  holyOnly,
+  (only) => {
+    if (only) searchProvider.value = 'prowlarr'
+  },
+  { immediate: true },
+)
 
 /** Move focus into a Home dialog when it opens and back to what opened it when it closes. */
 function focusDialog(source, selector) {
@@ -1003,11 +1043,21 @@ onUnmounted(() => {
             <HomeGreeting :name="firstName.trim() || username" :summary="heroSummary" />
           </template>
 
+          <template #holyarrs>
+            <HolyarrsWidget
+              v-if="holyApp"
+              :url="holyApp.url"
+              @open="openApp($event, 'holyarrs', holyApp.url)"
+              @removed="loadSnapshot(true)"
+            />
+          </template>
+
           <template #searchbar>
             <section ref="searchRoot" class="home-search">
               <form class="home-search-pill glass-pill" role="search" @submit.prevent="runSearch">
                 <label class="home-sr" for="home-search-provider">{{ $t('Search in') }}</label>
                 <UiSelect
+                  v-if="!holyOnly"
                   id="home-search-provider"
                   v-model="searchProvider"
                   class="home-search-provider"

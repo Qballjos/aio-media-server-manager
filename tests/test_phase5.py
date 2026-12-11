@@ -182,6 +182,7 @@ def test_vpn_status_without_tunnel(tmp_path: Path, monkeypatch):
     assert status["usenet_bypasses_vpn"] is True
     assert status["tunneled_apps"] == [
         "flaresolverr",
+        "holyarrs",
         "prowlarr",
         "qbittorrent",
         "shelfmark",

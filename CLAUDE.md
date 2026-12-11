@@ -107,4 +107,3 @@ If an optional kernel feature is missing, log a warning and keep the tunnel up. 
 
 - All work goes on `beta` or a branch cut from `origin/beta`, never `main`. Test and build only on a `beta`-based checkout; the live appliance runs the beta image.
 - Pushing to `beta` publishes `:nightly`. Pushing image-affecting changes to `main` publishes a **stable release**; do that only on an explicit request.
-- AI assistant features (MCP, external LLM APIs) must not land on `beta`.

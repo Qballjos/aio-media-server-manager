@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from applications.catalog import ApplicationCatalog
+from core.crypto import secret_store
 from core.file_io import write_private_text
 from core.process_identity import (
     app_user_spawn_options,
@@ -319,6 +320,23 @@ def save_prefs(config_dir: Path, prefs: dict[str, Any]) -> dict[str, Any]:
     return merged
 
 
+def recyclarr_targets(catalog: ApplicationCatalog) -> dict[str, str]:
+    """Where Recyclarr sends its profiles: Sonarr and Radarr, or HolyArrs in their place."""
+    targets = {}
+    for side, default_port in (("sonarr", 8989), ("radarr", 7878)):
+        app = catalog.get(side) if catalog.has(side) else None
+        url = f"http://127.0.0.1:{app.port if app else default_port}"
+        key = ""
+        holyarrs = catalog.get("holyarrs") if catalog.has("holyarrs") else None
+        if holyarrs and holyarrs.is_installed() and not (app and app.is_installed()):
+            key = secret_store.get_secret(f"holyarrs_{side}_key") or ""
+            if key:
+                url = f"http://127.0.0.1:{holyarrs.port}/{side}"
+        targets[f"{side}_url"] = url
+        targets[f"{side}_key"] = key or get_application_api_key(side) or ""
+    return targets
+
+
 def write_recyclarr_config(
     config_dir: Path,
     *,
@@ -336,6 +354,17 @@ def write_recyclarr_config(
     if load_prefs(root).get("manual_override") or stored.get("manual_override"):
         if path.is_file():
             chmod_nofollow(path, 0o600)
+            # A hand-written file stays as it is, except for the address and
+            # key of an app that HolyArrs took over.
+            moved = [
+                (url, key) if url.endswith(f"/{side}") else ("", "")
+                for side, url, key in (
+                    ("sonarr", sonarr_url, sonarr_key),
+                    ("radarr", radarr_url, radarr_key),
+                )
+            ]
+            if any(url for url, _ in moved):
+                _refresh_endpoints(path, *moved[0], *moved[1])
         return path
     if (
         path.is_file()
@@ -403,8 +432,6 @@ def apply_prefs_and_render(
     catalog = ApplicationCatalog()
     plugin = catalog.get("recyclarr") if catalog.has("recyclarr") else None
     config_dir = plugin.config_dir if plugin else settings.config_dir / "recyclarr"
-    sonarr_port = catalog.get("sonarr").port if catalog.has("sonarr") else 8989
-    radarr_port = catalog.get("radarr").port if catalog.has("radarr") else 7878
     if prefs.get("naming") not in {"plex", "jellyfin", "default"}:
         prefs = {**prefs, "naming": "plex"}
     if prefs.get("manual_override"):
@@ -413,10 +440,7 @@ def apply_prefs_and_render(
     merged = save_prefs(config_dir, {**prefs, "user_edited": False})
     write_recyclarr_config(
         config_dir,
-        sonarr_url=f"http://127.0.0.1:{sonarr_port}",
-        sonarr_key=get_application_api_key("sonarr") or "",
-        radarr_url=f"http://127.0.0.1:{radarr_port}",
-        radarr_key=get_application_api_key("radarr") or "",
+        **recyclarr_targets(catalog),
         prefs=merged,
         force=force,
     )
@@ -454,10 +478,7 @@ def _run_sync_unlocked(timeout: float = 180.0) -> dict[str, Any]:
     ensure_git_path_setting(plugin.config_dir, git_exe)
     write_recyclarr_config(
         plugin.config_dir,
-        sonarr_url=f"http://127.0.0.1:{catalog.get('sonarr').port if catalog.has('sonarr') else 8989}",
-        sonarr_key=get_application_api_key("sonarr") or "",
-        radarr_url=f"http://127.0.0.1:{catalog.get('radarr').port if catalog.has('radarr') else 7878}",
-        radarr_key=get_application_api_key("radarr") or "",
+        **recyclarr_targets(catalog),
         force=False,
     )
     yaml_file = yaml_path(plugin.config_dir)
@@ -601,27 +622,21 @@ def _is_foreign(path: Path) -> bool:
 def _refresh_endpoints(
     path: Path, sonarr_url: str, sonarr_key: str, radarr_url: str, radarr_key: str
 ) -> None:
+    """Write new addresses and keys into the file; an empty value changes nothing."""
     text = _read_nofollow(path)
-    text = re.sub(
-        r"(sonarr:[\s\S]*?)base_url:\s*.*", rf"\1base_url: {sonarr_url}", text, count=1
-    )
-    if sonarr_key:
-        text = re.sub(
-            r"(sonarr:[\s\S]*?)api_key:\s*.*",
-            rf"\1api_key: {sonarr_key}",
-            text,
-            count=1,
-        )
-    text = re.sub(
-        r"(radarr:[\s\S]*?)base_url:\s*.*", rf"\1base_url: {radarr_url}", text, count=1
-    )
-    if radarr_key:
-        text = re.sub(
-            r"(radarr:[\s\S]*?)api_key:\s*.*",
-            rf"\1api_key: {radarr_key}",
-            text,
-            count=1,
-        )
+    for section, field, value in (
+        ("sonarr", "base_url", sonarr_url),
+        ("sonarr", "api_key", sonarr_key),
+        ("radarr", "base_url", radarr_url),
+        ("radarr", "api_key", radarr_key),
+    ):
+        if value:
+            text = re.sub(
+                rf"({section}:[\s\S]*?){field}:\s*.*",
+                rf"\1{field}: {value}",
+                text,
+                count=1,
+            )
     write_private_text(path, text)
 
 

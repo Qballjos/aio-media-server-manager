@@ -1,5 +1,5 @@
 <script setup>
-import { inject } from 'vue'
+import { computed, inject } from 'vue'
 
 const { form, saving, remote } = inject('settings')
 const {
@@ -19,6 +19,8 @@ const {
   addCloudflareAccess,
   previewHostnameUrl,
 } = remote
+// Uninstalled apps only stay while still exposed, so they can be switched off.
+const shownRoutes = computed(() => hostnameRoutes.value.filter((row) => row.installed || row.enabled))
 </script>
 
 <template>
@@ -258,7 +260,7 @@ const {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="row in hostnameRoutes" :key="row.name">
+            <tr v-for="row in shownRoutes" :key="row.name">
               <td>
                 <button
                   type="button"
@@ -289,7 +291,7 @@ const {
               </td>
               <td class="font-mono hostname-preview">{{ previewHostnameUrl(row) }}</td>
             </tr>
-            <tr v-if="!hostnameRoutes.length">
+            <tr v-if="!shownRoutes.length">
               <td colspan="4" class="share-idle">
                 {{ $t('No apps listed yet — reload Settings or check Catalog.') }}
               </td>

@@ -18,7 +18,14 @@ logger = logging.getLogger("core.vpn")
 
 PROVIDERS = ("privadovpn", "mullvad", "protonvpn", "airvpn", "ivpn", "custom")
 TORRENT_NETNS = "amm-torrent"
-VPN_TUNNELED_APPS = frozenset({"qbittorrent", "prowlarr", "flaresolverr", "shelfmark"})
+# HolyArrs searches indexers and trackers itself, unlike Sonarr and Radarr.
+VPN_TUNNELED_APPS = frozenset(
+    {"qbittorrent", "prowlarr", "flaresolverr", "shelfmark", "holyarrs"}
+)
+# Their config holds a login or an encryption key, so it stays readable by the app only.
+VPN_PRIVATE_CONFIG_APPS = frozenset({"holyarrs"})
+# They import into the media library, so the VPN user needs to write there.
+VPN_LIBRARY_WRITER_APPS = frozenset({"holyarrs"})
 # Fixed name for the OpenVPN tun device, so a host's own tun0 tunnels are never mistaken for ours.
 OPENVPN_IFACE = "tunamm0"
 MAX_VPN_CONFIG_BYTES = 256 * 1024
@@ -36,6 +43,7 @@ _DEFAULT_PORTS = {
     "prowlarr": 9696,
     "flaresolverr": 8191,
     "shelfmark": 8084,
+    "holyarrs": 6262,
 }
 _FALLBACK_DNS = ("1.1.1.1", "9.9.9.9")
 _KS_CHAIN = "AMM-KS"

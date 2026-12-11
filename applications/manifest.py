@@ -76,6 +76,7 @@ def help_url_for(name: str, github_repo: str = "", upstream_url: str = "") -> st
 
 HELP_URLS: dict[str, str] = {
     "cleanuparr": "https://cleanuparr.github.io/docs/",
+    "holyarrs": "https://docs.holyarrs.com/",
     "sonarr": "https://wiki.servarr.com/sonarr",
     "radarr": "https://wiki.servarr.com/radarr",
     "lidarr": "https://wiki.servarr.com/lidarr",
@@ -118,6 +119,8 @@ class AppManifest:
     data_subdir: str = ""
     daemon: bool = True
     tags: Sequence[str] = field(default_factory=tuple)
+    # Apps this one does the job of: the two cannot be installed side by side.
+    replaces: tuple[str, ...] = ()
 
     def to_dict(self) -> dict:
         return {
@@ -139,6 +142,7 @@ class AppManifest:
             "config_directory": self.config_subdir or self.name,
             "data_directory": self.data_subdir or self.name,
             "daemon": self.daemon,
+            "replaces": list(self.replaces),
             "popularity": popularity_rank(self.name, self.tier),
             "help_url": help_url_for(self.name, self.github_repo, self.upstream_url),
         }

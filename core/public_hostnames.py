@@ -33,6 +33,7 @@ ACCESS_GATE_APPS = frozenset(
         "nzbget",
         "seerr",
         "neutarr",
+        "holyarrs",
     }
 )
 

@@ -155,6 +155,7 @@ const combinedServices = computed(() => {
         port,
         defaultPort: cat.default_port,
         installed: cat.installed || (live && live.installed) || false,
+        blockedBy: cat.blocked_by || [],
         installedVersion: cat.installed_version || (live && live.version),
         installJob: cat.install_job,
         installBusy: ['queued', 'installing', 'configuring', 'updating'].includes(cat.install_job),
@@ -276,6 +277,10 @@ function onAppRowClick(event, service) {
   if (event.target.closest('button, a, input, select, [role="listbox"]')) return
   openAppSettings(service)
 }
+/** Not installed, and nothing installed already does its job. */
+function isAvailable(service) {
+  return !service.installed && !service.blockedBy.length
+}
 function primaryAction(service) {
   if (service.is_crash_loop) return resetCrashLoop(service.name)
   if (!service.installed) return installApp(service.name, service.displayName)
@@ -300,7 +305,7 @@ const visibleServices = computed(() => {
     list = list.filter((s) => {
       const matchActive = catalogStatusFilters.value.includes('active') && isRunningService(s)
       const matchInstalled = catalogStatusFilters.value.includes('installed') && s.installed
-      const matchAvailable = catalogStatusFilters.value.includes('available') && !s.installed
+      const matchAvailable = catalogStatusFilters.value.includes('available') && isAvailable(s)
       return matchActive || matchInstalled || matchAvailable
     })
   }
@@ -358,7 +363,7 @@ const NAV_ICONS = {
 }
 
 const availableAppCount = computed(() => {
-  return combinedServices.value.filter((s) => !s.installed).length
+  return combinedServices.value.filter(isAvailable).length
 })
 
 const vpnUnprotected = computed(() => {
@@ -944,6 +949,9 @@ onUnmounted(() => {
                   "
                   >{{ statusLabel(service) }}</template
                 >
+                <template v-else-if="service.blockedBy.length">{{
+                  $t('Not possible next to {name}', { name: service.blockedBy.join(', ') })
+                }}</template>
                 <template v-else>{{ categoryLabel(service.category) }}</template>
                 <span v-if="service.updateAvailable" class="catalog-app-update">
                   · {{ $t('Update available') }}</span
@@ -971,7 +979,11 @@ onUnmounted(() => {
               v-else
               type="button"
               class="catalog-get"
-              :disabled="!!actionLoading[service.name] || service.installBusy"
+              :disabled="
+                !!actionLoading[service.name] ||
+                service.installBusy ||
+                (!service.installed && service.blockedBy.length > 0)
+              "
               @click="primaryAction(service)"
             >
               <span

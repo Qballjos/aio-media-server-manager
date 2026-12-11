@@ -86,6 +86,16 @@ function toggle(listKey, id) {
   selections[listKey] = current
 }
 
+/** Apps an app ticked on this step already includes, e.g. HolyArrs does Sonarr's job. */
+const replacedByChoice = computed(
+  () =>
+    new Set(
+      (payload.value.options || [])
+        .filter((option) => isSelected('arr_apps', option.id))
+        .flatMap((option) => option.replaces || []),
+    ),
+)
+
 function optionHelp(option) {
   return option.help_url || ''
 }
@@ -765,11 +775,15 @@ onUnmounted(() => {
               v-for="option in payload.options || []"
               :key="option.id"
               class="wizard-option"
-              :class="{ selected: isSelected('arr_apps', option.id) }"
+              :class="{
+                selected: isSelected('arr_apps', option.id) && !replacedByChoice.has(option.id),
+                unavailable: replacedByChoice.has(option.id),
+              }"
             >
               <input
                 type="checkbox"
-                :checked="isSelected('arr_apps', option.id)"
+                :checked="isSelected('arr_apps', option.id) && !replacedByChoice.has(option.id)"
+                :disabled="replacedByChoice.has(option.id)"
                 @change="toggle('arr_apps', option.id)"
               />
               <span class="wizard-app-badge">
@@ -780,7 +794,12 @@ onUnmounted(() => {
                   class="wizard-icon"
                 />
               </span>
-              <span>{{ option.name }}</span>
+              <span
+                >{{ option.name }}
+                <small v-if="replacedByChoice.has(option.id)" class="wizard-muted">{{
+                  $t('Included in HolyArrs')
+                }}</small></span
+              >
               <a
                 v-if="optionHelp(option)"
                 :href="optionHelp(option)"
@@ -842,9 +861,15 @@ onUnmounted(() => {
               v-for="option in payload.options || []"
               :key="option.id"
               class="wizard-option"
-              :class="{ selected: selections.request_system === option.id }"
+              :class="{ selected: selections.request_system === option.id, unavailable: option.replaced }"
             >
-              <input type="radio" name="seerr" :value="option.id" v-model="selections.request_system" />
+              <input
+                type="radio"
+                name="seerr"
+                :value="option.id"
+                v-model="selections.request_system"
+                :disabled="option.replaced"
+              />
               <span class="wizard-app-badge">
                 <img
                   v-if="appIconSrc(option.id)"
@@ -853,7 +878,12 @@ onUnmounted(() => {
                   class="wizard-icon"
                 />
               </span>
-              <span>{{ option.name }}</span>
+              <span
+                >{{ option.name }}
+                <small v-if="option.replaced" class="wizard-muted">{{
+                  $t('Included in HolyArrs')
+                }}</small></span
+              >
               <a
                 v-if="optionHelp(option)"
                 :href="optionHelp(option)"
@@ -877,11 +907,15 @@ onUnmounted(() => {
               v-for="option in payload.options || []"
               :key="option.id"
               class="wizard-option"
-              :class="{ selected: isSelected('recommended_preview', option.id) }"
+              :class="{
+                selected: isSelected('recommended_preview', option.id),
+                unavailable: option.replaced,
+              }"
             >
               <input
                 type="checkbox"
                 :checked="isSelected('recommended_preview', option.id)"
+                :disabled="option.replaced"
                 @change="toggle('recommended_preview', option.id)"
               />
               <span class="wizard-app-badge">
@@ -892,7 +926,12 @@ onUnmounted(() => {
                   class="wizard-icon"
                 />
               </span>
-              <span>{{ option.name }}</span>
+              <span
+                >{{ option.name }}
+                <small v-if="option.replaced" class="wizard-muted">{{
+                  $t('Included in HolyArrs')
+                }}</small></span
+              >
               <a
                 v-if="optionHelp(option)"
                 :href="optionHelp(option)"
@@ -1103,6 +1142,10 @@ onUnmounted(() => {
 }
 .wizard-option:hover {
   border-color: var(--border-strong);
+}
+.wizard-option.unavailable {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 .wizard-option.selected {
   border-color: var(--border-strong);

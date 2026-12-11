@@ -2,10 +2,12 @@
 import { useI18n } from 'vue-i18n'
 import { ref, onMounted } from 'vue'
 import { apiRequest, apiJson, readJson, apiError } from '../api.js'
+import { useInstalledApps } from '../composables/useInstalledApps.js'
 import UiSelect from '../UiSelect.vue'
 import IncidentHistory from '../IncidentHistory.vue'
 import WebPushSettings from './WebPushSettings.vue'
 const { t } = useI18n()
+const installed = useInstalledApps()
 const saving = ref(false),
   error = ref(''),
   notice = ref('')
@@ -649,7 +651,11 @@ onMounted(loadMembers)
               <span class="ui-switch-thumb"></span>
             </button>
           </div>
-          <p v-if="WEBHOOK_STATUS[members.seerr_webhook]" class="notif-hint" role="status">
+          <p
+            v-if="installed('seerr') && WEBHOOK_STATUS[members.seerr_webhook]"
+            class="notif-hint"
+            role="status"
+          >
             <span :class="['notif-dot', `is-${members.seerr_webhook}`]" aria-hidden="true"></span
             >{{ $t(WEBHOOK_STATUS[members.seerr_webhook]) }}
           </p>

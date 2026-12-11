@@ -1,6 +1,7 @@
 <script setup>
 import { inject, ref } from 'vue'
 import StreamingSettings from './StreamingSettings.vue'
+import { useInstalledApps } from '../composables/useInstalledApps.js'
 import TwoFactorSettings from './TwoFactorSettings.vue'
 import PasskeySettings from './PasskeySettings.vue'
 
@@ -16,6 +17,7 @@ const {
   savePassword,
 } = account
 const passkeyRevision = ref(0)
+const installed = useInstalledApps()
 </script>
 
 <template>
@@ -134,7 +136,7 @@ const passkeyRevision = ref(0)
       </button>
     </form>
   </div>
-  <StreamingSettings scope="admin" />
+  <StreamingSettings v-if="!installed('holyarrs') || installed('seerr')" scope="admin" />
   <TwoFactorSettings @changed="passkeyRevision++" />
   <PasskeySettings :key="passkeyRevision" />
 </template>
