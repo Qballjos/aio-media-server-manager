@@ -7,7 +7,8 @@
 # apparmor:unconfined (DSM 7.4 enables AppArmor) for the optional VPN. This
 # script rewrites the project's docker-compose.yml (a timestamped backup is kept
 # next to it), keeps every other setting
-# (ports, volumes, /dev/dri, environment) and recreates the container.
+# (ports, volumes, /dev/dri, environment), adds the HolyArrs port (6262) if it
+# is missing and recreates the container.
 #
 # Run over SSH on the NAS:
 #   sudo sh migrate.sh
@@ -70,7 +71,13 @@ cp -p "${COMPOSE}" "${backup}"
 tmp="$(mktemp "${PROJECT}/.docker-compose.XXXXXX")"
 trap 'rm -f "${tmp}"' EXIT HUP INT TERM
 
-if ! awk '
+# Installs from before HolyArrs do not publish its port.
+add_holyarrs=1
+if grep -Eq '(:|target:[[:space:]]*)6262([^0-9]|$)' "${COMPOSE}"; then
+  add_holyarrs=0
+fi
+
+if ! awk -v add_holyarrs="${add_holyarrs}" '
 # The generated file has one service whose keys sit at four spaces. The old
 # privilege settings are dropped; devices and security_opt are collected (other
 # entries kept) and every managed block is rewritten at the end of the service,
@@ -104,6 +111,7 @@ if ! awk '
   if (line ~ /^    # Not privileged: only what the optional VPN needs/) next
   if (line ~ /^    # DSM 7.4 enables AppArmor/) next
   print line
+  if (add_holyarrs && line ~ /^    ports:[[:space:]]*$/) print "      - \"6262:6262\"      # HolyArrs"
 }
 END {
   if (layout_error) exit 3
