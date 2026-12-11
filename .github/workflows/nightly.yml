@@ -17,11 +17,15 @@ on:
       - "core/**"
       - "frontend/**"
       - "packaging/**"
-      - "tests/**"
       - ".github/workflows/ci.yml"
       - ".github/actions/scan-image/**"
       - ".github/workflows/nightly.yml"
       - "!**/*.md"
+      # Test-only files never reach the image (see .dockerignore), so changing them
+      # builds nothing. The tests still run on every pull request.
+      - "!frontend/e2e/**"
+      - "!frontend/tests/**"
+      - "!frontend/playwright*.js"
   workflow_dispatch:
 
 permissions:
