@@ -227,3 +227,47 @@ def test_merge_ingress_updates_service_port_for_same_hostname():
     rules = [r for r in merged if r.get("hostname") == "tv.example.com"]
     assert len(rules) == 1
     assert rules[0]["service"] == "http://127.0.0.1:8990"
+
+
+def test_uninstall_drops_the_subdomain(tmp_path: Path, monkeypatch):
+    import asyncio
+
+    from core import cloudflare_api
+
+    monkeypatch.setattr(cloudflare_api.settings, "config_dir", tmp_path)
+    save_hostnames(
+        {
+            "grimmory": {"subdomain": "bieb", "enabled": True},
+            "plex": {"subdomain": "media", "enabled": True},
+        }
+    )
+    mark_published({"grimmory": "bieb.example.com"}, ports={"grimmory": 6060})
+    published = []
+
+    async def fake_publish(**_):
+        published.append(True)
+        mark_published({}, cleared=["grimmory"])
+
+    monkeypatch.setattr(cloudflare_api, "api_token_configured", lambda: True)
+    monkeypatch.setattr(cloudflare_api, "publish_hostnames", fake_publish)
+
+    assert asyncio.run(cloudflare_api.drop_public_hostname("grimmory")) == ""
+    assert published
+    assert set(load_hostnames()) == {"plex"}
+
+
+def test_uninstall_keeps_a_switched_off_entry_when_unpublish_fails(
+    tmp_path: Path, monkeypatch
+):
+    import asyncio
+
+    from core import cloudflare_api
+
+    monkeypatch.setattr(cloudflare_api.settings, "config_dir", tmp_path)
+    save_hostnames({"grimmory": {"subdomain": "bieb", "enabled": True}})
+    mark_published({"grimmory": "bieb.example.com"})
+    monkeypatch.setattr(cloudflare_api, "api_token_configured", lambda: False)
+
+    assert "Publish" in asyncio.run(cloudflare_api.drop_public_hostname("grimmory"))
+    entry = load_hostnames()["grimmory"]
+    assert entry["enabled"] is False and entry["last_published"]

@@ -17,6 +17,7 @@ from core.public_hostnames import (
     load_hostnames,
     mark_published,
     normalize_subdomain,
+    save_hostnames,
 )
 from core.settings import settings
 
@@ -702,6 +703,33 @@ async def publish_hostnames(
             else ""
         ),
     }
+
+
+async def drop_public_hostname(app_name: str) -> str:
+    """An uninstalled app loses its subdomain: switch it off, take it out of the tunnel, forget it.
+
+    Returns "" when done, or a note when the tunnel could not be updated (the switched-off
+    entry stays, so the next publish removes it).
+    """
+    name = (app_name or "").strip().lower()
+    stored = load_hostnames()
+    entry = stored.get(name)
+    if not entry:
+        return ""
+    entry["enabled"] = False
+    save_hostnames(stored)
+    if entry.get("last_published"):
+        if not api_token_configured():
+            return "Remove its hostname from the tunnel with Publish in Settings."
+        try:
+            await publish_hostnames()
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Could not unpublish %s: %s", name, exc)
+            return "Remove its hostname from the tunnel with Publish in Settings."
+    stored = load_hostnames()
+    stored.pop(name, None)
+    save_hostnames(stored, preserve_last_published=False)
+    return ""
 
 
 async def verify_api_access() -> dict[str, Any]:

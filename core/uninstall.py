@@ -80,12 +80,23 @@ async def uninstall_application(
         )
 
     logger.info("Uninstalled %s (removed=%s)", plugin.name, removed)
-    return {
+    result = {
         "status": "uninstalled",
         "name": plugin.name,
         "removed": removed,
         "media_preserved": True,
     }
+    if "application" in removed:
+        from core.cloudflare_api import drop_public_hostname
+
+        try:
+            note = await drop_public_hostname(plugin.name)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Could not drop the subdomain of %s: %s", plugin.name, exc)
+            note = "Its subdomain was not removed; switch it off in Settings."
+        if note:
+            result["subdomain_note"] = note
+    return result
 
 
 def _remove_tree(path: Path) -> bool:
