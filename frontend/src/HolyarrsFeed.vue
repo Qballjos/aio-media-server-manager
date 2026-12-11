@@ -1,6 +1,7 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { apiJson } from './api.js'
 import HomePoster from './HomePoster.vue'
 import { regionLocale } from './regionLocale.js'
 
@@ -30,6 +31,39 @@ const head = (kind, path) => {
   return own ? { href: own.url, app: own.app } : { href: link(path), app: 'holyarrs' }
 }
 /** The first episode or release that has not come out yet, with a picture. */
+// Later weeks load as the list scrolls (Sonarr and Radarr only).
+const extraSoon = ref([])
+const soonList = ref(null)
+const soonAll = computed(() => {
+  const seen = new Set()
+  return [...props.feed.soon, ...extraSoon.value].filter((item) => {
+    const key = `${item.kind}|${item.name}|${item.date}`
+    return !seen.has(key) && seen.add(key)
+  })
+})
+let soonPage = 0
+let soonLoading = false
+let soonDone = false
+async function moreSoon() {
+  const el = soonList.value
+  if (!props.feed.links || soonLoading || soonDone || (el && el.scrollHeight - el.scrollTop - el.clientHeight > el.clientHeight)) return
+  soonLoading = true
+  try {
+    const { res, data } = await apiJson(`/api/homepage/arrs/soon?page=${soonPage + 1}`)
+    if (res.ok) {
+      soonPage += 1
+      extraSoon.value = [...extraSoon.value, ...(data.items || [])]
+      soonDone = !!data.done
+      // A list that still ends inside the screen asks for the next weeks.
+      nextTick(moreSoon)
+    }
+  } catch (_) {
+    /* tried again on the next scroll */
+  } finally {
+    soonLoading = false
+  }
+}
+watch(soonList, () => nextTick(moreSoon))
 const next = computed(() => props.feed.soon.find((item) => item.image && whenOf(item) >= new Date(Date.now() - 3600000)) || null)
 const heading = computed(() => (props.feed.links ? t('Just added') : t('New in HolyArrs')))
 // The banner steps through the newest titles; the rail holds the rest.
@@ -82,7 +116,7 @@ function detail(item) {
 
 const days = computed(() => {
   const groups = []
-  for (const item of props.feed.soon) {
+  for (const item of soonAll.value) {
     const date = whenOf(item)
     const key = dayKey(date)
     let group = groups[groups.length - 1]
@@ -198,7 +232,7 @@ const headline = computed(() =>
         <h3>{{ $t('Coming up') }}</h3>
         <a v-if="head('soon', '/calendar').href" :href="head('soon', '/calendar').href" target="_blank" rel="noopener noreferrer" @click="emit('open', $event, head('soon', '/calendar').href, head('soon', '/calendar').app)">{{ $t('Calendar') }}</a>
       </header>
-      <div class="hf-body">
+      <div ref="soonList" class="hf-body" @scroll.passive="moreSoon">
       <section v-for="day in days" :key="day.key" class="hf-day">
         <h4 :class="{ 'hf-today': day.today }">{{ day.label }}</h4>
         <a

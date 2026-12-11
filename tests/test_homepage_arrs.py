@@ -63,3 +63,13 @@ def test_queue_is_one_row_per_title_and_flags_a_failed_import(monkeypatch):
 
     assert len(out) == 1 and out[0]["progress"] == 0.8 and out[0]["eta"] == "00:10:00"
     assert out[0]["problem"] == "No files found"
+
+
+def test_soon_page_asks_calendar_for_its_own_two_weeks(monkeypatch):
+    asked = []
+    monkeypatch.setattr(ha, "arrs_calendar", lambda web, start, end: asked.append((start, end)) or [])
+
+    ha.arrs_soon(WEB, 2)
+
+    start = ha.date.today() + ha.timedelta(days=28)
+    assert asked == [(start, start + ha.timedelta(days=13))]
