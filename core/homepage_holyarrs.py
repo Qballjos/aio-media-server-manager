@@ -59,6 +59,7 @@ def _soon(row: dict[str, Any]) -> dict[str, Any]:
         "title_id": row.get("title_id"),
         "tmdb_id": row.get("tmdb"),
         "state": row.get("state") or "",
+        "href": f"/library/{row['title_id']}" if row.get("title_id") else "/calendar",
     }
 
 

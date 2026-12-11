@@ -55,6 +55,7 @@ def test_feed_shapes_each_widget(monkeypatch):
     assert out["new"][0]["poster"] == "/api/homepage/holyarrs/art?path=/api/v1/artwork/abc"
     assert [row["name"] for row in out["soon"]] == ["Soon", "Later"]
     assert out["soon"][0]["image"] == "https://x/s.jpg"
+    assert out["soon"][0]["href"] == "/calendar"
     assert out["soon"][1]["poster"] == ""
     assert [row["name"] for row in out["asks"]] == ["A", "C"]
     assert out["waiting"] == 1
