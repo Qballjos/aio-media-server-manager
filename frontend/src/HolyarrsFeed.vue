@@ -1,6 +1,7 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { apiJson } from './api.js'
 import HomePoster from './HomePoster.vue'
 import { regionLocale } from './regionLocale.js'
 
@@ -30,13 +31,108 @@ const head = (kind, path) => {
   return own ? { href: own.url, app: own.app } : { href: link(path), app: 'holyarrs' }
 }
 /** The first episode or release that has not come out yet, with a picture. */
+// Later weeks load as the list scrolls (Sonarr and Radarr only).
+const extraSoon = ref([])
+const soonList = ref(null)
+const soonAll = computed(() => {
+  const seen = new Set()
+  return [...props.feed.soon, ...extraSoon.value].filter((item) => {
+    const key = `${item.kind}|${item.name}|${item.date}`
+    return !seen.has(key) && seen.add(key)
+  })
+})
+let soonPage = 0
+let soonLoading = false
+let soonDone = false
+async function moreSoon() {
+  const el = soonList.value
+  if (!props.feed.links || soonLoading || soonDone || (el && el.scrollHeight - el.scrollTop - el.clientHeight > el.clientHeight)) return
+  soonLoading = true
+  try {
+    const { res, data } = await apiJson(`/api/homepage/arrs/soon?page=${soonPage + 1}`)
+    if (res.ok) {
+      soonPage += 1
+      extraSoon.value = [...extraSoon.value, ...(data.items || [])]
+      soonDone = !!data.done
+      // A list that still ends inside the screen asks for the next weeks.
+      nextTick(moreSoon)
+    }
+  } catch (_) {
+    /* tried again on the next scroll */
+  } finally {
+    soonLoading = false
+  }
+}
+watch(soonList, () => nextTick(moreSoon))
 const next = computed(() => props.feed.soon.find((item) => item.image && whenOf(item) >= new Date(Date.now() - 3600000)) || null)
 const heading = computed(() => (props.feed.links ? t('Just added') : t('New in HolyArrs')))
 // The banner steps through the newest titles; the rail holds the rest.
 const BANNER = 5
 const SLIDE_MS = 7000
 const slides = computed(() => props.feed.new.slice(0, BANNER))
-const others = computed(() => props.feed.new.slice(BANNER))
+// The rail loads further pages of imports as it scrolls (Sonarr and Radarr only; HolyArrs's feed is one page).
+const extra = ref([])
+const rail = ref(null)
+const others = computed(() => {
+  const seen = new Set(slides.value.map((item) => item.name))
+  return [...props.feed.new.slice(BANNER), ...extra.value].filter((item) => !seen.has(item.name) && seen.add(item.name))
+})
+let page = 1
+let loading = false
+let exhausted = false
+async function more() {
+  const el = rail.value
+  if (!props.feed.links || loading || exhausted || (el && el.scrollWidth - el.scrollLeft - el.clientWidth > el.clientWidth)) return
+  loading = true
+  try {
+    const { res, data } = await apiJson(`/api/homepage/arrs/new?page=${page + 1}`)
+    if (res.ok) {
+      page += 1
+      extra.value = [...extra.value, ...(data.items || [])]
+      exhausted = !!data.done || page >= 500
+      // A rail that still ends inside the screen asks for the next page.
+      nextTick(more)
+    }
+  } catch (_) {
+    /* tried again on the next scroll */
+  } finally {
+    loading = false
+  }
+}
+watch(rail, () => nextTick(more))
+
+// The requests list loads further pages the same way, downwards.
+const extraAsks = ref([])
+const list = ref(null)
+const asks = computed(() => {
+  const seen = new Set()
+  return [...props.feed.asks, ...extraAsks.value].filter((ask) => {
+    const key = `${ask.kind}-${ask.tmdb_id || ask.id}`
+    return !seen.has(key) && seen.add(key)
+  })
+})
+let askPage = 1
+let askLoading = false
+let askDone = false
+async function moreAsks() {
+  const el = list.value
+  if (!props.feed.links || askLoading || askDone || (el && el.scrollHeight - el.scrollTop - el.clientHeight > el.clientHeight)) return
+  askLoading = true
+  try {
+    const { res, data } = await apiJson(`/api/homepage/arrs/asks?page=${askPage + 1}`)
+    if (res.ok) {
+      askPage += 1
+      extraAsks.value = [...extraAsks.value, ...(data.items || [])]
+      askDone = !!data.done || askPage >= 500
+      nextTick(moreAsks)
+    }
+  } catch (_) {
+    /* tried again on the next scroll */
+  } finally {
+    askLoading = false
+  }
+}
+watch(list, () => nextTick(moreAsks))
 const current = ref(0)
 const paused = ref(false)
 let timer = null
@@ -82,7 +178,7 @@ function detail(item) {
 
 const days = computed(() => {
   const groups = []
-  for (const item of props.feed.soon) {
+  for (const item of soonAll.value) {
     const date = whenOf(item)
     const key = dayKey(date)
     let group = groups[groups.length - 1]
@@ -171,7 +267,7 @@ const headline = computed(() =>
           ></button>
         </span>
       </div>
-      <div v-if="others.length" class="hf-rail" tabindex="0" role="group" :aria-label="heading">
+      <div v-if="others.length" ref="rail" class="hf-rail" tabindex="0" role="group" :aria-label="heading" @scroll.passive="more">
         <a
           v-for="item in others"
           :key="item.href + item.name"
@@ -198,7 +294,7 @@ const headline = computed(() =>
         <h3>{{ $t('Coming up') }}</h3>
         <a v-if="head('soon', '/calendar').href" :href="head('soon', '/calendar').href" target="_blank" rel="noopener noreferrer" @click="emit('open', $event, head('soon', '/calendar').href, head('soon', '/calendar').app)">{{ $t('Calendar') }}</a>
       </header>
-      <div class="hf-body">
+      <div ref="soonList" class="hf-body" @scroll.passive="moreSoon">
       <section v-for="day in days" :key="day.key" class="hf-day">
         <h4 :class="{ 'hf-today': day.today }">{{ day.label }}</h4>
         <a
@@ -279,9 +375,9 @@ const headline = computed(() =>
         <h3 class="hf-say">{{ headline }}</h3>
         <a v-if="head('asks', '/requests').href" :href="head('asks', '/requests').href" target="_blank" rel="noopener noreferrer" @click="emit('open', $event, head('asks', '/requests').href, head('asks', '/requests').app)">{{ $t('Open requests') }}</a>
       </header>
-      <div class="hf-body">
+      <div ref="list" class="hf-body" @scroll.passive="moreAsks">
       <a
-        v-for="ask in feed.asks"
+        v-for="ask in asks"
         :key="ask.id"
         class="hf-ask"
         :href="target(ask, '/requests')"
