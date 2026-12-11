@@ -70,3 +70,29 @@ def test_new_page_past_the_end_is_done(monkeypatch):
     monkeypatch.setattr(ha, "_get", lambda name, path, params=None: {"records": []})
 
     assert ha.arrs_new(WEB, 9) == ([], True)
+
+
+def _req(rid, status, tmdb, media_status=3):
+    return {"id": rid, "status": status, "requestedBy": {"displayName": "Anne"},
+            "media": {"mediaType": "movie", "tmdbId": tmdb, "status": media_status}}
+
+
+def test_asks_first_page_leads_with_what_waits_for_you(monkeypatch):
+    def seerr(path, params):
+        if params["filter"] == "pending":
+            return {"results": [_req(9, 1, 30)]}
+        return {"results": [_req(1, 2, 10), _req(9, 1, 30), _req(2, 3, 20), _req(3, 2, 10), _req(4, 5, 40, 5)]}
+
+    monkeypatch.setattr(ha, "_seerr_get", seerr)
+    monkeypatch.setattr(ha, "_ask_details", lambda kind, tmdb: {"title": f"T{tmdb}", "release": "2000-01-01"})
+
+    out, waiting, done = ha.arrs_asks(WEB, [], 1)
+
+    assert [(a["id"], a["state"]) for a in out] == [(9, "asked"), (1, "approved"), (4, "available")]
+    assert waiting == 1 and done is False
+
+
+def test_asks_page_past_the_end_is_done(monkeypatch):
+    monkeypatch.setattr(ha, "_seerr_get", lambda path, params: {"results": []})
+
+    assert ha.arrs_asks(WEB, [], 4) == ([], 0, True)

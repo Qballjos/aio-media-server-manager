@@ -20,7 +20,8 @@ _LINKS: dict[tuple[str, Any, str], tuple[float, tuple[str, str]]] = {}
 _SOON_MAX = 10
 _SOON_PER_DAY = 3
 _SOON_DAYS = 14
-_ASKS_MAX = 8
+_ASKS_PAGE = 20
+_DETAILS: dict[tuple[str, int], tuple[float, dict[str, Any]]] = {}
 _ARRS = ("sonarr", "radarr", "seerr")
 
 
@@ -195,38 +196,62 @@ def arrs_queue(web: dict[str, str]) -> list[dict[str, Any]]:
     return out
 
 
-def arrs_asks(host: str, scheme: str, web: dict[str, str], queue: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
-    """Seerr's requests with how far each has come; a title that is not out yet says so instead of showing a stuck bar."""
+def _seerr_get(path: str, params: dict[str, str]) -> Any:
     plugin = ApplicationCatalog().get("seerr")
     key = hp.get_application_api_key("seerr", plugin.config_dir) or ""
-    headers = {"Content-Type": "application/json", "X-Api-Key": key}
     data, _error = hp._fetch_json(
-        f"http://127.0.0.1:{plugin.port}/api/v1/request",
-        headers=headers, params={"take": "60", "skip": "0", "filter": "all", "sort": "added"}, timeout=8,
+        f"http://127.0.0.1:{plugin.port}/api/v1/{path}",
+        headers={"Content-Type": "application/json", "X-Api-Key": key}, params=params, timeout=8,
     )
-    rows, seen = [], set()
-    for row in (data or {}).get("results", []) if isinstance(data, dict) else []:
+    return data
+
+
+def _ask_details(kind: str, tmdb: int) -> dict[str, Any]:
+    """Title, poster and release date of a request, remembered for a while: they hardly change and Home asks every minute."""
+    hit = _DETAILS.get((kind, tmdb))
+    if hit and time.monotonic() - hit[0] < _LINK_TTL:
+        return hit[1]
+    plugin = ApplicationCatalog().get("seerr")
+    key = hp.get_application_api_key("seerr", plugin.config_dir) or ""
+    info = seerr_catalog_details(
+        f"http://127.0.0.1:{plugin.port}/api/v1", {"Content-Type": "application/json", "X-Api-Key": key}, kind, tmdb)
+    if info:
+        _DETAILS[(kind, tmdb)] = (time.monotonic(), info)
+    return info
+
+
+def arrs_asks(web: dict[str, str], queue: list[dict[str, Any]], page: int = 1) -> tuple[list[dict[str, Any]], int, bool]:
+    """One page of Seerr's requests, with how far each has come, the number waiting for you, and whether Seerr is out.
+
+    The first page starts with every request that waits for a decision. A title that is not out yet says so
+    instead of showing a stuck bar."""
+    results: list[dict[str, Any]] = []
+    waiting = 0
+    if page == 1:
+        pending = _seerr_get("request", {"take": "50", "skip": "0", "filter": "pending", "sort": "added"})
+        results = (pending or {}).get("results", []) if isinstance(pending, dict) else []
+        waiting = len(results)
+    data = _seerr_get("request", {"take": str(_ASKS_PAGE), "skip": str((page - 1) * _ASKS_PAGE), "filter": "all", "sort": "added"})
+    listed = (data or {}).get("results", []) if isinstance(data, dict) else []
+    rows, seen, ids = [], set(), set()
+    for row in results + listed:
         media = row.get("media") or {}
         ident = (media.get("mediaType"), media.get("tmdbId"))
         # Declined requests are not progress, and two people asking for one title see it once,
         # except that every decision still waiting on you stays.
-        if row.get("status") == 3 or not ident[1] or (ident in seen and row.get("status") != 1):
+        if row.get("status") == 3 or not ident[1] or row.get("id") in ids or (ident in seen and row.get("status") != 1):
             continue
+        ids.add(row.get("id"))
         seen.add(ident)
         rows.append(row)
-    rows.sort(key=lambda row: row.get("status") != 1)
-    waiting = sum(1 for row in rows if row.get("status") == 1)
-    shown = rows[:_ASKS_MAX]
     progress = {(row["kind"], row["tmdb_id"]): row["progress"] for row in queue if row["tmdb_id"] and not row["problem"]}
+    kinds = ["tv" if row["media"]["mediaType"] == "tv" else "movie" for row in rows]
     with ThreadPoolExecutor(max_workers=6) as pool:
-        details = list(pool.map(lambda row: seerr_catalog_details(
-            f"http://127.0.0.1:{plugin.port}/api/v1", headers,
-            "tv" if row["media"]["mediaType"] == "tv" else "movie", int(row["media"]["tmdbId"])), shown))
+        details = list(pool.map(lambda pair: _ask_details(pair[0], int(pair[1]["media"]["tmdbId"])), zip(kinds, rows)))
     out = []
     now = datetime.now(timezone.utc).date().isoformat()
-    for row, info in zip(shown, details):
+    for row, kind, info in zip(rows, kinds, details):
         media = row["media"]
-        kind = "tv" if media["mediaType"] == "tv" else "movie"
         tmdb = int(media["tmdbId"])
         done = row.get("status") == 5 or media.get("status") == 5
         release = (info.get("release") or "")[:10]
@@ -241,7 +266,7 @@ def arrs_asks(host: str, scheme: str, web: dict[str, str], queue: list[dict[str,
             "tmdb_id": tmdb,
             "open_url": f"{web.get('seerr', '')}/{kind}/{tmdb}" if web.get("seerr") else "", "open_app": "seerr",
         })
-    return out, waiting
+    return out, waiting, not listed
 
 
 def _link_for(row: dict[str, Any], host: str, scheme: str) -> tuple[str, str]:
@@ -264,13 +289,27 @@ def _add_links(rows: list[dict[str, Any]], host: str, scheme: str) -> None:
 
 
 def _web_urls(catalog: ApplicationCatalog, host: str, scheme: str) -> dict[str, str]:
-    return {name: _app_web(catalog, name, host, scheme) for name in ("sonarr", "radarr") if catalog.get(name).is_installed()}
+    return {name: _app_web(catalog, name, host, scheme) for name in _ARRS if catalog.get(name).is_installed()}
 
 
 def homepage_arrs_new(host: str = "127.0.0.1", scheme: str = "http", page: int = 2) -> dict[str, Any]:
     """A later page of what was just added, for the rail that loads as it scrolls."""
     items, done = arrs_new(_web_urls(ApplicationCatalog(), host, scheme), page)
     _add_links(items, host, scheme)
+    return {"items": items, "done": done}
+
+
+def _ask_links(asks: list[dict[str, Any]], host: str, scheme: str) -> None:
+    """A request that is ready opens where you watch it."""
+    _add_links([ask for ask in asks if ask["state"] == "available"], host, scheme)
+
+
+def homepage_arrs_asks(host: str = "127.0.0.1", scheme: str = "http", page: int = 2) -> dict[str, Any]:
+    """A later page of the requests, for the list that loads as it scrolls."""
+    catalog = ApplicationCatalog()
+    web = _web_urls(catalog, host, scheme)
+    items, _waiting, done = arrs_asks(web, [], page)
+    _ask_links(items, host, scheme)
     return {"items": items, "done": done}
 
 
@@ -300,12 +339,10 @@ def homepage_arrs(host: str = "127.0.0.1", scheme: str = "http") -> dict[str, An
         # Anything in the library opens where you watch it.
         _add_links(out["new"] + [item for item in out["soon"] if item["state"] == "in_library"], host, scheme)
     if have["seerr"]:
-        out["asks"], out["waiting"] = arrs_asks(host, scheme, web, out.get("queue", []))
+        out["asks"], out["waiting"], _done = arrs_asks(web, out.get("queue", []))
         counted, _error = hp._fetch_json(
             f"http://127.0.0.1:{ApplicationCatalog().get('seerr').port}/api/v1/request/count",
             headers={"X-Api-Key": hp.get_application_api_key("seerr", ApplicationCatalog().get("seerr").config_dir) or ""}, timeout=4)
         out.setdefault("counts", {})["running"] = (counted or {}).get("approved", 0) if isinstance(counted, dict) else 0
-        for ask in out["asks"]:
-            if ask["state"] == "available":
-                ask["play_url"], ask["play_app"] = _play_link({"name": ask["name"], "tmdb_id": ask["tmdb_id"]}, host, scheme)
+        _ask_links(out["asks"], host, scheme)
     return out
