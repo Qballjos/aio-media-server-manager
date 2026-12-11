@@ -1078,7 +1078,7 @@ onUnmounted(() => {
               :kind="kind"
               :feed="holyFeed"
               :url="holyApp.url"
-              @open="(event, link) => openApp(event, 'holyarrs', link)"
+              @open="(event, link, app) => openApp(event, app || 'holyarrs', link)"
             />
           </template>
 

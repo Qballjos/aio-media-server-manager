@@ -198,7 +198,9 @@ async def homepage_artwork(
 async def get_homepage_holyarrs(request: Request, response: Response) -> dict[str, Any]:
     auth_manager.authenticate_request(request)
     response.headers["Cache-Control"] = "private, no-store"
-    return await asyncio.to_thread(homepage_holyarrs)
+    return await asyncio.to_thread(
+        homepage_holyarrs, request.url.hostname or "127.0.0.1", request.url.scheme or "http"
+    )
 
 
 @router.get("/holyarrs/art", summary="A HolyArrs poster for Home")

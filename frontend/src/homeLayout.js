@@ -156,12 +156,12 @@ const HOLY_DESKTOP = [
   { id: 'holyarrs', x: 0, y: 2, w: 12, h: 1 },
   { id: 'holynew', x: 0, y: 3, w: 7, h: 4 },
   { id: 'holysoon', x: 7, y: 3, w: 5, h: 4 },
-  { id: 'holyasks', x: 0, y: 7, w: 12, h: 3 },
-  { id: 'downloads', x: 0, y: 10, w: 6, h: 4 },
-  { id: 'other', x: 6, y: 10, w: 6, h: 4 },
-  { id: 'server', x: 0, y: 14, w: 4, h: 3 },
-  { id: 'attention', x: 4, y: 14, w: 4, h: 3 },
-  { id: 'storage', x: 8, y: 14, w: 4, h: 3 },
+  { id: 'holyasks', x: 0, y: 7, w: 12, h: 4 },
+  { id: 'downloads', x: 0, y: 11, w: 6, h: 4 },
+  { id: 'other', x: 6, y: 11, w: 6, h: 4 },
+  { id: 'server', x: 0, y: 15, w: 4, h: 3 },
+  { id: 'attention', x: 4, y: 15, w: 4, h: 3 },
+  { id: 'storage', x: 8, y: 15, w: 4, h: 3 },
 ]
 
 /** Desktop as arranged, or as the old order-and-width Home looked. */
