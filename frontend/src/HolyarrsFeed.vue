@@ -389,14 +389,21 @@ const headline = computed(() =>
   font-weight: 600;
 }
 
-/* Requests */
+/* Requests: tiles in a grid, so a wide card never stretches one request across the screen. */
+.hf-asks .hf-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  align-content: start;
+  gap: 10px 14px;
+}
 .hf-ask {
   display: grid;
-  grid-template-columns: 38px 1fr auto;
+  grid-template-columns: 46px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
-  padding: 8px 0;
-  border-top: 1px solid var(--line);
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text-main) 7%, transparent);
 }
 .hf-ask-poster {
   aspect-ratio: 2 / 3;
