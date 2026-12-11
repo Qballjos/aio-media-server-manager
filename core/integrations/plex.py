@@ -54,6 +54,29 @@ class PlexClient:
             headers["X-Plex-Token"] = self.token
         return headers
 
+    def claim(self, claim_token: str) -> Optional[bool]:
+        """Link this server to the account behind a plex.tv/claim code.
+
+        The native Plex binary ignores PLEX_CLAIM (only Plex's own Docker image
+        reads it), so the code is handed to the running server. None means Plex
+        did not answer, so the code is still unused.
+        """
+        try:
+            resp = requests.post(
+                f"{self.base_url}/myplex/claim",
+                params={"token": claim_token},
+                headers={"Accept": "application/json"},
+                timeout=30.0,
+            )
+        except requests.RequestException:
+            # The exception text holds the URL, and with it the code.
+            return None
+        if resp.status_code != 200:
+            logger.warning("Plex refused the claim code (%s).", resp.status_code)
+            return False
+        self.token = self._read_token()
+        return True
+
     def set_transcoder_temp_directory(self, path: str) -> bool:
         xml_ok = self._write_prefs_transcode(path)
         api_ok = False
@@ -75,11 +98,13 @@ class PlexClient:
             "show": "tv.plex.agents.series",
             "artist": "tv.plex.agents.music",
         }.get(section_type, "tv.plex.agents.none")
+        # The tv.plex.agents.* agents only take their own scanners; the old
+        # "... Scanner" names are refused.
         scanner = {
-            "movie": "Plex Movie Scanner",
-            "show": "Plex Series Scanner",
-            "artist": "Plex Music Scanner",
-        }.get(section_type, "Plex Movie Scanner")
+            "movie": "Plex Movie",
+            "show": "Plex TV Series",
+            "artist": "Plex Music",
+        }.get(section_type, "Plex Movie")
         try:
             existing = requests.get(
                 f"{self.base_url}/library/sections",
@@ -102,7 +127,7 @@ class PlexClient:
                     "type": section_type,
                     "agent": agent,
                     "scanner": scanner,
-                    "language": "en",
+                    "language": "en-US",
                     "location": location,
                 },
                 timeout=8.0,
