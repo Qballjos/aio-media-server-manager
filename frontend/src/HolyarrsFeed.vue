@@ -9,14 +9,29 @@ const props = defineProps({
   kind: { type: String, required: true }, // 'new' | 'soon' | 'asks'
   feed: { type: Object, required: true },
   url: { type: String, required: true },
+  // Requests the admin still has to decide on; those in the list get a review button.
+  pending: { type: Array, default: () => [] },
 })
-const emit = defineEmits(['open'])
+const emit = defineEmits(['open', 'review'])
 const { t } = useI18n()
 
 const link = (href) => props.url.replace(/\/$/, '') + (href || '')
 /** A title that is in the library opens in the media server, anything else in HolyArrs. */
-const open = (event, item, fallback = item.href) =>
-  item.play_url ? emit('open', event, item.play_url, item.play_app) : emit('open', event, link(fallback), 'holyarrs')
+const open = (event, item, fallback = item.href) => {
+  if (item.play_url) return emit('open', event, item.play_url, item.play_app)
+  // Sonarr, Radarr and Seerr give the page of the title themselves.
+  if (item.open_url) return emit('open', event, item.open_url, item.open_app)
+  emit('open', event, link(fallback), 'holyarrs')
+}
+const target = (item, fallback = item.href) => item.play_url || item.open_url || link(fallback)
+/** The feed from Sonarr, Radarr and Seerr names where its header links go; HolyArrs's own feed does not. */
+const head = (kind, path) => {
+  const own = props.feed.links?.[kind]
+  return own ? { href: own.url, app: own.app } : { href: link(path), app: 'holyarrs' }
+}
+/** The first episode or release that has not come out yet, with a picture. */
+const next = computed(() => props.feed.soon.find((item) => item.image && whenOf(item) >= new Date(Date.now() - 3600000)) || null)
+const heading = computed(() => (props.feed.links ? t('Just added') : t('New in HolyArrs')))
 // The banner steps through the newest titles; the rail holds the rest.
 const BANNER = 5
 const SLIDE_MS = 7000
@@ -75,6 +90,7 @@ const days = computed(() => {
       group = { key, label: dayLabel(date), today: dayLabel(date) === t('Today'), items: [] }
       groups.push(group)
     }
+    group.more = item.more || group.more
     group.items.push({
       ...item,
       time: item.timed ? date.toLocaleTimeString(regionLocale(), { hour: '2-digit', minute: '2-digit' }) : '',
@@ -83,17 +99,21 @@ const days = computed(() => {
   return groups
 })
 
-const STEPS = { asked: 0, approved: 1, available: 3 }
+const STEPS = { asked: 0, approved: 1, unreleased: 1, available: 3 }
 const STATE_LABEL = {
   asked: 'Waiting for approval',
   approved: 'Approved',
+  unreleased: 'Waiting for release',
   available: 'Ready to watch',
 }
 function askState(ask) {
   if (ask.state === 'approved' && ask.progress != null) return t('Downloading')
   return t(STATE_LABEL[ask.state] || ask.state_label)
 }
+const reviewOf = (ask) => (ask.state === 'asked' ? props.pending.find((item) => item.requestId === ask.id) : null)
 const percent = (ask) => (ask.progress == null ? '' : `${Math.round(ask.progress * 100)}%`)
+const releaseOn = (ask) =>
+  ask.release ? new Date(`${ask.release}T00:00:00`).toLocaleDateString(regionLocale(), { year: 'numeric', month: 'short', day: 'numeric' }) : ''
 const steps = (ask) => (ask.state === 'approved' && ask.progress != null ? 1.5 : (STEPS[ask.state] ?? 0))
 const headline = computed(() =>
   props.feed.waiting
@@ -107,8 +127,8 @@ const headline = computed(() =>
     <!-- New -->
     <template v-if="kind === 'new'">
       <header class="home-rail-head hf-head">
-        <h3>{{ $t('New in HolyArrs') }}</h3>
-        <a :href="link('/library')" target="_blank" rel="noopener noreferrer" @click="emit('open', $event, link('/library'))">{{ $t('Library') }}</a>
+        <h3>{{ heading }}</h3>
+        <a v-if="head('new', '/library').href" :href="head('new', '/library').href" target="_blank" rel="noopener noreferrer" @click="emit('open', $event, head('new', '/library').href, head('new', '/library').app)">{{ $t('Library') }}</a>
       </header>
       <div class="hf-body">
       <div
@@ -124,7 +144,7 @@ const headline = computed(() =>
           :key="item.href + item.name"
           class="hf-slide hf-art"
           :class="{ 'hf-slide-on': idx === current }"
-          :href="item.play_url || link(item.href)"
+          :href="target(item)"
           :tabindex="idx === current ? 0 : -1"
           :aria-hidden="idx === current ? null : 'true'"
           target="_blank"
@@ -151,12 +171,12 @@ const headline = computed(() =>
           ></button>
         </span>
       </div>
-      <div v-if="others.length" class="hf-rail" tabindex="0" role="group" :aria-label="$t('New in HolyArrs')">
+      <div v-if="others.length" class="hf-rail" tabindex="0" role="group" :aria-label="heading">
         <a
           v-for="item in others"
           :key="item.href + item.name"
           class="hf-tile"
-          :href="item.play_url || link(item.href)"
+          :href="target(item)"
           target="_blank"
           rel="noopener noreferrer"
           @click="open($event, item)"
@@ -176,7 +196,7 @@ const headline = computed(() =>
     <template v-else-if="kind === 'soon'">
       <header class="home-rail-head hf-head">
         <h3>{{ $t('Coming up') }}</h3>
-        <a :href="link('/calendar')" target="_blank" rel="noopener noreferrer" @click="emit('open', $event, link('/calendar'))">{{ $t('Calendar') }}</a>
+        <a v-if="head('soon', '/calendar').href" :href="head('soon', '/calendar').href" target="_blank" rel="noopener noreferrer" @click="emit('open', $event, head('soon', '/calendar').href, head('soon', '/calendar').app)">{{ $t('Calendar') }}</a>
       </header>
       <div class="hf-body">
       <section v-for="day in days" :key="day.key" class="hf-day">
@@ -185,7 +205,7 @@ const headline = computed(() =>
           v-for="(item, idx) in day.items"
           :key="idx"
           class="hf-ep"
-          :href="item.play_url || link(item.href)"
+          :href="target(item)"
           target="_blank"
           rel="noopener noreferrer"
           @click="open($event, item)"
@@ -203,7 +223,53 @@ const headline = computed(() =>
             <small v-if="item.network">{{ item.network }}</small>
           </span>
         </a>
+        <p v-if="day.more" class="hf-more">{{ $t('+ {count} more', { count: day.more }) }}</p>
       </section>
+      </div>
+    </template>
+
+    <!-- Downloading -->
+    <template v-else-if="kind === 'busy'">
+      <header class="home-rail-head hf-head">
+        <h3>{{ $t('Downloading') }}</h3>
+      </header>
+      <div class="hf-body">
+        <a v-for="item in feed.queue" :key="item.name + item.kind" class="hf-ask" :href="item.open_url" target="_blank" rel="noopener noreferrer" @click="open($event, item)">
+          <span class="hf-art hf-ask-poster">
+            <HomePoster v-if="item.poster" :src="item.poster" class="hf-art-img" />
+          </span>
+          <span class="hf-ask-copy">
+            <b>{{ item.name }}</b>
+            <small>{{ item.problem || item.eta || $t('Downloading') }}</small>
+            <span class="hf-steps" aria-hidden="true">
+              <i class="done"></i><i :class="item.problem ? '' : item.progress >= 1 ? 'done' : 'on'"></i><i></i>
+            </span>
+          </span>
+          <span v-if="item.problem" class="hf-pill hf-pill-red">{{ $t('Needs attention') }}</span>
+          <span v-else-if="item.progress != null" class="hf-pill hf-pill-blue">{{ Math.round(item.progress * 100) }}%</span>
+        </a>
+      </div>
+    </template>
+
+    <!-- A third of the screen: the next episode and three numbers -->
+    <template v-else-if="kind === 'brief'">
+      <header class="home-rail-head hf-head">
+        <h3>{{ $t('Overview') }}</h3>
+      </header>
+      <div class="hf-body">
+        <a v-if="next" class="hf-art hf-brief-art" :href="target(next)" target="_blank" rel="noopener noreferrer" @click="open($event, next)">
+          <img v-if="next.image" class="hf-art-img" :src="next.image" alt="" loading="lazy" />
+          <span class="hf-hero-copy">
+            <strong class="hf-logo-text hf-brief-name">{{ next.name }}</strong>
+            <span class="hf-line">{{ dayLabel(whenOf(next)) }}<template v-if="next.timed"> · {{ whenOf(next).toLocaleTimeString(regionLocale(), { hour: '2-digit', minute: '2-digit' }) }}</template></span>
+          </span>
+        </a>
+        <dl class="hf-lines">
+          <div v-if="feed.counts?.imported"><dt>{{ $t('Imported today') }}</dt><dd>{{ feed.counts.imported }}</dd></div>
+          <div v-if="feed.counts?.upcoming"><dt>{{ $t('Coming up') }}</dt><dd>{{ feed.counts.upcoming }}</dd></div>
+          <div v-if="feed.counts?.running"><dt>{{ $t('Requests in progress') }}</dt><dd>{{ feed.counts.running }}</dd></div>
+          <div v-if="feed.waiting"><dt>{{ $t('Waiting for you') }}</dt><dd class="hf-need">{{ feed.waiting }}</dd></div>
+        </dl>
       </div>
     </template>
 
@@ -211,14 +277,14 @@ const headline = computed(() =>
     <template v-else>
       <header class="home-rail-head hf-head">
         <h3 class="hf-say">{{ headline }}</h3>
-        <a :href="link('/requests')" target="_blank" rel="noopener noreferrer" @click="emit('open', $event, link('/requests'))">{{ $t('Open requests') }}</a>
+        <a v-if="head('asks', '/requests').href" :href="head('asks', '/requests').href" target="_blank" rel="noopener noreferrer" @click="emit('open', $event, head('asks', '/requests').href, head('asks', '/requests').app)">{{ $t('Open requests') }}</a>
       </header>
       <div class="hf-body">
       <a
         v-for="ask in feed.asks"
         :key="ask.id"
         class="hf-ask"
-        :href="ask.play_url || link('/requests')"
+        :href="target(ask, '/requests')"
         target="_blank"
         rel="noopener noreferrer"
         @click="open($event, ask, '/requests')"
@@ -233,8 +299,12 @@ const headline = computed(() =>
             <i v-for="n in 3" :key="n" :class="{ done: steps(ask) >= n, on: steps(ask) > n - 1 && steps(ask) < n }"></i>
           </span>
         </span>
-        <span v-if="percent(ask)" class="hf-pill hf-pill-blue">{{ percent(ask) }}</span>
+        <button v-if="reviewOf(ask)" type="button" class="ui-btn ui-btn-ghost" :aria-label="$t('Review request') + ' · ' + ask.name" @click.prevent.stop="emit('review', reviewOf(ask))">
+          {{ $t('Review request') }}
+        </button>
+        <span v-else-if="percent(ask)" class="hf-pill hf-pill-blue">{{ percent(ask) }}</span>
         <span v-else-if="ask.state === 'available'" class="hf-pill hf-pill-green">{{ $t('Ready') }}</span>
+        <span v-else-if="ask.state === 'unreleased' && releaseOn(ask)" class="hf-pill">{{ $t('Out {date}', { date: releaseOn(ask) }) }}</span>
       </a>
       </div>
     </template>
@@ -442,6 +512,11 @@ const headline = computed(() =>
 }
 
 /* Coming up */
+.hf-more {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
 .hf-day h4 {
   margin: 4px 0 6px;
   font-size: 13px;
@@ -492,7 +567,8 @@ const headline = computed(() =>
 }
 
 /* Requests: tiles in a grid, so a wide card never stretches one request across the screen. */
-.hf-asks .hf-body {
+.hf-asks .hf-body,
+.hf-busy .hf-body {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   align-content: start;
@@ -540,6 +616,39 @@ const headline = computed(() =>
 .hf-pill-blue {
   background: color-mix(in srgb, var(--dl) 18%, transparent);
   color: var(--dl);
+}
+.hf-pill-red {
+  background: color-mix(in srgb, var(--color-danger-fg, #d93a30) 18%, transparent);
+  color: var(--color-danger-fg, #d93a30);
+}
+.hf-brief-art {
+  flex: none;
+  height: 150px;
+}
+.hf-brief-name {
+  font-size: 19px;
+}
+.hf-lines {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+}
+.hf-lines div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.hf-lines dt {
+  color: var(--muted);
+}
+.hf-lines dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.hf-lines dd.hf-need {
+  color: var(--accent-text);
 }
 .hf-pill-green {
   background: color-mix(in srgb, var(--have) 18%, transparent);

@@ -132,7 +132,10 @@ onUnmounted(() => {
                 @click="emit('add', id, everySize)"
               >
                 <span class="home-sheet-row-text">
-                  <strong>{{ $t(WIDGETS[id].label) }}</strong>
+                  <strong
+                    >{{ $t(WIDGETS[id].label)
+                    }}<span v-if="WIDGETS[id].isNew" class="home-sheet-new">NEW</span></strong
+                  >
                   <span>{{
                     elsewhere[id]?.length
                       ? $t('On {sizes}', { sizes: elsewhere[id].map((label) => $t(label)).join(', ') })
@@ -216,6 +219,17 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+}
+.home-sheet-new {
+  margin-left: 6px;
+  border-radius: 999px;
+  padding: 1px 7px;
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  vertical-align: middle;
 }
 .home-sheet-label {
   font-size: var(--text-kicker);

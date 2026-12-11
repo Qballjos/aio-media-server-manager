@@ -244,3 +244,23 @@ a.cal-row-link:hover {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.cal-bar {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  height: 4px;
+}
+.cal-bar i {
+  min-width: 3px;
+  border-radius: 99px;
+}
+.cal-bar .have {
+  background: var(--color-success);
+}
+.cal-bar .planned {
+  background: var(--border-strong);
+}
+.cal-bar .missed {
+  background: var(--color-danger);
+}

@@ -1,0 +1,65 @@
+from core import homepage_arrs as ha
+
+WEB = {"sonarr": "http://h:8989", "radarr": "http://h:7878", "seerr": "http://h:5055"}
+
+
+def _ep(series_id, title, season, number, date, **extra):
+    return {"date": date, "series": {"id": series_id, "title": title, "titleSlug": title.lower(), "tmdbId": series_id,
+            "images": [{"coverType": "fanart", "remoteUrl": "https://x/f.jpg"}, {"coverType": "poster", "remoteUrl": "https://x/p.jpg"}]},
+            "episode": {"seasonNumber": season, "episodeNumber": number}, **extra}
+
+
+def test_new_is_one_card_per_title(monkeypatch):
+    def get(name, path, params=None):
+        if name == "sonarr":
+            return {"records": [_ep(1, "Percy", 3, 8, "2026-12-11T09:09:00Z"), _ep(1, "Percy", 3, 7, "2026-12-11T09:08:00Z"),
+                                _ep(1, "Percy", 3, 8, "2026-12-11T08:38:00Z"), _ep(2, "Nocturne", 1, 2, "2026-12-11T06:04:00Z")]}
+        return {"records": [{"date": "2026-12-10T10:00:00Z", "movie": {"id": 9, "title": "Wildwood", "year": 2026, "titleSlug": "wildwood", "images": []}}]}
+
+    monkeypatch.setattr(ha, "_get", get)
+    out = ha.arrs_new(WEB)
+
+    assert [row["name"] for row in out] == ["Percy", "Nocturne", "Wildwood"]
+    assert out[0]["line"] == "Season 3 · episodes 7 and 8"
+    assert out[0]["backdrop"] == "https://x/f.jpg" and out[0]["open_url"] == "http://h:8989/series/percy"
+    assert out[2]["line"] == "Movie · 2026" and out[2]["open_app"] == "radarr"
+
+
+def test_soon_caps_a_busy_day_and_counts_the_rest(monkeypatch):
+    day = ha.date.today().isoformat()
+    rows = [{"airDateUtc": f"{day}T{10 + n}:00:00Z", "seasonNumber": 1, "episodeNumber": 1, "title": "t", "hasFile": False,
+             "series": {"id": n, "title": f"S{n}", "titleSlug": f"s{n}", "network": "TV", "images": []}} for n in range(1, 6)]
+    monkeypatch.setattr(ha, "_get", lambda name, path, params=None: rows if name == "sonarr" else [])
+
+    out, total = ha.arrs_soon(WEB)
+
+    assert total == 5 and [row["name"] for row in out] == ["S1", "S2", "S3"]
+    assert out[-1]["more"] == 2 and out[0]["timed"] is True
+
+
+def test_soon_groups_episodes_of_one_series(monkeypatch):
+    day = ha.date.today().isoformat()
+    series = {"id": 1, "title": "Aare", "titleSlug": "aare", "images": []}
+    rows = [{"airDateUtc": f"{day}T10:00:00Z", "seasonNumber": 1, "episodeNumber": n, "title": "t", "hasFile": True, "series": series} for n in (1, 2, 3)]
+    monkeypatch.setattr(ha, "_get", lambda name, path, params=None: rows if name == "sonarr" else [])
+
+    out, total = ha.arrs_soon(WEB)
+
+    assert total == 3 and len(out) == 1 and out[0]["episode_name"] == "3 episodes" and out[0]["state"] == "in_library"
+
+
+def test_queue_is_one_row_per_title_and_flags_a_failed_import(monkeypatch):
+    def get(name, path, params=None):
+        if name == "radarr":
+            return {"records": []}
+        series = {"id": 1, "title": "Percy", "titleSlug": "percy", "tmdbId": 5, "images": []}
+        return {"records": [
+            {"series": series, "size": 100, "sizeleft": 40, "timeleft": "00:10:00"},
+            {"series": series, "size": 100, "sizeleft": 0, "trackedDownloadState": "importFailed",
+             "statusMessages": [{"messages": ["No files found"]}]}]}
+
+    monkeypatch.setattr(ha, "_get", get)
+    out = ha.arrs_queue(WEB)
+
+    assert len(out) == 1 and out[0]["progress"] == 0.8 and out[0]["eta"] == "00:10:00"
+    assert out[0]["problem"] == "No files found"

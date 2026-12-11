@@ -205,13 +205,29 @@ async function loadHolyarrs() {
   }
 }
 watch(holyApp, (app) => app && loadHolyarrs())
+
+/** The same three widgets drawn from Sonarr, Radarr and Seerr; each needs the apps that feed it. */
+const ARR_WIDGETS = { arrnew: ['sonarr', 'radarr'], arrsoon: ['sonarr', 'radarr'], arrasks: ['seerr'], arrbusy: ['sonarr', 'radarr'], arrbrief: ['sonarr', 'radarr', 'seerr'] }
+const hasApp = (names) => (snapshot.value.apps || []).some((app) => names.includes(app.name))
+const arrFeed = ref({ new: [], soon: [], asks: [], waiting: 0, links: {}, queue: [], counts: {} })
+let arrPoll = null
+async function loadArrs() {
+  if (!hasApp(['sonarr', 'radarr', 'seerr'])) return
+  try {
+    const res = await apiRequest('/api/homepage/arrs')
+    if (res.ok) arrFeed.value = await readJson(res)
+  } catch (_) {
+    /* the widgets keep what they had */
+  }
+}
 const replacedWidgets = computed(() => {
-  if (!holyApp.value) return HOLY_WIDGETS
-  if (!holyOnly.value) return []
+  const noArr = Object.keys(ARR_WIDGETS).filter((id) => !hasApp(ARR_WIDGETS[id]) || holyOnly.value)
+  if (!holyApp.value) return [...HOLY_WIDGETS, ...noArr]
+  if (!holyOnly.value) return noArr
   const gone = ['recent', 'calendar', 'requests', 'trending', 'approvals']
   // Search is left with Prowlarr only.
   if (!snapshot.value.apps.some((app) => app.name === 'prowlarr')) gone.push('searchbar')
-  return gone
+  return [...gone, ...noArr]
 })
 const hasWidgets = computed(
   () =>
@@ -357,6 +373,11 @@ const widgetHasContent = computed(() => {
     holynew: holyFeed.value.new.length > 0,
     holysoon: holyFeed.value.soon.length > 0,
     holyasks: holyFeed.value.asks.length > 0,
+    arrnew: arrFeed.value.new.length > 0,
+    arrsoon: arrFeed.value.soon.length > 0,
+    arrasks: arrFeed.value.asks.length > 0,
+    arrbusy: arrFeed.value.queue.length > 0,
+    arrbrief: !!(arrFeed.value.soon.length || arrFeed.value.counts?.running),
     recent: !!(s.recent.length || (hasMediaServer.value && isPending('recent'))),
     requests: !!(s.requests.length || (s.seerr.available && isPending('requests'))),
     trending: !!(s.trending.length || (s.seerr.available && isPending('trending'))),
@@ -932,6 +953,7 @@ onMounted(() => {
   // History changes slowly, and NZBGet sends all of it.
   otherPoll = startGuardedInterval(loadOther, 60000, { immediate: true })
   holyPoll = startGuardedInterval(loadHolyarrs, 60000, { immediate: true })
+  arrPoll = startGuardedInterval(loadArrs, 60000, { immediate: true })
 })
 watch(
   () => route.query.debug,
@@ -956,6 +978,7 @@ onUnmounted(() => {
   if (statusPoll) statusPoll()
   if (otherPoll) otherPoll()
   if (holyPoll) holyPoll()
+  if (arrPoll) arrPoll()
   if (partialTimer) clearTimeout(partialTimer)
   closeSearch()
 })
@@ -1079,6 +1102,17 @@ onUnmounted(() => {
               :feed="holyFeed"
               :url="holyApp.url"
               @open="(event, link, app) => openApp(event, app || 'holyarrs', link)"
+            />
+          </template>
+
+          <template v-for="[id, kind] in [['arrnew', 'new'], ['arrsoon', 'soon'], ['arrasks', 'asks'], ['arrbusy', 'busy'], ['arrbrief', 'brief']]" #[id] :key="id">
+            <HolyarrsFeed
+              :kind="kind"
+              :feed="arrFeed"
+              url=""
+              :pending="pendingRequests"
+              @review="openRequestReview"
+              @open="(event, link, app) => openApp(event, app, link)"
             />
           </template>
 
