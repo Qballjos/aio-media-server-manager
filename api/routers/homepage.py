@@ -30,6 +30,7 @@ from core.homepage import (
     homepage_trending,
 )
 from core.homepage_arrs import (
+    arrs_art,
     homepage_arrs,
     homepage_arrs_agenda,
     homepage_arrs_asks,
@@ -249,6 +250,20 @@ async def get_homepage_arrs_asks(request: Request, page: int = Query(2, ge=1, le
     return await asyncio.to_thread(
         homepage_arrs_asks, request.url.hostname or "127.0.0.1", request.url.scheme or "http", page
     )
+
+
+@router.get("/arrs/art", summary="A small cover from Sonarr or Radarr for the Home widgets")
+async def get_homepage_arrs_art(
+    request: Request,
+    app: Literal["sonarr", "radarr"],
+    id: int = Query(..., ge=1),
+    file: Literal["poster-250.jpg", "fanart-360.jpg", "clearlogo.png"] = "poster-250.jpg",
+) -> Response:
+    auth_manager.authenticate_request(request)
+    body, content_type = await asyncio.to_thread(arrs_art, app, id, file)
+    if not body:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Artwork not found")
+    return Response(content=body, media_type=content_type, headers={"Cache-Control": "private, max-age=86400"})
 
 
 @router.get("/holyarrs/art", summary="A HolyArrs poster for Home")

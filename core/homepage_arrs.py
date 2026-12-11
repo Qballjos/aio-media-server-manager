@@ -25,13 +25,27 @@ _AGENDA_PAGES = 13
 _ARRS = ("sonarr", "radarr", "seerr")
 
 
-def _art(images: Any) -> dict[str, str]:
-    """Poster, fanart and clear logo of a series or movie, by cover type."""
-    return {
-        row["coverType"]: row["remoteUrl"]
-        for row in images if isinstance(images, list) and isinstance(row, dict)
-        if row.get("coverType") and row.get("remoteUrl")
-    }
+# The small copies Sonarr and Radarr keep of each cover; the originals are hundreds of kilobytes.
+_COVERS = {"poster": "poster-250.jpg", "fanart": "fanart-360.jpg", "clearlogo": "clearlogo.png"}
+
+
+def _art(images: Any, app: str, ident: Any) -> dict[str, str]:
+    """Poster, fanart and clear logo of a series or movie as small copies served by Home, by cover type."""
+    kinds = {row.get("coverType") for row in images if isinstance(row, dict)} if isinstance(images, list) else set()
+    return {kind: f"/api/homepage/arrs/art?app={app}&id={ident}&file={name}" for kind, name in _COVERS.items() if ident and kind in kinds}
+
+
+def arrs_art(app: str, ident: int, name: str) -> tuple[bytes | None, str]:
+    """One small cover from Sonarr or Radarr; only the app, the id and the file names Home asks for pass."""
+    if app not in ("sonarr", "radarr") or name not in _COVERS.values() or ident < 1:
+        return None, ""
+    plugin = ApplicationCatalog().get(app)
+    if not plugin.is_installed():
+        return None, ""
+    body, ctype, _error = hp._fetch_bytes(
+        f"http://127.0.0.1:{plugin.port}/api/v3/mediacover/{ident}/{name}", headers=_arr_headers(app, plugin.config_dir)
+    )
+    return (body, ctype) if body and ctype.startswith("image/") else (None, "")
 
 
 def _get(name: str, path: str, params: dict[str, str] | None = None) -> Any:
@@ -75,7 +89,7 @@ def arrs_new(web: dict[str, str], page: int = 1) -> tuple[list[dict[str, Any]], 
         # History is newest first, so the first row of a series fixes its place and the season it shows.
         item = found.setdefault(("tv", series["id"]), {
             "name": series.get("title") or "", "date": row.get("date") or "", "season": ep["seasonNumber"],
-            "eps": [], "art": _art(series.get("images")), "tmdb_id": series.get("tmdbId"),
+            "eps": [], "art": _art(series.get("images"), "sonarr", series.get("id")), "tmdb_id": series.get("tmdbId"),
             "year": series.get("year"), "open_app": "sonarr",
             "open_url": _arr_item_url("sonarr", str(series.get("titleSlug") or ""), web.get("sonarr", "")),
         })
@@ -90,7 +104,7 @@ def arrs_new(web: dict[str, str], page: int = 1) -> tuple[list[dict[str, Any]], 
         if movie.get("id"):
             found.setdefault(("movie", movie["id"]), {
                 "name": movie.get("title") or "", "date": row.get("date") or "", "season": None, "eps": [],
-                "art": _art(movie.get("images")), "tmdb_id": movie.get("tmdbId"), "year": movie.get("year"),
+                "art": _art(movie.get("images"), "radarr", movie.get("id")), "tmdb_id": movie.get("tmdbId"), "year": movie.get("year"),
                 "open_app": "radarr",
                 "open_url": _arr_item_url("radarr", str(movie.get("titleSlug") or ""), web.get("radarr", "")),
             })
@@ -121,7 +135,7 @@ def arrs_calendar(web: dict[str, str], start: date, end: date) -> list[dict[str,
     for rows in groups.values():
         rows.sort(key=lambda row: row.get("airDateUtc") or "")
         first, series = rows[0], rows[0]["series"]
-        art = _art(series.get("images"))
+        art = _art(series.get("images"), "sonarr", series.get("id"))
         items.append({
             "name": series.get("title") or "", "kind": "episode", "season": first.get("seasonNumber"),
             "episode": first.get("episodeNumber"),
@@ -143,7 +157,7 @@ def arrs_calendar(web: dict[str, str], start: date, end: date) -> list[dict[str,
         kind, stamp = min(releases, key=lambda pair: pair[1])
         if not start.isoformat() <= stamp[:10] <= end.isoformat():
             continue
-        art = _art(row.get("images"))
+        art = _art(row.get("images"), "radarr", row.get("id"))
         items.append({
             "name": row.get("title") or "", "kind": kind, "season": None, "episode": None, "episode_name": "",
             "network": "", "date": stamp, "air_day": stamp[:10], "timed": False,
@@ -174,7 +188,7 @@ def arrs_queue(web: dict[str, str]) -> list[dict[str, Any]]:
                 continue
             item = found.setdefault((kind, title["id"]), {
                 "name": title.get("title") or "", "kind": kind, "tmdb_id": _as_int(title.get("tmdbId")),
-                "poster": _art(title.get("images")).get("poster", ""), "size": 0, "left": 0, "eta": "", "problem": "",
+                "poster": _art(title.get("images"), name, title["id"]).get("poster", ""), "size": 0, "left": 0, "eta": "", "problem": "",
                 "open_app": name, "open_url": _arr_item_url(name, str(title.get("titleSlug") or ""), web.get(name, "")),
             })
             item["size"] += row.get("size") or 0
