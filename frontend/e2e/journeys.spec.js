@@ -167,7 +167,7 @@ test('failed update restores settings and reports rollback without a success toa
   await expect(page.locator('.toast-success')).toHaveCount(0)
   await result.getByRole('button', { name: 'Close', exact: true }).click()
   await page.getByRole('button', { name: 'Installation activity', exact: true }).click()
-  await expect(page.getByRole('dialog').getByText('sonarr — rolled_back', { exact: true })).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'sonarr', exact: true })).toBeVisible()
   await expect(
     page
       .getByRole('dialog')

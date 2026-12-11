@@ -11,14 +11,18 @@ const props = defineProps({
   log: { type: Array, default: () => [] }, // [{ at, message }]
   id: { type: String, required: true },
   label: { type: String, default: '' },
+  kind: { type: String, default: 'update' }, // update | install
+  stages: { type: Array, default: () => ['Stop', 'Back up', 'Install', 'Start', 'Check'] },
+  bounds: { type: Array, default: () => [0, 12, 32, 82, 90, 100] },
 })
 
-// Five named stages; BOUNDS are the percent range each one covers (see updateProgressFor).
-const STAGES = ['Stop', 'Back up', 'Install', 'Start', 'Check']
-const BOUNDS = [0, 12, 32, 82, 90, 100]
+// Five named stages; bounds are the percent range each one covers (see updateProgressFor / installProgressFor).
 const segments = computed(() => {
-  const rows = STAGES.map((name, i) => {
-    const fill = Math.max(0, Math.min(1, (props.percent - BOUNDS[i]) / (BOUNDS[i + 1] - BOUNDS[i])))
+  const rows = props.stages.map((name, i) => {
+    const fill = Math.max(
+      0,
+      Math.min(1, (props.percent - props.bounds[i]) / (props.bounds[i + 1] - props.bounds[i])),
+    )
     return { name, fill: Math.round(fill * 100), done: fill >= 1, current: false }
   })
   const first = rows.find((row) => !row.done)
@@ -47,7 +51,11 @@ watch([lines, open], async () => {
     <div
       class="update-stages"
       role="progressbar"
-      :aria-label="$t('Update progress for {app}', { app: label })"
+      :aria-label="
+        kind === 'install'
+          ? $t('Installation progress for {app}', { app: label })
+          : $t('Update progress for {app}', { app: label })
+      "
       aria-valuemin="0"
       aria-valuemax="100"
       :aria-valuenow="percent"
@@ -65,7 +73,7 @@ watch([lines, open], async () => {
     <div class="update-line" role="status">
       <span class="update-step">
         <template v-if="state === 'running'"
-          >{{ step || $t('Starting the update…')
+          >{{ step || (kind === 'install' ? $t('Starting the installation…') : $t('Starting the update…'))
           }}<template v-if="elapsed"> · {{ elapsed }}</template></template
         >
         <template v-else-if="state === 'queued'">{{ $t('Waiting for its turn') }}</template>
@@ -102,7 +110,11 @@ watch([lines, open], async () => {
         ref="logEl"
         class="update-log font-mono"
         tabindex="0"
-        :aria-label="$t('Update log for {app}', { app: label })"
+        :aria-label="
+          kind === 'install'
+            ? $t('Installation log for {app}', { app: label })
+            : $t('Update log for {app}', { app: label })
+        "
         >{{ lines.join('\n') || $t('Waiting for the first step…') }}</pre>
     </template>
   </div>

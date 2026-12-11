@@ -1,8 +1,17 @@
 <script setup>
-import { regionLocale } from './regionLocale.js'
 import { computed, ref, onMounted, onUnmounted, nextTick } from 'vue'
 import { trapDialogTab } from './dialogFocus.js'
 import { apiRequest, readJson, apiError } from './api.js'
+import UpdateProgress from './UpdateProgress.vue'
+import { INSTALL_BOUNDS, INSTALL_STAGES, installProgressFor, progressState } from './installProgress.js'
+import { updateProgressFor } from './composables/useSettingsUpdates.js'
+function percentFor(job) {
+  return job.operation === 'update'
+    ? job.status === 'updated'
+      ? 100
+      : updateProgressFor(job.message)
+    : installProgressFor(job)
+}
 const open = ref(false)
 const jobs = ref([])
 const error = ref('')
@@ -73,17 +82,21 @@ onUnmounted(() => clearInterval(timer))
           <p v-if="error" role="alert">{{ error }}</p>
           <p v-if="!jobs.length">{{ $t('No installation activity yet.') }}</p>
           <article v-for="job in jobs" :key="job.name">
-            <h3>{{ job.name }} — {{ job.status }}</h3>
-            <p aria-live="polite">{{ job.message }}</p>
+            <h3>{{ job.name }}</h3>
+            <UpdateProgress
+              :id="`install-${job.name}`"
+              :label="job.name"
+              :kind="job.operation === 'update' ? 'update' : 'install'"
+              :state="progressState(job.status)"
+              :percent="percentFor(job)"
+              :step="job.message"
+              :detail="job.message"
+              :log="job.history || []"
+              v-bind="job.operation === 'update' ? {} : { stages: INSTALL_STAGES, bounds: INSTALL_BOUNDS }"
+            />
             <button class="ui-btn ui-btn-ghost" @click="((open = false), $emit('logs', job))">
               {{ $t('View logs') }}
             </button>
-            <ol>
-              <li v-for="(event, index) in job.history || []" :key="index">
-                {{ new Date(event.at * 1000).toLocaleTimeString(regionLocale()) }} —
-                {{ event.message || event.status }}
-              </li>
-            </ol>
             <button
               v-if="['failed', 'rollback_failed'].includes(job.status)"
               class="ui-btn ui-btn-ghost"
