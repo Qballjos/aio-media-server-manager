@@ -1,5 +1,17 @@
 /** English source text → [Nederlands, Deutsch, Français]. */
 export const TABLE = {
+  "New in HolyArrs": ["Nieuw in HolyArrs", "Neu in HolyArrs", "Nouveau dans HolyArrs"],
+  "HolyArrs requests": ["HolyArrs-verzoeken", "HolyArrs-Anfragen", "Demandes HolyArrs"],
+  "Library": ["Bibliotheek", "Mediathek", "Médiathèque"],
+  "Tomorrow": ["Morgen", "Morgen", "Demain"],
+  "In cinemas": ["In de bioscoop", "Im Kino", "Au cinéma"],
+  "Digital release": ["Digitale release", "Digitale Veröffentlichung", "Sortie numérique"],
+  "Disc release": ["Release op schijf", "Disc-Veröffentlichung", "Sortie sur disque"],
+  "Album": ["Album", "Album", "Album"],
+  "Ready": ["Klaar", "Bereit", "Prêt"],
+  "{count} requests are waiting for you": ["{count} verzoeken wachten op jou", "{count} Anfragen warten auf dich", "{count} demandes vous attendent"],
+  "Your requests": ["Jouw verzoeken", "Deine Anfragen", "Vos demandes"],
+  "Open requests": ["Verzoeken openen", "Anfragen öffnen", "Ouvrir les demandes"],
   "Keep cloudflared up to date": ["cloudflared bijgewerkt houden", "cloudflared aktuell halten", "Garder cloudflared à jour"],
   "Checks once a day at the update time. A new version briefly restarts the tunnel.": ["Controleert eenmaal per dag op het updatetijdstip. Bij een nieuwe versie herstart de tunnel even.", "Prüft einmal täglich zur Update-Zeit. Bei einer neuen Version startet der Tunnel kurz neu.", "Vérifie une fois par jour à l’heure des mises à jour. Une nouvelle version redémarre brièvement le tunnel."],
   "Version {version}": ["Versie {version}", "Version {version}", "Version {version}"],

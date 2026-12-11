@@ -30,6 +30,7 @@ import {
 } from './homeLayout.js'
 import UiSelect from './UiSelect.vue'
 import HolyarrsWidget from './HolyarrsWidget.vue'
+import HolyarrsFeed from './HolyarrsFeed.vue'
 import CalendarFeed from './CalendarFeed.vue'
 import HomeEditBar from './HomeEditBar.vue'
 import HomeGreeting from './HomeGreeting.vue'
@@ -190,8 +191,22 @@ const holyOnly = computed(
     !!holyApp.value && !snapshot.value.apps.some((app) => ['sonarr', 'radarr', 'seerr'].includes(app.name)),
 )
 watch(holyOnly, (only) => (holyHome.value = only), { immediate: true })
+/** Widgets that only make sense with HolyArrs installed. */
+const HOLY_WIDGETS = ['holyarrs', 'holynew', 'holysoon', 'holyasks']
+const holyFeed = ref({ new: [], soon: [], asks: [], waiting: 0 })
+let holyPoll = null
+async function loadHolyarrs() {
+  if (!holyApp.value) return
+  try {
+    const res = await apiRequest('/api/homepage/holyarrs')
+    if (res.ok) holyFeed.value = await readJson(res)
+  } catch (_) {
+    /* the widgets keep what they had */
+  }
+}
+watch(holyApp, (app) => app && loadHolyarrs())
 const replacedWidgets = computed(() => {
-  if (!holyApp.value) return ['holyarrs']
+  if (!holyApp.value) return HOLY_WIDGETS
   if (!holyOnly.value) return []
   const gone = ['recent', 'calendar', 'requests', 'trending', 'approvals']
   // Search is left with Prowlarr only.
@@ -339,6 +354,9 @@ const widgetHasContent = computed(() => {
     greeting: true,
     searchbar: true,
     holyarrs: true,
+    holynew: holyFeed.value.new.length > 0,
+    holysoon: holyFeed.value.soon.length > 0,
+    holyasks: holyFeed.value.asks.length > 0,
     recent: !!(s.recent.length || (hasMediaServer.value && isPending('recent'))),
     requests: !!(s.requests.length || (s.seerr.available && isPending('requests'))),
     trending: !!(s.trending.length || (s.seerr.available && isPending('trending'))),
@@ -913,6 +931,7 @@ onMounted(() => {
   statusPoll = startGuardedInterval(loadStatus, 10000, { immediate: true })
   // History changes slowly, and NZBGet sends all of it.
   otherPoll = startGuardedInterval(loadOther, 60000, { immediate: true })
+  holyPoll = startGuardedInterval(loadHolyarrs, 60000, { immediate: true })
 })
 watch(
   () => route.query.debug,
@@ -936,6 +955,7 @@ onUnmounted(() => {
   if (installPoll) installPoll()
   if (statusPoll) statusPoll()
   if (otherPoll) otherPoll()
+  if (holyPoll) holyPoll()
   if (partialTimer) clearTimeout(partialTimer)
   closeSearch()
 })
@@ -1049,6 +1069,16 @@ onUnmounted(() => {
               :url="holyApp.url"
               @open="openApp($event, 'holyarrs', holyApp.url)"
               @removed="loadSnapshot(true)"
+            />
+          </template>
+
+          <template v-for="kind in ['new', 'soon', 'asks']" #[`holy${kind}`] :key="kind">
+            <HolyarrsFeed
+              v-if="holyApp"
+              :kind="kind"
+              :feed="holyFeed"
+              :url="holyApp.url"
+              @open="(event, link) => openApp(event, 'holyarrs', link)"
             />
           </template>
 

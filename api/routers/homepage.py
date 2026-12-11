@@ -29,6 +29,7 @@ from core.homepage import (
     homepage_title,
     homepage_trending,
 )
+from core.homepage_holyarrs import holyarrs_art, homepage_holyarrs
 from core.homepage_other import homepage_other_downloads
 from core.homepage_status import homepage_status
 from core.integrations.seerr import sync_seerr_external_links
@@ -191,6 +192,22 @@ async def homepage_artwork(
             status_code=status.HTTP_404_NOT_FOUND, detail="Artwork not found"
         )
     return Response(content=body, media_type=content_type or "image/jpeg")
+
+
+@router.get("/holyarrs", summary="New titles, upcoming episodes and requests from HolyArrs")
+async def get_homepage_holyarrs(request: Request, response: Response) -> dict[str, Any]:
+    auth_manager.authenticate_request(request)
+    response.headers["Cache-Control"] = "private, no-store"
+    return await asyncio.to_thread(homepage_holyarrs)
+
+
+@router.get("/holyarrs/art", summary="A HolyArrs poster for Home")
+async def get_homepage_holyarrs_art(request: Request, path: str = "") -> Response:
+    auth_manager.authenticate_request(request)
+    body, content_type = await asyncio.to_thread(holyarrs_art, path)
+    if not body:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Artwork not found")
+    return Response(content=body, media_type=content_type, headers={"Cache-Control": "private, max-age=3600"})
 
 
 @router.get("/search", summary="Search Seerr or Prowlarr")

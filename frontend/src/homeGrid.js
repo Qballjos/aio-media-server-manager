@@ -49,6 +49,39 @@ export const WIDGETS = {
       [12, 1, 'Full'],
     ],
   },
+  holynew: {
+    label: 'New in HolyArrs',
+    min: [4, 3],
+    max: [12, 6],
+    size: { desktop: [7, 4], tablet: [8, 4], phone: [4, 4] },
+    presets: [
+      [4, 4, 'Small'],
+      [7, 4, 'Half'],
+      [12, 4, 'Full'],
+    ],
+  },
+  holysoon: {
+    label: 'Coming up',
+    min: [4, 3],
+    max: [12, 6],
+    size: { desktop: [5, 4], tablet: [4, 4], phone: [4, 4] },
+    presets: [
+      [4, 4, 'Small'],
+      [5, 4, 'Half'],
+      [8, 5, 'Large'],
+    ],
+  },
+  holyasks: {
+    label: 'HolyArrs requests',
+    min: [4, 2],
+    max: [12, 6],
+    size: { desktop: [12, 3], tablet: [8, 3], phone: [4, 3] },
+    presets: [
+      [4, 3, 'Small'],
+      [6, 3, 'Half'],
+      [12, 3, 'Full'],
+    ],
+  },
   recent: {
     label: 'Recently added',
     min: [3, 3],
