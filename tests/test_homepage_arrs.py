@@ -26,7 +26,7 @@ def test_new_is_one_card_per_title(monkeypatch):
     assert out[2]["line"] == "Movie · 2026" and out[2]["open_app"] == "radarr"
 
 
-def test_soon_caps_a_busy_day_and_counts_the_rest(monkeypatch):
+def test_soon_keeps_every_release_of_a_busy_day(monkeypatch):
     day = ha.date.today().isoformat()
     rows = [{"airDateUtc": f"{day}T{10 + n}:00:00Z", "seasonNumber": 1, "episodeNumber": 1, "title": "t", "hasFile": False,
              "series": {"id": n, "title": f"S{n}", "titleSlug": f"s{n}", "network": "TV", "images": []}} for n in range(1, 6)]
@@ -34,8 +34,8 @@ def test_soon_caps_a_busy_day_and_counts_the_rest(monkeypatch):
 
     out, total = ha.arrs_soon(WEB)
 
-    assert total == 5 and [row["name"] for row in out] == ["S1", "S2", "S3"]
-    assert out[-1]["more"] == 2 and out[0]["timed"] is True
+    assert total == 5 and [row["name"] for row in out] == ["S1", "S2", "S3", "S4", "S5"]
+    assert out[0]["timed"] is True
 
 
 def test_soon_groups_episodes_of_one_series(monkeypatch):

@@ -186,14 +186,26 @@ const days = computed(() => {
       group = { key, label: dayLabel(date), today: dayLabel(date) === t('Today'), items: [] }
       groups.push(group)
     }
-    group.more = item.more || group.more
     group.items.push({
       ...item,
       time: item.timed ? date.toLocaleTimeString(regionLocale(), { hour: '2-digit', minute: '2-digit' }) : '',
     })
   }
+  // Sonarr's and Radarr's busy days show their first few releases; the rest opens with a tap.
+  for (const group of groups) {
+    const cap = props.feed.links && !opened.value.has(group.key) ? PER_DAY : Infinity
+    group.more = Math.max(0, group.items.length - cap)
+    group.items = group.items.slice(0, cap)
+  }
   return groups
 })
+const PER_DAY = 3
+const opened = ref(new Set())
+function toggleDay(key) {
+  const next = new Set(opened.value)
+  next.has(key) ? next.delete(key) : next.add(key)
+  opened.value = next
+}
 
 const STEPS = { asked: 0, approved: 1, unreleased: 1, available: 3 }
 const STATE_LABEL = {
@@ -319,7 +331,12 @@ const headline = computed(() =>
             <small v-if="item.network">{{ item.network }}</small>
           </span>
         </a>
-        <p v-if="day.more" class="hf-more">{{ $t('+ {count} more', { count: day.more }) }}</p>
+        <button v-if="day.more" type="button" class="hf-more" :aria-expanded="false" @click="toggleDay(day.key)">
+          {{ $t('+ {count} more', { count: day.more }) }}
+        </button>
+        <button v-else-if="feed.links && opened.has(day.key)" type="button" class="hf-more" :aria-expanded="true" @click="toggleDay(day.key)">
+          {{ $t('Show less') }}
+        </button>
       </section>
       </div>
     </template>
@@ -609,9 +626,24 @@ const headline = computed(() =>
 
 /* Coming up */
 .hf-more {
+  align-self: flex-start;
   margin: 2px 0 0;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--s3);
   color: var(--muted);
-  font-size: 13px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.hf-more:hover {
+  color: var(--text);
+}
+.hf-more:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 .hf-day h4 {
   margin: 4px 0 6px;
