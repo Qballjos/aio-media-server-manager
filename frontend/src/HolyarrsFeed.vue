@@ -63,7 +63,7 @@ const days = computed(() => {
   return groups
 })
 
-const STEPS = { asked: 0, approved: 1, available: 2 }
+const STEPS = { asked: 0, approved: 1, available: 3 }
 const STATE_LABEL = {
   asked: 'Waiting for approval',
   approved: 'Approved',
