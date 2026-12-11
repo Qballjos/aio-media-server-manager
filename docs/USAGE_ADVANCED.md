@@ -347,7 +347,11 @@ The image does not bump those apps on its own. Read release notes on GitHub if s
 
 ### HolyArrs
 
-Experimental. [HolyArrs](https://holyarrs.com/) does the job of Sonarr, Radarr, Lidarr, Bazarr and Seerr in one app, so AIO does not install it next to those (or next to Recyclarr, NeutArr and Cleanuparr, which only work with them). It runs on port **6262** with configuration under `/config/holyarrs`. Existing Compose installations must add `6262:6262` and recreate the AIO container.
+Experimental. [HolyArrs](https://holyarrs.com/) does the job of Sonarr, Radarr, Lidarr, Bazarr and Seerr in one app, so a new installation picks one or the other. Once HolyArrs is installed, AIO no longer installs those (or NeutArr and Cleanuparr, which only work with them). It runs on port **6262** with configuration under `/config/holyarrs`. Existing Compose installations must add `6262:6262` and recreate the AIO container.
+
+**Moving from Sonarr, Radarr, Lidarr, Bazarr and Seerr:** install HolyArrs from Catalog next to them, then press **Import** on the HolyArrs widget on Home. AIO fills in their addresses and API keys, shows what will come over and starts the import after you confirm. HolyArrs only reads the old apps and moves no files. It uses its own download category, so they do not take each other's downloads. **Remove old apps** appears only for apps that were imported. It uninstalls them with their settings, so check in HolyArrs first that everything came over; media files are kept. To choose in detail what comes over, use **Settings > Import from other apps** in HolyArrs instead.
+
+**Keeping your Recyclarr profiles:** Recyclarr stays. AIO switches on the Sonarr and Radarr API of HolyArrs and, once Sonarr or Radarr is removed, sends your Recyclarr profiles to HolyArrs instead. A hand-written `recyclarr.yml` only gets the new address and key. HolyArrs refuses to change a profile that has the same name as one it made itself, so the import from Home leaves the profiles out; if you import inside HolyArrs, turn off **Bring formats and scores**. After the first Recyclarr sync, give your titles those profiles in HolyArrs.
 
 AIO creates the owner account from your shared admin login, then adds your library folders, installed download clients, Jellyfin or Plex, and Prowlarr. Prowlarr is still worth installing: HolyArrs needs it for most torrent sites.
 

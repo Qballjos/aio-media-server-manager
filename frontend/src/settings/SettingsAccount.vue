@@ -136,7 +136,7 @@ const installed = useInstalledApps()
       </button>
     </form>
   </div>
-  <StreamingSettings v-if="!installed('holyarrs')" scope="admin" />
+  <StreamingSettings v-if="!installed('holyarrs') || installed('seerr')" scope="admin" />
   <TwoFactorSettings @changed="passkeyRevision++" />
   <PasskeySettings :key="passkeyRevision" />
 </template>

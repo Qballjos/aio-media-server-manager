@@ -22,7 +22,7 @@ from core.integrations.hooks import (
     write_neutarr_config,
     write_recyclarr_config,
 )
-from core.recyclarr import run_sync
+from core.recyclarr import recyclarr_targets, run_sync
 from core.integrations.jellyfin import JellyfinClient
 from core.integrations.local_auth import apply_shared_local_logins
 from core.integrations.nzbget import NZBGetClient, nzbget_credentials
@@ -94,6 +94,10 @@ _STATUS_APPS = (
 _starter_indexers_lock = threading.Lock()
 
 
+# Seerr last: it names the Sonarr and Radarr that are read before it.
+HOLYARRS_IMPORTS = ("sonarr", "radarr", "lidarr", "bazarr", "seerr")
+
+
 class IntegrationEngine:
     def __init__(self, cfg=None):
         self._settings = cfg or settings
@@ -130,6 +134,24 @@ class IntegrationEngine:
         from core.vpn import TORRENT_BRIDGE_HOST
 
         return TORRENT_BRIDGE_HOST
+
+    def holyarrs_import_sources(self) -> list[dict[str, str]]:
+        """The installed apps HolyArrs can import, with the address and key it needs."""
+        sources = []
+        for name in HOLYARRS_IMPORTS:
+            if not self._installed(name):
+                continue
+            plugin = self._catalog.get(name)
+            sources.append(
+                {
+                    "kind": name,
+                    "name": plugin.manifest.display_name,
+                    # HolyArrs shares Prowlarr's network.
+                    "url": f"http://{self._prowlarr_client_host(name)}:{plugin.port}",
+                    "key": get_application_api_key(name) or "",
+                }
+            )
+        return sources
 
     def _downloaders_for_arr(self, *, sab_key: str | None) -> list[str]:
         """Register every installed, running downloader *Arr can talk to."""
@@ -328,6 +350,10 @@ class IntegrationEngine:
                 entry.update(username=user, secret=secret)
             else:
                 entry = {"name": "SABnzbd", "url": url(name, 8085), "secret": sab_key}
+            if any(self._installed(app) for app in ("sonarr", "radarr", "lidarr")):
+                # Left out, HolyArrs picks their categories and takes over each
+                # other's downloads. Empty makes it use its own "holyarrs".
+                entry.update(category_movies="", category_shows="", category_music="")
             downloaders.append({"kind": name, **entry})
 
         media_servers: list[dict[str, Any]] = []
@@ -393,6 +419,16 @@ class IntegrationEngine:
         plugin.forget_login_files()
         failed = any(step["status"] == "failed" for step in steps)
         shared = shared_admin_credentials()
+        if shared and self._installed("recyclarr"):
+            try:
+                made = api.make_recyclarr_keys(*shared)
+                if made:
+                    steps.append(
+                        _step("holyarrs", "connect_recyclarr", True, ", ".join(made))
+                    )
+            except Exception as exc:
+                logger.warning("Could not connect Recyclarr to HolyArrs: %s", exc)
+                steps.append(_step("holyarrs", "connect_recyclarr", False, str(exc)))
         if shared and not failed:
             try:
                 if api.finish_setup(*shared):
@@ -996,41 +1032,6 @@ class IntegrationEngine:
             )
 
         try:
-            rec_path = write_recyclarr_config(
-                (
-                    self._catalog.get("recyclarr").config_dir
-                    if self._catalog.has("recyclarr")
-                    else self._settings.config_dir / "recyclarr"
-                ),
-                sonarr_url=sonarr_url,
-                sonarr_key=sonarr_key or "",
-                radarr_url=radarr_url,
-                radarr_key=radarr_key or "",
-            )
-            steps.append(_step("recyclarr", "write_trash_config", True, str(rec_path)))
-            rec_plugin = (
-                self._catalog.get("recyclarr")
-                if self._catalog.has("recyclarr")
-                else None
-            )
-            if rec_plugin and rec_plugin.is_installed():
-                set_wiring_progress("Syncing Recyclarr quality profiles")
-                result = run_sync()
-                log_tail = (result.get("log") or "").strip().splitlines()
-                detail = result.get("detail") or ""
-                if log_tail:
-                    detail = f"{detail} {log_tail[-1]}".strip()
-                steps.append(
-                    _step(
-                        "recyclarr", "sync_trash", bool(result.get("ok")), detail[:300]
-                    )
-                )
-            else:
-                steps.append(_step("recyclarr", "sync_trash", True, "not installed"))
-        except Exception as exc:
-            steps.append(_step("recyclarr", "write_trash_config", False, str(exc)))
-
-        try:
             neu_path = write_neutarr_config(
                 (
                     self._catalog.get("neutarr").config_dir
@@ -1054,6 +1055,38 @@ class IntegrationEngine:
                 steps.extend(self._wire_holyarrs(layout, sab_key=sab_key))
             except Exception as exc:
                 steps.append(_step("holyarrs", "connect_applications", False, str(exc)))
+
+        try:
+            rec_path = write_recyclarr_config(
+                (
+                    self._catalog.get("recyclarr").config_dir
+                    if self._catalog.has("recyclarr")
+                    else self._settings.config_dir / "recyclarr"
+                ),
+                **recyclarr_targets(self._catalog),
+            )
+            steps.append(_step("recyclarr", "write_trash_config", True, str(rec_path)))
+            rec_plugin = (
+                self._catalog.get("recyclarr")
+                if self._catalog.has("recyclarr")
+                else None
+            )
+            if rec_plugin and rec_plugin.is_installed():
+                set_wiring_progress("Syncing Recyclarr quality profiles")
+                result = run_sync()
+                log_tail = (result.get("log") or "").strip().splitlines()
+                detail = result.get("detail") or ""
+                if log_tail:
+                    detail = f"{detail} {log_tail[-1]}".strip()
+                steps.append(
+                    _step(
+                        "recyclarr", "sync_trash", bool(result.get("ok")), detail[:300]
+                    )
+                )
+            else:
+                steps.append(_step("recyclarr", "sync_trash", True, "not installed"))
+        except Exception as exc:
+            steps.append(_step("recyclarr", "write_trash_config", False, str(exc)))
 
         if not self._skip_unavailable(steps, "cleanuparr", "connect_applications"):
             from core.integrations.cleanuparr import wire_cleanuparr

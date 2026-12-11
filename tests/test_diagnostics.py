@@ -29,7 +29,7 @@ def test_catalog_counts_available_vs_installed(tmp_path: Path):
     counts = catalog.counts()
     assert counts["installed"] == 1
     # Sonarr is installed, and HolyArrs cannot be installed next to it.
-    assert counts["available"] == counts["catalog"] - 2
+    assert counts["available"] == counts["catalog"] - 1
 
 
 def test_debug_share_url_is_token_gated(tmp_path: Path, monkeypatch):

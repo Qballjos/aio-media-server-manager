@@ -124,11 +124,9 @@ async def test_supervised_child_creates_files_as_configured_uid(tmp_path, monkey
     supervisor = ProcessSupervisor.get()
     await supervisor.start(
         "sonarr",
-        [
-            sys.executable,
-            "-c",
-            "import os,pathlib; p=pathlib.Path(os.environ['HOME']); (p/'new').mkdir(); (p/'new'/'file').write_text('test')",
-        ],
+        # A system shell: the test's own Python may sit in a folder only root
+        # can enter, and the child is not root.
+        ["/bin/sh", "-c", 'mkdir "$HOME/new" && echo test > "$HOME/new/file"'],
         restart_policy=RestartPolicy.NEVER,
     )
     proc = supervisor._entries["sonarr"].process

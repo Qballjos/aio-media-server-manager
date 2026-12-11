@@ -64,7 +64,6 @@ class HolyarrsApp(SimpleApplication):
             "lidarr",
             "bazarr",
             "seerr",
-            "recyclarr",
             "neutarr",
             "cleanuparr",
         ),

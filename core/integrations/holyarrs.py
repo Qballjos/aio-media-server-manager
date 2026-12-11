@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 import requests
@@ -19,7 +20,7 @@ class HolyarrsClient:
         self.http = http or requests.Session()
         self.api_key = api_key or secret_store.get_secret("holyarrs_api_key")
 
-    def request(self, method: str, path: str, data=None):
+    def request(self, method: str, path: str, data=None, timeout: float = 130):
         if not self.api_key:
             raise HolyarrsError("HolyArrs has no API key yet. Restart HolyArrs.")
         try:
@@ -29,7 +30,7 @@ class HolyarrsClient:
                 json=data,
                 headers={"X-Api-Key": self.api_key},
                 # Adding a Prowlarr connection waits for Prowlarr to sync.
-                timeout=(3, 130),
+                timeout=(3, timeout),
                 allow_redirects=False,
             )
             response.raise_for_status()
@@ -40,6 +41,73 @@ class HolyarrsClient:
 
     def rows(self, path: str, key: str) -> list[dict[str, Any]]:
         return self.request("GET", path).get(key) or []
+
+    def imports(self) -> tuple[str, set[str]]:
+        """What the latest imports did.
+
+        Returns "running", "failed" (the latest one) or "", and the apps that
+        a finished import, not undone since, has brought over.
+        """
+        # Newest first.
+        moves = self.request("GET", "migrate/moves", timeout=10).get("moves") or []
+        states = [move.get("state") for move in moves]
+        imported: set[str] = set()
+        for move in moves:
+            if move.get("state") == "done":
+                # Only a single import says which apps were in it.
+                one = self.request("GET", f"migrate/moves/{move['id']}", timeout=10)
+                report = (one.get("move") or {}).get("report") or {}
+                imported.update(report.get("apps") or [])
+        if {"queued", "running"} & set(states):
+            return "running", imported
+        return ("failed" if states[:1] == ["failed"] else ""), imported
+
+    def read_apps(
+        self, sources: list[dict[str, str]], known: list[str] = ()
+    ) -> tuple[list[int], list[dict[str, Any]]]:
+        """Let HolyArrs read the old apps. Returns its snapshot ids and title counts.
+
+        ``known`` are addresses of apps imported before, not to be read again.
+        """
+        ids: list[int] = []
+        found = []
+        # Seerr would otherwise read the Sonarr and Radarr it knows a second time.
+        addresses = [source["url"] for source in sources] + list(known)
+        for source in sources:
+            body = {
+                "kind": source["kind"],
+                "url": source["url"],
+                "key": source["key"],
+                "allow_local_network": True,
+                "skip_linked": addresses,
+            }
+            try:
+                read = self.request("POST", "migrate/read", body, timeout=320)
+            except HolyarrsError:
+                raise HolyarrsError(
+                    f"HolyArrs could not read {source['name']}. Check that it is running."
+                ) from None
+            for one in [read, *(read.get("linked") or [])]:
+                # A newer read of the same app replaces the older one.
+                ids = [i for i in ids if i not in (one.get("replaced") or [])]
+                ids.append(one["snapshot"]["id"])
+            titles = (read.get("counts") or {}).get("titles", 0)
+            found.append({"name": source["name"], "titles": titles})
+        return ids, found
+
+    def plan_import(self, choices: dict[str, Any], wait: float = 300) -> str:
+        """Work out the import and return the hash that starting it must repeat."""
+        check = self.request("POST", "migrate/plan", {**choices, "quick": True})
+        deadline = time.monotonic() + wait
+        while check.get("state") == "running" and time.monotonic() < deadline:
+            time.sleep(1)
+            check = self.request("GET", f"migrate/checks/{check['check_id']}")
+        if not check.get("plan_hash"):
+            raise HolyarrsError("HolyArrs could not plan the import.")
+        return check["plan_hash"]
+
+    def start_import(self, choices: dict[str, Any], plan_hash: str) -> None:
+        self.request("POST", "migrate/moves", {**choices, "plan_hash": plan_hash})
 
     def finish_setup(self, username: str, password: str) -> bool:
         """Close HolyArrs's own setup screen; False when it already is.
@@ -56,6 +124,43 @@ class HolyarrsClient:
         self._session_call("POST", "auth/setup/done", headers=headers)
         self._session_call("POST", "auth/logout", headers=headers)
         return True
+
+    def make_recyclarr_keys(self, username: str, password: str) -> list[str]:
+        """Switch on HolyArrs's Sonarr/Radarr API and keep a key for Recyclarr.
+
+        A new key replaces the old one, so a key someone else made is left alone.
+        Returns the sides that got a key now. HolyArrs only makes keys for a
+        password sign-in, not for an API key.
+        """
+        self._session_call(
+            "POST", "auth/login", {"name": username, "password": password}
+        )
+        csrf = self._session_call("GET", "auth/me").get("csrf") or ""
+        headers = {"X-CSRF-Token": csrf}
+        try:
+            state = self._session_call("GET", "settings/old-app-api")
+            if not state.get("enabled"):
+                self._session_call(
+                    "PUT", "settings/old-app-api", {"enabled": True}, headers
+                )
+            keyed = {row["side"] for row in state.get("sides", []) if row.get("key")}
+            made = []
+            for side in ("sonarr", "radarr"):
+                name = f"holyarrs_{side}_key"
+                if side not in keyed:
+                    path = f"settings/old-app-api/keys/{side}"
+                    key = self._session_call("POST", path, headers=headers)["key"]
+                    secret_store.save_secret(name, key)
+                    made.append(side)
+                elif not secret_store.get_secret(name):
+                    raise HolyarrsError(
+                        f"HolyArrs already has a {side} key that AIO did not make. "
+                        "Delete it in HolyArrs under Settings > API, "
+                        "or put it in recyclarr.yml yourself."
+                    )
+            return made
+        finally:
+            self._session_call("POST", "auth/logout", headers=headers)
 
     def _session_call(self, method: str, path: str, data=None, headers=None):
         try:

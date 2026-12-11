@@ -192,13 +192,16 @@ class ApplicationCatalog:
         return ordered
 
     def installed_conflicts(self, name: str) -> list[str]:
-        """Installed apps that do the same job as ``name``, in either direction."""
-        replaces = self.get(name).manifest.replaces
+        """Installed apps that replace ``name``, so it should not be added.
+
+        One way only: HolyArrs can be installed next to the apps it replaces,
+        because it imports their setup while they run.
+        """
         return [
             other.manifest.display_name
             for other in self._plugins.values()
             if other.name != name
-            and (other.name in replaces or name in other.manifest.replaces)
+            and name in other.manifest.replaces
             and other.is_installed()
         ]
 

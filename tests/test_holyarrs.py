@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -129,7 +130,8 @@ def test_cannot_sit_next_to_the_apps_it_replaces(tmp_path):
     _installed(catalog, "sonarr")
     _installed(catalog, "prowlarr")
 
-    assert catalog.installed_conflicts("holyarrs") == ["Sonarr"]
+    # HolyArrs imports from the apps it replaces, so they do not block it.
+    assert catalog.installed_conflicts("holyarrs") == []
     assert catalog.installed_conflicts("radarr") == []
     _installed(catalog, "holyarrs")
     assert "HolyArrs" in catalog.installed_conflicts("radarr")
@@ -337,3 +339,221 @@ def test_wiring_error_does_not_leak_the_response():
         _wire(_Upstream(status=401))
 
     assert "secret" not in str(err.value)
+
+
+@pytest.mark.parametrize("old_app, own", [("sonarr", True), (None, False)])
+def test_downloaders_keep_their_own_category_next_to_the_old_apps(
+    monkeypatch, old_app, own
+):
+    from core.integrations import engine, holyarrs
+
+    sent = {}
+    monkeypatch.setattr(holyarrs, "HolyarrsClient", MagicMock())
+    monkeypatch.setattr(
+        holyarrs, "wire_holyarrs", lambda api, **kw: sent.update(kw) or []
+    )
+    monkeypatch.setattr(engine, "shared_admin_credentials", lambda: None)
+    monkeypatch.setattr(engine, "get_application_api_key", lambda name: None)
+    wiring = MagicMock()
+    wiring._downloaders_for_arr.return_value = ["sabnzbd"]
+    wiring._installed.side_effect = lambda name: name == old_app
+    wiring._port.return_value = 8085
+    wiring._prowlarr_client_host.return_value = "127.0.0.1"
+
+    engine.IntegrationEngine._wire_holyarrs(wiring, MagicMock(), sab_key="k")
+
+    assert (sent["downloaders"][0].get("category_movies") == "") is own
+
+
+@pytest.mark.parametrize(
+    "installed, moves, state, pending, removable",
+    [
+        # Nothing imported: nothing to remove.
+        (("radarr", "sonarr", "cleanuparr"), [], "", {"radarr", "sonarr"}, set()),
+        (("radarr",), [("undone", ["radarr"])], "", {"radarr"}, set()),
+        (("radarr",), [("failed", ["radarr"])], "failed", {"radarr"}, set()),
+        (("radarr",), [("running", ["radarr"])], "running", set(), set()),
+        # Only what was imported can go; the rest can still be imported.
+        (
+            ("radarr", "sonarr", "cleanuparr"),
+            [("done", ["radarr"])],
+            "",
+            {"sonarr"},
+            {"radarr"},
+        ),
+        (
+            ("radarr", "sonarr", "cleanuparr"),
+            [("done", ["sonarr"]), ("done", ["radarr"])],
+            "",
+            set(),
+            {"radarr", "sonarr", "cleanuparr"},
+        ),
+        ((), [("done", ["radarr"])], "", set(), set()),
+    ],
+)
+def test_only_imported_apps_can_be_removed(
+    tmp_path, monkeypatch, installed, moves, state, pending, removable
+):
+    from api.routers import catalog as router
+
+    catalog = ApplicationCatalog(app_settings=_cfg(tmp_path))
+    for name in ("holyarrs", *installed):
+        _installed(catalog, name)
+    monkeypatch.setattr(router, "catalog", catalog)
+    monkeypatch.setattr(router.auth_manager, "authenticate_request", lambda r: None)
+
+    def answer(self, method, path, data=None, timeout=0):
+        if path == "migrate/moves":
+            return {"moves": [{"id": i, "state": m[0]} for i, m in enumerate(moves)]}
+        return {"move": {"report": {"apps": moves[int(path.rsplit("/", 1)[1])][1]}}}
+
+    monkeypatch.setattr(router.HolyarrsClient, "request", answer)
+
+    found = router.holyarrs_import_state(MagicMock())
+
+    assert found["state"] == state
+    assert {app["name"] for app in found["pending"]} == pending
+    assert {app["name"] for app in found["removable"]} == removable
+
+
+class _ImportUpstream:
+    def __init__(self):
+        self.sent = []
+
+    def request(self, method, url, json=None, headers=None, **kwargs):
+        path = url.split("/api/v1/")[1]
+        self.sent.append((method, path, json))
+        if path == "migrate/read":
+            if json["kind"] == "seerr":
+                linked = [{"snapshot": {"id": 3}, "replaced": [1]}]
+                return _Response(
+                    {"snapshot": {"id": 2}, "counts": {}, "linked": linked}
+                )
+            return _Response({"snapshot": {"id": 1}, "counts": {"titles": 7}})
+        if path == "migrate/plan":
+            return _Response({"check_id": "c1", "state": "running"})
+        if path == "migrate/checks/c1":
+            return _Response({"state": "done", "plan_hash": "abc"})
+        return _Response({})
+
+
+def test_import_reads_plans_and_starts(monkeypatch):
+    monkeypatch.setattr("core.integrations.holyarrs.time.sleep", lambda s: None)
+    upstream = _ImportUpstream()
+    client = HolyarrsClient(api_key="hak_test", http=upstream)
+    sources = [
+        {"kind": kind, "name": kind, "url": f"http://{kind}", "key": "k"}
+        for kind in ("sonarr", "seerr")
+    ]
+
+    ids, found = client.read_apps(sources)
+    choices = {"snapshots": ids, "no_formats": False}
+    client.start_import(choices, client.plan_import(choices))
+
+    # The second read replaced the first one.
+    assert ids == [2, 3]
+    assert found[0] == {"name": "sonarr", "titles": 7}
+    assert upstream.sent[-1] == (
+        "POST",
+        "migrate/moves",
+        {**choices, "plan_hash": "abc"},
+    )
+
+
+def test_recyclarr_stays_usable_next_to_holyarrs(tmp_path):
+    catalog = ApplicationCatalog(app_settings=_cfg(tmp_path))
+    _installed(catalog, "holyarrs")
+
+    assert catalog.installed_conflicts("recyclarr") == []
+
+
+def test_recyclarr_follows_sonarr_until_it_is_gone(tmp_path, monkeypatch):
+    from core import recyclarr
+
+    keys = {"holyarrs_sonarr_key": "holy-s", "holyarrs_radarr_key": "holy-r"}
+    monkeypatch.setattr(recyclarr.secret_store, "get_secret", keys.get)
+    monkeypatch.setattr(recyclarr, "get_application_api_key", lambda n: f"own-{n}")
+    catalog = ApplicationCatalog(app_settings=_cfg(tmp_path))
+    _installed(catalog, "holyarrs")
+    _installed(catalog, "sonarr")
+
+    targets = recyclarr.recyclarr_targets(catalog)
+
+    assert targets["sonarr_url"] == "http://127.0.0.1:8989"
+    assert targets["sonarr_key"] == "own-sonarr"
+    assert targets["radarr_url"] == "http://127.0.0.1:6262/radarr"
+    assert targets["radarr_key"] == "holy-r"
+
+    keys.clear()
+    assert recyclarr.recyclarr_targets(catalog)["radarr_url"].endswith(":7878")
+
+
+def test_hand_written_recyclarr_file_only_gets_the_new_address(tmp_path):
+    from core import recyclarr
+
+    recyclarr.save_yaml(
+        tmp_path,
+        "sonarr:\n  tv:\n    base_url: http://old:8989\n    api_key: one\n"
+        "radarr:\n  movies:\n    base_url: http://old:7878\n    api_key: two\n"
+        "    quality_profiles: [{name: Mine}]\n",
+    )
+
+    recyclarr.write_recyclarr_config(
+        tmp_path,
+        sonarr_url="http://127.0.0.1:8989",
+        sonarr_key="three",
+        radarr_url="http://127.0.0.1:6262/radarr",
+        radarr_key="holy",
+    )
+
+    text = (tmp_path / "recyclarr.yml").read_text()
+    assert "base_url: http://old:8989\n    api_key: one" in text
+    assert "base_url: http://127.0.0.1:6262/radarr\n    api_key: holy" in text
+    assert "name: Mine" in text
+
+
+class _KeyUpstream:
+    def __init__(self, keyed=()):
+        self.calls = []
+        self.keyed = keyed
+
+    def request(self, method, url, json=None, headers=None, **kwargs):
+        path = url.split("/api/v1/")[1]
+        self.calls.append((method, path))
+        if path == "settings/old-app-api" and method == "GET":
+            sides = [{"side": s, "key": {"hint": "x"}} for s in self.keyed]
+            return _Response({"enabled": False, "sides": sides})
+        if path.startswith("settings/old-app-api/keys/"):
+            return _Response({"key": f"new-{path.rsplit('/', 1)[1]}"})
+        return _Response({"csrf": "token"})
+
+
+def test_recyclarr_keys_are_made_once(monkeypatch):
+    from core.integrations import holyarrs
+
+    stored = {}
+    monkeypatch.setattr(holyarrs.secret_store, "get_secret", stored.get)
+    monkeypatch.setattr(holyarrs.secret_store, "save_secret", stored.__setitem__)
+    upstream = _KeyUpstream()
+    client = HolyarrsClient(api_key="hak_test", http=upstream)
+
+    assert client.make_recyclarr_keys("boss", "pw") == ["sonarr", "radarr"]
+    assert stored["holyarrs_radarr_key"] == "new-radarr"
+    assert ("PUT", "settings/old-app-api") in upstream.calls
+
+    upstream.keyed = ("sonarr", "radarr")
+    assert client.make_recyclarr_keys("boss", "pw") == []
+
+
+def test_recyclarr_leaves_a_key_someone_else_made(monkeypatch):
+    from core.integrations import holyarrs
+
+    monkeypatch.setattr(holyarrs.secret_store, "get_secret", lambda n: None)
+    upstream = _KeyUpstream(keyed=("sonarr",))
+    client = HolyarrsClient(api_key="hak_test", http=upstream)
+
+    with pytest.raises(HolyarrsError, match="did not make"):
+        client.make_recyclarr_keys("boss", "pw")
+
+    assert not any("keys/sonarr" in path for _, path in upstream.calls)
+    assert upstream.calls[-1] == ("POST", "auth/logout")
