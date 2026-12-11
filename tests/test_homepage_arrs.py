@@ -17,8 +17,9 @@ def test_new_is_one_card_per_title(monkeypatch):
         return {"records": [{"date": "2026-12-10T10:00:00Z", "movie": {"id": 9, "title": "Wildwood", "year": 2026, "titleSlug": "wildwood", "images": []}}]}
 
     monkeypatch.setattr(ha, "_get", get)
-    out = ha.arrs_new(WEB)
+    out, done = ha.arrs_new(WEB)
 
+    assert done is False
     assert [row["name"] for row in out] == ["Percy", "Nocturne", "Wildwood"]
     assert out[0]["line"] == "Season 3 · episodes 7 and 8"
     assert out[0]["backdrop"] == "https://x/f.jpg" and out[0]["open_url"] == "http://h:8989/series/percy"
@@ -63,3 +64,9 @@ def test_queue_is_one_row_per_title_and_flags_a_failed_import(monkeypatch):
 
     assert len(out) == 1 and out[0]["progress"] == 0.8 and out[0]["eta"] == "00:10:00"
     assert out[0]["problem"] == "No files found"
+
+
+def test_new_page_past_the_end_is_done(monkeypatch):
+    monkeypatch.setattr(ha, "_get", lambda name, path, params=None: {"records": []})
+
+    assert ha.arrs_new(WEB, 9) == ([], True)

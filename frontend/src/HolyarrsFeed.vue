@@ -1,6 +1,7 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { apiJson } from './api.js'
 import HomePoster from './HomePoster.vue'
 import { regionLocale } from './regionLocale.js'
 
@@ -36,7 +37,36 @@ const heading = computed(() => (props.feed.links ? t('Just added') : t('New in H
 const BANNER = 5
 const SLIDE_MS = 7000
 const slides = computed(() => props.feed.new.slice(0, BANNER))
-const others = computed(() => props.feed.new.slice(BANNER))
+// The rail loads further pages of imports as it scrolls (Sonarr and Radarr only; HolyArrs's feed is one page).
+const extra = ref([])
+const rail = ref(null)
+const others = computed(() => {
+  const seen = new Set(slides.value.map((item) => item.name))
+  return [...props.feed.new.slice(BANNER), ...extra.value].filter((item) => !seen.has(item.name) && seen.add(item.name))
+})
+let page = 1
+let loading = false
+let exhausted = false
+async function more() {
+  const el = rail.value
+  if (!props.feed.links || loading || exhausted || (el && el.scrollWidth - el.scrollLeft - el.clientWidth > el.clientWidth)) return
+  loading = true
+  try {
+    const { res, data } = await apiJson(`/api/homepage/arrs/new?page=${page + 1}`)
+    if (res.ok) {
+      page += 1
+      extra.value = [...extra.value, ...(data.items || [])]
+      exhausted = !!data.done || page >= 500
+      // A rail that still ends inside the screen asks for the next page.
+      nextTick(more)
+    }
+  } catch (_) {
+    /* tried again on the next scroll */
+  } finally {
+    loading = false
+  }
+}
+watch(rail, () => nextTick(more))
 const current = ref(0)
 const paused = ref(false)
 let timer = null
@@ -171,7 +201,7 @@ const headline = computed(() =>
           ></button>
         </span>
       </div>
-      <div v-if="others.length" class="hf-rail" tabindex="0" role="group" :aria-label="heading">
+      <div v-if="others.length" ref="rail" class="hf-rail" tabindex="0" role="group" :aria-label="heading" @scroll.passive="more">
         <a
           v-for="item in others"
           :key="item.href + item.name"
