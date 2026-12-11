@@ -18,9 +18,11 @@ from core.auth import auth_manager
 from core.installer.arch import detect_system_arch
 from core.integrations.engine import HOLYARRS_IMPORTS, IntegrationEngine
 from core.integrations.holyarrs import HolyarrsClient, HolyarrsError
+from core.integrations.holyarrs_move import remove_old_apps
 from core.integrations.lifecycle import finalize_application_install
 from core.port_manager import PortManager
 from core.settings import settings
+from core.uninstall import UninstallError
 
 logger = logging.getLogger(__name__)
 
@@ -146,6 +148,25 @@ def holyarrs_import_start(body: HolyarrsImport, request: Request) -> dict[str, s
     except HolyarrsError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
     return {"state": "running"}
+
+
+@router.post("/holyarrs-import/remove", summary="Remove the apps that were imported")
+async def holyarrs_remove_old_apps(request: Request) -> dict[str, Any]:
+    """Uninstalls only what a finished import covered. Media files are kept."""
+    auth_manager.authenticate_request(request)
+    client = _holyarrs_client()
+    try:
+        state, _, removable = await asyncio.to_thread(_old_apps, client)
+    except HolyarrsError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+    if state == "running" or not removable:
+        raise HTTPException(status.HTTP_409_CONFLICT, "There is nothing to remove.")
+    try:
+        return await remove_old_apps(catalog, client, removable)
+    except HolyarrsError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    except UninstallError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 
 
 @router.get("/ports", summary="List port allocations")

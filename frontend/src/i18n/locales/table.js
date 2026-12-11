@@ -655,6 +655,7 @@ export const TABLE = {
   'Import into HolyArrs?\n\n{summary}\n\nYour old apps are not changed and no files are moved.': ['Importeren in HolyArrs?\n\n{summary}\n\nJe oude apps veranderen niet en er worden geen bestanden verplaatst.', 'In HolyArrs importieren?\n\n{summary}\n\nDeine alten Apps bleiben unverändert und es werden keine Dateien verschoben.', 'Importer dans HolyArrs ?\n\n{summary}\n\nVos anciennes applications ne changent pas et aucun fichier n’est déplacé.'],
   'The last import failed. Check HolyArrs.': ['De laatste import is mislukt. Kijk in HolyArrs.', 'Der letzte Import ist fehlgeschlagen. Sieh in HolyArrs nach.', 'La dernière importation a échoué. Vérifiez HolyArrs.'],
   'Seerr users arrive switched off. Invite them in HolyArrs.': ['Seerr-gebruikers komen uitgeschakeld over. Nodig ze uit in HolyArrs.', 'Seerr-Benutzer werden deaktiviert übernommen. Lade sie in HolyArrs ein.', 'Les utilisateurs Seerr sont importés désactivés. Invitez-les dans HolyArrs.'],
+  'Removing the old apps failed': ['Oude apps verwijderen is mislukt', 'Alte Apps konnten nicht entfernt werden', 'Impossible de supprimer les anciennes applications'],
   'Open HolyArrs': ['HolyArrs openen', 'HolyArrs öffnen', 'Ouvrir HolyArrs'],
   'Removing…': ['Verwijderen…', 'Wird entfernt…', 'Suppression…'],
   'Remove old apps': ['Oude apps verwijderen', 'Alte Apps entfernen', 'Supprimer les anciennes applications'],

@@ -97,13 +97,8 @@ function removeOldApps() {
   if (!window.confirm(question)) return
   return run('removing', async () => {
     try {
-      for (const app of removable.value) {
-        await post(
-          `/api/applications/${app.name}/uninstall`,
-          { remove_application: true, remove_config: true, remove_data: true },
-          t('Failed to uninstall {name}', { name: app.display_name }),
-        )
-      }
+      const done = await post('/api/catalog/holyarrs-import/remove', {}, t('Removing the old apps failed'))
+      if (done.warning) error.value = done.warning
     } finally {
       emit('removed')
     }

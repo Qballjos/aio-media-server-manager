@@ -1,3 +1,4 @@
+import asyncio
 import os
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -521,7 +522,9 @@ class _KeyUpstream:
         path = url.split("/api/v1/")[1]
         self.calls.append((method, path))
         if path == "settings/old-app-api" and method == "GET":
-            sides = [{"side": s, "key": {"hint": "x"}} for s in self.keyed]
+            sides = [
+                {"side": s, "key": {"hint": "…" + f"new-{s}"[-4:]}} for s in self.keyed
+            ]
             return _Response({"enabled": False, "sides": sides})
         if path.startswith("settings/old-app-api/keys/"):
             return _Response({"key": f"new-{path.rsplit('/', 1)[1]}"})
@@ -557,3 +560,127 @@ def test_recyclarr_leaves_a_key_someone_else_made(monkeypatch):
 
     assert not any("keys/sonarr" in path for _, path in upstream.calls)
     assert upstream.calls[-1] == ("POST", "auth/logout")
+
+
+class _ArrUpstream:
+    """The Sonarr/Radarr API, as the old app and HolyArrs both answer it."""
+
+    def __init__(self, profiles, titles):
+        self.profiles, self.titles, self.edits = profiles, titles, []
+
+    def request(self, method, url, json=None, **kwargs):
+        if url.endswith("/qualityprofile"):
+            return _Response([{"id": i, "name": n} for i, n in self.profiles.items()])
+        if method == "PUT":
+            self.edits.append(json)
+            return _Response([])
+        return _Response(self.titles)
+
+
+def test_titles_get_their_profile_back_by_name():
+    from core.integrations.holyarrs_move import set_title_profiles, title_profiles
+
+    old = _ArrUpstream(
+        {4: "HD Bluray + WEB", 5: "Gone"},
+        [
+            {"id": 1, "tmdbId": 100, "qualityProfileId": 4},
+            {"id": 2, "tmdbId": 200, "qualityProfileId": 5},
+        ],
+    )
+    new = _ArrUpstream(
+        {1: "Standard", 9: "hd bluray + web"},
+        [
+            {"id": 31, "tmdbId": 100, "qualityProfileId": 1},
+            {"id": 32, "tmdbId": 200, "qualityProfileId": 1},
+        ],
+    )
+
+    wanted = title_profiles("radarr", "http://old", "k", http=old)
+    moved = set_title_profiles("radarr", "http://new", "k", wanted, http=new)
+
+    # A profile HolyArrs does not have leaves the title as it is.
+    assert moved == 1
+    assert new.edits == [{"movieIds": [31], "qualityProfileId": 9}]
+
+
+@pytest.mark.parametrize("recyclarr", [True, False])
+def test_removing_old_apps_syncs_recyclarr_afterwards(tmp_path, monkeypatch, recyclarr):
+    from core.integrations import holyarrs_move
+
+    catalog = ApplicationCatalog(app_settings=_cfg(tmp_path))
+    for name in ("holyarrs", "radarr", *(["recyclarr"] if recyclarr else [])):
+        _installed(catalog, name)
+    done = []
+
+    async def uninstall(plugin, **kwargs):
+        done.append(f"remove {plugin.name}")
+
+    monkeypatch.setattr(holyarrs_move, "uninstall_application", uninstall)
+    monkeypatch.setattr(holyarrs_move, "shared_admin_credentials", lambda: None)
+    monkeypatch.setattr(holyarrs_move.secret_store, "get_secret", lambda n, d=None: "k")
+    monkeypatch.setattr(
+        holyarrs_move,
+        "title_profiles",
+        lambda *a: done.append("read") or {100: "Mine"},
+    )
+    monkeypatch.setattr(
+        holyarrs_move, "run_sync", lambda: done.append("sync") or {"ok": True}
+    )
+    monkeypatch.setattr(
+        holyarrs_move, "set_title_profiles", lambda *a: done.append("assign") or 1
+    )
+
+    result = asyncio.run(
+        holyarrs_move.remove_old_apps(catalog, MagicMock(), ["radarr"])
+    )
+
+    expected = ["read", "remove radarr", "sync", "assign"]
+    assert done == (expected if recyclarr else ["remove radarr"])
+    assert result["titles_moved"] == (1 if recyclarr else 0)
+    assert result["warning"] == ""
+
+
+def test_nothing_is_removed_when_the_profiles_cannot_be_read(tmp_path, monkeypatch):
+    from core.integrations import holyarrs_move
+
+    catalog = ApplicationCatalog(app_settings=_cfg(tmp_path))
+    for name in ("holyarrs", "radarr", "recyclarr"):
+        _installed(catalog, name)
+    removed = []
+
+    async def uninstall(plugin, **kwargs):
+        removed.append(plugin.name)
+
+    def unreachable(*args):
+        raise ValueError
+
+    monkeypatch.setattr(holyarrs_move, "uninstall_application", uninstall)
+    monkeypatch.setattr(holyarrs_move, "shared_admin_credentials", lambda: None)
+    monkeypatch.setattr(holyarrs_move.secret_store, "get_secret", lambda n, d=None: "k")
+    monkeypatch.setattr(holyarrs_move, "title_profiles", unreachable)
+
+    with pytest.raises(HolyarrsError, match="Nothing was removed"):
+        asyncio.run(holyarrs_move.remove_old_apps(catalog, MagicMock(), ["radarr"]))
+
+    assert removed == []
+
+
+def test_a_replaced_recyclarr_key_is_noticed(monkeypatch):
+    from core.integrations import holyarrs
+
+    monkeypatch.setattr(holyarrs.secret_store, "get_secret", lambda n: "old-key")
+    upstream = _KeyUpstream(keyed=("sonarr", "radarr"))
+
+    with pytest.raises(HolyarrsError, match="did not make"):
+        HolyarrsClient(api_key="hak_test", http=upstream).make_recyclarr_keys("a", "b")
+
+
+def test_many_titles_are_edited_in_batches():
+    from core.integrations.holyarrs_move import set_title_profiles
+
+    titles = [{"id": i, "tmdbId": i, "qualityProfileId": 1} for i in range(1, 702)]
+    new = _ArrUpstream({1: "Standard", 9: "Mine"}, titles)
+    wanted = {("tmdbId", row["tmdbId"]): "Mine" for row in titles}
+
+    assert set_title_profiles("radarr", "http://new", "k", wanted, http=new) == 701
+    assert [len(edit["movieIds"]) for edit in new.edits] == [500, 201]

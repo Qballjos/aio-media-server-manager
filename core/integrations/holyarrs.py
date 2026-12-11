@@ -143,7 +143,12 @@ class HolyarrsClient:
                 self._session_call(
                     "PUT", "settings/old-app-api", {"enabled": True}, headers
                 )
-            keyed = {row["side"] for row in state.get("sides", []) if row.get("key")}
+            # side: the last four characters of its key, as "…abcd"
+            keyed = {
+                row["side"]: str(row["key"].get("hint") or "")[-4:]
+                for row in state.get("sides", [])
+                if row.get("key")
+            }
             made = []
             for side in ("sonarr", "radarr"):
                 name = f"holyarrs_{side}_key"
@@ -152,7 +157,7 @@ class HolyarrsClient:
                     key = self._session_call("POST", path, headers=headers)["key"]
                     secret_store.save_secret(name, key)
                     made.append(side)
-                elif not secret_store.get_secret(name):
+                elif not (secret_store.get_secret(name) or "").endswith(keyed[side]):
                     raise HolyarrsError(
                         f"HolyArrs already has a {side} key that AIO did not make. "
                         "Delete it in HolyArrs under Settings > API, "
