@@ -167,6 +167,16 @@ async def install_application(
             ),
         )
 
+    conflicts = catalog.installed_conflicts(name)
+    if conflicts:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"{plugin.manifest.display_name} cannot run next to "
+                f"{', '.join(conflicts)}: they manage the same library. Uninstall one first."
+            ),
+        )
+
     from core.diagnostics import diagnostics
     from core.maintenance import begin_install, end_install
 

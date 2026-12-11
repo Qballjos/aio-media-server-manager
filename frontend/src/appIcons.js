@@ -3,6 +3,7 @@ const ICON_FILES = {
   cleanuparr: 'cleanuparr.svg',
   flaresolverr: 'flaresolverr.png',
   grimmory: 'grimmory.svg',
+  holyarrs: 'holyarrs.svg',
   shelfmark: 'shelfmark.png',
   bazarr: 'bazarr.svg',
   jellyfin: 'jellyfin.svg',

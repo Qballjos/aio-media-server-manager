@@ -117,6 +117,7 @@ Gebruikelijke servicedoelen (in AIO):
 | `prowlarr.example.com` | `http://127.0.0.1:9696` |
 | `neutarr.example.com` | `http://127.0.0.1:9705` |
 | `cleanuparr.example.com` | `http://127.0.0.1:11011` |
+| `holyarrs.example.com` | `http://127.0.0.1:6262` |
 | `plex.example.com` | `http://127.0.0.1:32400` |
 
 Flaresolverr en Recyclarr worden niet als publieke hostnamen aangeboden. Recyclarr is een opdrachtregel-sync. Flaresolverr wordt in het apparaat door Prowlarr gebruikt. Meer poorten: [Installeren → Poorten](../docs/INSTALL.md#ports).

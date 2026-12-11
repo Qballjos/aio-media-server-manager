@@ -638,6 +638,12 @@ export const TABLE = {
   'Setup steps': ['Installatiestappen', 'Einrichtungsschritte', 'Étapes de configuration'],
   'Loading…': ['Laden…', 'Laden…', 'Chargement…'],
   'Back': ['Terug', 'Zurück', 'Retour'],
+  'Included in HolyArrs': ['Zit in HolyArrs', 'In HolyArrs enthalten', 'Inclus dans HolyArrs'],
+  'Movies, shows, music, subtitles and requests in one app, instead of the *Arr stack.': [
+    'Films, series, muziek, ondertitels en aanvragen in één app, in plaats van de *Arr-apps.',
+    'Filme, Serien, Musik, Untertitel und Anfragen in einer App, anstelle der *Arr-Apps.',
+    'Films, séries, musique, sous-titres et demandes dans une seule application, à la place des applications *Arr.',
+  ],
   'Skip for now': ['Nu overslaan', 'Vorerst überspringen', 'Ignorer pour l’instant'],
   'Open Home': ['Start openen', 'Start öffnen', 'Ouvrir l’accueil'],
   'Saving…': ['Opslaan…', 'Speichern…', 'Enregistrement…'],

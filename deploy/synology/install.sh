@@ -227,6 +227,7 @@ services:
       - "9696:9696"
       - "9705:9705"
       - "11011:11011"    # Cleanuparr
+      - "6262:6262"      # HolyArrs
       - "32400:32400"
     volumes:
       - ${PROJECT}/config:/config

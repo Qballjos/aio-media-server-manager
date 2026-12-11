@@ -161,6 +161,7 @@ def test_wizard_omits_unsupported_architecture_apps(tmp_path, monkeypatch):
         "sonarr",
         "radarr",
         "lidarr",
+        "holyarrs",
     }
 
     step10 = engine.get_step_data(10)

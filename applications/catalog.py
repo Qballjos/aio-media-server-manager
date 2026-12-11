@@ -19,6 +19,7 @@ from applications.extended import (
     RecyclarrApp,
 )
 from applications.community import FlaresolverrApp, GrimmoryApp, ShelfmarkApp
+from applications.holyarrs import HolyarrsApp
 from applications.jellyfin import JellyfinApp
 from applications.plex import PlexApp
 from applications.prowlarr import ProwlarrApp
@@ -55,6 +56,7 @@ PLUGIN_CLASSES: tuple[type[BaseApplication], ...] = (
     GrimmoryApp,
     ShelfmarkApp,
     CleanuparrApp,
+    HolyarrsApp,
 )
 
 
@@ -181,6 +183,17 @@ class ApplicationCatalog:
         if len(ordered) != len(requested):
             raise DependencyError("Circular application dependency detected.")
         return ordered
+
+    def installed_conflicts(self, name: str) -> list[str]:
+        """Installed apps that do the same job as ``name``, in either direction."""
+        replaces = self.get(name).manifest.replaces
+        return [
+            other.manifest.display_name
+            for other in self._plugins.values()
+            if other.name != name
+            and (other.name in replaces or name in other.manifest.replaces)
+            and other.is_installed()
+        ]
 
     def missing_dependencies(self, name: str, installed: set[str]) -> list[str]:
         plugin = self.get(name)

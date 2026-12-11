@@ -55,6 +55,7 @@ logger = logging.getLogger(__name__)
 WIRE_AFTER_INSTALL = frozenset(
     {
         "cleanuparr",
+        "holyarrs",
         "sonarr",
         "radarr",
         "lidarr",
@@ -72,6 +73,7 @@ WIRE_AFTER_INSTALL = frozenset(
 
 _STATUS_APPS = (
     "cleanuparr",
+    "holyarrs",
     "sabnzbd",
     "nzbget",
     "qbittorrent",
@@ -279,6 +281,97 @@ class IntegrationEngine:
             f"seed_settings={','.join(newly_seeded) or '-'}"
         )
         return _step("prowlarr", "starter_indexers", ok, detail)
+
+    def _wire_holyarrs(self, layout, *, sab_key: str | None) -> list[dict[str, Any]]:
+        from core.integrations.holyarrs import HolyarrsClient, wire_holyarrs
+
+        plugin = self._catalog.get("holyarrs")
+        api = HolyarrsClient(port=plugin.port)
+
+        def url(name: str, port: int) -> str:
+            # HolyArrs shares Prowlarr's network, so the same addresses apply.
+            host = (
+                "127.0.0.1" if name == "prowlarr" else self._prowlarr_client_host(name)
+            )
+            return f"http://{host}:{self._port(name, port)}"
+
+        downloaders: list[dict[str, Any]] = []
+        for name in self._downloaders_for_arr(sab_key=sab_key):
+            if name == "qbittorrent":
+                user, secret = qbittorrent_credentials()
+                entry = {"name": "qBittorrent", "url": url(name, 8081)}
+                entry.update(username=user, secret=secret)
+            elif name == "nzbget":
+                user, secret = nzbget_credentials()
+                entry = {"name": "NZBGet", "url": url(name, 6789)}
+                entry.update(username=user, secret=secret)
+            else:
+                entry = {"name": "SABnzbd", "url": url(name, 8085), "secret": sab_key}
+            downloaders.append({"kind": name, **entry})
+
+        media_servers: list[dict[str, Any]] = []
+        for name, label, port in (
+            ("jellyfin", "Jellyfin", 8096),
+            ("plex", "Plex", 32400),
+        ):
+            if not (self._installed(name) and self._is_app_running(name)):
+                continue
+            token = (
+                get_application_api_key(name)
+                if name == "jellyfin"
+                else PlexClient(
+                    port=self._port(name, port),
+                    config_dir=self._catalog.get(name).config_dir,
+                ).token
+            )
+            if token:
+                media_servers.append(
+                    {
+                        "kind": name,
+                        "name": label,
+                        "url": url(name, port),
+                        "token": token,
+                    }
+                )
+
+        prowlarr = None
+        prowlarr_key = get_application_api_key("prowlarr")
+        if (
+            self._installed("prowlarr")
+            and self._is_app_running("prowlarr")
+            and prowlarr_key
+        ):
+            prowlarr = {
+                "url": url("prowlarr", 9696),
+                "key": prowlarr_key,
+                "callback_url": f"http://127.0.0.1:{plugin.port}",
+            }
+
+        steps = wire_holyarrs(
+            api,
+            folders=[
+                (str(layout.movies), "movie"),
+                (str(layout.tv), "show"),
+                (str(layout.anime), "show"),
+                (str(layout.music), "music"),
+            ],
+            downloaders=downloaders,
+            media_servers=media_servers,
+            prowlarr=prowlarr,
+        )
+        # The key was accepted, so the owner exists: drop the login files.
+        plugin.owner_ready_marker.touch()
+        plugin.forget_login_files()
+        failed = any(step["status"] == "failed" for step in steps)
+        steps.append(
+            _step(
+                "holyarrs",
+                "connect_applications",
+                not failed,
+                "some connections failed" if failed else "connections configured",
+            )
+        )
+        return steps
 
     def get_wiring_status(self) -> dict[str, Any]:
         report: dict[str, Any] = {}
@@ -916,6 +1009,13 @@ class IntegrationEngine:
             steps.append(_step("neutarr", "write_starter_config", True, str(neu_path)))
         except Exception as exc:
             steps.append(_step("neutarr", "write_starter_config", False, str(exc)))
+
+        if not self._skip_unavailable(steps, "holyarrs", "connect_applications"):
+            set_wiring_progress("Connecting HolyArrs to downloads and media")
+            try:
+                steps.extend(self._wire_holyarrs(layout, sab_key=sab_key))
+            except Exception as exc:
+                steps.append(_step("holyarrs", "connect_applications", False, str(exc)))
 
         if not self._skip_unavailable(steps, "cleanuparr", "connect_applications"):
             from core.integrations.cleanuparr import wire_cleanuparr

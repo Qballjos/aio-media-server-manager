@@ -25,6 +25,7 @@ services:
       - "9696:9696"     # Prowlarr
       - "9705:9705"     # NeutArr
       - "11011:11011"    # Cleanuparr
+      - "6262:6262"      # HolyArrs
       - "32400:32400"   # Plex
     volumes:
       - /volume1/docker/aio-media-manager/config:/config

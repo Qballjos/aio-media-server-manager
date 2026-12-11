@@ -190,13 +190,29 @@ class WizardEngine:
         ):
             selections["request_system"] = "none"
 
+        replaced = self._replaced_apps(catalog)
+        for key in ("arr_apps", "recommended_preview"):
+            if isinstance(selections.get(key), list):
+                selections[key] = [n for n in selections[key] if n not in replaced]
+        if selections.get("request_system") in replaced:
+            selections["request_system"] = "none"
+
         clients = selections.get("download_clients") or []
         preferred = selections.get("preferred_download_client")
         if preferred and preferred not in clients:
             selections["preferred_download_client"] = clients[0] if clients else ""
 
+    def _replaced_apps(self, catalog: ApplicationCatalog) -> set[str]:
+        """Apps the chosen apps already do the job of."""
+        replaced: set[str] = set()
+        for name in self._state.get("selections", {}).get("arr_apps") or []:
+            if catalog.has(name):
+                replaced.update(catalog.get(name).manifest.replaces)
+        return replaced
+
     def _annotate_options(self, options: list[dict[str, Any]]) -> list[dict[str, Any]]:
         catalog = self._catalog()
+        replaced = self._replaced_apps(catalog)
         annotated = []
         for option in options:
             item = dict(option)
@@ -211,6 +227,8 @@ class WizardEngine:
                     plugin.manifest.upstream_url,
                 )
                 item["display_name"] = plugin.manifest.display_name
+                item["replaces"] = list(plugin.manifest.replaces)
+                item["replaced"] = name in replaced
             annotated.append(item)
         return annotated
 
@@ -387,6 +405,11 @@ class WizardEngine:
                         {
                             "id": "lidarr",
                             "name": "Lidarr (Music Automation)",
+                            "recommended": False,
+                        },
+                        {
+                            "id": "holyarrs",
+                            "name": "HolyArrs (all-in-one instead of Sonarr, Radarr and Lidarr, experimental)",
                             "recommended": False,
                         },
                     ]

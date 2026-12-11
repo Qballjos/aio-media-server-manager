@@ -325,6 +325,17 @@ Das Image aktualisiert diese Apps nicht von allein. Lesen Sie die Release-Hinwei
 - Fernzugriff: [Cloudflare Tunnel](deploy/CLOUDFLARE.md)
 - Die Tür für öffentliche URLs schließen: [Cloudflare Access](deploy/CLOUDFLARE_ACCESS.md)
 
+### HolyArrs
+
+Experimentell. [HolyArrs](https://holyarrs.com/) übernimmt die Aufgaben von Sonarr, Radarr, Lidarr, Bazarr und Seerr in einer App. AIO installiert es deshalb nicht neben diesen Apps (und nicht neben Recyclarr, NeutArr und Cleanuparr, die nur mit ihnen funktionieren). Es läuft auf Port **6262**, Konfiguration unter `/config/holyarrs`. Bestehende Compose-Installationen benötigen `6262:6262` und einen neu erstellten AIO-Container.
+
+AIO legt das Besitzerkonto mit deinem gemeinsamen Admin-Login an und ergänzt Medienordner, installierte Download-Clients, Jellyfin oder Plex und Prowlarr. Prowlarr bleibt sinnvoll: HolyArrs braucht es für die meisten Torrent-Seiten.
+
+- HolyArrs sucht selbst bei Indexern, nutzt daher wie Prowlarr das VPN und startet bei aktiviertem VPN nicht ohne funktionierenden Tunnel.
+- Bei aktiviertem VPN läuft HolyArrs als Benutzer 910 in deiner PGID-Gruppe. Diese Gruppe braucht Schreibrechte auf den Medienordnern.
+- Titel und Artwork kommen standardmäßig vom Metadatenserver des HolyArrs-Projekts. In den Einstellungen kannst du einen eigenen TMDB-Schlüssel nutzen.
+- Änderst du das Passwort in HolyArrs, wird der API-Schlüssel von AIO entfernt. HolyArrs läuft weiter, aber AIO kann die Verbindungen nicht mehr aktualisieren.
+
 ### Cleanuparr
 
 **Cleanuparr** ist eine optionale Katalog-/Assistenten-App für Linux amd64/arm64, Port **11011**, Konfiguration `/config/cleanuparr`. Bestehende Compose-Installationen benötigen `11011:11011` und einen neu erstellten AIO-Container. Test- und GPU-Overlays übernehmen die Portzuordnung.

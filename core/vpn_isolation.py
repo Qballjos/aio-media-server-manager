@@ -20,6 +20,7 @@ from pathlib import Path
 from core.vpn_dns import LISTEN_HOST as _VPN_DNS_CACHE
 from core.vpn_config import (
     VPN_TUNNELED_APPS,
+    VPN_PRIVATE_CONFIG_APPS,
     VPN_APP_USER,
     VPN_APP_UID,
     VPN_APP_GID,
@@ -251,7 +252,10 @@ class VpnIsolationMixin:
             if config_dir is not None:
                 self._chown_tree(config_dir, uid=VPN_APP_UID, gid=gid)
                 self._strip_posix_acls(config_dir)
-                self._chmod_tree(config_dir, dir_mode=0o755, file_mode=0o644)
+                if name in VPN_PRIVATE_CONFIG_APPS:
+                    self._chmod_tree(config_dir, dir_mode=0o700, file_mode=0o600)
+                else:
+                    self._chmod_tree(config_dir, dir_mode=0o755, file_mode=0o644)
                 if not self._vpn_uid_can_write(config_dir, gid=gid):
                     # Synology ACL often blocks uid 910 even after chown; open the app config.
                     logger.warning(

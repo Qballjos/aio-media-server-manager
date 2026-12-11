@@ -345,6 +345,17 @@ The image does not bump those apps on its own. Read release notes on GitHub if s
 - Remote access: [Cloudflare Tunnel](deploy/CLOUDFLARE.md)
 - Lock the door on public URLs: [Cloudflare Access](deploy/CLOUDFLARE_ACCESS.md)
 
+### HolyArrs
+
+Experimental. [HolyArrs](https://holyarrs.com/) does the job of Sonarr, Radarr, Lidarr, Bazarr and Seerr in one app, so AIO does not install it next to those (or next to Recyclarr, NeutArr and Cleanuparr, which only work with them). It runs on port **6262** with configuration under `/config/holyarrs`. Existing Compose installations must add `6262:6262` and recreate the AIO container.
+
+AIO creates the owner account from your shared admin login, then adds your library folders, installed download clients, Jellyfin or Plex, and Prowlarr. Prowlarr is still worth installing: HolyArrs needs it for most torrent sites.
+
+- HolyArrs searches indexers itself, so it uses the VPN like Prowlarr and does not start without a working tunnel while the VPN is on.
+- With the VPN on, HolyArrs runs as user 910 in your PGID group. Your media folders must be writable by that group.
+- Titles and artwork come from the HolyArrs project's metadata server by default. You can use your own TMDB key in its settings.
+- Changing the password inside HolyArrs removes the API key AIO uses. HolyArrs keeps working, but AIO can no longer update its connections.
+
 ### Cleanuparr
 
 Install **Cleanuparr** from Catalog or select it in the optional wizard apps. AIO manages it as a process on Linux amd64/arm64, with port **11011** and persistent configuration under `/config/cleanuparr` (or `<AMM_CONFIG_DIR>/cleanuparr` on native Linux). Existing Compose installations must add `11011:11011` and recreate the AIO container. The test and GPU overlays inherit this mapping.
