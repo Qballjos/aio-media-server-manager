@@ -22,7 +22,7 @@ def test_new_is_one_card_per_title(monkeypatch):
     assert done is False
     assert [row["name"] for row in out] == ["Percy", "Nocturne", "Wildwood"]
     assert out[0]["line"] == "Season 3 · episodes 7 and 8"
-    assert out[0]["backdrop"] == "https://x/f.jpg" and out[0]["open_url"] == "http://h:8989/series/percy"
+    assert out[0]["backdrop"] == "/api/homepage/arrs/art?app=sonarr&id=1&file=fanart-360.jpg" and out[0]["open_url"] == "http://h:8989/series/percy"
     assert out[2]["line"] == "Movie · 2026" and out[2]["open_app"] == "radarr"
 
 
@@ -106,3 +106,18 @@ def test_asks_page_past_the_end_is_done(monkeypatch):
     monkeypatch.setattr(ha, "_seerr_get", lambda path, params: {"results": []})
 
     assert ha.arrs_asks(WEB, [], 4) == ([], 0, True)
+
+
+def test_covers_are_the_small_copies_served_by_home():
+    art = ha._art([{"coverType": "poster"}, {"coverType": "fanart"}, {"coverType": "banner"}], "sonarr", 83)
+
+    assert art == {
+        "poster": "/api/homepage/arrs/art?app=sonarr&id=83&file=poster-250.jpg",
+        "fanart": "/api/homepage/arrs/art?app=sonarr&id=83&file=fanart-360.jpg",
+    }
+    assert ha._art([{"coverType": "poster"}], "radarr", None) == {}
+
+
+def test_art_only_passes_known_apps_and_files():
+    assert ha.arrs_art("seerr", 1, "poster-250.jpg") == (None, "")
+    assert ha.arrs_art("sonarr", 1, "../../config.xml") == (None, "")

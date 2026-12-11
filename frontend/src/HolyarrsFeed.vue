@@ -134,6 +134,9 @@ async function moreAsks() {
 }
 watch(list, () => nextTick(moreAsks))
 const current = ref(0)
+// A slide loads its picture when it is first shown, so the banner costs one image instead of five.
+const seen = ref(new Set([0]))
+watch(current, (n) => (seen.value = new Set(seen.value).add(n)))
 const paused = ref(false)
 let timer = null
 const still = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -247,7 +250,7 @@ const headline = computed(() =>
           rel="noopener noreferrer"
           @click="open($event, item)"
         >
-          <img v-if="item.backdrop" class="hf-art-img" :src="item.backdrop" alt="" loading="lazy" />
+          <img v-if="item.backdrop && seen.has(idx)" class="hf-art-img" :src="item.backdrop" alt="" loading="lazy" />
           <span class="hf-hero-copy">
             <img v-if="item.logo" class="hf-logo" :src="item.logo" :alt="item.name" loading="lazy" />
             <strong v-else class="hf-logo-text">{{ item.name }}</strong>
