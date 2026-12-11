@@ -13,7 +13,9 @@ SHARED_PASSWORD_KEY = "shared_admin_password"
 ADMIN_EMAIL_KEY = "admin_email"
 
 
-def save_shared_admin_credentials(username: str, password: str, email: str = "") -> None:
+def save_shared_admin_credentials(
+    username: str, password: str, email: str = ""
+) -> None:
     user = (username or "").strip() or "admin"
     if not password:
         return

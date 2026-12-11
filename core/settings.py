@@ -218,21 +218,32 @@ class Settings(BaseSettings):
         description="Number of full configuration backups to retain.",
         validation_alias="AMM_BACKUP_RETENTION",
     )
-    backup_schedule: str = Field(default="daily", validation_alias="AMM_BACKUP_SCHEDULE")
+    backup_schedule: str = Field(
+        default="daily", validation_alias="AMM_BACKUP_SCHEDULE"
+    )
     backup_time: str = Field(default="03:30", validation_alias="AMM_BACKUP_TIME")
     backup_weekday: int = Field(
         default=0,
         description="ISO weekday for weekly backups (0=Monday … 6=Sunday).",
         validation_alias="AMM_BACKUP_WEEKDAY",
     )
-    backup_day_of_month: int = Field(default=1, ge=1, le=28, validation_alias="AMM_BACKUP_DAY")
+    backup_day_of_month: int = Field(
+        default=1, ge=1, le=28, validation_alias="AMM_BACKUP_DAY"
+    )
 
     # ------------------------------------------------------------------
     # Reverse proxy (optional)
     # ------------------------------------------------------------------
-    preflight_min_free_mb: int = Field(default=512, ge=1, description="Minimum free MiB before installing/updating applications.")
+    preflight_min_free_mb: int = Field(
+        default=512,
+        ge=1,
+        description="Minimum free MiB before installing/updating applications.",
+    )
 
-    secure_cookies: bool = Field(default=False, description="Require HTTPS for manager session cookies (AMM_SECURE_COOKIES).")
+    secure_cookies: bool = Field(
+        default=False,
+        description="Require HTTPS for manager session cookies (AMM_SECURE_COOKIES).",
+    )
 
     trusted_proxies: str = Field(
         default="",
@@ -291,20 +302,28 @@ class Settings(BaseSettings):
     )
     vpn_provider: str = Field(default="privadovpn", validation_alias="AMM_VPN_PROVIDER")
     vpn_protocol: str = Field(default="wireguard", validation_alias="AMM_VPN_PROTOCOL")
-    vpn_config_path: Path | None = Field(default=None, validation_alias="AMM_VPN_CONFIG")
+    vpn_config_path: Path | None = Field(
+        default=None, validation_alias="AMM_VPN_CONFIG"
+    )
 
     # ------------------------------------------------------------------
     # Scheduled catalog updates
     # ------------------------------------------------------------------
-    update_check_schedule: str = Field(default="off", validation_alias="AMM_UPDATE_CHECK_SCHEDULE")
-    update_apply_schedule: str = Field(default="off", validation_alias="AMM_UPDATE_APPLY_SCHEDULE")
+    update_check_schedule: str = Field(
+        default="off", validation_alias="AMM_UPDATE_CHECK_SCHEDULE"
+    )
+    update_apply_schedule: str = Field(
+        default="off", validation_alias="AMM_UPDATE_APPLY_SCHEDULE"
+    )
     update_time: str = Field(default="04:00", validation_alias="AMM_UPDATE_TIME")
     update_weekday: int = Field(
         default=0,
         description="ISO weekday for weekly checks (0=Monday … 6=Sunday).",
         validation_alias="AMM_UPDATE_WEEKDAY",
     )
-    update_day_of_month: int = Field(default=1, ge=1, le=28, validation_alias="AMM_UPDATE_DAY")
+    update_day_of_month: int = Field(
+        default=1, ge=1, le=28, validation_alias="AMM_UPDATE_DAY"
+    )
     cleanup_after_update: bool = Field(
         default=False,
         description="Delete an app's pre-update settings snapshot once its update succeeded.",
@@ -314,8 +333,12 @@ class Settings(BaseSettings):
     # ------------------------------------------------------------------
     # Power save (quiet hours)
     # ------------------------------------------------------------------
-    power_save_enabled: bool = Field(default=False, validation_alias="AMM_POWER_SAVE_ENABLED")
-    power_save_start: str = Field(default="01:00", validation_alias="AMM_POWER_SAVE_START")
+    power_save_enabled: bool = Field(
+        default=False, validation_alias="AMM_POWER_SAVE_ENABLED"
+    )
+    power_save_start: str = Field(
+        default="01:00", validation_alias="AMM_POWER_SAVE_START"
+    )
     power_save_end: str = Field(default="07:00", validation_alias="AMM_POWER_SAVE_END")
     power_save_days: str = Field(
         default="0,1,2,3,4,5,6",
@@ -401,7 +424,9 @@ class Settings(BaseSettings):
             self.install_dir = self.install_dir.expanduser().resolve()
         if self.backup_dir is None:
             mounted = Path("/backups")
-            self.backup_dir = mounted if os.path.ismount(mounted) else self.config_dir / "backups"
+            self.backup_dir = (
+                mounted if os.path.ismount(mounted) else self.config_dir / "backups"
+            )
         else:
             self.backup_dir = self.backup_dir.expanduser().resolve()
         if self.backup_retention < 1:
@@ -458,7 +483,9 @@ class Settings(BaseSettings):
             "vpn_enforce": self.vpn_enforce,
             "vpn_provider": self.vpn_provider,
             "vpn_protocol": self.vpn_protocol,
-            "vpn_config_path": str(self.vpn_config_path) if self.vpn_config_path else "",
+            "vpn_config_path": (
+                str(self.vpn_config_path) if self.vpn_config_path else ""
+            ),
             "cloudflare_tunnel_enabled": self.cloudflare_tunnel_enabled,
             "cloudflared_auto_update": self.cloudflared_auto_update,
             "update_check_schedule": self.update_check_schedule,

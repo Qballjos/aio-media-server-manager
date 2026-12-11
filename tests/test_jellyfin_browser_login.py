@@ -12,7 +12,9 @@ from core.settings import Settings
 
 
 def test_helper_is_copied_for_existing_install_and_refreshed_idempotently(tmp_path):
-    app = JellyfinApp(base_config_dir=tmp_path / "config", base_install_dir=tmp_path / "apps")
+    app = JellyfinApp(
+        base_config_dir=tmp_path / "config", base_install_dir=tmp_path / "apps"
+    )
     assert app.prepare_browser_login() is False
     web = app.install_dir / "jellyfin-web"
     web.mkdir(parents=True)
@@ -27,13 +29,19 @@ def test_helper_is_copied_for_existing_install_and_refreshed_idempotently(tmp_pa
     assert "AuthenticateWithQuickConnect" in (web / "aio-login.js").read_text()
 
 
-def test_jellyfin_session_prepares_helper_without_returning_credentials(monkeypatch, setup_complete):
+def test_jellyfin_session_prepares_helper_without_returning_credentials(
+    monkeypatch, setup_complete
+):
     plugin = MagicMock(name="plugin")
     plugin.name, plugin.port = "jellyfin", 8096
     plugin.prepare_browser_login.return_value = True
     monkeypatch.setattr(router.catalog, "get", lambda name: plugin)
     monkeypatch.setattr(router, "_ensure_authenticated", lambda request: None)
-    monkeypatch.setattr(router, "app_web_ui_url_for_request", lambda *a, **k: "https://jellyfin.example.com")
+    monkeypatch.setattr(
+        router,
+        "app_web_ui_url_for_request",
+        lambda *a, **k: "https://jellyfin.example.com",
+    )
     client = TestClient(create_app())
     response = client.post("/api/applications/jellyfin/session")
     assert response.json() == {
@@ -49,10 +57,14 @@ def test_jellyfin_session_prepares_helper_without_returning_credentials(monkeypa
     assert "handoff" not in response.json()
 
 
-def test_quick_connect_requires_auth_and_csrf_and_only_accepts_code(tmp_path, monkeypatch, setup_complete):
+def test_quick_connect_requires_auth_and_csrf_and_only_accepts_code(
+    tmp_path, monkeypatch, setup_complete
+):
     auth = AuthManager(Settings(config_dir=tmp_path))
     monkeypatch.setattr(router, "auth_manager", auth)
-    monkeypatch.setattr(router, "shared_admin_credentials", lambda: ("admin", "password"))
+    monkeypatch.setattr(
+        router, "shared_admin_credentials", lambda: ("admin", "password")
+    )
     jellyfin = MagicMock()
     jellyfin.authenticate.return_value = "server-only-token"
     jellyfin.authorize_quick_connect.return_value = True
@@ -69,15 +81,23 @@ def test_quick_connect_requires_auth_and_csrf_and_only_accepts_code(tmp_path, mo
     assert response.json() == {"authorized": True}
     jellyfin.authenticate.assert_called_once_with("admin", "password")
     jellyfin.authorize_quick_connect.assert_called_once_with("123456")
-    assert client.post(endpoint, json={"code": "123456\n"}, headers=headers).status_code == 422
-    assert client.post(endpoint, json={"code": "wrong-code"}, headers=headers).status_code == 422
+    assert (
+        client.post(endpoint, json={"code": "123456\n"}, headers=headers).status_code
+        == 422
+    )
+    assert (
+        client.post(endpoint, json={"code": "wrong-code"}, headers=headers).status_code
+        == 422
+    )
     jellyfin.authorize_quick_connect.return_value = False
     response = client.post(endpoint, json={"code": "123456"}, headers=headers)
     assert response.status_code == 502
     assert "server-only-token" not in response.text
 
 
-def test_quick_connect_authorization_uses_header_token_and_handles_disabled(monkeypatch):
+def test_quick_connect_authorization_uses_header_token_and_handles_disabled(
+    monkeypatch,
+):
     post = MagicMock()
     monkeypatch.setattr("core.integrations.jellyfin.requests.post", post)
     client = JellyfinClient(port=9999, api_key="secret")

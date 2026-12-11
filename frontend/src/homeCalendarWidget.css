@@ -82,7 +82,10 @@
   scrollbar-width: none;
   -ms-overflow-style: none;
   cursor: pointer;
-  transition: border-color 0.18s, box-shadow 0.18s, background 0.18s;
+  transition:
+    border-color 0.18s,
+    box-shadow 0.18s,
+    background 0.18s;
 }
 .cal-day:hover {
   border-color: var(--border-strong);
@@ -190,7 +193,7 @@ a.cal-row-link:hover {
   color: var(--text-muted);
   overflow-wrap: anywhere;
 }
-.cal-event[data-source='radarr'] {
+.cal-event[data-source="radarr"] {
   --calendar-event-color: var(--calendar-radarr-color);
   --calendar-event-text: var(--color-warning-fg);
 }
@@ -231,7 +234,6 @@ a.cal-row-link:hover {
 .home-card .cal-select {
   min-width: 0;
 }
-
 
 /* Keep the media type available when the colour cue can't be seen. */
 .cal-media-type {

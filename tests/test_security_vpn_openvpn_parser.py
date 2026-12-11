@@ -25,7 +25,7 @@ def _clean(extra: str) -> tuple[str, list[str]]:
         "  \tcon\\fig /tmp/evil.ovpn",
         "setenv opt plugin /tmp/evil.so",
         "setenv opt setenv opt up /tmp/evil.sh",
-        "up \"/tmp/unterminated.sh",
+        'up "/tmp/unterminated.sh',
         "x" * 251 + " plugin /tmp/evil.so",
     ],
 )
@@ -68,7 +68,9 @@ def test_inline_tag_with_extra_tokens_is_dropped():
 
 
 def test_connection_block_contents_are_sanitized():
-    profile = "<connection>\nremote backup.example.net 1194\nup /tmp/evil.sh\n</connection>\n"
+    profile = (
+        "<connection>\nremote backup.example.net 1194\nup /tmp/evil.sh\n</connection>\n"
+    )
     cleaned, dropped = _clean(profile)
     assert "evil" not in cleaned
     assert "remote backup.example.net 1194" in cleaned

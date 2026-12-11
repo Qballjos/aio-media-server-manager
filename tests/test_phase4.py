@@ -130,7 +130,9 @@ def test_backup_create_list_and_restore(tmp_path: Path):
 
 
 @pytest.mark.asyncio
-async def test_uninstall_refuses_media_paths(tmp_path: Path, catalog: ApplicationCatalog):
+async def test_uninstall_refuses_media_paths(
+    tmp_path: Path, catalog: ApplicationCatalog
+):
     plugin = catalog.get("sonarr")
     plugin.config_dir = tmp_path / "media" / "sonarr"
     plugin.config_dir.mkdir(parents=True)
@@ -139,7 +141,9 @@ async def test_uninstall_refuses_media_paths(tmp_path: Path, catalog: Applicatio
 
 
 @pytest.mark.asyncio
-async def test_uninstall_continues_when_stop_fails(tmp_path: Path, catalog: ApplicationCatalog, monkeypatch):
+async def test_uninstall_continues_when_stop_fails(
+    tmp_path: Path, catalog: ApplicationCatalog, monkeypatch
+):
     plugin = catalog.get("sonarr")
     plugin.install_dir = tmp_path / "apps" / "sonarr"
     plugin.install_dir.mkdir(parents=True)
@@ -155,7 +159,9 @@ async def test_uninstall_continues_when_stop_fails(tmp_path: Path, catalog: Appl
         def forget(self, name: str) -> None:
             forgotten.append(name)
 
-    monkeypatch.setattr("core.uninstall.ProcessSupervisor.get", lambda: FakeSupervisor())
+    monkeypatch.setattr(
+        "core.uninstall.ProcessSupervisor.get", lambda: FakeSupervisor()
+    )
     result = await uninstall_application(plugin, app_settings=catalog._settings)
     assert result["status"] == "uninstalled"
     assert forgotten == ["sonarr"]
@@ -176,7 +182,9 @@ def test_grimmory_runner_uses_supervised_identity(catalog: ApplicationCatalog):
     assert "if ! _mariadb_up" in script
 
 
-def test_grimmory_bootstrap_uses_sql_root_without_running_daemon_as_root(catalog, tmp_path, monkeypatch):
+def test_grimmory_bootstrap_uses_sql_root_without_running_daemon_as_root(
+    catalog, tmp_path, monkeypatch
+):
     import os
     import subprocess
 
@@ -202,7 +210,9 @@ def test_grimmory_bootstrap_uses_sql_root_without_running_daemon_as_root(catalog
         target.chmod(0o755)
     monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
     monkeypatch.setenv("DATABASE_PASSWORD", "0123abcd")
-    result = subprocess.run([str(app.install_dir / "run-grimmory")], capture_output=True, timeout=10)
+    result = subprocess.run(
+        [str(app.install_dir / "run-grimmory")], capture_output=True, timeout=10
+    )
     assert result.returncode == 0, result.stderr.decode()
     assert bootstrapped.is_file()
 
@@ -238,8 +248,12 @@ def test_grimmory_bookdrop_matches_shelfmark_ingest(tmp_path: Path, monkeypatch)
     monkeypatch.setattr(settings_mod, "settings", cfg)
     monkeypatch.setattr("applications.community.default_settings", cfg)
 
-    grimmory = GrimmoryApp(base_config_dir=cfg.config_dir, base_install_dir=cfg.install_dir)
-    shelfmark = ShelfmarkApp(base_config_dir=cfg.config_dir, base_install_dir=cfg.install_dir)
+    grimmory = GrimmoryApp(
+        base_config_dir=cfg.config_dir, base_install_dir=cfg.install_dir
+    )
+    shelfmark = ShelfmarkApp(
+        base_config_dir=cfg.config_dir, base_install_dir=cfg.install_dir
+    )
     layout = LibraryLayout.from_settings(cfg)
     bookdrop = str(layout.bookdrop)
     g_env = grimmory.extra_env()
@@ -256,7 +270,9 @@ def test_grimmory_bookdrop_matches_shelfmark_ingest(tmp_path: Path, monkeypatch)
     assert "QBITTORRENT_URL" not in s_env
 
 
-def test_shelfmark_download_client_env_autofills_qbittorrent(tmp_path: Path, monkeypatch):
+def test_shelfmark_download_client_env_autofills_qbittorrent(
+    tmp_path: Path, monkeypatch
+):
     from applications.shelfmark_mirrors import (
         shelfmark_download_client_env,
         sync_shelfmark_download_clients,
@@ -276,7 +292,9 @@ def test_shelfmark_download_client_env_autofills_qbittorrent(tmp_path: Path, mon
         "applications.shelfmark_mirrors._app_installed",
         lambda name: name == "qbittorrent",
     )
-    monkeypatch.setattr("applications.shelfmark_mirrors._app_port", lambda name, default: 8081)
+    monkeypatch.setattr(
+        "applications.shelfmark_mirrors._app_port", lambda name, default: 8081
+    )
     monkeypatch.setattr(
         "core.integrations.qbittorrent.qbittorrent_credentials",
         lambda: ("aioadmin", "secret"),
@@ -288,7 +306,9 @@ def test_shelfmark_download_client_env_autofills_qbittorrent(tmp_path: Path, mon
     assert env["QBITTORRENT_USERNAME"] == "aioadmin"
     assert env["QBITTORRENT_PASSWORD"] == "secret"
     assert env["QBITTORRENT_CATEGORY"] == "books"
-    assert env["QBITTORRENT_DOWNLOAD_DIR"] == str(LibraryLayout.from_settings(cfg).torrent_path("books"))
+    assert env["QBITTORRENT_DOWNLOAD_DIR"] == str(
+        LibraryLayout.from_settings(cfg).torrent_path("books")
+    )
 
     shelf_cfg = tmp_path / "config" / "shelfmark"
     shelf_cfg.mkdir(parents=True)
@@ -303,19 +323,30 @@ def test_shelfmark_download_client_env_autofills_qbittorrent(tmp_path: Path, mon
 def test_shelfmark_launcher_uses_vpn_wrapper(catalog, monkeypatch):
     shelfmark = catalog.get("shelfmark")
     runner = shelfmark.install_dir / "run-shelfmark"
-    monkeypatch.setattr("core.vpn.vpn_manager.wrap_isolated_command", lambda cmd: ["vpn-wrapper", *cmd])
+    monkeypatch.setattr(
+        "core.vpn.vpn_manager.wrap_isolated_command", lambda cmd: ["vpn-wrapper", *cmd]
+    )
 
     assert shelfmark.build_start_command(runner) == ["vpn-wrapper", str(runner)]
 
 
-def test_shelfmark_updates_managed_usenet_url_when_openvpn_changes(tmp_path, monkeypatch):
+def test_shelfmark_updates_managed_usenet_url_when_openvpn_changes(
+    tmp_path, monkeypatch
+):
     import json
 
     from applications.shelfmark_mirrors import sync_shelfmark_download_clients
 
-    monkeypatch.setattr("applications.shelfmark_mirrors._app_installed", lambda name: name == "sabnzbd")
-    monkeypatch.setattr("applications.shelfmark_mirrors._app_port", lambda name, default: default)
-    monkeypatch.setattr("core.integrations.credentials.get_application_api_key", lambda *args: "test-key")
+    monkeypatch.setattr(
+        "applications.shelfmark_mirrors._app_installed", lambda name: name == "sabnzbd"
+    )
+    monkeypatch.setattr(
+        "applications.shelfmark_mirrors._app_port", lambda name, default: default
+    )
+    monkeypatch.setattr(
+        "core.integrations.credentials.get_application_api_key",
+        lambda *args: "test-key",
+    )
     path = tmp_path / "settings.json"
     path.write_text(json.dumps({"SABNZBD_URL": "http://127.0.0.1:8085"}))
 
@@ -349,11 +380,14 @@ def test_shelfmark_grimmory_urls(tmp_path: Path, monkeypatch, netns, host):
         app_settings=cfg,
     )
     monkeypatch.setattr("core.vpn.vpn_manager.uses_netns_isolation", lambda: netns)
-    shelfmark = ShelfmarkApp(base_config_dir=cfg.config_dir, base_install_dir=cfg.install_dir)
-    monkeypatch.setattr("applications.shelfmark_mirrors._app_installed", lambda name: name == "grimmory")
+    shelfmark = ShelfmarkApp(
+        base_config_dir=cfg.config_dir, base_install_dir=cfg.install_dir
+    )
+    monkeypatch.setattr(
+        "applications.shelfmark_mirrors._app_installed", lambda name: name == "grimmory"
+    )
     env = shelfmark.extra_env()
     assert env["BOOKLORE_HOST"] == f"http://{host}:6060"
     assert sync_shelfmark_audiobook_library_url(shelfmark.config_dir)
     saved = json.loads((shelfmark.config_dir / "settings.json").read_text())
     assert saved["AUDIOBOOK_LIBRARY_URL"] == "https://grimmory.example.com"
-

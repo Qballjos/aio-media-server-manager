@@ -3,7 +3,15 @@ import { regionLocale } from '../regionLocale.js'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { apiError, apiJson } from '../api.js'
-import { currentSubscription, deviceLabel, idFor, iosNeedsInstall, notificationPermission, pushSupported, subscribePush } from '../webPush.js'
+import {
+  currentSubscription,
+  deviceLabel,
+  idFor,
+  iosNeedsInstall,
+  notificationPermission,
+  pushSupported,
+  subscribePush,
+} from '../webPush.js'
 
 const API = '/api/notifications/webpush'
 const { t } = useI18n()
@@ -51,7 +59,12 @@ function subscribeDevice() {
   return run(async () => {
     const sub = await subscribePush(publicKey.value)
     permission.value = notificationPermission()
-    if (!sub) throw new Error(t('Notifications are blocked for this site. Allow them in the browser or system settings, then try again.'))
+    if (!sub)
+      throw new Error(
+        t(
+          'Notifications are blocked for this site. Allow them in the browser or system settings, then try again.',
+        ),
+      )
     await request('/subscriptions', {
       method: 'POST',
       body: JSON.stringify({ subscription: sub.toJSON(), label: deviceLabel(t) }),
@@ -94,7 +107,11 @@ onMounted(load)
   <section class="glass-card settings-card">
     <div class="settings-card-head">
       <h3>{{ $t('Push notifications') }}</h3>
-      <p>{{ $t('Send the same alerts to this browser or the installed app, even when the dashboard is closed.') }}</p>
+      <p>
+        {{
+          $t('Send the same alerts to this browser or the installed app, even when the dashboard is closed.')
+        }}
+      </p>
     </div>
 
     <p v-if="error" class="alert-banner alert-error" role="alert">{{ error }}</p>
@@ -103,9 +120,21 @@ onMounted(load)
     <div class="ui-switch-row">
       <div class="ui-switch-copy">
         <strong>{{ $t('This device') }}</strong>
-        <span v-if="iosNeedsInstall">{{ $t('On iPhone and iPad, add this dashboard to the Home Screen and open it from there to turn on push notifications.') }}</span>
-        <span v-else-if="!pushSupported">{{ $t('This browser does not support push notifications. Open the dashboard at its HTTPS address in a current browser.') }}</span>
-        <span v-else-if="permission === 'denied'">{{ $t('Notifications are blocked for this site. Allow them in the browser or system settings, then try again.') }}</span>
+        <span v-if="iosNeedsInstall">{{
+          $t(
+            'On iPhone and iPad, add this dashboard to the Home Screen and open it from there to turn on push notifications.',
+          )
+        }}</span>
+        <span v-else-if="!pushSupported">{{
+          $t(
+            'This browser does not support push notifications. Open the dashboard at its HTTPS address in a current browser.',
+          )
+        }}</span>
+        <span v-else-if="permission === 'denied'">{{
+          $t(
+            'Notifications are blocked for this site. Allow them in the browser or system settings, then try again.',
+          )
+        }}</span>
         <span v-else-if="subscribed">{{ $t('This device receives push notifications.') }}</span>
         <span v-else>{{ $t('This device does not receive push notifications.') }}</span>
       </div>
@@ -124,16 +153,22 @@ onMounted(load)
     <ul v-if="devices.length" class="push-devices">
       <li v-for="row in devices" :key="row.id" class="ui-switch-row">
         <div class="ui-switch-copy">
-          <strong>{{ row.label }}<template v-if="row.id === deviceId"> · {{ $t('This device') }}</template></strong>
+          <strong
+            >{{ row.label }}<template v-if="row.id === deviceId"> · {{ $t('This device') }}</template></strong
+          >
           <span>{{ $t('Added {date}', { date: created(row) }) }}</span>
         </div>
-        <button type="button" class="ui-btn ui-btn-ghost" :disabled="busy" @click="removeDevice(row)">{{ $t('Remove') }}</button>
+        <button type="button" class="ui-btn ui-btn-ghost" :disabled="busy" @click="removeDevice(row)">
+          {{ $t('Remove') }}
+        </button>
       </li>
     </ul>
     <p v-else-if="publicKey" class="share-meta">{{ $t('No devices are subscribed yet.') }}</p>
 
     <div class="share-row">
-      <button type="button" class="ui-btn ui-btn-ghost" :disabled="busy || !devices.length" @click="sendTest">{{ $t('Send a test') }}</button>
+      <button type="button" class="ui-btn ui-btn-ghost" :disabled="busy || !devices.length" @click="sendTest">
+        {{ $t('Send a test') }}
+      </button>
     </div>
   </section>
 </template>

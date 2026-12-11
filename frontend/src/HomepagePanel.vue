@@ -7,7 +7,24 @@ import { youtubeIdFromUrl } from './trailer.js'
 import { apiError, apiRequest, readJson } from './api.js'
 import { appWebUrl } from './appWebUrl.js'
 import { homeSnapshotCache, partialRetryDelay } from './homeSnapshotCache.js'
-import { BP_ORDER, BREAKPOINTS, GRID_IDS, WIDGETS, collapseEmptyRows, dockHidden, firstFree, fitItem, homeEditing, homeGrid, homeGridSaves, layoutFor, resolve, restoreGrid, saveGridLayout, viewportBp } from './homeLayout.js'
+import {
+  BP_ORDER,
+  BREAKPOINTS,
+  GRID_IDS,
+  WIDGETS,
+  collapseEmptyRows,
+  dockHidden,
+  firstFree,
+  fitItem,
+  homeEditing,
+  homeGrid,
+  homeGridSaves,
+  layoutFor,
+  resolve,
+  restoreGrid,
+  saveGridLayout,
+  viewportBp,
+} from './homeLayout.js'
 import UiSelect from './UiSelect.vue'
 import CalendarFeed from './CalendarFeed.vue'
 import HomeEditBar from './HomeEditBar.vue'
@@ -62,9 +79,7 @@ function publicAppUrl(appName, port, currentUrl = '') {
 
 function withPublicUrls(item, appName) {
   if (!item || typeof item !== 'object') return item
-  const port = Number(
-    (snapshot.value.apps || []).find((app) => app.name === appName)?.port || 0,
-  )
+  const port = Number((snapshot.value.apps || []).find((app) => app.name === appName)?.port || 0)
   if (!port && !item.url) return item
   return {
     ...item,
@@ -196,7 +211,9 @@ function measureDock(row) {
 
 function magnifyDock(event) {
   if (event.pointerType === 'touch') return
-  dockMotion ??= window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)')
+  dockMotion ??= window.matchMedia(
+    '(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)',
+  )
   if (!dockMotion.matches) return
 
   const row = event.currentTarget
@@ -313,7 +330,9 @@ const widgetHasContent = computed(() => {
 // Empty widgets leave Home outside edit mode, and the rows they had to themselves close up.
 const shownLayout = computed(() => {
   if (editing.value) return gridLayout.value
-  return collapseEmptyRows(gridLayout.value.filter((item) => widgetDebug.value || widgetHasContent.value[item.id]))
+  return collapseEmptyRows(
+    gridLayout.value.filter((item) => widgetDebug.value || widgetHasContent.value[item.id]),
+  )
 })
 
 function onGridChange(layout) {
@@ -322,12 +341,16 @@ function onGridChange(layout) {
 
 /** While arranging: the Add widget or widget sheet, and the note after a removal. */
 const sheet = ref(null)
-const sheetItem = computed(() => (sheet.value?.mode === 'widget' ? gridLayout.value.find((item) => item.id === sheet.value.id) || null : null))
+const sheetItem = computed(() =>
+  sheet.value?.mode === 'widget' ? gridLayout.value.find((item) => item.id === sheet.value.id) || null : null,
+)
 const missingIds = computed(() => GRID_IDS.filter((id) => !gridLayout.value.some((item) => item.id === id)))
 const elsewhere = computed(() => {
   const out = {}
   for (const id of missingIds.value) {
-    out[id] = BP_ORDER.filter((bp) => bp !== activeBp.value && layoutFor(bp).some((item) => item.id === id)).map((bp) => BREAKPOINTS[bp].label)
+    out[id] = BP_ORDER.filter(
+      (bp) => bp !== activeBp.value && layoutFor(bp).some((item) => item.id === id),
+    ).map((bp) => BREAKPOINTS[bp].label)
   }
   return out
 })
@@ -352,9 +375,18 @@ function undoToast() {
 
 function removeWidget(id) {
   const before = JSON.parse(JSON.stringify(homeGrid.value))
-  saveGridLayout(activeBp.value, gridLayout.value.filter((item) => item.id !== id))
+  saveGridLayout(
+    activeBp.value,
+    gridLayout.value.filter((item) => item.id !== id),
+  )
   if (sheet.value?.id === id) sheet.value = null
-  showToast(t('{name} removed from {size}', { name: t(WIDGETS[id].label), size: t(BREAKPOINTS[activeBp.value].label) }), () => restoreGrid(before))
+  showToast(
+    t('{name} removed from {size}', {
+      name: t(WIDGETS[id].label),
+      size: t(BREAKPOINTS[activeBp.value].label),
+    }),
+    () => restoreGrid(before),
+  )
 }
 
 function openWidget(id) {
@@ -376,7 +408,9 @@ function addWidget(id, everySize) {
   setTimeout(() => {
     if (highlight.value === id) highlight.value = ''
   }, 1800)
-  nextTick(() => document.querySelector(`[data-widget="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
+  nextTick(() =>
+    document.querySelector(`[data-widget="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
+  )
 }
 
 function resizeWidget(w, h) {
@@ -384,7 +418,16 @@ function resizeWidget(w, h) {
   if (!item) return
   const cols = BREAKPOINTS[activeBp.value].cols
   const width = Math.min(w, cols)
-  saveGridLayout(activeBp.value, resolve(gridLayout.value, item.id, { ...item, w: width, h, x: Math.min(item.x, cols - width) }, cols, null))
+  saveGridLayout(
+    activeBp.value,
+    resolve(
+      gridLayout.value,
+      item.id,
+      { ...item, w: width, h, x: Math.min(item.x, cols - width) },
+      cols,
+      null,
+    ),
+  )
 }
 
 function onArrangeKey(event) {
@@ -418,7 +461,8 @@ const heroSummary = computed(() => {
   const sick = (snapshot.value.apps || []).filter((app) => app.sick).map((app) => app.display_name)
   if (sick.length === 1) parts.push(t('{names} needs a look', { names: sick[0] }))
   else if (sick.length) parts.push(t('{names} need a look', { names: sick.join(', ') }))
-  if (!parts.length) parts.push(snapshot.value.apps?.length ? t('Everything is running.') : t('Nothing running yet.'))
+  if (!parts.length)
+    parts.push(snapshot.value.apps?.length ? t('Everything is running.') : t('Nothing running yet.'))
   return parts.join('. ').replace(/\.?$/, '.')
 })
 const totalSpeed = computed(() => {
@@ -427,7 +471,8 @@ const totalSpeed = computed(() => {
   for (const item of movingDownloads.value) {
     const bps = Number(item.speed_bps) || 0
     const key = String(item.source || '')
-    bySource[key] = key === 'sabnzbd' || key === 'nzbget' ? Math.max(bySource[key] || 0, bps) : (bySource[key] || 0) + bps
+    bySource[key] =
+      key === 'sabnzbd' || key === 'nzbget' ? Math.max(bySource[key] || 0, bps) : (bySource[key] || 0) + bps
   }
   return formatSpeed(Object.values(bySource).reduce((sum, bps) => sum + bps, 0))
 })
@@ -484,9 +529,30 @@ const launcherGroups = computed(() => {
     }
     groups.get(id).apps.push({
       ...app,
-      ...(['failed', 'rollback_failed'].includes(job?.status) ? { state: 'unhealthy', state_label: t(job.status === 'rollback_failed' ? 'Recovery incomplete' : 'Setup failed'), sick: true } : {}),
-      ...(busy ? { state: job.status, state_label: t({ queued: 'Queued', installing: 'Installing', configuring: 'Configuring', updating: 'Updating' }[job.status]) } : {}),
-      progress_message: job && !busy && !['failed', 'rollback_failed'].includes(job.status) ? '' : job?.message ?? app.progress_message,
+      ...(['failed', 'rollback_failed'].includes(job?.status)
+        ? {
+            state: 'unhealthy',
+            state_label: t(job.status === 'rollback_failed' ? 'Recovery incomplete' : 'Setup failed'),
+            sick: true,
+          }
+        : {}),
+      ...(busy
+        ? {
+            state: job.status,
+            state_label: t(
+              {
+                queued: 'Queued',
+                installing: 'Installing',
+                configuring: 'Configuring',
+                updating: 'Updating',
+              }[job.status],
+            ),
+          }
+        : {}),
+      progress_message:
+        job && !busy && !['failed', 'rollback_failed'].includes(job.status)
+          ? ''
+          : (job?.message ?? app.progress_message),
       progress_updated_at: job?.updated_at ?? app.progress_updated_at,
       url: publicAppUrl(app.name, app.port, app.url || ''),
     })
@@ -502,7 +568,11 @@ const dockApps = computed(() => launcherGroups.value.flatMap((group) => group.ap
 const dockNotes = computed(() =>
   dockApps.value
     .filter((app) => app.sick || BUSY_JOBS.includes(app.state))
-    .map((app) => [`${app.display_name}: ${app.state_label || app.state}`, app.progress_message].filter(Boolean).join(' — ')),
+    .map((app) =>
+      [`${app.display_name}: ${app.state_label || app.state}`, app.progress_message]
+        .filter(Boolean)
+        .join(' — '),
+    ),
 )
 
 const seerrHomeUrl = computed(() => {
@@ -539,7 +609,13 @@ function notesFor(widget) {
   return widgetNotes.value.filter((item) => item.widget === widget)
 }
 
-const SOURCE_NAMES = { jellyfin: 'Jellyfin', plex: 'Plex', seerr: 'Seerr', sonarr: 'Sonarr', radarr: 'Radarr' }
+const SOURCE_NAMES = {
+  jellyfin: 'Jellyfin',
+  plex: 'Plex',
+  seerr: 'Seerr',
+  sonarr: 'Sonarr',
+  radarr: 'Radarr',
+}
 
 /** Still loading: first load, a cold server cache, or a source that has not answered yet. */
 function isPending(widget) {
@@ -548,7 +624,13 @@ function isPending(widget) {
 
 function waitingLabel(widget) {
   if (!(snapshot.value.waiting || []).includes(widget)) return ''
-  const names = [...new Set(notesFor(widget).filter((note) => note.state === 'error').map((note) => SOURCE_NAMES[note.source] || note.source))]
+  const names = [
+    ...new Set(
+      notesFor(widget)
+        .filter((note) => note.state === 'error')
+        .map((note) => SOURCE_NAMES[note.source] || note.source),
+    ),
+  ]
   return names.length ? t('Waiting for {names}…', { names: names.join(t(' and ')) }) : ''
 }
 
@@ -559,7 +641,9 @@ function debugFlagFromRoute() {
 
 async function loadSnapshot(force = false) {
   try {
-    const res = await apiRequest(force ? '/api/homepage?include_calendar=false&refresh=1' : '/api/homepage?include_calendar=false')
+    const res = await apiRequest(
+      force ? '/api/homepage?include_calendar=false&refresh=1' : '/api/homepage?include_calendar=false',
+    )
     if (res.ok) {
       const data = await readJson(res)
       snapshot.value = {
@@ -614,13 +698,12 @@ async function loadInstallJobs() {
     if (!res.ok) return
     const data = await readJson(res)
     const jobs = data.jobs || []
-    const finished = jobs.some((job) =>
-      !BUSY_JOBS.includes(job.status)
-      && installJobs.value[job.name]?.status !== job.status
-      && (
-        BUSY_JOBS.includes(installJobs.value[job.name]?.status)
-        || snapshot.value.apps.some((app) => app.name === job.name && BUSY_JOBS.includes(app.state))
-      ),
+    const finished = jobs.some(
+      (job) =>
+        !BUSY_JOBS.includes(job.status) &&
+        installJobs.value[job.name]?.status !== job.status &&
+        (BUSY_JOBS.includes(installJobs.value[job.name]?.status) ||
+          snapshot.value.apps.some((app) => app.name === job.name && BUSY_JOBS.includes(app.state))),
     )
     installJobs.value = Object.fromEntries(jobs.map((job) => [job.name, job]))
     if (finished) loadSnapshot(true)
@@ -636,7 +719,6 @@ function mergeWidgetNotes(incoming) {
     ...(snapshot.value.widgets || []).filter((note) => note.widget === 'downloads'),
   ]
 }
-
 
 function formatSpeed(bps) {
   const n = Number(bps)
@@ -677,16 +759,20 @@ const {
 /** Move focus into a Home dialog when it opens and back to what opened it when it closes. */
 function focusDialog(source, selector) {
   let opener = null
-  watch(() => !!source.value, (open) => {
-    if (open) {
-      opener = document.activeElement
-      const dialog = document.querySelector(selector)
-      ;(dialog?.querySelector('button:not([disabled]), input:not([disabled]), a[href]') || dialog)?.focus()
-    } else {
-      if (opener?.isConnected) opener.focus()
-      opener = null
-    }
-  }, { flush: 'post' })
+  watch(
+    () => !!source.value,
+    (open) => {
+      if (open) {
+        opener = document.activeElement
+        const dialog = document.querySelector(selector)
+        ;(dialog?.querySelector('button:not([disabled]), input:not([disabled]), a[href]') || dialog)?.focus()
+      } else {
+        if (opener?.isConnected) opener.focus()
+        opener = null
+      }
+    },
+    { flush: 'post' },
+  )
 }
 focusDialog(trendingDetail, '.home-title-dialog')
 focusDialog(trailerPlayer, '.home-trailer-dialog')
@@ -704,8 +790,6 @@ function statusLabel(item) {
   const label = STATUS_LABELS[item?.status]
   return label ? t(label) : ''
 }
-
-
 
 // Phones start on today; larger screens choose week or list from the card width.
 const calendarPhone = computed(() => activeBp.value === 'phone')
@@ -739,8 +823,12 @@ const vpnNotice = computed(() => {
   const names = vpn.waiting.map(
     (name) => (snapshot.value.apps || []).find((app) => app.name === name)?.display_name || name,
   )
-    const error = vpn.last_error ? ` ${t('Last VPN error: {message}', { message: vpn.last_error })}` : ''
-  return t('VPN is on but not connected yet. {names} will remain stopped until it connects.', { names: names.join(', ') }) + error
+  const error = vpn.last_error ? ` ${t('Last VPN error: {message}', { message: vpn.last_error })}` : ''
+  return (
+    t('VPN is on but not connected yet. {names} will remain stopped until it connects.', {
+      names: names.join(', '),
+    }) + error
+  )
 })
 
 const MEDIA_LABELS = { tv: 'Series', movie: 'Movie' }
@@ -769,8 +857,7 @@ onMounted(() => {
   loadTrendingFilter()
   try {
     const params = new URLSearchParams(window.location.search)
-    widgetDebug.value =
-      debugFlagFromRoute() || params.get('debug') === '1' || readHomepageWidgetDebug()
+    widgetDebug.value = debugFlagFromRoute() || params.get('debug') === '1' || readHomepageWidgetDebug()
   } catch (_) {
     widgetDebug.value = debugFlagFromRoute() || readHomepageWidgetDebug()
   }
@@ -794,7 +881,7 @@ watch(
     if (value === undefined && route.name === 'home') {
       widgetDebug.value = readHomepageWidgetDebug()
     }
-  }
+  },
 )
 onUnmounted(() => {
   homeEditing.value = false
@@ -815,7 +902,11 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="home-shell" :class="{ 'has-floating-dock': !loading && snapshot.apps.length && !dockHidden, 'is-arranging': editing }" :style="{ '--home-dock-height': `${dockHeight}px` }">
+  <section
+    class="home-shell"
+    :class="{ 'has-floating-dock': !loading && snapshot.apps.length && !dockHidden, 'is-arranging': editing }"
+    :style="{ '--home-dock-height': `${dockHeight}px` }"
+  >
     <PullToRefresh :refresh="refreshHome" :disabled="loading || editing" />
     <div v-if="loading" class="home-skeleton" role="status" :aria-label="$t('Loading Home')">
       <div class="home-dock glass-pill" aria-hidden="true">
@@ -838,609 +929,1111 @@ onUnmounted(() => {
 
     <div v-if="!loading && !snapshot.apps.length" class="home-empty glass-card">
       <h3>{{ $t('Nothing to launch yet') }}</h3>
-      <p>{{ $t('Finish setup or install apps from Catalog. This page only lists installed applications with a WebUI.') }}</p>
-      <button type="button" class="ui-btn ui-btn-primary" @click="emit('manage')">{{ $t('Go to Catalog') }}</button>
+      <p>
+        {{
+          $t(
+            'Finish setup or install apps from Catalog. This page only lists installed applications with a WebUI.',
+          )
+        }}
+      </p>
+      <button type="button" class="ui-btn ui-btn-primary" @click="emit('manage')">
+        {{ $t('Go to Catalog') }}
+      </button>
     </div>
 
     <template v-else-if="!loading">
       <Teleport to=".app-container" defer>
-      <nav v-if="!dockHidden" ref="dockElement" class="home-dock is-floating" :aria-label="$t('Apps')">
-        <span class="home-dock-base glass-pill" aria-hidden="true"></span>
-        <div class="home-dock-row" @pointermove.passive="magnifyDock" @pointerleave="releaseDock" @pointercancel="releaseDock" @scroll.passive="onDockScroll">
-          <component
-            :is="launcherOpen(app) ? 'a' : 'span'"
-            v-for="app in dockApps"
-            :key="app.name"
-            class="home-app"
-            :class="{ 'is-down': app.state !== 'running' && !app.sick, 'is-sick': app.sick, 'is-busy': BUSY_JOBS.includes(app.state) }"
-            v-bind="launcherOpen(app) ? { href: app.url, target: '_blank', rel: 'noopener noreferrer' } : { role: 'img' }"
-            :title="launcherTitle(app)"
-            :aria-label="launcherTitle(app)"
-            @click="launcherOpen(app) && openApp($event, app.name, app.url)"
+        <nav v-if="!dockHidden" ref="dockElement" class="home-dock is-floating" :aria-label="$t('Apps')">
+          <span class="home-dock-base glass-pill" aria-hidden="true"></span>
+          <div
+            class="home-dock-row"
+            @pointermove.passive="magnifyDock"
+            @pointerleave="releaseDock"
+            @pointercancel="releaseDock"
+            @scroll.passive="onDockScroll"
           >
-            <span class="home-app-tile" aria-hidden="true">
-              <img v-if="appIconSrc(app.name)" :src="appIconSrc(app.name)" alt="" class="home-app-icon" />
-              <span v-else class="home-app-fallback">{{ app.display_name.slice(0, 1) }}</span>
-            </span>
-          </component>
-        </div>
-        <p v-if="dockNotes.length" class="home-dock-notes" aria-live="polite">{{ dockNotes.join(' · ') }}</p>
-      </nav>
-      </Teleport>
-
-      <div class="home-grid-wrap" :class="{ 'is-preview': previewing }" :style="previewing ? { maxWidth: `${BREAKPOINTS[activeBp].preview}px` } : null">
-      <HomeGrid
-        :layout="shownLayout"
-        :bp="activeBp"
-        :editing="editing"
-        :highlight="highlight"
-        :raise="searchOpen && !editing ? 'searchbar' : ''"
-        :bottom-inset="(dockHidden ? 0 : dockHeight) + (editing ? 96 : 24)"
-        @change="onGridChange"
-        @remove="removeWidget"
-        @open="openWidget"
-      >
-      <template #greeting>
-        <HomeGreeting :name="firstName.trim() || username" :summary="heroSummary" />
-      </template>
-
-      <template #searchbar>
-      <section ref="searchRoot" class="home-search">
-        <form class="home-search-pill glass-pill" role="search" @submit.prevent="runSearch">
-          <label class="home-sr" for="home-search-provider">{{ $t('Search in') }}</label>
-          <UiSelect
-            id="home-search-provider"
-            v-model="searchProvider"
-            class="home-search-provider"
-            variant="search"
-            :aria-label="$t('Search in')"
-            :options="[
-              { value: 'seerr', label: $t('Movies & Series'), short: $t('Media') },
-              { value: 'prowlarr', label: $t('Other') },
-            ]"
-            @change="onProviderChange"
-          />
-          <svg class="home-search-mark" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-          <label class="home-sr" for="home-search">{{ $t('Search') }}</label>
-          <input
-            id="home-search"
-            v-model="query"
-            class="home-search-input"
-            type="search"
-            enterkeyhint="search"
-            autocomplete="off"
-            :placeholder="searchPlaceholder"
-            @input="onQueryInput"
-            @keydown.esc="closeSearch"
-          />
-          <button
-            v-if="query.trim()"
-            type="button"
-            class="home-search-clear"
-            :aria-label="$t('Clear search')"
-            :title="$t('Clear search')"
-            @click="clearSearchQuery"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-          </button>
-          <button type="submit" class="ui-btn ui-btn-primary home-search-btn" :aria-label="$t('Search')" :disabled="searching">
-            <svg class="home-search-go" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-            <span>{{ $t('Search') }}</span>
-          </button>
-        </form>
-        <div v-if="searchOpen" class="home-hero-results glass-popover" :class="searchAnchor">
-          <div class="home-results-scroll">
-            <p v-if="notice" class="home-notice" role="status">{{ notice }}</p>
-            <p v-if="searchError" class="home-notice home-notice-error" role="alert">{{ searchError }}</p>
-            <p v-else-if="searchProvider === 'seerr' && !snapshot.seerr.available && !notice" class="home-muted">
-              {{ $t('Install and start Seerr to request titles from this page.') }}
-            </p>
-            <p v-if="searching" class="home-muted" role="status">{{ $t('Searching…') }}</p>
-            <p v-else-if="searchedFor && !results.length && !searchError" class="home-muted" role="status">
-              {{ $t('No results for “{query}”.', { query: searchedFor }) }}
-            </p>
-            <ul v-if="results.length" class="home-results">
-              <li v-for="item in results" :key="resultKey(item)" class="home-result">
-                <img v-if="item.poster" :src="item.poster" loading="lazy" decoding="async" alt="" class="home-poster" />
-                <div class="home-result-body">
-                  <strong>{{ item.title }}</strong>
-                  <span v-if="item.source === 'prowlarr'">{{ item.detail }}</span>
-                  <span v-else>{{ item.mediaType === 'tv' ? $t('TV') : 'Movie' }} {{ String(item.year || '').slice(0, 4) }}</span>
-                  <span v-if="statusLabel(item)" class="home-status" :class="`is-${item.status}`">{{ statusLabel(item) }}</span>
-                </div>
-                <button
-                  v-if="item.can_request && (searchSeerr || item.source === 'prowlarr')"
-                  type="button"
-                  class="ui-btn ui-btn-primary"
-                  :disabled="requestBusy === resultKey(item)"
-                  @click="requestTitle(item)"
-                >
-                  {{ requestBusy === resultKey(item) ? (item.source === 'prowlarr' ? $t('Sending…') : $t('Requesting…')) : (item.source === 'prowlarr' ? $t('Download') : $t(item.mediaType === 'tv' ? 'Request seasons' : 'Request')) }}
-                </button>
-              </li>
-            </ul>
-          </div>
-        </div>
-      </section>
-      </template>
-
-      <template #recent>
-        <article class="home-card glass-card">
-          <div class="home-rail-head">
-            <h3>{{ $t('Recently added') }}</h3>
-          </div>
-          <div v-if="snapshot.recent.length" ref="recentRail" class="home-rail" tabindex="0" role="group" :aria-label="$t('Recently added')" @scroll.passive="loadMoreRecent">
-            <a
-              v-for="(item, idx) in recentItems"
-              :key="idx"
-              class="home-tile"
-              :href="item.url || undefined"
-              :target="item.url ? '_blank' : undefined"
-              rel="noopener noreferrer"
-              @click="item.url && openApp($event, item.source || 'jellyfin', item.url)"
-            >
-              <span class="home-tile-art">
-                <HomePoster v-if="item.poster" :src="item.poster" class="home-tile-poster" />
-                <span v-else class="home-tile-fallback">{{ item.title.slice(0, 1) }}</span>
-                <span v-if="mediaKind(item)" class="media-badge">{{ $t(MEDIA_LABELS[mediaKind(item)]) }}</span>
-              </span>
-              <span class="home-tile-title">{{ item.title }}</span>
-              <span v-if="item.detail" class="home-tile-meta" :title="recentDetail(item, true)">{{ recentDetail(item) }}</span>
-            </a>
-          </div>
-          <template v-else-if="isPending('recent')">
-            <div class="home-rail" aria-hidden="true">
-              <span v-for="n in 6" :key="n" class="home-skel home-skel-poster"></span>
-            </div>
-            <p v-if="waitingLabel('recent')" class="home-muted">{{ waitingLabel('recent') }}</p>
-          </template>
-          <p v-else class="home-muted">{{ $t('Nothing recently added.') }}</p>
-          <ul v-if="widgetDebug && notesFor('recent').length" class="home-debug">
-            <li v-for="(note, idx) in notesFor('recent')" :key="idx">
-              <span class="home-debug-state" :data-state="note.state">{{ note.state }}</span>
-              <span>{{ note.source }} — {{ note.detail }}</span>
-            </li>
-          </ul>
-        </article>
-      </template>
-      <template #requests>
-        <article class="home-card glass-card">
-          <div class="home-rail-head">
-            <h3>{{ $t('Requests') }}</h3>
-            <div class="home-rail-tools">
-              <div v-if="snapshot.requests.length" class="home-type-filter" role="group" :aria-label="$t('Filter requests')">
-                <button type="button" class="ui-btn ui-btn-ghost" :class="{ 'is-active': requestsFilter === 'all' }" :aria-pressed="requestsFilter === 'all'" @click="requestsFilter = 'all'">{{ $t('All') }}</button>
-                <button type="button" class="ui-btn ui-btn-ghost" :class="{ 'is-active': requestsFilter === 'movie' }" :aria-pressed="requestsFilter === 'movie'" @click="requestsFilter = 'movie'">{{ $t('Movies') }}</button>
-                <button type="button" class="ui-btn ui-btn-ghost" :class="{ 'is-active': requestsFilter === 'tv' }" :aria-pressed="requestsFilter === 'tv'" @click="requestsFilter = 'tv'">{{ $t('Series') }}</button>
-              </div>
-              <UiSelect v-if="snapshot.requests.length" v-model="requestAvailability" variant="inline"
-                        :aria-label="$t('Filter request availability')"
-                        :options="[
-                          { value: 'all', label: $t('All statuses') },
-                          { value: 'waiting', label: $t('Approved, awaiting availability') },
-                        ]" />
-            </div>
-          </div>
-          <p v-if="reviewNotice && !shownLayout.some(item => item.id === 'approvals')" class="home-muted" role="status">{{ reviewNotice }}</p>
-          <div v-if="requestItems.length" ref="requestsRail" class="home-rail home-requests-rail" tabindex="0" role="group" :aria-label="$t('Requests')" @scroll.passive="scrollRequests">
             <component
-              :is="item.requestStatus === 1 && item.requestId ? 'button' : 'a'"
-              v-for="(item, idx) in requestsWindowItems"
-              :key="item.requestId || `${requestsWindowStart + idx}-${item.mediaType}-${item.mediaId || item.title}`"
-              class="home-tile home-request-tile"
-              :type="item.requestStatus === 1 && item.requestId ? 'button' : undefined"
-              :href="item.requestStatus === 1 && item.requestId ? undefined : item.url || seerrHomeUrl || undefined"
-              :target="item.requestStatus === 1 && item.requestId ? undefined : '_blank'"
-              rel="noopener noreferrer"
-              @click="item.requestStatus === 1 && item.requestId
-                ? openRequestReview(item)
-                : (item.url || seerrHomeUrl) && openApp($event, 'seerr', item.url || seerrHomeUrl)"
+              :is="launcherOpen(app) ? 'a' : 'span'"
+              v-for="app in dockApps"
+              :key="app.name"
+              class="home-app"
+              :class="{
+                'is-down': app.state !== 'running' && !app.sick,
+                'is-sick': app.sick,
+                'is-busy': BUSY_JOBS.includes(app.state),
+              }"
+              v-bind="
+                launcherOpen(app)
+                  ? { href: app.url, target: '_blank', rel: 'noopener noreferrer' }
+                  : { role: 'img' }
+              "
+              :title="launcherTitle(app)"
+              :aria-label="launcherTitle(app)"
+              @click="launcherOpen(app) && openApp($event, app.name, app.url)"
             >
-              <span class="home-tile-art">
-                <HomePoster v-if="item.poster" :src="item.poster" class="home-tile-poster" />
-                <span v-else class="home-tile-fallback">{{ item.title.slice(0, 1) }}</span>
-                <span v-if="mediaKind(item)" class="media-badge">{{ $t(MEDIA_LABELS[mediaKind(item)]) }}</span>
-              </span>
-              <span class="home-tile-title">{{ item.title }}</span>
-              <span class="home-tile-meta home-req-status" :class="requestStatusDot(item).cls">
-                {{ item.requestStatus === 1 && item.requestId ? $t('Review request')
-                  : item.requestStatus === 3 ? $t('Declined') : requestStatusDot(item).label }}
+              <span class="home-app-tile" aria-hidden="true">
+                <img v-if="appIconSrc(app.name)" :src="appIconSrc(app.name)" alt="" class="home-app-icon" />
+                <span v-else class="home-app-fallback">{{ app.display_name.slice(0, 1) }}</span>
               </span>
             </component>
           </div>
-          <template v-else-if="isPending('requests')">
-            <div class="home-rail" aria-hidden="true">
-              <span v-for="n in 6" :key="n" class="home-skel home-skel-poster"></span>
-            </div>
-            <p v-if="waitingLabel('requests')" class="home-muted">{{ waitingLabel('requests') }}</p>
-          </template>
-          <p v-else-if="snapshot.requests.length" class="home-muted">
-            {{ requestsFilter === 'movie' ? $t('No movie requests in this filter.') : requestsFilter === 'tv' ? $t('No series requests in this filter.') : $t('No requests in this filter.') }}
+          <p v-if="dockNotes.length" class="home-dock-notes" aria-live="polite">
+            {{ dockNotes.join(' · ') }}
           </p>
-          <p v-else class="home-muted">{{ $t('No Seerr requests yet. Search above to request a title.') }}</p>
-          <ul v-if="widgetDebug && notesFor('requests').length" class="home-debug">
-            <li v-for="(note, idx) in notesFor('requests')" :key="idx">
-              <span class="home-debug-state" :data-state="note.state">{{ note.state }}</span>
-              <span>{{ note.source }} — {{ note.detail }}</span>
-            </li>
-          </ul>
-        </article>
-      </template>
-      <template #approvals>
-        <article class="home-card glass-card" role="region" :aria-label="$t('Pending requests')">
-          <h3>{{ $t('Pending requests') }}</h3>
-          <p v-if="reviewNotice" class="home-muted" role="status">{{ reviewNotice }}</p>
-          <ul v-if="pendingRequests.length" class="home-approval-list">
-            <li v-for="item in pendingRequests" :key="item.requestId">
-              <div>
-                <strong>{{ item.title }}</strong>
-                <div v-if="item.detail" class="home-muted">{{ $t('Requested by {name}', { name: item.detail }) }}</div>
-              </div>
-              <button type="button" class="ui-btn ui-btn-ghost" :aria-label="$t('Review request') + ' · ' + item.title"
-                      @click="openRequestReview(item)">{{ $t('Review request') }}</button>
-            </li>
-          </ul>
-          <p v-else-if="isPending('requests')" class="home-muted" role="status">{{ $t('Loading requests…') }}</p>
-          <p v-else class="home-muted">{{ $t('No pending requests.') }}</p>
-        </article>
-      </template>
-      <template #trending>
-        <article class="home-card glass-card home-card-trending">
-          <div class="home-rail-head home-trending-head">
-            <h3>{{ $t('Trending') }}</h3>
-            <div class="home-rail-tools home-trending-tools">
-              <div v-if="snapshot.trending.length" class="home-type-filter" role="group" :aria-label="$t('Filter trending')">
-                <button type="button" class="ui-btn ui-btn-ghost" :class="{ 'is-active': trendingFilter === 'all' }" :disabled="trendingFilterBusy" :aria-pressed="trendingFilter === 'all'" @click="setTrendingFilter('all')">{{ $t('All') }}</button>
-                <button type="button" class="ui-btn ui-btn-ghost" :class="{ 'is-active': trendingFilter === 'movie' }" :disabled="trendingFilterBusy" :aria-pressed="trendingFilter === 'movie'" @click="setTrendingFilter('movie')">{{ $t('Movies') }}</button>
-                <button type="button" class="ui-btn ui-btn-ghost" :class="{ 'is-active': trendingFilter === 'tv' }" :disabled="trendingFilterBusy" :aria-pressed="trendingFilter === 'tv'" @click="setTrendingFilter('tv')">{{ $t('Series') }}</button>
-              </div>
-              <p v-if="trendingFilterError" role="alert">{{ trendingFilterError }}</p>
-            </div>
-          </div>
-          <div v-if="trendingItems.length" ref="trendingRail" class="home-rail" tabindex="0" role="group" :aria-label="$t('Trending')" @scroll.passive="loadMoreTrending">
-            <div v-for="(item, idx) in trendingItems" :key="idx" class="home-tile home-tile-trending">
-              <button
-                type="button"
-                class="home-tile-link"
-                :aria-haspopup="item.mediaId ? 'dialog' : undefined"
-                @click="openTrending(item)"
-              >
-                <span class="home-tile-art">
-                  <HomePoster v-if="item.poster" :src="item.poster" class="home-tile-poster" />
-                  <span v-else class="home-tile-fallback">{{ item.title.slice(0, 1) }}</span>
-                  <span
-                    v-if="trendingStatusDot(item)"
-                    class="home-status-dot"
-                    :class="trendingStatusDot(item).cls"
-                    :title="trendingStatusDot(item).label"
-                    role="img"
-                    :aria-label="trendingStatusDot(item).label"
-                  ></span>
-                  <span v-if="mediaKind(item)" class="media-badge">{{ $t(MEDIA_LABELS[mediaKind(item)]) }}</span>
-                </span>
-                <span class="home-tile-title">{{ item.title }}</span>
-                <span v-if="item.status !== 'missing' && statusLabel(item)" class="home-tile-meta">{{ statusLabel(item) }}</span>
-              </button>
-            </div>
-          </div>
-          <template v-else-if="isPending('trending')">
-            <div class="home-rail" aria-hidden="true">
-              <span v-for="n in 6" :key="n" class="home-skel home-skel-poster"></span>
-            </div>
-            <p v-if="waitingLabel('trending')" class="home-muted">{{ waitingLabel('trending') }}</p>
+        </nav>
+      </Teleport>
+
+      <div
+        class="home-grid-wrap"
+        :class="{ 'is-preview': previewing }"
+        :style="previewing ? { maxWidth: `${BREAKPOINTS[activeBp].preview}px` } : null"
+      >
+        <HomeGrid
+          :layout="shownLayout"
+          :bp="activeBp"
+          :editing="editing"
+          :highlight="highlight"
+          :raise="searchOpen && !editing ? 'searchbar' : ''"
+          :bottom-inset="(dockHidden ? 0 : dockHeight) + (editing ? 96 : 24)"
+          @change="onGridChange"
+          @remove="removeWidget"
+          @open="openWidget"
+        >
+          <template #greeting>
+            <HomeGreeting :name="firstName.trim() || username" :summary="heroSummary" />
           </template>
-          <p v-else-if="snapshot.trending.length" class="home-muted">
-            {{ trendingFilter === 'movie' ? $t('No movies in this filter.') : trendingFilter === 'tv' ? $t('No series in this filter.') : $t('No titles in this filter.') }}
-          </p>
-          <p v-else class="home-muted">{{ $t(snapshot.seerr?.available ? 'No trending titles right now.' : 'Trending titles appear when Seerr is running.') }}</p>
-          <ul v-if="widgetDebug && notesFor('trending').length" class="home-debug">
-            <li v-for="(note, idx) in notesFor('trending')" :key="idx">
-              <span class="home-debug-state" :data-state="note.state">{{ note.state }}</span>
-              <span>{{ note.source }} — {{ note.detail }}</span>
-            </li>
-          </ul>
-        </article>
-      </template>
-      <template #calendar>
-        <CalendarFeed :refresh-key="calendarRefresh" :wide="calendarWide" :phone="calendarPhone" v-slot="{ notes }">
-          <ul v-if="widgetDebug && notes.length" class="home-debug">
-            <li v-for="(note, idx) in notes" :key="idx">
-              <span class="home-debug-state" :data-state="note.state">{{ note.state }}</span>
-              <span>{{ note.source }} — {{ note.detail }}</span>
-            </li>
-          </ul>
-        </CalendarFeed>
-      </template>
-      <template #downloads>
-        <article class="home-card glass-card home-card-downloads">
-          <div class="home-widget-head">
-            <h3>{{ $t('Downloading') }}</h3>
-            <span v-if="downloadFilter === 'all' && movingDownloads.length && !downloadPause.paused" class="home-card-stat">{{ movingDownloads.length }}<template v-if="totalSpeed"> · {{ totalSpeed }}</template></span>
-            <UiSelect v-if="snapshot.downloads.length" v-model="downloadFilter" variant="inline"
-                      :aria-label="$t('Filter downloads')"
-                      :options="[
-                        { value: 'all', label: $t('All downloads') },
-                        { value: 'problems', label: $t('Problems') },
-                      ]" />
-            <UiSelect
-              v-if="(downloadFilter === 'problems' ? problemDownloads : movingDownloads).length > 1"
-              v-model="downloadSort"
-              class="home-sort"
-              variant="inline"
-              :aria-label="$t('Sort downloads')"
-              :options="[
-                { value: 'queue', label: $t('Queue order') },
-                { value: 'desc', label: $t('Most done first') },
-                { value: 'asc', label: $t('Least done first') },
-              ]"
-            />
-            <div v-if="downloadPause.paused" class="home-pause is-paused">
-              <span class="home-muted">{{ pausedLabel }}</span>
-              <button type="button" class="ui-btn ui-btn-ghost" :disabled="pauseBusy" @click="setDownloadsPaused(false)">{{ $t('Resume all') }}</button>
-            </div>
-            <div v-else-if="snapshot.downloads.length" class="home-pause">
-              <!-- One menu instead of a duration select beside a pause button: picking a duration pauses. -->
-              <UiSelect
-                :model-value="pauseFor"
-                variant="inline"
-                :disabled="pauseBusy"
-                :placeholder="$t('Pause for')"
-                :aria-label="$t('Pause all downloads')"
-                :options="[
-                  { value: '30', label: $t('30 min') },
-                  { value: '60', label: $t('1 hour') },
-                  { value: '180', label: $t('3 hours') },
-                  { value: 'until', label: $t('Until I resume') },
-                ]"
-                @change="pauseDownloadsFor"
-              />
-            </div>
-          </div>
-          <div v-if="downloadFilter === 'all' && movingDownloads.length && !downloadPause.paused" class="home-dl-compact">
-            <span class="home-dl-count">{{ movingDownloads.length }}<small>{{ $t('active') }}</small></span>
-            <span class="home-muted home-dl-meta">{{ totalSpeed || $t('Waiting for speed') }}</span>
-            <span class="home-bar"><span :style="{ width: `${downloadsProgress}%` }" /></span>
-          </div>
-          <div class="home-card-body">
-          <details v-if="stuckItems.length" class="home-stuck" :open="downloadFilter === 'problems' || problemDownloads.length > 0">
-            <summary class="home-muted">{{ $t('Not moving:') }} {{ stuckSummary }}</summary>
-            <div class="home-stuck-head">
-              <span class="home-muted">{{ $t('Removing blocklists the release; Sonarr and Radarr search for another.') }}</span>
-              <button type="button" class="ui-btn ui-btn-ghost" :disabled="removeBusy.size > 0" @click="removeDownloads(stuckItems, true)">{{ $t('Remove all') }}</button>
-            </div>
-            <ul>
-              <li v-for="item in stuckItems" :key="item.download_id || item.title" class="home-stuck-item">
-                <span class="home-stuck-title">
-                  {{ item.title }}
-                  <small class="home-muted">{{ item.source }} · {{ item.status }} · {{ item.progress }}%</small>
-                </span>
-                <button
-                  type="button"
-                  class="home-stuck-remove"
-                  :aria-label="$t('Remove {name}', { name: item.title })"
-                  :title="$t('Remove {name}', { name: item.title })"
-                  :disabled="!item.download_id || removeBusy.has(item.download_id)"
-                  @click="removeDownloads([item])"
+
+          <template #searchbar>
+            <section ref="searchRoot" class="home-search">
+              <form class="home-search-pill glass-pill" role="search" @submit.prevent="runSearch">
+                <label class="home-sr" for="home-search-provider">{{ $t('Search in') }}</label>
+                <UiSelect
+                  id="home-search-provider"
+                  v-model="searchProvider"
+                  class="home-search-provider"
+                  variant="search"
+                  :aria-label="$t('Search in')"
+                  :options="[
+                    { value: 'seerr', label: $t('Movies & Series'), short: $t('Media') },
+                    { value: 'prowlarr', label: $t('Other') },
+                  ]"
+                  @change="onProviderChange"
+                />
+                <svg
+                  class="home-search-mark"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  aria-hidden="true"
                 >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6" />
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="M20 20l-3.5-3.5" />
+                </svg>
+                <label class="home-sr" for="home-search">{{ $t('Search') }}</label>
+                <input
+                  id="home-search"
+                  v-model="query"
+                  class="home-search-input"
+                  type="search"
+                  enterkeyhint="search"
+                  autocomplete="off"
+                  :placeholder="searchPlaceholder"
+                  @input="onQueryInput"
+                  @keydown.esc="closeSearch"
+                />
+                <button
+                  v-if="query.trim()"
+                  type="button"
+                  class="home-search-clear"
+                  :aria-label="$t('Clear search')"
+                  :title="$t('Clear search')"
+                  @click="clearSearchQuery"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.4"
+                    stroke-linecap="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M6 6l12 12M18 6L6 18" />
                   </svg>
                 </button>
-              </li>
-            </ul>
-          </details>
-          <ul v-if="downloadFilter === 'all' && movingDownloads.length">
-            <li v-for="(item, idx) in movingDownloads" :key="idx">
-              <span class="home-dl-row">
-                <strong>{{ item.title }}</strong>
-                <span class="home-dl-pct font-mono">{{ item.progress }}%</span>
-              </span>
-              <span class="home-bar"><span :style="{ width: `${item.progress}%` }" /></span>
-              <span class="home-muted home-dl-meta">
-                {{ item.source }} · {{ item.status }}
-                <span v-if="formatSpeed(item.speed_bps)" class="home-speed"> · {{ formatSpeed(item.speed_bps) }}</span>
-                <span v-if="item.eta"> · {{ item.eta }}</span>
-              </span>
-            </li>
-          </ul>
-          <p v-else-if="downloadFilter === 'all'" class="home-muted">{{ $t('No active downloads.') }}</p>
-          <p v-else-if="!stuckItems.length" class="home-muted">{{ $t('No download problems.') }}</p>
-          <ul v-if="widgetDebug && notesFor('downloads').length" class="home-debug">
-            <li v-for="(note, idx) in notesFor('downloads')" :key="idx">
-              <span class="home-debug-state" :data-state="note.state">{{ note.state }}</span>
-              <span>{{ note.source }} — {{ note.detail }}</span>
-            </li>
-          </ul>
-          </div>
-        </article>
-      </template>
-      <template #playing>
-        <article class="home-card glass-card home-card-playing">
-          <div
-            v-if="homeStatus.playing.length"
-            class="np-scroll"
-            :tabindex="homeStatus.playing.length > 1 ? 0 : undefined"
-            role="region"
-            :aria-label="$t('Now playing')"
-          >
-            <div v-for="(nowItem, index) in homeStatus.playing" :key="index" class="np-slide" :class="{ 'has-art': nowItem.poster }">
-              <img v-if="nowItem.poster" class="np-art" :src="nowItem.poster" loading="lazy" decoding="async" alt="" aria-hidden="true" />
-              <span v-if="nowItem.poster" class="np-shade" aria-hidden="true"></span>
-              <div class="np-top">
-                <span class="gh-pill">
-                  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
-                  {{ nowItem.device || (nowItem.source === 'plex' ? 'Plex' : 'Jellyfin') }}
-                </span>
-                <span v-if="homeStatus.playing.length > 1" class="gh-pill np-position" :aria-label="$t('Stream {current} of {total}', { current: index + 1, total: homeStatus.playing.length })">
-                  {{ index + 1 }}/{{ homeStatus.playing.length }}
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path :d="index === homeStatus.playing.length - 1 ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'" /></svg>
-                </span>
-              </div>
-              <component
-                :is="nowItem.url ? 'a' : 'div'"
-                class="np-bottom"
-                v-bind="nowItem.url ? { href: nowItem.url, target: '_blank', rel: 'noopener noreferrer' } : {}"
-                @click="nowItem.url && openApp($event, nowItem.source, nowItem.url)"
-              >
-                <strong class="np-title">{{ nowItem.title }}</strong>
-                <span v-if="nowItem.detail" class="np-sub">{{ nowItem.detail }}</span>
-                <span class="np-progress"><span :style="{ width: `${nowItem.progress}%` }" /></span>
-                <span class="np-foot">
-                  <span>{{ nowItem.user }}<template v-if="nowItem.paused"> {{ $t('· Paused') }}</template></span>
-                  <span>{{ nowItem.transcoding ? $t('Transcoding') : $t('Direct play') }}<template v-if="nowItem.minutes_left != null"> · {{ nowItem.minutes_left }} {{ $t('min left') }}</template></span>
-                </span>
-              </component>
-            </div>
-          </div>
-          <template v-else>
-            <div class="gh-head">
-              <h3>{{ $t('Now playing') }}</h3>
-              <span class="gh-status is-idle">{{ !statusLoaded ? $t('Checking who is watching…') : hasMediaServer ? $t('Nobody is watching') : $t('Install Jellyfin or Plex') }}</span>
-            </div>
-            <!-- The status pill already says nobody is watching; this line only explains the tile. -->
-            <p v-if="statusLoaded && hasMediaServer" class="gh-empty">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
-              <span>{{ $t('What plays on Jellyfin or Plex shows up here.') }}</span>
-            </p>
-          </template>
-        </article>
-      </template>
-      <template #storage>
-        <article class="home-card glass-card home-card-storage">
-          <div class="gh-head">
-            <h3>{{ $t('Storage') }}</h3>
-            <span v-if="storageStatus" class="gh-status" :style="{ '--dot': MOOD_COLORS[storageStatus.level] }">{{ storageStatus.text }}</span>
-            <span v-else class="gh-status is-idle">{{ $t(statusLoaded ? 'No data folders found' : 'Checking disks…') }}</span>
-          </div>
-          <template v-if="fullestVolume">
-            <div class="gh-figure">
-              <span class="gh-big">{{ fullestFree[0] }}<small>{{ fullestFree[1] }} {{ $t('free') }}</small></span>
-              <span class="gh-label">{{ $t('of') }} {{ formatBytes(fullestVolume.total) }} · {{ Math.round(fullestVolume.percent) }}{{ $t('% used') }}</span>
-            </div>
-            <span class="gh-meter" :class="`is-${storageStatus.level}`"><span :style="{ width: `${fullestVolume.percent}%` }" /></span>
-            <div class="gh-pills">
-              <span v-for="volume in homeStatus.storage" :key="volume.labels.join()" class="gh-pill">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2.5" /><path d="M7 14h.01M11 14h6" /></svg>
-                {{ volume.labels.join(' · ') }}<template v-if="homeStatus.storage.length > 1"> · {{ Math.round(volume.percent) }}%</template>
-              </span>
-            </div>
-          </template>
-        </article>
-      </template>
-      <template #server>
-        <article class="home-card glass-card home-card-server">
-          <div v-if="homeStatus.server && netChart" class="sv-chart">
-            <svg class="sv-spark" viewBox="0 0 100 40" preserveAspectRatio="none" role="img" :aria-label="netChart.label" @pointermove="onNetHover" @pointerleave="netHoverIdx = -1">
-              <defs>
-                <linearGradient id="sv-down-fill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" style="stop-color: var(--series-down); stop-opacity: 0.35" />
-                  <stop offset="100%" style="stop-color: var(--series-down); stop-opacity: 0" />
-                </linearGradient>
-                <linearGradient id="sv-up-fill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" style="stop-color: var(--series-up); stop-opacity: 0.3" />
-                  <stop offset="100%" style="stop-color: var(--series-up); stop-opacity: 0" />
-                </linearGradient>
-              </defs>
-              <path :d="netChart.downArea" fill="url(#sv-down-fill)" />
-              <path :d="netChart.upArea" fill="url(#sv-up-fill)" />
-              <path class="sv-line is-down" :d="netChart.down" />
-              <path class="sv-line is-up" :d="netChart.up" />
-              <line v-if="netChart.hoverX != null" class="sv-cross" :x1="netChart.hoverX" y1="0" :x2="netChart.hoverX" y2="40" />
-            </svg>
-            <span class="sv-end is-down" :style="{ left: `${netChart.end.x}%`, top: `${netChart.end.down}%` }" aria-hidden="true"></span>
-            <span class="sv-end is-up" :style="{ left: `${netChart.end.x}%`, top: `${netChart.end.up}%` }" aria-hidden="true"></span>
-          </div>
-          <div class="gh-head">
-            <h3>{{ $t('Server') }}</h3>
-            <span v-if="serverStatus" class="gh-status" :style="{ '--dot': MOOD_COLORS[serverStatus.level] }">{{ serverStatus.text }}</span>
-            <span v-else class="gh-status is-idle">{{ $t('Reading the server…') }}</span>
-          </div>
-          <template v-if="homeStatus.server">
-            <div class="sv-figures">
-              <div class="gh-figure">
-                <span class="gh-big">{{ Math.round(homeStatus.server.cpu_percent) }}<small>%</small></span>
-                <span class="gh-label">{{ $t('CPU') }}</span>
-              </div>
-              <div class="gh-figure">
-                <span class="gh-big">{{ Math.round(homeStatus.server.memory_percent) }}<small>%</small></span>
-                <span class="gh-label">{{ $t('Memory') }}<span class="sv-mem-bytes"> · {{ formatBytes(homeStatus.server.memory_used) }} {{ $t('of') }} {{ formatBytes(homeStatus.server.memory_total) }}</span></span>
-              </div>
-              <div class="gh-figure sv-net-figure">
-                <span class="gh-big">{{ netParts(netShown?.rxRate)[0] }}<small>{{ netParts(netShown?.rxRate)[1] }} <b class="sv-key">↓</b></small></span>
-                <span class="gh-label">{{ netAgo || $t('Network') }}<template v-if="netShown"> · <b class="sv-key is-up">↑</b> {{ netRate(netShown.txRate) }}</template></span>
-              </div>
-            </div>
-            <div class="gh-pills sv-pills">
-              <span class="gh-pill">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" /><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" /></svg>
-                {{ homeStatus.server.cpu_count }} {{ $t('cores') }}
-              </span>
-              <span v-if="homeStatus.server.temperature != null" class="gh-pill">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M14 14.76V4a2 2 0 0 0-4 0v10.76a4 4 0 1 0 4 0z" /></svg>
-                {{ Math.round(homeStatus.server.temperature) }} °C
-              </span>
-              <span class="gh-pill">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
-                {{ $t('Up') }} {{ upFor(homeStatus.server.uptime_seconds) }}
-              </span>
-            </div>
-          </template>
-        </article>
-      </template>
-      <template #attention>
-        <article class="home-card glass-card home-card-attention">
-          <div class="gh-head">
-            <h3>{{ $t('Needs attention') }}</h3>
-            <span v-if="statusLoaded" class="gh-status" :style="{ '--dot': MOOD_COLORS[attentionStatus.level] }">{{ attentionStatus.text }}</span>
-            <span v-else class="gh-status is-idle">{{ $t('Checking…') }}</span>
-          </div>
-          <div class="home-card-body">
-            <ol v-if="homeStatus.attention.length" class="at-timeline">
-              <li v-for="(item, idx) in homeStatus.attention" :key="idx">
-                <a :href="item.href" class="at-item" :class="`is-${item.level}`">
-                  <span class="at-dot" aria-hidden="true"></span>
-                  <span class="at-text">
-                    <strong>{{ item.title }}</strong>
-                    <span class="gh-label">{{ item.detail }}</span>
-                  </span>
-                  <span class="at-kind">{{ $t(item.level === 'problem' ? 'Problem' : item.level === 'warning' ? 'Warning' : 'Update') }}</span>
-                </a>
-              </li>
-            </ol>
-            <p v-else-if="statusLoaded" class="gh-empty">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-              <span>{{ $t('Apps, VPN, tunnel, updates and disks look fine.') }}</span>
-            </p>
-          </div>
-        </article>
-      </template>
-      <template #other>
-        <article class="home-card glass-card home-card-other">
-          <div class="home-widget-head">
-            <h3>{{ $t('Other downloads') }}</h3>
-            <span v-if="otherDownloads.length" class="home-card-stat">{{ otherDownloads.length }}</span>
-          </div>
-          <div class="home-card-body">
-            <ul v-if="otherDownloads.length" class="od-list">
-              <li v-for="item in otherDownloads" :key="`${item.source}:${item.id}`" class="od-item">
-                <span class="od-icon" :title="$t(otherKind(item)[0])">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" :aria-label="$t(otherKind(item)[0])">
-                    <path :d="otherKind(item)[1]" />
+                <button
+                  type="submit"
+                  class="ui-btn ui-btn-primary home-search-btn"
+                  :aria-label="$t('Search')"
+                  :disabled="searching"
+                >
+                  <svg
+                    class="home-search-go"
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.4"
+                    stroke-linecap="round"
+                    aria-hidden="true"
+                  >
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="M20 20l-3.5-3.5" />
                   </svg>
-                </span>
-                <span class="od-text">
-                  <strong :title="item.title">{{ item.title }}</strong>
-                  <span class="home-muted home-dl-meta">{{ otherMeta(item) }}</span>
-                </span>
-                <span v-if="!item.done" class="home-dl-pct font-mono">{{ item.progress }}%</span>
-              </li>
-            </ul>
-            <p v-else-if="otherLoaded" class="home-muted">{{ $t('Nothing besides films and series.') }}</p>
-            <p v-else class="home-muted">{{ $t('Checking the download clients…') }}</p>
-          </div>
-        </article>
-      </template>
-      </HomeGrid>
+                  <span>{{ $t('Search') }}</span>
+                </button>
+              </form>
+              <div v-if="searchOpen" class="home-hero-results glass-popover" :class="searchAnchor">
+                <div class="home-results-scroll">
+                  <p v-if="notice" class="home-notice" role="status">{{ notice }}</p>
+                  <p v-if="searchError" class="home-notice home-notice-error" role="alert">
+                    {{ searchError }}
+                  </p>
+                  <p
+                    v-else-if="searchProvider === 'seerr' && !snapshot.seerr.available && !notice"
+                    class="home-muted"
+                  >
+                    {{ $t('Install and start Seerr to request titles from this page.') }}
+                  </p>
+                  <p v-if="searching" class="home-muted" role="status">{{ $t('Searching…') }}</p>
+                  <p
+                    v-else-if="searchedFor && !results.length && !searchError"
+                    class="home-muted"
+                    role="status"
+                  >
+                    {{ $t('No results for “{query}”.', { query: searchedFor }) }}
+                  </p>
+                  <ul v-if="results.length" class="home-results">
+                    <li v-for="item in results" :key="resultKey(item)" class="home-result">
+                      <img
+                        v-if="item.poster"
+                        :src="item.poster"
+                        loading="lazy"
+                        decoding="async"
+                        alt=""
+                        class="home-poster"
+                      />
+                      <div class="home-result-body">
+                        <strong>{{ item.title }}</strong>
+                        <span v-if="item.source === 'prowlarr'">{{ item.detail }}</span>
+                        <span v-else
+                          >{{ item.mediaType === 'tv' ? $t('TV') : 'Movie' }}
+                          {{ String(item.year || '').slice(0, 4) }}</span
+                        >
+                        <span v-if="statusLabel(item)" class="home-status" :class="`is-${item.status}`">{{
+                          statusLabel(item)
+                        }}</span>
+                      </div>
+                      <button
+                        v-if="item.can_request && (searchSeerr || item.source === 'prowlarr')"
+                        type="button"
+                        class="ui-btn ui-btn-primary"
+                        :disabled="requestBusy === resultKey(item)"
+                        @click="requestTitle(item)"
+                      >
+                        {{
+                          requestBusy === resultKey(item)
+                            ? item.source === 'prowlarr'
+                              ? $t('Sending…')
+                              : $t('Requesting…')
+                            : item.source === 'prowlarr'
+                              ? $t('Download')
+                              : $t(item.mediaType === 'tv' ? 'Request seasons' : 'Request')
+                        }}
+                      </button>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </section>
+          </template>
+
+          <template #recent>
+            <article class="home-card glass-card">
+              <div class="home-rail-head">
+                <h3>{{ $t('Recently added') }}</h3>
+              </div>
+              <div
+                v-if="snapshot.recent.length"
+                ref="recentRail"
+                class="home-rail"
+                tabindex="0"
+                role="group"
+                :aria-label="$t('Recently added')"
+                @scroll.passive="loadMoreRecent"
+              >
+                <a
+                  v-for="(item, idx) in recentItems"
+                  :key="idx"
+                  class="home-tile"
+                  :href="item.url || undefined"
+                  :target="item.url ? '_blank' : undefined"
+                  rel="noopener noreferrer"
+                  @click="item.url && openApp($event, item.source || 'jellyfin', item.url)"
+                >
+                  <span class="home-tile-art">
+                    <HomePoster v-if="item.poster" :src="item.poster" class="home-tile-poster" />
+                    <span v-else class="home-tile-fallback">{{ item.title.slice(0, 1) }}</span>
+                    <span v-if="mediaKind(item)" class="media-badge">{{
+                      $t(MEDIA_LABELS[mediaKind(item)])
+                    }}</span>
+                  </span>
+                  <span class="home-tile-title">{{ item.title }}</span>
+                  <span v-if="item.detail" class="home-tile-meta" :title="recentDetail(item, true)">{{
+                    recentDetail(item)
+                  }}</span>
+                </a>
+              </div>
+              <template v-else-if="isPending('recent')">
+                <div class="home-rail" aria-hidden="true">
+                  <span v-for="n in 6" :key="n" class="home-skel home-skel-poster"></span>
+                </div>
+                <p v-if="waitingLabel('recent')" class="home-muted">{{ waitingLabel('recent') }}</p>
+              </template>
+              <p v-else class="home-muted">{{ $t('Nothing recently added.') }}</p>
+              <ul v-if="widgetDebug && notesFor('recent').length" class="home-debug">
+                <li v-for="(note, idx) in notesFor('recent')" :key="idx">
+                  <span class="home-debug-state" :data-state="note.state">{{ note.state }}</span>
+                  <span>{{ note.source }} — {{ note.detail }}</span>
+                </li>
+              </ul>
+            </article>
+          </template>
+          <template #requests>
+            <article class="home-card glass-card">
+              <div class="home-rail-head">
+                <h3>{{ $t('Requests') }}</h3>
+                <div class="home-rail-tools">
+                  <div
+                    v-if="snapshot.requests.length"
+                    class="home-type-filter"
+                    role="group"
+                    :aria-label="$t('Filter requests')"
+                  >
+                    <button
+                      type="button"
+                      class="ui-btn ui-btn-ghost"
+                      :class="{ 'is-active': requestsFilter === 'all' }"
+                      :aria-pressed="requestsFilter === 'all'"
+                      @click="requestsFilter = 'all'"
+                    >
+                      {{ $t('All') }}
+                    </button>
+                    <button
+                      type="button"
+                      class="ui-btn ui-btn-ghost"
+                      :class="{ 'is-active': requestsFilter === 'movie' }"
+                      :aria-pressed="requestsFilter === 'movie'"
+                      @click="requestsFilter = 'movie'"
+                    >
+                      {{ $t('Movies') }}
+                    </button>
+                    <button
+                      type="button"
+                      class="ui-btn ui-btn-ghost"
+                      :class="{ 'is-active': requestsFilter === 'tv' }"
+                      :aria-pressed="requestsFilter === 'tv'"
+                      @click="requestsFilter = 'tv'"
+                    >
+                      {{ $t('Series') }}
+                    </button>
+                  </div>
+                  <UiSelect
+                    v-if="snapshot.requests.length"
+                    v-model="requestAvailability"
+                    variant="inline"
+                    :aria-label="$t('Filter request availability')"
+                    :options="[
+                      { value: 'all', label: $t('All statuses') },
+                      { value: 'waiting', label: $t('Approved, awaiting availability') },
+                    ]"
+                  />
+                </div>
+              </div>
+              <p
+                v-if="reviewNotice && !shownLayout.some((item) => item.id === 'approvals')"
+                class="home-muted"
+                role="status"
+              >
+                {{ reviewNotice }}
+              </p>
+              <div
+                v-if="requestItems.length"
+                ref="requestsRail"
+                class="home-rail home-requests-rail"
+                tabindex="0"
+                role="group"
+                :aria-label="$t('Requests')"
+                @scroll.passive="scrollRequests"
+              >
+                <component
+                  :is="item.requestStatus === 1 && item.requestId ? 'button' : 'a'"
+                  v-for="(item, idx) in requestsWindowItems"
+                  :key="
+                    item.requestId ||
+                    `${requestsWindowStart + idx}-${item.mediaType}-${item.mediaId || item.title}`
+                  "
+                  class="home-tile home-request-tile"
+                  :type="item.requestStatus === 1 && item.requestId ? 'button' : undefined"
+                  :href="
+                    item.requestStatus === 1 && item.requestId
+                      ? undefined
+                      : item.url || seerrHomeUrl || undefined
+                  "
+                  :target="item.requestStatus === 1 && item.requestId ? undefined : '_blank'"
+                  rel="noopener noreferrer"
+                  @click="
+                    item.requestStatus === 1 && item.requestId
+                      ? openRequestReview(item)
+                      : (item.url || seerrHomeUrl) && openApp($event, 'seerr', item.url || seerrHomeUrl)
+                  "
+                >
+                  <span class="home-tile-art">
+                    <HomePoster v-if="item.poster" :src="item.poster" class="home-tile-poster" />
+                    <span v-else class="home-tile-fallback">{{ item.title.slice(0, 1) }}</span>
+                    <span v-if="mediaKind(item)" class="media-badge">{{
+                      $t(MEDIA_LABELS[mediaKind(item)])
+                    }}</span>
+                  </span>
+                  <span class="home-tile-title">{{ item.title }}</span>
+                  <span class="home-tile-meta home-req-status" :class="requestStatusDot(item).cls">
+                    {{
+                      item.requestStatus === 1 && item.requestId
+                        ? $t('Review request')
+                        : item.requestStatus === 3
+                          ? $t('Declined')
+                          : requestStatusDot(item).label
+                    }}
+                  </span>
+                </component>
+              </div>
+              <template v-else-if="isPending('requests')">
+                <div class="home-rail" aria-hidden="true">
+                  <span v-for="n in 6" :key="n" class="home-skel home-skel-poster"></span>
+                </div>
+                <p v-if="waitingLabel('requests')" class="home-muted">{{ waitingLabel('requests') }}</p>
+              </template>
+              <p v-else-if="snapshot.requests.length" class="home-muted">
+                {{
+                  requestsFilter === 'movie'
+                    ? $t('No movie requests in this filter.')
+                    : requestsFilter === 'tv'
+                      ? $t('No series requests in this filter.')
+                      : $t('No requests in this filter.')
+                }}
+              </p>
+              <p v-else class="home-muted">
+                {{ $t('No Seerr requests yet. Search above to request a title.') }}
+              </p>
+              <ul v-if="widgetDebug && notesFor('requests').length" class="home-debug">
+                <li v-for="(note, idx) in notesFor('requests')" :key="idx">
+                  <span class="home-debug-state" :data-state="note.state">{{ note.state }}</span>
+                  <span>{{ note.source }} — {{ note.detail }}</span>
+                </li>
+              </ul>
+            </article>
+          </template>
+          <template #approvals>
+            <article class="home-card glass-card" role="region" :aria-label="$t('Pending requests')">
+              <h3>{{ $t('Pending requests') }}</h3>
+              <p v-if="reviewNotice" class="home-muted" role="status">{{ reviewNotice }}</p>
+              <ul v-if="pendingRequests.length" class="home-approval-list">
+                <li v-for="item in pendingRequests" :key="item.requestId">
+                  <div>
+                    <strong>{{ item.title }}</strong>
+                    <div v-if="item.detail" class="home-muted">
+                      {{ $t('Requested by {name}', { name: item.detail }) }}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    class="ui-btn ui-btn-ghost"
+                    :aria-label="$t('Review request') + ' · ' + item.title"
+                    @click="openRequestReview(item)"
+                  >
+                    {{ $t('Review request') }}
+                  </button>
+                </li>
+              </ul>
+              <p v-else-if="isPending('requests')" class="home-muted" role="status">
+                {{ $t('Loading requests…') }}
+              </p>
+              <p v-else class="home-muted">{{ $t('No pending requests.') }}</p>
+            </article>
+          </template>
+          <template #trending>
+            <article class="home-card glass-card home-card-trending">
+              <div class="home-rail-head home-trending-head">
+                <h3>{{ $t('Trending') }}</h3>
+                <div class="home-rail-tools home-trending-tools">
+                  <div
+                    v-if="snapshot.trending.length"
+                    class="home-type-filter"
+                    role="group"
+                    :aria-label="$t('Filter trending')"
+                  >
+                    <button
+                      type="button"
+                      class="ui-btn ui-btn-ghost"
+                      :class="{ 'is-active': trendingFilter === 'all' }"
+                      :disabled="trendingFilterBusy"
+                      :aria-pressed="trendingFilter === 'all'"
+                      @click="setTrendingFilter('all')"
+                    >
+                      {{ $t('All') }}
+                    </button>
+                    <button
+                      type="button"
+                      class="ui-btn ui-btn-ghost"
+                      :class="{ 'is-active': trendingFilter === 'movie' }"
+                      :disabled="trendingFilterBusy"
+                      :aria-pressed="trendingFilter === 'movie'"
+                      @click="setTrendingFilter('movie')"
+                    >
+                      {{ $t('Movies') }}
+                    </button>
+                    <button
+                      type="button"
+                      class="ui-btn ui-btn-ghost"
+                      :class="{ 'is-active': trendingFilter === 'tv' }"
+                      :disabled="trendingFilterBusy"
+                      :aria-pressed="trendingFilter === 'tv'"
+                      @click="setTrendingFilter('tv')"
+                    >
+                      {{ $t('Series') }}
+                    </button>
+                  </div>
+                  <p v-if="trendingFilterError" role="alert">{{ trendingFilterError }}</p>
+                </div>
+              </div>
+              <div
+                v-if="trendingItems.length"
+                ref="trendingRail"
+                class="home-rail"
+                tabindex="0"
+                role="group"
+                :aria-label="$t('Trending')"
+                @scroll.passive="loadMoreTrending"
+              >
+                <div v-for="(item, idx) in trendingItems" :key="idx" class="home-tile home-tile-trending">
+                  <button
+                    type="button"
+                    class="home-tile-link"
+                    :aria-haspopup="item.mediaId ? 'dialog' : undefined"
+                    @click="openTrending(item)"
+                  >
+                    <span class="home-tile-art">
+                      <HomePoster v-if="item.poster" :src="item.poster" class="home-tile-poster" />
+                      <span v-else class="home-tile-fallback">{{ item.title.slice(0, 1) }}</span>
+                      <span
+                        v-if="trendingStatusDot(item)"
+                        class="home-status-dot"
+                        :class="trendingStatusDot(item).cls"
+                        :title="trendingStatusDot(item).label"
+                        role="img"
+                        :aria-label="trendingStatusDot(item).label"
+                      ></span>
+                      <span v-if="mediaKind(item)" class="media-badge">{{
+                        $t(MEDIA_LABELS[mediaKind(item)])
+                      }}</span>
+                    </span>
+                    <span class="home-tile-title">{{ item.title }}</span>
+                    <span v-if="item.status !== 'missing' && statusLabel(item)" class="home-tile-meta">{{
+                      statusLabel(item)
+                    }}</span>
+                  </button>
+                </div>
+              </div>
+              <template v-else-if="isPending('trending')">
+                <div class="home-rail" aria-hidden="true">
+                  <span v-for="n in 6" :key="n" class="home-skel home-skel-poster"></span>
+                </div>
+                <p v-if="waitingLabel('trending')" class="home-muted">{{ waitingLabel('trending') }}</p>
+              </template>
+              <p v-else-if="snapshot.trending.length" class="home-muted">
+                {{
+                  trendingFilter === 'movie'
+                    ? $t('No movies in this filter.')
+                    : trendingFilter === 'tv'
+                      ? $t('No series in this filter.')
+                      : $t('No titles in this filter.')
+                }}
+              </p>
+              <p v-else class="home-muted">
+                {{
+                  $t(
+                    snapshot.seerr?.available
+                      ? 'No trending titles right now.'
+                      : 'Trending titles appear when Seerr is running.',
+                  )
+                }}
+              </p>
+              <ul v-if="widgetDebug && notesFor('trending').length" class="home-debug">
+                <li v-for="(note, idx) in notesFor('trending')" :key="idx">
+                  <span class="home-debug-state" :data-state="note.state">{{ note.state }}</span>
+                  <span>{{ note.source }} — {{ note.detail }}</span>
+                </li>
+              </ul>
+            </article>
+          </template>
+          <template #calendar>
+            <CalendarFeed
+              :refresh-key="calendarRefresh"
+              :wide="calendarWide"
+              :phone="calendarPhone"
+              v-slot="{ notes }"
+            >
+              <ul v-if="widgetDebug && notes.length" class="home-debug">
+                <li v-for="(note, idx) in notes" :key="idx">
+                  <span class="home-debug-state" :data-state="note.state">{{ note.state }}</span>
+                  <span>{{ note.source }} — {{ note.detail }}</span>
+                </li>
+              </ul>
+            </CalendarFeed>
+          </template>
+          <template #downloads>
+            <article class="home-card glass-card home-card-downloads">
+              <div class="home-widget-head">
+                <h3>{{ $t('Downloading') }}</h3>
+                <span
+                  v-if="downloadFilter === 'all' && movingDownloads.length && !downloadPause.paused"
+                  class="home-card-stat"
+                  >{{ movingDownloads.length
+                  }}<template v-if="totalSpeed"> · {{ totalSpeed }}</template></span
+                >
+                <UiSelect
+                  v-if="snapshot.downloads.length"
+                  v-model="downloadFilter"
+                  variant="inline"
+                  :aria-label="$t('Filter downloads')"
+                  :options="[
+                    { value: 'all', label: $t('All downloads') },
+                    { value: 'problems', label: $t('Problems') },
+                  ]"
+                />
+                <UiSelect
+                  v-if="(downloadFilter === 'problems' ? problemDownloads : movingDownloads).length > 1"
+                  v-model="downloadSort"
+                  class="home-sort"
+                  variant="inline"
+                  :aria-label="$t('Sort downloads')"
+                  :options="[
+                    { value: 'queue', label: $t('Queue order') },
+                    { value: 'desc', label: $t('Most done first') },
+                    { value: 'asc', label: $t('Least done first') },
+                  ]"
+                />
+                <div v-if="downloadPause.paused" class="home-pause is-paused">
+                  <span class="home-muted">{{ pausedLabel }}</span>
+                  <button
+                    type="button"
+                    class="ui-btn ui-btn-ghost"
+                    :disabled="pauseBusy"
+                    @click="setDownloadsPaused(false)"
+                  >
+                    {{ $t('Resume all') }}
+                  </button>
+                </div>
+                <div v-else-if="snapshot.downloads.length" class="home-pause">
+                  <!-- One menu instead of a duration select beside a pause button: picking a duration pauses. -->
+                  <UiSelect
+                    :model-value="pauseFor"
+                    variant="inline"
+                    :disabled="pauseBusy"
+                    :placeholder="$t('Pause for')"
+                    :aria-label="$t('Pause all downloads')"
+                    :options="[
+                      { value: '30', label: $t('30 min') },
+                      { value: '60', label: $t('1 hour') },
+                      { value: '180', label: $t('3 hours') },
+                      { value: 'until', label: $t('Until I resume') },
+                    ]"
+                    @change="pauseDownloadsFor"
+                  />
+                </div>
+              </div>
+              <div
+                v-if="downloadFilter === 'all' && movingDownloads.length && !downloadPause.paused"
+                class="home-dl-compact"
+              >
+                <span class="home-dl-count"
+                  >{{ movingDownloads.length }}<small>{{ $t('active') }}</small></span
+                >
+                <span class="home-muted home-dl-meta">{{ totalSpeed || $t('Waiting for speed') }}</span>
+                <span class="home-bar"><span :style="{ width: `${downloadsProgress}%` }" /></span>
+              </div>
+              <div class="home-card-body">
+                <details
+                  v-if="stuckItems.length"
+                  class="home-stuck"
+                  :open="downloadFilter === 'problems' || problemDownloads.length > 0"
+                >
+                  <summary class="home-muted">{{ $t('Not moving:') }} {{ stuckSummary }}</summary>
+                  <div class="home-stuck-head">
+                    <span class="home-muted">{{
+                      $t('Removing blocklists the release; Sonarr and Radarr search for another.')
+                    }}</span>
+                    <button
+                      type="button"
+                      class="ui-btn ui-btn-ghost"
+                      :disabled="removeBusy.size > 0"
+                      @click="removeDownloads(stuckItems, true)"
+                    >
+                      {{ $t('Remove all') }}
+                    </button>
+                  </div>
+                  <ul>
+                    <li
+                      v-for="item in stuckItems"
+                      :key="item.download_id || item.title"
+                      class="home-stuck-item"
+                    >
+                      <span class="home-stuck-title">
+                        {{ item.title }}
+                        <small class="home-muted"
+                          >{{ item.source }} · {{ item.status }} · {{ item.progress }}%</small
+                        >
+                      </span>
+                      <button
+                        type="button"
+                        class="home-stuck-remove"
+                        :aria-label="$t('Remove {name}', { name: item.title })"
+                        :title="$t('Remove {name}', { name: item.title })"
+                        :disabled="!item.download_id || removeBusy.has(item.download_id)"
+                        @click="removeDownloads([item])"
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path
+                            d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"
+                          />
+                        </svg>
+                      </button>
+                    </li>
+                  </ul>
+                </details>
+                <ul v-if="downloadFilter === 'all' && movingDownloads.length">
+                  <li v-for="(item, idx) in movingDownloads" :key="idx">
+                    <span class="home-dl-row">
+                      <strong>{{ item.title }}</strong>
+                      <span class="home-dl-pct font-mono">{{ item.progress }}%</span>
+                    </span>
+                    <span class="home-bar"><span :style="{ width: `${item.progress}%` }" /></span>
+                    <span class="home-muted home-dl-meta">
+                      {{ item.source }} · {{ item.status }}
+                      <span v-if="formatSpeed(item.speed_bps)" class="home-speed">
+                        · {{ formatSpeed(item.speed_bps) }}</span
+                      >
+                      <span v-if="item.eta"> · {{ item.eta }}</span>
+                    </span>
+                  </li>
+                </ul>
+                <p v-else-if="downloadFilter === 'all'" class="home-muted">
+                  {{ $t('No active downloads.') }}
+                </p>
+                <p v-else-if="!stuckItems.length" class="home-muted">{{ $t('No download problems.') }}</p>
+                <ul v-if="widgetDebug && notesFor('downloads').length" class="home-debug">
+                  <li v-for="(note, idx) in notesFor('downloads')" :key="idx">
+                    <span class="home-debug-state" :data-state="note.state">{{ note.state }}</span>
+                    <span>{{ note.source }} — {{ note.detail }}</span>
+                  </li>
+                </ul>
+              </div>
+            </article>
+          </template>
+          <template #playing>
+            <article class="home-card glass-card home-card-playing">
+              <div
+                v-if="homeStatus.playing.length"
+                class="np-scroll"
+                :tabindex="homeStatus.playing.length > 1 ? 0 : undefined"
+                role="region"
+                :aria-label="$t('Now playing')"
+              >
+                <div
+                  v-for="(nowItem, index) in homeStatus.playing"
+                  :key="index"
+                  class="np-slide"
+                  :class="{ 'has-art': nowItem.poster }"
+                >
+                  <img
+                    v-if="nowItem.poster"
+                    class="np-art"
+                    :src="nowItem.poster"
+                    loading="lazy"
+                    decoding="async"
+                    alt=""
+                    aria-hidden="true"
+                  />
+                  <span v-if="nowItem.poster" class="np-shade" aria-hidden="true"></span>
+                  <div class="np-top">
+                    <span class="gh-pill">
+                      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M8 5.5v13l10.5-6.5z" />
+                      </svg>
+                      {{ nowItem.device || (nowItem.source === 'plex' ? 'Plex' : 'Jellyfin') }}
+                    </span>
+                    <span
+                      v-if="homeStatus.playing.length > 1"
+                      class="gh-pill np-position"
+                      :aria-label="
+                        $t('Stream {current} of {total}', {
+                          current: index + 1,
+                          total: homeStatus.playing.length,
+                        })
+                      "
+                    >
+                      {{ index + 1 }}/{{ homeStatus.playing.length }}
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        aria-hidden="true"
+                      >
+                        <path
+                          :d="index === homeStatus.playing.length - 1 ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'"
+                        />
+                      </svg>
+                    </span>
+                  </div>
+                  <component
+                    :is="nowItem.url ? 'a' : 'div'"
+                    class="np-bottom"
+                    v-bind="
+                      nowItem.url ? { href: nowItem.url, target: '_blank', rel: 'noopener noreferrer' } : {}
+                    "
+                    @click="nowItem.url && openApp($event, nowItem.source, nowItem.url)"
+                  >
+                    <strong class="np-title">{{ nowItem.title }}</strong>
+                    <span v-if="nowItem.detail" class="np-sub">{{ nowItem.detail }}</span>
+                    <span class="np-progress"><span :style="{ width: `${nowItem.progress}%` }" /></span>
+                    <span class="np-foot">
+                      <span
+                        >{{ nowItem.user
+                        }}<template v-if="nowItem.paused"> {{ $t('· Paused') }}</template></span
+                      >
+                      <span
+                        >{{ nowItem.transcoding ? $t('Transcoding') : $t('Direct play')
+                        }}<template v-if="nowItem.minutes_left != null">
+                          · {{ nowItem.minutes_left }} {{ $t('min left') }}</template
+                        ></span
+                      >
+                    </span>
+                  </component>
+                </div>
+              </div>
+              <template v-else>
+                <div class="gh-head">
+                  <h3>{{ $t('Now playing') }}</h3>
+                  <span class="gh-status is-idle">{{
+                    !statusLoaded
+                      ? $t('Checking who is watching…')
+                      : hasMediaServer
+                        ? $t('Nobody is watching')
+                        : $t('Install Jellyfin or Plex')
+                  }}</span>
+                </div>
+                <!-- The status pill already says nobody is watching; this line only explains the tile. -->
+                <p v-if="statusLoaded && hasMediaServer" class="gh-empty">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M8 5.5v13l10.5-6.5z" />
+                  </svg>
+                  <span>{{ $t('What plays on Jellyfin or Plex shows up here.') }}</span>
+                </p>
+              </template>
+            </article>
+          </template>
+          <template #storage>
+            <article class="home-card glass-card home-card-storage">
+              <div class="gh-head">
+                <h3>{{ $t('Storage') }}</h3>
+                <span
+                  v-if="storageStatus"
+                  class="gh-status"
+                  :style="{ '--dot': MOOD_COLORS[storageStatus.level] }"
+                  >{{ storageStatus.text }}</span
+                >
+                <span v-else class="gh-status is-idle">{{
+                  $t(statusLoaded ? 'No data folders found' : 'Checking disks…')
+                }}</span>
+              </div>
+              <template v-if="fullestVolume">
+                <div class="gh-figure">
+                  <span class="gh-big"
+                    >{{ fullestFree[0] }}<small>{{ fullestFree[1] }} {{ $t('free') }}</small></span
+                  >
+                  <span class="gh-label"
+                    >{{ $t('of') }} {{ formatBytes(fullestVolume.total) }} ·
+                    {{ Math.round(fullestVolume.percent) }}{{ $t('% used') }}</span
+                  >
+                </div>
+                <span class="gh-meter" :class="`is-${storageStatus.level}`"
+                  ><span :style="{ width: `${fullestVolume.percent}%` }"
+                /></span>
+                <div class="gh-pills">
+                  <span v-for="volume in homeStatus.storage" :key="volume.labels.join()" class="gh-pill">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      aria-hidden="true"
+                    >
+                      <rect x="3" y="6" width="18" height="12" rx="2.5" />
+                      <path d="M7 14h.01M11 14h6" />
+                    </svg>
+                    {{ volume.labels.join(' · ')
+                    }}<template v-if="homeStatus.storage.length > 1">
+                      · {{ Math.round(volume.percent) }}%</template
+                    >
+                  </span>
+                </div>
+              </template>
+            </article>
+          </template>
+          <template #server>
+            <article class="home-card glass-card home-card-server">
+              <div v-if="homeStatus.server && netChart" class="sv-chart">
+                <svg
+                  class="sv-spark"
+                  viewBox="0 0 100 40"
+                  preserveAspectRatio="none"
+                  role="img"
+                  :aria-label="netChart.label"
+                  @pointermove="onNetHover"
+                  @pointerleave="netHoverIdx = -1"
+                >
+                  <defs>
+                    <linearGradient id="sv-down-fill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" style="stop-color: var(--series-down); stop-opacity: 0.35" />
+                      <stop offset="100%" style="stop-color: var(--series-down); stop-opacity: 0" />
+                    </linearGradient>
+                    <linearGradient id="sv-up-fill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" style="stop-color: var(--series-up); stop-opacity: 0.3" />
+                      <stop offset="100%" style="stop-color: var(--series-up); stop-opacity: 0" />
+                    </linearGradient>
+                  </defs>
+                  <path :d="netChart.downArea" fill="url(#sv-down-fill)" />
+                  <path :d="netChart.upArea" fill="url(#sv-up-fill)" />
+                  <path class="sv-line is-down" :d="netChart.down" />
+                  <path class="sv-line is-up" :d="netChart.up" />
+                  <line
+                    v-if="netChart.hoverX != null"
+                    class="sv-cross"
+                    :x1="netChart.hoverX"
+                    y1="0"
+                    :x2="netChart.hoverX"
+                    y2="40"
+                  />
+                </svg>
+                <span
+                  class="sv-end is-down"
+                  :style="{ left: `${netChart.end.x}%`, top: `${netChart.end.down}%` }"
+                  aria-hidden="true"
+                ></span>
+                <span
+                  class="sv-end is-up"
+                  :style="{ left: `${netChart.end.x}%`, top: `${netChart.end.up}%` }"
+                  aria-hidden="true"
+                ></span>
+              </div>
+              <div class="gh-head">
+                <h3>{{ $t('Server') }}</h3>
+                <span
+                  v-if="serverStatus"
+                  class="gh-status"
+                  :style="{ '--dot': MOOD_COLORS[serverStatus.level] }"
+                  >{{ serverStatus.text }}</span
+                >
+                <span v-else class="gh-status is-idle">{{ $t('Reading the server…') }}</span>
+              </div>
+              <template v-if="homeStatus.server">
+                <div class="sv-figures">
+                  <div class="gh-figure">
+                    <span class="gh-big"
+                      >{{ Math.round(homeStatus.server.cpu_percent) }}<small>%</small></span
+                    >
+                    <span class="gh-label">{{ $t('CPU') }}</span>
+                  </div>
+                  <div class="gh-figure">
+                    <span class="gh-big"
+                      >{{ Math.round(homeStatus.server.memory_percent) }}<small>%</small></span
+                    >
+                    <span class="gh-label"
+                      >{{ $t('Memory')
+                      }}<span class="sv-mem-bytes">
+                        · {{ formatBytes(homeStatus.server.memory_used) }} {{ $t('of') }}
+                        {{ formatBytes(homeStatus.server.memory_total) }}</span
+                      ></span
+                    >
+                  </div>
+                  <div class="gh-figure sv-net-figure">
+                    <span class="gh-big"
+                      >{{ netParts(netShown?.rxRate)[0]
+                      }}<small>{{ netParts(netShown?.rxRate)[1] }} <b class="sv-key">↓</b></small></span
+                    >
+                    <span class="gh-label"
+                      >{{ netAgo || $t('Network')
+                      }}<template v-if="netShown">
+                        · <b class="sv-key is-up">↑</b> {{ netRate(netShown.txRate) }}</template
+                      ></span
+                    >
+                  </div>
+                </div>
+                <div class="gh-pills sv-pills">
+                  <span class="gh-pill">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      aria-hidden="true"
+                    >
+                      <rect x="6" y="6" width="12" height="12" rx="2" />
+                      <path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" />
+                    </svg>
+                    {{ homeStatus.server.cpu_count }} {{ $t('cores') }}
+                  </span>
+                  <span v-if="homeStatus.server.temperature != null" class="gh-pill">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M14 14.76V4a2 2 0 0 0-4 0v10.76a4 4 0 1 0 4 0z" />
+                    </svg>
+                    {{ Math.round(homeStatus.server.temperature) }} °C
+                  </span>
+                  <span class="gh-pill">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      aria-hidden="true"
+                    >
+                      <circle cx="12" cy="12" r="9" />
+                      <path d="M12 7v5l3 2" />
+                    </svg>
+                    {{ $t('Up') }} {{ upFor(homeStatus.server.uptime_seconds) }}
+                  </span>
+                </div>
+              </template>
+            </article>
+          </template>
+          <template #attention>
+            <article class="home-card glass-card home-card-attention">
+              <div class="gh-head">
+                <h3>{{ $t('Needs attention') }}</h3>
+                <span
+                  v-if="statusLoaded"
+                  class="gh-status"
+                  :style="{ '--dot': MOOD_COLORS[attentionStatus.level] }"
+                  >{{ attentionStatus.text }}</span
+                >
+                <span v-else class="gh-status is-idle">{{ $t('Checking…') }}</span>
+              </div>
+              <div class="home-card-body">
+                <ol v-if="homeStatus.attention.length" class="at-timeline">
+                  <li v-for="(item, idx) in homeStatus.attention" :key="idx">
+                    <a :href="item.href" class="at-item" :class="`is-${item.level}`">
+                      <span class="at-dot" aria-hidden="true"></span>
+                      <span class="at-text">
+                        <strong>{{ item.title }}</strong>
+                        <span class="gh-label">{{ item.detail }}</span>
+                      </span>
+                      <span class="at-kind">{{
+                        $t(
+                          item.level === 'problem'
+                            ? 'Problem'
+                            : item.level === 'warning'
+                              ? 'Warning'
+                              : 'Update',
+                        )
+                      }}</span>
+                    </a>
+                  </li>
+                </ol>
+                <p v-else-if="statusLoaded" class="gh-empty">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
+                  <span>{{ $t('Apps, VPN, tunnel, updates and disks look fine.') }}</span>
+                </p>
+              </div>
+            </article>
+          </template>
+          <template #other>
+            <article class="home-card glass-card home-card-other">
+              <div class="home-widget-head">
+                <h3>{{ $t('Other downloads') }}</h3>
+                <span v-if="otherDownloads.length" class="home-card-stat">{{ otherDownloads.length }}</span>
+              </div>
+              <div class="home-card-body">
+                <ul v-if="otherDownloads.length" class="od-list">
+                  <li v-for="item in otherDownloads" :key="`${item.source}:${item.id}`" class="od-item">
+                    <span class="od-icon" :title="$t(otherKind(item)[0])">
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        role="img"
+                        :aria-label="$t(otherKind(item)[0])"
+                      >
+                        <path :d="otherKind(item)[1]" />
+                      </svg>
+                    </span>
+                    <span class="od-text">
+                      <strong :title="item.title">{{ item.title }}</strong>
+                      <span class="home-muted home-dl-meta">{{ otherMeta(item) }}</span>
+                    </span>
+                    <span v-if="!item.done" class="home-dl-pct font-mono">{{ item.progress }}%</span>
+                  </li>
+                </ul>
+                <p v-else-if="otherLoaded" class="home-muted">
+                  {{ $t('Nothing besides films and series.') }}
+                </p>
+                <p v-else class="home-muted">{{ $t('Checking the download clients…') }}</p>
+              </div>
+            </article>
+          </template>
+        </HomeGrid>
       </div>
       <HomeEditBar
         v-if="editing"
@@ -1469,14 +2062,23 @@ onUnmounted(() => {
         @close="sheet = null"
       />
       <p v-if="!showWidgets" class="home-muted">
-        {{ $t('Calendar, downloads, recently added, trending, and requests appear after Sonarr, Radarr, download clients, Jellyfin, Plex, or Seerr are running.') }}
+        {{
+          $t(
+            'Calendar, downloads, recently added, trending, and requests appear after Sonarr, Radarr, download clients, Jellyfin, Plex, or Seerr are running.',
+          )
+        }}
         {{ $t('Turn on Widget debug in Settings → Diagnostics to see why a source is skipped or failing.') }}
       </p>
     </template>
     <article v-if="!loading && widgetDebug" class="home-widget glass-card home-debug-panel">
       <h3>{{ $t('Widget debug') }}</h3>
       <p class="home-muted">
-        {{ $t('Per-source status for Home. API keys are never shown. Toggle this under Settings → Diagnostics, or add') }} <code>?debug=1</code> {{ $t('to the URL.') }}
+        {{
+          $t(
+            'Per-source status for Home. API keys are never shown. Toggle this under Settings → Diagnostics, or add',
+          )
+        }}
+        <code>?debug=1</code> {{ $t('to the URL.') }}
       </p>
       <ul v-if="widgetNotes.length" class="home-debug">
         <li v-for="(note, idx) in widgetNotes" :key="idx">
@@ -1486,16 +2088,42 @@ onUnmounted(() => {
       </ul>
       <p v-else class="home-muted">{{ $t('No widget sources reported yet. Reload Home.') }}</p>
     </article>
-    <dialog ref="reviewDialog" class="glass-dialog home-review-dialog" :aria-label="$t('Review request')"
-            @close="pendingReview = null" @cancel="reviewBusy && $event.preventDefault()">
+    <dialog
+      ref="reviewDialog"
+      class="glass-dialog home-review-dialog"
+      :aria-label="$t('Review request')"
+      @close="pendingReview = null"
+      @cancel="reviewBusy && $event.preventDefault()"
+    >
       <template v-if="pendingReview">
         <h2>{{ pendingReview.title }}</h2>
         <p v-if="pendingReview.detail">{{ $t('Requested by {name}', { name: pendingReview.detail }) }}</p>
         <p v-if="reviewError" role="alert" class="ui-alert ui-alert-error">{{ reviewError }}</p>
         <div class="home-review-actions">
-          <button type="button" class="ui-btn ui-btn-ghost" :disabled="reviewBusy" @click="reviewDialog.close()">{{ $t('Cancel') }}</button>
-          <button type="button" class="ui-btn ui-btn-ghost" :disabled="reviewBusy" @click="reviewRequest('decline')">{{ $t('Decline') }}</button>
-          <button type="button" class="ui-btn ui-btn-primary" :disabled="reviewBusy" @click="reviewRequest('approve')">{{ $t('Approve') }}</button>
+          <button
+            type="button"
+            class="ui-btn ui-btn-ghost"
+            :disabled="reviewBusy"
+            @click="reviewDialog.close()"
+          >
+            {{ $t('Cancel') }}
+          </button>
+          <button
+            type="button"
+            class="ui-btn ui-btn-ghost"
+            :disabled="reviewBusy"
+            @click="reviewRequest('decline')"
+          >
+            {{ $t('Decline') }}
+          </button>
+          <button
+            type="button"
+            class="ui-btn ui-btn-primary"
+            :disabled="reviewBusy"
+            @click="reviewRequest('approve')"
+          >
+            {{ $t('Approve') }}
+          </button>
         </div>
       </template>
     </dialog>
@@ -1511,42 +2139,79 @@ onUnmounted(() => {
         >
           <div class="home-title-head">
             <h3 id="home-title-heading">{{ trendingDetail.data?.title || trendingDetail.item.title }}</h3>
-            <button type="button" class="ui-btn ui-btn-ghost" @click="closeTrending">{{ $t('Close') }}</button>
+            <button type="button" class="ui-btn ui-btn-ghost" @click="closeTrending">
+              {{ $t('Close') }}
+            </button>
           </div>
-          <p v-if="trendingDetail.error" class="home-notice home-notice-error" role="alert">{{ trendingDetail.error }}</p>
+          <p v-if="trendingDetail.error" class="home-notice home-notice-error" role="alert">
+            {{ trendingDetail.error }}
+          </p>
           <div v-else class="home-title-body">
-            <img v-if="trendingDetail.data?.poster || trendingDetail.item.poster" :src="trendingDetail.data?.poster || trendingDetail.item.poster" loading="lazy" decoding="async" alt="" class="home-title-poster" />
+            <img
+              v-if="trendingDetail.data?.poster || trendingDetail.item.poster"
+              :src="trendingDetail.data?.poster || trendingDetail.item.poster"
+              loading="lazy"
+              decoding="async"
+              alt=""
+              class="home-title-poster"
+            />
             <div>
               <p class="home-title-meta">
-                <span v-if="mediaKind(trendingDetail.item)" class="media-badge">{{ $t(MEDIA_LABELS[mediaKind(trendingDetail.item)]) }}</span>
+                <span v-if="mediaKind(trendingDetail.item)" class="media-badge">{{
+                  $t(MEDIA_LABELS[mediaKind(trendingDetail.item)])
+                }}</span>
                 <span>{{ trendingDetail.data?.year || trendingDetail.item.detail }}</span>
-                <span v-if="statusLabel(trendingDetail.data || trendingDetail.item)">{{ statusLabel(trendingDetail.data || trendingDetail.item) }}</span>
+                <span v-if="statusLabel(trendingDetail.data || trendingDetail.item)">{{
+                  statusLabel(trendingDetail.data || trendingDetail.item)
+                }}</span>
               </p>
-              <p v-if="trendingDetail.data?.overview" class="home-title-overview">{{ trendingDetail.data.overview }}</p>
-              <p v-else-if="trendingDetail.loading" class="home-muted" role="status">{{ $t('Loading title…') }}</p>
+              <p v-if="trendingDetail.data?.overview" class="home-title-overview">
+                {{ trendingDetail.data.overview }}
+              </p>
+              <p v-else-if="trendingDetail.loading" class="home-muted" role="status">
+                {{ $t('Loading title…') }}
+              </p>
               <p v-else class="home-title-overview home-muted">{{ $t('No overview from Seerr.') }}</p>
               <ul v-if="trendingRatings.length" class="home-title-ratings" :aria-label="$t('Ratings')">
-                <li v-for="row in trendingRatings" :key="row.label"><span>{{ row.label }}</span> {{ row.value }}</li>
+                <li v-for="row in trendingRatings" :key="row.label">
+                  <span>{{ row.label }}</span> {{ row.value }}
+                </li>
               </ul>
-              <p v-else-if="!trendingDetail.pending" class="home-muted">{{ $t('Seerr did not include ratings.') }}</p>
+              <p v-else-if="!trendingDetail.pending" class="home-muted">
+                {{ $t('Seerr did not include ratings.') }}
+              </p>
             </div>
           </div>
-          <StreamingAvailability :streaming="trendingDetail.data?.streaming" :series="mediaKind(trendingDetail.item) === 'tv'" @setup="closeTrending" />
-          <div v-if="youtubeIdFromUrl(trendingDetail.data?.trailer) || trendingDetail.item.can_request"
-               class="home-request-actions">
+          <StreamingAvailability
+            :streaming="trendingDetail.data?.streaming"
+            :series="mediaKind(trendingDetail.item) === 'tv'"
+            @setup="closeTrending"
+          />
+          <div
+            v-if="youtubeIdFromUrl(trendingDetail.data?.trailer) || trendingDetail.item.can_request"
+            class="home-request-actions"
+          >
             <button
               v-if="trendingDetail.data?.trailer && youtubeIdFromUrl(trendingDetail.data.trailer)"
               type="button"
               class="ui-btn ui-btn-primary"
               @click="openTrailer(trendingDetail.data)"
-            >{{ $t('Trailer') }}</button>
+            >
+              {{ $t('Trailer') }}
+            </button>
             <button
               v-if="trendingDetail.item.can_request"
               type="button"
               class="ui-btn"
               :disabled="requestBusy === resultKey(trendingDetail.item)"
               @click="requestTitle(trendingDetail.item)"
-            >{{ requestBusy === resultKey(trendingDetail.item) ? $t('Requesting…') : $t(trendingDetail.item.mediaType === 'tv' ? 'Request seasons' : 'Request') }}</button>
+            >
+              {{
+                requestBusy === resultKey(trendingDetail.item)
+                  ? $t('Requesting…')
+                  : $t(trendingDetail.item.mediaType === 'tv' ? 'Request seasons' : 'Request')
+              }}
+            </button>
           </div>
         </div>
       </div>
@@ -1566,7 +2231,15 @@ onUnmounted(() => {
             <iframe
               :src="trailerPlayer.embedUrl"
               :title="trailerPlayer.title"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allow="
+                accelerometer;
+                autoplay;
+                clipboard-write;
+                encrypted-media;
+                gyroscope;
+                picture-in-picture;
+                web-share;
+              "
               allowfullscreen
               referrerpolicy="strict-origin-when-cross-origin"
             ></iframe>
@@ -1574,18 +2247,39 @@ onUnmounted(() => {
         </div>
       </div>
       <div v-if="requestChoice" class="modal-backdrop" @click.self="!requestBusy && (requestChoice = null)">
-        <form class="modal-content glass-dialog home-request-dialog" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="home-request-title" @keydown="trapDialogTab($event, $event.currentTarget)" @submit.prevent="confirmRequest">
+        <form
+          class="modal-content glass-dialog home-request-dialog"
+          tabindex="-1"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="home-request-title"
+          @keydown="trapDialogTab($event, $event.currentTarget)"
+          @submit.prevent="confirmRequest"
+        >
           <h3 id="home-request-title">{{ $t('Request') }} {{ requestChoice.item.title }}</h3>
-          <p v-if="requestChoice.loading" role="status" class="home-muted">{{ $t('Loading request options…') }}</p>
-          <p v-if="requestChoice.error" role="alert" class="home-notice home-notice-error">{{ requestChoice.error }}</p>
-          <fieldset v-if="requestChoice.seasons.length" class="home-request-seasons" :disabled="!!requestBusy">
+          <p v-if="requestChoice.loading" role="status" class="home-muted">
+            {{ $t('Loading request options…') }}
+          </p>
+          <p v-if="requestChoice.error" role="alert" class="home-notice home-notice-error">
+            {{ requestChoice.error }}
+          </p>
+          <fieldset
+            v-if="requestChoice.seasons.length"
+            class="home-request-seasons"
+            :disabled="!!requestBusy"
+          >
             <legend>{{ $t('Select seasons') }}</legend>
             <label v-for="season in requestChoice.seasons" :key="season">
-              <input v-model="requestChoice.selected" type="checkbox" :value="season">
+              <input v-model="requestChoice.selected" type="checkbox" :value="season" />
               {{ season === 0 ? $t('Specials') : $t('Season {number}', { number: season }) }}
             </label>
           </fieldset>
-          <p v-else-if="requestChoice.item.mediaType === 'tv' && !requestChoice.loading && !requestChoice.error" class="home-muted">
+          <p
+            v-else-if="
+              requestChoice.item.mediaType === 'tv' && !requestChoice.loading && !requestChoice.error
+            "
+            class="home-muted"
+          >
             {{ $t('No seasons left to request.') }}
           </p>
           <p v-if="choiceServer" class="home-muted">{{ $t('Choose where Seerr should add it.') }}</p>
@@ -1593,7 +2287,12 @@ onUnmounted(() => {
             {{ $t('Server') }}
             <UiSelect
               :model-value="requestChoice.serverId"
-              :options="requestChoice.servers.map((server) => ({ value: server.id, label: server.name + (server.is4k ? ' (4K)' : '') }))"
+              :options="
+                requestChoice.servers.map((server) => ({
+                  value: server.id,
+                  label: server.name + (server.is4k ? ' (4K)' : ''),
+                }))
+              "
               @update:model-value="onRequestServer"
             />
           </label>
@@ -1615,12 +2314,24 @@ onUnmounted(() => {
             {{ $t('Language profile') }}
             <UiSelect
               v-model="requestChoice.languageProfileId"
-              :options="choiceServer.languages.map((language) => ({ value: language.id, label: language.name }))"
+              :options="
+                choiceServer.languages.map((language) => ({ value: language.id, label: language.name }))
+              "
             />
           </label>
           <div class="home-request-actions">
-            <button type="button" class="ui-btn" :disabled="!!requestBusy" @click="requestChoice = null">{{ $t('Cancel') }}</button>
-            <button type="submit" class="ui-btn ui-btn-primary" :disabled="!requestChoice.ready || !!requestBusy || (requestChoice.item.mediaType === 'tv' && !requestChoice.selected.length)">
+            <button type="button" class="ui-btn" :disabled="!!requestBusy" @click="requestChoice = null">
+              {{ $t('Cancel') }}
+            </button>
+            <button
+              type="submit"
+              class="ui-btn ui-btn-primary"
+              :disabled="
+                !requestChoice.ready ||
+                !!requestBusy ||
+                (requestChoice.item.mediaType === 'tv' && !requestChoice.selected.length)
+              "
+            >
               {{ requestBusy === resultKey(requestChoice.item) ? $t('Requesting…') : $t('Request') }}
             </button>
           </div>

@@ -7,7 +7,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from core.recyclarr import write_recyclarr_config
+from core.recyclarr import write_recyclarr_config  # noqa: F401 (re-export)
 from core.storage import read_text_nofollow, write_text_nofollow
 
 logger = logging.getLogger(__name__)
@@ -128,7 +128,10 @@ def write_neutarr_config(
 def _instance_is_wired(instance: object) -> bool:
     if not isinstance(instance, dict):
         return False
-    return bool(str(instance.get("api_url") or "").strip() and str(instance.get("api_key") or "").strip())
+    return bool(
+        str(instance.get("api_url") or "").strip()
+        and str(instance.get("api_key") or "").strip()
+    )
 
 
 def _write_hunt_config(path: Path, payload: dict[str, Any]) -> None:
@@ -148,7 +151,9 @@ def _write_hunt_config(path: Path, payload: dict[str, Any]) -> None:
     if not isinstance(current, dict):
         current = {}
     instances = current.get("instances")
-    if isinstance(instances, list) and any(_instance_is_wired(item) for item in instances):
+    if isinstance(instances, list) and any(
+        _instance_is_wired(item) for item in instances
+    ):
         return
     desired = payload.get("instances") or []
     if not any(_instance_is_wired(item) for item in desired):

@@ -45,7 +45,10 @@ def intel_class(device_id: str, integrated: bool) -> str:
     high = did >> 8
     if not integrated and (0x56 <= high <= 0x57 or high == 0xE2):
         return "arc"
-    if high in (0x19, 0x59, 0x3E, 0x9B, 0x87, 0x5A, 0x31, 0x3E) or did in (0x3184, 0x3185):
+    if high in (0x19, 0x59, 0x3E, 0x9B, 0x87, 0x5A, 0x31, 0x3E) or did in (
+        0x3184,
+        0x3185,
+    ):
         return "intel-gen9"
     if high <= 0x16 or high in (0x0F, 0x22):
         return "intel-legacy"
@@ -79,7 +82,9 @@ def discover(
         device_dir = node / "device"
         vendor = VENDORS.get(_read(device_dir / "vendor"))
         device_id = _read(device_dir / "device")
-        if vendor is None or vendor == "nvidia":  # NVIDIA is driven through its own driver nodes
+        if (
+            vendor is None or vendor == "nvidia"
+        ):  # NVIDIA is driven through its own driver nodes
             continue
         path = str(dev / "dri" / node.name)
         if vendor == "intel":
@@ -89,9 +94,18 @@ def discover(
             cls = "amd-vcn"  # the test encode decides whether VAAPI really works
         found.append(Gpu(vendor, device_id, path, cls))
     if (dev / "nvidia0").exists():
-        name = (run_text or _no_text)(["nvidia-smi", "--query-gpu=name,driver_version", "--format=csv,noheader"])
+        name = (run_text or _no_text)(
+            ["nvidia-smi", "--query-gpu=name,driver_version", "--format=csv,noheader"]
+        )
         if name.strip():
-            found.append(Gpu("nvidia", name.strip().splitlines()[0], str(dev / "nvidia0"), "nvidia"))
+            found.append(
+                Gpu(
+                    "nvidia",
+                    name.strip().splitlines()[0],
+                    str(dev / "nvidia0"),
+                    "nvidia",
+                )
+            )
     if arch == "arm64" and (dev / "mpp_service").exists():
         found.append(Gpu("rockchip", "rk3588", str(dev / "mpp_service"), "rkmpp"))
     return found
@@ -107,20 +121,83 @@ def _encode_cmd(gpu: Gpu, codec: str) -> list[str]:
     if gpu.cls == "nvidia":
         return [*base, *src, "-c:v", f"{codec}_nvenc", "-f", "null", "-"]
     if gpu.cls == "rkmpp":
-        return [*base, *src, "-pix_fmt", "nv12", "-c:v", f"{codec}_rkmpp", "-f", "null", "-"]
+        return [
+            *base,
+            *src,
+            "-pix_fmt",
+            "nv12",
+            "-c:v",
+            f"{codec}_rkmpp",
+            "-f",
+            "null",
+            "-",
+        ]
     if gpu.vendor == "intel" and gpu.cls in ("intel-gen11plus", "arc", "intel-gen9"):
-        init = ["-init_hw_device", f"vaapi=va:{gpu.node}", "-init_hw_device", "qsv=qs@va", "-filter_hw_device", "qs"]
-        return [*base, *init, *src, "-vf", "format=nv12,hwupload=extra_hw_frames=64", "-c:v", f"{codec}_qsv",
-                "-f", "null", "-"]
+        init = [
+            "-init_hw_device",
+            f"vaapi=va:{gpu.node}",
+            "-init_hw_device",
+            "qsv=qs@va",
+            "-filter_hw_device",
+            "qs",
+        ]
+        return [
+            *base,
+            *init,
+            *src,
+            "-vf",
+            "format=nv12,hwupload=extra_hw_frames=64",
+            "-c:v",
+            f"{codec}_qsv",
+            "-f",
+            "null",
+            "-",
+        ]
     init = ["-init_hw_device", f"vaapi=va:{gpu.node}", "-filter_hw_device", "va"]
-    return [*base, *init, *src, "-vf", "format=nv12,hwupload", "-c:v", f"{codec}_vaapi", "-f", "null", "-"]
+    return [
+        *base,
+        *init,
+        *src,
+        "-vf",
+        "format=nv12,hwupload",
+        "-c:v",
+        f"{codec}_vaapi",
+        "-f",
+        "null",
+        "-",
+    ]
 
 
 def _decode_cmd(gpu: Gpu, clip: Path) -> list[str]:
     if gpu.cls == "nvidia":
-        return [FFMPEG, "-v", "error", "-hwaccel", "cuda", "-i", str(clip), "-f", "null", "-"]
-    return [FFMPEG, "-v", "error", "-hwaccel", "vaapi", "-hwaccel_device", gpu.node,
-            "-hwaccel_output_format", "vaapi", "-i", str(clip), "-f", "null", "-"]
+        return [
+            FFMPEG,
+            "-v",
+            "error",
+            "-hwaccel",
+            "cuda",
+            "-i",
+            str(clip),
+            "-f",
+            "null",
+            "-",
+        ]
+    return [
+        FFMPEG,
+        "-v",
+        "error",
+        "-hwaccel",
+        "vaapi",
+        "-hwaccel_device",
+        gpu.node,
+        "-hwaccel_output_format",
+        "vaapi",
+        "-i",
+        str(clip),
+        "-f",
+        "null",
+        "-",
+    ]
 
 
 def default_runner(cmd: Sequence[str], timeout: int) -> bool:
@@ -134,14 +211,21 @@ def default_runner(cmd: Sequence[str], timeout: int) -> bool:
     return done.returncode == 0
 
 
-def prove(gpu: Gpu, run: Runner = default_runner, *, make_clip: Callable[[], Path | None] | None = None) -> Gpu:
+def prove(
+    gpu: Gpu,
+    run: Runner = default_runner,
+    *,
+    make_clip: Callable[[], Path | None] | None = None,
+) -> Gpu:
     """Run the test encodes for *gpu* and record which capabilities passed."""
     verified = {"h264_encode": run(_encode_cmd(gpu, "h264"), TEST_TIMEOUT)}
     if not verified["h264_encode"]:
         return replace(gpu, verified=verified, reason="test encode failed")
     if gpu.cls in ("intel-gen11plus", "arc", "nvidia"):
         clip = (make_clip or _make_hevc10_clip)()
-        verified["hevc10_decode"] = bool(clip) and run(_decode_cmd(gpu, clip), TEST_TIMEOUT)
+        verified["hevc10_decode"] = bool(clip) and run(
+            _decode_cmd(gpu, clip), TEST_TIMEOUT
+        )
     if gpu.cls == "arc":
         verified["av1_encode"] = run(_encode_cmd(gpu, "av1"), TEST_TIMEOUT)
     return replace(gpu, verified=verified)
@@ -150,8 +234,23 @@ def prove(gpu: Gpu, run: Runner = default_runner, *, make_clip: Callable[[], Pat
 def _make_hevc10_clip() -> Path | None:
     """A 1-second 10-bit HEVC clip, made in software; None when that fails."""
     out = Path(tempfile.gettempdir()) / "amm-hevc10-probe.mkv"
-    cmd = [FFMPEG, "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=256x256:rate=5", "-t", "1",
-           "-pix_fmt", "yuv420p10le", "-c:v", "libx265", str(out)]
+    cmd = [
+        FFMPEG,
+        "-v",
+        "error",
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc2=size=256x256:rate=5",
+        "-t",
+        "1",
+        "-pix_fmt",
+        "yuv420p10le",
+        "-c:v",
+        "libx265",
+        str(out),
+    ]
     from core.process_identity import run_as_app_user
 
     try:
@@ -167,14 +266,18 @@ def choose(gpus: Sequence[Gpu]) -> Gpu | None:
 
 
 def fingerprint(gpus: Sequence[Gpu]) -> str:
-    rows = sorted((g.vendor, g.device_id, g.node, tuple(sorted(g.verified.items()))) for g in gpus)
+    rows = sorted(
+        (g.vendor, g.device_id, g.node, tuple(sorted(g.verified.items()))) for g in gpus
+    )
     return hashlib.sha256(repr(rows).encode()).hexdigest()[:16]
 
 
 _cache: dict[str, list[Gpu]] = {}
 
 
-def probe_gpus(*, arch: str = "amd64", run: Runner = default_runner, **discover_kwargs) -> tuple[Gpu, ...]:
+def probe_gpus(
+    *, arch: str = "amd64", run: Runner = default_runner, **discover_kwargs
+) -> tuple[Gpu, ...]:
     """Discover and prove every candidate. Cached per hardware layout for this process."""
     candidates = discover(arch=arch, **discover_kwargs)
     key = repr([(g.vendor, g.device_id, g.node, g.cls) for g in candidates])

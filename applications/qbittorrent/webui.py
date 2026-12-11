@@ -109,8 +109,14 @@ def _ini_scalar(value: str) -> str:
 def qbittorrent_pbkdf2(password: str, *, salt: bytes | None = None) -> str:
     """qBittorrent 4.2+ WebUI\\Password_PBKDF2 value (SHA-512, 100000 iterations)."""
     salt_bytes = salt if salt is not None else os.urandom(16)
-    digest = hashlib.pbkdf2_hmac("sha512", password.encode("utf-8"), salt_bytes, 100000, dklen=64)
-    encoded = base64.b64encode(salt_bytes).decode("ascii") + ":" + base64.b64encode(digest).decode("ascii")
+    digest = hashlib.pbkdf2_hmac(
+        "sha512", password.encode("utf-8"), salt_bytes, 100000, dklen=64
+    )
+    encoded = (
+        base64.b64encode(salt_bytes).decode("ascii")
+        + ":"
+        + base64.b64encode(digest).decode("ascii")
+    )
     return f'"@ByteArray({encoded})"'
 
 
@@ -133,7 +139,9 @@ def ensure_webui_localhost_access(
     return written or qbit_conf_paths(profile_dir)[0]
 
 
-def _upsert_ini_section(lines: list[str], section_header: str, extras: dict[str, str]) -> list[str]:
+def _upsert_ini_section(
+    lines: list[str], section_header: str, extras: dict[str, str]
+) -> list[str]:
     found = {key: False for key in extras}
     rewritten: list[str] = []
     in_section = False
@@ -157,7 +165,12 @@ def _upsert_ini_section(lines: list[str], section_header: str, extras: dict[str,
     if missing:
         if not any(item.strip() == section_header for item in rewritten):
             rewritten.append(section_header)
-        insert_at = next(i for i, item in enumerate(rewritten) if item.strip() == section_header) + 1
+        insert_at = (
+            next(
+                i for i, item in enumerate(rewritten) if item.strip() == section_header
+            )
+            + 1
+        )
         rewritten[insert_at:insert_at] = [f"{key}={extras[key]}" for key in missing]
     return rewritten
 
@@ -190,7 +203,9 @@ def _write_webui_conf(
         extras["WebUI\\AlternativeUIEnabled"] = "false"
         extras["WebUI\\RootFolder"] = ""
     lines = text.splitlines()
-    lines = [line for line in lines if not line.strip().startswith("WebUI\\Password_ha1=")]
+    lines = [
+        line for line in lines if not line.strip().startswith("WebUI\\Password_ha1=")
+    ]
     lines = _upsert_ini_section(lines, "[Preferences]", extras)
     lines = _upsert_ini_section(lines, "[BitTorrent]", _BITTORRENT_SESSION_DEFAULTS)
     write_text_nofollow(conf, "\n".join(lines) + "\n")

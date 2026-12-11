@@ -26,7 +26,17 @@ export function updateProgressFor(message, status = 'updating') {
 }
 
 /** Settings → Updates: check now, and update one or all catalog apps while showing the running step. */
-export function useSettingsUpdates({ snapshot, saving, error, notice, loadAll, emit, preflightReview, apiRequest = defaultApiRequest, readJson = defaultReadJson }) {
+export function useSettingsUpdates({
+  snapshot,
+  saving,
+  error,
+  notice,
+  loadAll,
+  emit,
+  preflightReview,
+  apiRequest = defaultApiRequest,
+  readJson = defaultReadJson,
+}) {
   async function runUpdateCheck() {
     saving.value = true
     error.value = ''
@@ -60,7 +70,9 @@ export function useSettingsUpdates({ snapshot, saving, error, notice, loadAll, e
   const updateLog = ref([])
   const updateResults = ref([])
   let updateTimer = null
-  const catalogUpdates = computed(() => (snapshot.value.updates?.available || []).filter((item) => item.kind !== 'appliance'))
+  const catalogUpdates = computed(() =>
+    (snapshot.value.updates?.available || []).filter((item) => item.kind !== 'appliance'),
+  )
 
   function updateLabel(item) {
     return item.display_name || item.name
@@ -98,12 +110,22 @@ export function useSettingsUpdates({ snapshot, saving, error, notice, loadAll, e
   function recordResult(item, result) {
     updateResults.value = [
       ...updateResults.value.filter((row) => row.name !== item.name),
-      { name: item.name, display_name: item.display_name, installed_version: item.installed_version, latest_version: result.version || item.latest_version, ok: result.ok, stopped: result.stopped || '', reason: result.reason || '', history: result.history || [] },
+      {
+        name: item.name,
+        display_name: item.display_name,
+        installed_version: item.installed_version,
+        latest_version: result.version || item.latest_version,
+        ok: result.ok,
+        stopped: result.stopped || '',
+        reason: result.reason || '',
+        history: result.history || [],
+      },
     ]
   }
 
   async function applyAppUpdate(item) {
-    if (preflightReview.value && !(await preflightReview.value.review(item.name, 'update'))) return { ok: false, reason: t('Cancelled') }
+    if (preflightReview.value && !(await preflightReview.value.review(item.name, 'update')))
+      return { ok: false, reason: t('Cancelled') }
     updatingApp.value = item.name
     watchUpdate(item.name)
     let result
@@ -111,7 +133,8 @@ export function useSettingsUpdates({ snapshot, saving, error, notice, loadAll, e
       const res = await apiRequest(`/api/applications/${item.name}/update`, { method: 'POST' })
       const data = await readJson(res)
       // Updated but not running again (the VPN it needs is down, say): the new version is in, the app is not.
-      if (res.ok && data.status === 'updated') result = { ok: true, version: data.version || item.latest_version, stopped: data.start_error || '' }
+      if (res.ok && data.status === 'updated')
+        result = { ok: true, version: data.version || item.latest_version, stopped: data.start_error || '' }
       else result = { ok: false, reason: apiError(data, t('update failed')) }
     } catch (err) {
       result = { ok: false, reason: err.message || t('update failed') }
@@ -119,7 +142,11 @@ export function useSettingsUpdates({ snapshot, saving, error, notice, loadAll, e
       clearInterval(updateTimer)
     }
     // One last read so the log shows the final step (updated, rolled back, failed).
-    try { result.history = (await fetchJob(item.name))?.history || updateLog.value } catch (_) { result.history = updateLog.value }
+    try {
+      result.history = (await fetchJob(item.name))?.history || updateLog.value
+    } catch (_) {
+      result.history = updateLog.value
+    }
     if (result.ok) updateProgress.value = 100
     recordResult(item, result)
     updatingApp.value = ''
@@ -136,8 +163,14 @@ export function useSettingsUpdates({ snapshot, saving, error, notice, loadAll, e
     // Reload first: loadAll clears the error line.
     await loadAll()
     emit('updates')
-    if (result.ok && result.stopped) error.value = t('{app} updated to {version}, but it is stopped: {reason}', { app: updateLabel(item), version: result.version, reason: result.stopped })
-    else if (result.ok) notice.value = t('{app} updated to {version}.', { app: updateLabel(item), version: result.version })
+    if (result.ok && result.stopped)
+      error.value = t('{app} updated to {version}, but it is stopped: {reason}', {
+        app: updateLabel(item),
+        version: result.version,
+        reason: result.stopped,
+      })
+    else if (result.ok)
+      notice.value = t('{app} updated to {version}.', { app: updateLabel(item), version: result.version })
     else error.value = t('{app} was not updated: {reason}', { app: updateLabel(item), reason: result.reason })
   }
 
@@ -149,7 +182,11 @@ export function useSettingsUpdates({ snapshot, saving, error, notice, loadAll, e
     const failed = []
     const stopped = []
     for (const [index, item] of items.entries()) {
-      updateAllProgress.value = t('Updating {index} of {total}: {app}…', { index: index + 1, total: items.length, app: updateLabel(item) })
+      updateAllProgress.value = t('Updating {index} of {total}: {app}…', {
+        index: index + 1,
+        total: items.length,
+        app: updateLabel(item),
+      })
       const result = await applyAppUpdate(item)
       if (!result.ok) failed.push(`${updateLabel(item)} (${result.reason})`)
       else if (result.stopped) stopped.push(`${updateLabel(item)} (${result.stopped})`)
@@ -157,12 +194,32 @@ export function useSettingsUpdates({ snapshot, saving, error, notice, loadAll, e
     updateAllProgress.value = ''
     await loadAll()
     emit('updates')
-    const problems = [failed.length ? t('Not updated: {apps}.', { apps: failed.join(', ') }) : '', stopped.length ? t('Updated but stopped: {apps}.', { apps: stopped.join(', ') }) : ''].filter(Boolean)
-    if (problems.length) error.value = t('Updated {count} of {total}. {problems}', { count: items.length - failed.length, total: items.length, problems: problems.join(' ') })
+    const problems = [
+      failed.length ? t('Not updated: {apps}.', { apps: failed.join(', ') }) : '',
+      stopped.length ? t('Updated but stopped: {apps}.', { apps: stopped.join(', ') }) : '',
+    ].filter(Boolean)
+    if (problems.length)
+      error.value = t('Updated {count} of {total}. {problems}', {
+        count: items.length - failed.length,
+        total: items.length,
+        problems: problems.join(' '),
+      })
     else notice.value = t('Updated all {count} apps.', { count: items.length })
   }
 
   onBeforeUnmount(() => clearInterval(updateTimer))
 
-  return { updatingApp, updateAllProgress, updateStep, updateElapsed, updateProgress, updateLog, updateResults, catalogUpdates, runUpdateCheck, updateOneApp, updateAllApps }
+  return {
+    updatingApp,
+    updateAllProgress,
+    updateStep,
+    updateElapsed,
+    updateProgress,
+    updateLog,
+    updateResults,
+    catalogUpdates,
+    runUpdateCheck,
+    updateOneApp,
+    updateAllApps,
+  }
 }

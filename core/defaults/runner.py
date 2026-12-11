@@ -19,8 +19,20 @@ from core.integrations.credentials import get_application_api_key
 
 LEDGER_NAME = "defaults_state.json"
 APPS = (
-    "sonarr", "radarr", "lidarr", "prowlarr", "sabnzbd", "neutarr", "recyclarr",
-    "plex", "jellyfin", "qbittorrent", "cleanuparr", "seerr", "bazarr", "grimmory",
+    "sonarr",
+    "radarr",
+    "lidarr",
+    "prowlarr",
+    "sabnzbd",
+    "neutarr",
+    "recyclarr",
+    "plex",
+    "jellyfin",
+    "qbittorrent",
+    "cleanuparr",
+    "seerr",
+    "bazarr",
+    "grimmory",
 )
 _MEDIA_LISTS = {"sonarr": "/api/v3/series", "radarr": "/api/v3/movie"}
 
@@ -53,7 +65,9 @@ def with_hardware(facts: Facts) -> Facts:
     if facts.answering("plex"):
         from core.integrations.plex import PlexClient
 
-        plex_pass = PlexClient(port=facts.ports["plex"], config_dir=facts.config_dirs.get("plex")).plex_pass()
+        plex_pass = PlexClient(
+            port=facts.ports["plex"], config_dir=facts.config_dirs.get("plex")
+        ).plex_pass()
     return replace(facts, gpus=gpus, plex_pass=plex_pass)
 
 
@@ -67,11 +81,20 @@ def run_defaults_phase(
     wizard_selections: dict[str, Any],
 ) -> list[dict[str, Any]]:
     facts = build_facts(
-        installed=installed, running=running, port_for=port_for,
-        config_dir_for=config_dir_for, wizard_selections=wizard_selections, apps=APPS,
+        installed=installed,
+        running=running,
+        port_for=port_for,
+        config_dir_for=config_dir_for,
+        wizard_selections=wizard_selections,
+        apps=APPS,
     )
     facts = with_hardware(facts)
-    return run_defaults(facts, build_rules(), Ledger(Path(config_dir) / LEDGER_NAME), lambda: count_media(facts))
+    return run_defaults(
+        facts,
+        build_rules(),
+        Ledger(Path(config_dir) / LEDGER_NAME),
+        lambda: count_media(facts),
+    )
 
 
 def _ledger(config_dir: Path) -> Ledger:

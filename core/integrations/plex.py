@@ -120,7 +120,9 @@ class PlexClient:
             # Plex (PUID) owns Preferences.xml: read and replace it without following links.
             root = ET.fromstring(read_text_nofollow(prefs))
             root.set("TranscoderTempDirectory", path)
-            body = ET.tostring(root, encoding="utf-8", xml_declaration=True).decode("utf-8")
+            body = ET.tostring(root, encoding="utf-8", xml_declaration=True).decode(
+                "utf-8"
+            )
             write_text_nofollow(prefs, body)
             return True
         except Exception as exc:
@@ -131,18 +133,32 @@ class PlexClient:
         """Current server preferences; a missing key means this Plex lacks the setting."""
         from core.integrations.arr_app import ConfigUnsupported
 
-        resp = requests.get(f"{self.base_url}/:/prefs", headers=self._headers(), timeout=5.0)
+        resp = requests.get(
+            f"{self.base_url}/:/prefs", headers=self._headers(), timeout=5.0
+        )
         resp.raise_for_status()
         settings = resp.json().get("MediaContainer", {}).get("Setting", [])
-        by_id = {item.get("id"): item.get("value") for item in settings if isinstance(item, dict)}
+        by_id = {
+            item.get("id"): item.get("value")
+            for item in settings
+            if isinstance(item, dict)
+        }
         missing = [key for key in keys if key not in by_id]
         if missing:
             raise ConfigUnsupported(f"Plex has no setting {', '.join(missing)}")
         return {key: by_id[key] for key in keys}
 
     def set_prefs(self, values: dict[str, object]) -> None:
-        params = {key: (int(value) if isinstance(value, bool) else value) for key, value in values.items()}
-        resp = requests.put(f"{self.base_url}/:/prefs", headers=self._headers(), params=params, timeout=8.0)
+        params = {
+            key: (int(value) if isinstance(value, bool) else value)
+            for key, value in values.items()
+        }
+        resp = requests.put(
+            f"{self.base_url}/:/prefs",
+            headers=self._headers(),
+            params=params,
+            timeout=8.0,
+        )
         if resp.status_code not in (200, 204):
             raise RuntimeError(f"Plex preference update failed ({resp.status_code})")
 
@@ -151,7 +167,9 @@ class PlexClient:
         if not self.token:
             return None
         try:
-            resp = requests.get(f"{self.base_url}/myplex/account", headers=self._headers(), timeout=8.0)
+            resp = requests.get(
+                f"{self.base_url}/myplex/account", headers=self._headers(), timeout=8.0
+            )
             if resp.status_code != 200:
                 return None
             account = resp.json().get("MyPlex", {})

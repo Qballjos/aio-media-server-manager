@@ -10,7 +10,15 @@ from urllib.parse import quote
 
 import requests
 
-from core.homepage_shared import _app_web, _arr_headers, _as_int, _finish_source, _iso_when, hp, logger
+from core.homepage_shared import (
+    _app_web,
+    _arr_headers,
+    _as_int,
+    _finish_source,
+    _iso_when,
+    hp,
+    logger,
+)
 from core.integrations.jellyfin import jellyfin_auth_headers
 from core.integrations.plex import PlexClient
 
@@ -48,10 +56,18 @@ def homepage_calendar(host: str, scheme: str, start: date, end: date) -> dict[st
     sonarr_notes: list[dict[str, Any]] = []
     radarr_notes: list[dict[str, Any]] = []
     with ThreadPoolExecutor(max_workers=3) as pool:
-        sonarr = pool.submit(_collect_sonarr_calendar, catalog, running, start, end, sonarr_notes)
-        radarr = pool.submit(_collect_radarr_calendar, catalog, running, start, end, radarr_notes)
-        play = pool.submit(_collect_play_index, catalog, running, host, scheme, start, end)
-        items = _link_calendar(sonarr.result() + radarr.result(), catalog, host, scheme, play.result())
+        sonarr = pool.submit(
+            _collect_sonarr_calendar, catalog, running, start, end, sonarr_notes
+        )
+        radarr = pool.submit(
+            _collect_radarr_calendar, catalog, running, start, end, radarr_notes
+        )
+        play = pool.submit(
+            _collect_play_index, catalog, running, host, scheme, start, end
+        )
+        items = _link_calendar(
+            sonarr.result() + radarr.result(), catalog, host, scheme, play.result()
+        )
     return {"items": items, "widgets": sonarr_notes + radarr_notes}
 
 
@@ -62,7 +78,9 @@ def _collect_sonarr_calendar(
     end: date,
     notes: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    if not hp._source_ready(catalog, running, "sonarr", "calendar", notes, need_key=True):
+    if not hp._source_ready(
+        catalog, running, "sonarr", "calendar", notes, need_key=True
+    ):
         return []
     plugin = catalog.get("sonarr")
     data, error = hp._fetch_json(
@@ -96,7 +114,11 @@ def _parse_sonarr_calendar(data: Any) -> list[dict[str, Any]]:
         title = series.get("title") or row.get("title") or "Episode"
         season = _as_int(row.get("seasonNumber"))
         episode = _as_int(row.get("episodeNumber"))
-        ep = f"S{season:02d}E{episode:02d}" if season is not None and episode is not None else ""
+        ep = (
+            f"S{season:02d}E{episode:02d}"
+            if season is not None and episode is not None
+            else ""
+        )
         milestones = []
         if episode == 1 and season is not None and season > 0:
             milestones.append("series-premiere" if season == 1 else "season-premiere")
@@ -108,7 +130,9 @@ def _parse_sonarr_calendar(data: Any) -> list[dict[str, Any]]:
                 "source": "sonarr",
                 "kind": "episode",
                 "title": title,
-                "detail": " ".join(part for part in (ep, row.get("title") or "") if part),
+                "detail": " ".join(
+                    part for part in (ep, row.get("title") or "") if part
+                ),
                 "when": _iso_when(row.get("airDateUtc") or row.get("airDate")),
                 "has_file": bool(row.get("hasFile")),
                 "milestones": milestones,
@@ -130,19 +154,29 @@ def _collect_radarr_calendar(
     end: date,
     notes: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    if not hp._source_ready(catalog, running, "radarr", "calendar", notes, need_key=True):
+    if not hp._source_ready(
+        catalog, running, "radarr", "calendar", notes, need_key=True
+    ):
         return []
     plugin = catalog.get("radarr")
     data, error = hp._fetch_json(
         f"http://127.0.0.1:{plugin.port}/api/v3/calendar",
         headers=_arr_headers("radarr", plugin.config_dir),
-        params={"start": start.isoformat(), "end": f"{end.isoformat()}T23:59:59.999999Z", "unmonitored": "false"},
+        params={
+            "start": start.isoformat(),
+            "end": f"{end.isoformat()}T23:59:59.999999Z",
+            "unmonitored": "false",
+        },
     )
     return _finish_source(
         notes,
         "calendar",
         "radarr",
-        [item for item in _parse_radarr_calendar(data) if start.isoformat() <= item["when"][:10] <= end.isoformat()],
+        [
+            item
+            for item in _parse_radarr_calendar(data)
+            if start.isoformat() <= item["when"][:10] <= end.isoformat()
+        ],
         error or (None if isinstance(data, list) else "unexpected calendar payload"),
         "calendar is empty in this window",
     )
@@ -156,7 +190,11 @@ def _parse_radarr_calendar(data: Any) -> list[dict[str, Any]]:
         if not isinstance(row, dict):
             continue
         # Cinema dates are never shown; use the earlier of the digital and physical releases.
-        dates = [str(row[key]) for key in ("digitalRelease", "physicalRelease") if row.get(key)]
+        dates = [
+            str(row[key])
+            for key in ("digitalRelease", "physicalRelease")
+            if row.get(key)
+        ]
         if not dates:
             continue
         when = min(dates, key=lambda value: _iso_when(value))
@@ -309,7 +347,9 @@ def _jellyfin_play_index(
                     index["movies"][tmdb] = item_id
                 title_key = str(row.get("Name") or "").strip().lower()
                 if title_key:
-                    index["movies_by_title"][(title_key, _as_int(row.get("ProductionYear")))] = item_id
+                    index["movies_by_title"][
+                        (title_key, _as_int(row.get("ProductionYear")))
+                    ] = item_id
         if len(rows) < 200:
             break
         start_at += 200
@@ -368,7 +408,11 @@ def _plex_play_index(
             resp = requests.get(
                 f"{client.base_url}/library/all",
                 headers=client._headers(),
-                params={**params, "X-Plex-Container-Start": "0", "X-Plex-Container-Size": "400"},
+                params={
+                    **params,
+                    "X-Plex-Container-Start": "0",
+                    "X-Plex-Container-Size": "400",
+                },
                 timeout=4,
             )
             payload = resp.json() if resp.status_code == 200 else None
@@ -394,7 +438,9 @@ def _plex_play_index(
                     index["movies"][guids["tmdb"]] = item_id
                 title_key = str(row.get("title") or "").strip().lower()
                 if title_key:
-                    index["movies_by_title"][(title_key, _as_int(row.get("year")))] = item_id
+                    index["movies_by_title"][
+                        (title_key, _as_int(row.get("year")))
+                    ] = item_id
     return index
 
 
@@ -427,7 +473,9 @@ def _match_play(item: dict[str, Any], index: dict[str, Any]) -> tuple[str, str]:
         tmdb = item.get("_tmdb")
         item_id = index["movies"].get(tmdb) if tmdb else None
         if not item_id:
-            item_id = index["movies_by_title"].get((item.get("_title_key"), item.get("_year")))
+            item_id = index["movies_by_title"].get(
+                (item.get("_title_key"), item.get("_year"))
+            )
         url = link(item_id or "")
         return url, url
     episode_tvdb = item.get("_episode_tvdb")
@@ -452,7 +500,9 @@ def _link_calendar(
     index: dict[str, Any],
 ) -> list[dict[str, Any]]:
     """Point each release at its *Arr page. A downloaded one also points at the media server."""
-    webs = {name: _app_web(catalog, name, host, scheme) for name in ("sonarr", "radarr")}
+    webs = {
+        name: _app_web(catalog, name, host, scheme) for name in ("sonarr", "radarr")
+    }
     play_app = str(index.get("app") or "")
     home = str(index.get("home") or "")
     linked: list[dict[str, Any]] = []
@@ -465,7 +515,9 @@ def _link_calendar(
             "detail": item.get("detail") or "",
             "when": item.get("when") or "",
             "has_file": bool(item.get("has_file")),
-            "url": _arr_item_url(source, str(item.get("_slug") or ""), webs.get(source, "")),
+            "url": _arr_item_url(
+                source, str(item.get("_slug") or ""), webs.get(source, "")
+            ),
         }
         if item.get("milestones"):
             row["milestones"] = item["milestones"]

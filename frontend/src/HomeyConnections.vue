@@ -26,13 +26,22 @@ async function invite() {
     link.value = data.pairingCode
     copied.value = false
     clearTimeout(expiry)
-    expiry = setTimeout(() => { link.value = '' }, data.expiresIn * 1000)
-  } catch (e) { error.value = e.message }
-  finally { busy.value = false }
+    expiry = setTimeout(() => {
+      link.value = ''
+    }, data.expiresIn * 1000)
+  } catch (e) {
+    error.value = e.message
+  } finally {
+    busy.value = false
+  }
 }
 async function copy() {
-  try { await copyText(link.value); copied.value = true }
-  catch (e) { error.value = e.message }
+  try {
+    await copyText(link.value)
+    copied.value = true
+  } catch (e) {
+    error.value = e.message
+  }
 }
 async function revoke(id) {
   busy.value = true
@@ -41,10 +50,17 @@ async function revoke(id) {
     const response = await apiRequest(`/api/homey/devices/${encodeURIComponent(id)}`, { method: 'DELETE' })
     if (!response.ok) throw new Error(await apiError(await readJson(response)))
     await load()
-  } catch (e) { error.value = e.message }
-  finally { busy.value = false }
+  } catch (e) {
+    error.value = e.message
+  } finally {
+    busy.value = false
+  }
 }
-onMounted(() => load().catch(e => { error.value = e.message }))
+onMounted(() =>
+  load().catch((e) => {
+    error.value = e.message
+  }),
+)
 </script>
 
 <template>
@@ -59,30 +75,52 @@ onMounted(() => load().catch(e => { error.value = e.message }))
         <li>{{ $t('Create a code here and paste it in the Homey pairing screen.') }}</li>
       </ol>
       <div class="tv-connection-actions">
-        <button class="ui-btn ui-btn-primary" :disabled="busy" @click="invite">{{ $t('Create Homey code') }}</button>
+        <button class="ui-btn ui-btn-primary" :disabled="busy" @click="invite">
+          {{ $t('Create Homey code') }}
+        </button>
       </div>
       <div v-if="link" class="tv-pairing-link">
         <label class="ui-field">
           {{ $t('Homey pairing code') }}
           <input class="ui-input" :value="link" readonly autocomplete="off" spellcheck="false" />
         </label>
-        <p class="ui-field-hint">{{ $t('Valid for 5 minutes and one use. A new link cancels the previous one.') }}</p>
+        <p class="ui-field-hint">
+          {{ $t('Valid for 5 minutes and one use. A new link cancels the previous one.') }}
+        </p>
         <div class="tv-connection-actions">
           <button class="ui-btn" @click="copy">{{ copied ? $t('Copied') : $t('Copy code') }}</button>
         </div>
       </div>
-      <p class="ui-field-hint">{{ $t('Homey can read what is playing and recently added titles. It cannot change settings or control playback.') }}</p>
+      <p class="ui-field-hint">
+        {{
+          $t(
+            'Homey can read what is playing and recently added titles. It cannot change settings or control playback.',
+          )
+        }}
+      </p>
     </div>
     <p v-if="error" role="alert">{{ error }}</p>
     <section class="tv-devices">
       <div class="tv-devices-head">
         <h4>{{ $t('Connected Homeys') }}</h4>
-        <button class="ui-btn ui-btn-ghost" :disabled="busy" @click="load().catch(e => { error = e.message })">{{ $t('Refresh') }}</button>
+        <button
+          class="ui-btn ui-btn-ghost"
+          :disabled="busy"
+          @click="
+            load().catch((e) => {
+              error = e.message
+            })
+          "
+        >
+          {{ $t('Refresh') }}
+        </button>
       </div>
       <ul v-if="devices.length" class="tv-device-list">
         <li v-for="device in devices" :key="device.id">
           <span>{{ device.name }}</span>
-          <button class="ui-btn ui-btn-ghost" :disabled="busy" @click="revoke(device.id)">{{ $t('Disconnect') }}</button>
+          <button class="ui-btn ui-btn-ghost" :disabled="busy" @click="revoke(device.id)">
+            {{ $t('Disconnect') }}
+          </button>
         </li>
       </ul>
       <p v-else class="ui-field-hint">{{ $t('No Homeys connected yet.') }}</p>

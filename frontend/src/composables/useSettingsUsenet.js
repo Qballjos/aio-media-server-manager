@@ -3,11 +3,19 @@ import { apiError, apiRequest as defaultApiRequest, readJson as defaultReadJson 
 import { t } from '../i18n/index.js'
 
 /** Settings → Usenet: the provider server that is sent to SABnzbd and NZBGet. */
-export function useSettingsUsenet({ saving, error, notice, apiRequest = defaultApiRequest, readJson = defaultReadJson }) {
+export function useSettingsUsenet({
+  saving,
+  error,
+  notice,
+  apiRequest = defaultApiRequest,
+  readJson = defaultReadJson,
+}) {
   const USENET_CLIENTS = { sabnzbd: 'SABnzbd', nzbget: 'NZBGet' }
   const usenet = ref({ server: null, clients: [] })
   const usenetForm = ref({ host: '', port: 563, ssl: true, username: '', password: '', connections: 8 })
-  const usenetClientNames = computed(() => (usenet.value.clients || []).map((name) => USENET_CLIENTS[name] || name))
+  const usenetClientNames = computed(() =>
+    (usenet.value.clients || []).map((name) => USENET_CLIENTS[name] || name),
+  )
 
   async function loadUsenet() {
     try {
@@ -16,7 +24,10 @@ export function useSettingsUsenet({ saving, error, notice, apiRequest = defaultA
       const data = await readJson(res)
       usenet.value = data
       if (data.server) usenetForm.value = { ...usenetForm.value, ...data.server, password: '' }
-      if (data.imported_from) notice.value = t('Usenet server taken over from {app}.', { app: USENET_CLIENTS[data.imported_from] || data.imported_from })
+      if (data.imported_from)
+        notice.value = t('Usenet server taken over from {app}.', {
+          app: USENET_CLIENTS[data.imported_from] || data.imported_from,
+        })
     } catch (_) {
       /* the form still works without the saved values */
     }
@@ -28,7 +39,9 @@ export function useSettingsUsenet({ saving, error, notice, apiRequest = defaultA
     const sent = names.filter((name) => applied[name]).map((name) => USENET_CLIENTS[name] || name)
     const later = names.filter((name) => !applied[name]).map((name) => USENET_CLIENTS[name] || name)
     if (!later.length) return t('Usenet server saved and sent to {apps}.', { apps: sent.join(t(' and ')) })
-    return t('Usenet server saved. {apps} could not be reached and gets it on its next start.', { apps: later.join(t(' and ')) })
+    return t('Usenet server saved. {apps} could not be reached and gets it on its next start.', {
+      apps: later.join(t(' and ')),
+    })
   }
 
   async function saveUsenet() {

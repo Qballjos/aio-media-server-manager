@@ -26,15 +26,26 @@ function dialogKeydown(event) {
     closeAppSettings()
   }
   if (event.key !== 'Tab') return
-  const controls = [...(settingsDialog.value?.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]') || [])]
-    .filter(element => element.getClientRects().length)
+  const controls = [
+    ...(settingsDialog.value?.querySelectorAll(
+      'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]',
+    ) || []),
+  ].filter((element) => element.getClientRects().length)
   const first = controls[0]
   const last = controls[controls.length - 1]
-  if (!first) { event.preventDefault(); return }
-  if (event.shiftKey && (document.activeElement === first || document.activeElement === settingsDialog.value)) {
-    event.preventDefault(); last.focus()
+  if (!first) {
+    event.preventDefault()
+    return
+  }
+  if (
+    event.shiftKey &&
+    (document.activeElement === first || document.activeElement === settingsDialog.value)
+  ) {
+    event.preventDefault()
+    last.focus()
   } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault(); first.focus()
+    event.preventDefault()
+    first.focus()
   }
 }
 onBeforeUnmount(() => returnFocus?.isConnected && returnFocus.focus())
@@ -59,7 +70,7 @@ const settingsForm = ref({
   recyclarrYaml: '',
   recyclarrOriginalYaml: '',
   recyclarrNaming: 'plex',
-  recyclarrPrefs: {}
+  recyclarrPrefs: {},
 })
 const settingsMeta = ref(null)
 const recyclarrMeta = ref(null)
@@ -92,7 +103,7 @@ async function loadSettings(service) {
       recyclarrYaml: '',
       recyclarrOriginalYaml: '',
       recyclarrNaming: 'plex',
-      recyclarrPrefs: {}
+      recyclarrPrefs: {},
     }
     recyclarrMeta.value = null
     setupTokenCopied.value = false
@@ -141,7 +152,7 @@ async function updateVueTorrent() {
       data.vuetorrent_version
         ? t('VueTorrent updated to {version}', { version: data.vuetorrent_version })
         : t('VueTorrent updated'),
-      'success'
+      'success',
     )
     emit('saved')
   } catch (err) {
@@ -165,7 +176,7 @@ async function saveAppSettings() {
       if (yamlChanged) {
         const rec = await apiRequest('/api/recyclarr', {
           method: 'PUT',
-          body: JSON.stringify({ yaml: settingsForm.value.recyclarrYaml })
+          body: JSON.stringify({ yaml: settingsForm.value.recyclarrYaml }),
         })
         const recData = await readJson(rec)
         if (!rec.ok) {
@@ -184,8 +195,8 @@ async function saveAppSettings() {
             radarr_anime: !!settingsForm.value.recyclarrPrefs.radarr_anime,
             radarr_uhd: !!settingsForm.value.recyclarrPrefs.radarr_uhd,
             manual_override: !!settingsForm.value.recyclarrPrefs.manual_override,
-            naming: settingsForm.value.recyclarrNaming
-          })
+            naming: settingsForm.value.recyclarrNaming,
+          }),
         })
         const recData = await readJson(rec)
         if (!rec.ok) {
@@ -201,7 +212,7 @@ async function saveAppSettings() {
     const payload = {
       port: Number(settingsForm.value.port),
       autostart: settingsForm.value.autostart,
-      restart: true
+      restart: true,
     }
     if (settingsApp.value.name === 'qbittorrent') {
       payload.vuetorrent = !!settingsForm.value.vuetorrent
@@ -209,12 +220,15 @@ async function saveAppSettings() {
     if (settingsApp.value.name === 'plex') {
       payload.plex_beta = !!settingsForm.value.plexBeta
     }
-    if (['jellyfin', 'seerr', 'cleanuparr'].includes(settingsApp.value.name) && String(settingsForm.value.apiKey || '').trim()) {
+    if (
+      ['jellyfin', 'seerr', 'cleanuparr'].includes(settingsApp.value.name) &&
+      String(settingsForm.value.apiKey || '').trim()
+    ) {
       payload.api_key = String(settingsForm.value.apiKey).trim()
     }
     const res = await apiRequest(`/api/applications/${settingsApp.value.name}/settings`, {
       method: 'PATCH',
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
     })
     const data = await readJson(res)
     if (!res.ok) {
@@ -227,7 +241,8 @@ async function saveAppSettings() {
       : t('Saved {app} settings', { app: data.display_name })
     if (sync && !sync.skipped) {
       if (sync.ok) {
-        msg += ' · ' + t('Cloudflare tunnel updated ({hostname})', { hostname: sync.hostname || t('hostname') })
+        msg +=
+          ' · ' + t('Cloudflare tunnel updated ({hostname})', { hostname: sync.hostname || t('hostname') })
         showToast(msg, 'success')
       } else {
         showToast(msg, 'success')
@@ -256,7 +271,9 @@ async function copySetupToken() {
     await copyText(token)
     setupTokenCopied.value = true
     showToast(t('Setup token copied'), 'success')
-    setTimeout(() => { setupTokenCopied.value = false }, 2500)
+    setTimeout(() => {
+      setupTokenCopied.value = false
+    }, 2500)
   } catch {
     const field = document.getElementById('neutarr-setup-token')
     if (field && typeof field.select === 'function') {
@@ -307,7 +324,6 @@ async function syncRecyclarr() {
   }
 }
 
-
 watch(
   () => props.service,
   async (service, previous) => {
@@ -322,42 +338,67 @@ watch(
       returnFocus = null
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 </script>
 
 <template>
-    <div v-if="settingsApp" class="modal-backdrop" @click.self="closeAppSettings">
-      <div
-        ref="settingsDialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="app-settings-title"
-        tabindex="-1"
-        @keydown="dialogKeydown"
-        class="settings-modal glass-dialog animate-scale"
-        :class="{ 'settings-modal-wide': settingsApp.name === 'recyclarr' }"
-      >
-        <div class="modal-header">
-          <div class="modal-title-group">
-            <h3 id="app-settings-title">{{ $t('Settings for {name}', { name: settingsApp.displayName }) }}</h3>
-            <span class="font-mono text-dim">({{ settingsApp.name }})</span>
-          </div>
-          <button type="button" class="btn-icon btn-close" :title="$t('Close')" :aria-label="$t('Close')" @click="closeAppSettings">×</button>
+  <div v-if="settingsApp" class="modal-backdrop" @click.self="closeAppSettings">
+    <div
+      ref="settingsDialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="app-settings-title"
+      tabindex="-1"
+      @keydown="dialogKeydown"
+      class="settings-modal glass-dialog animate-scale"
+      :class="{ 'settings-modal-wide': settingsApp.name === 'recyclarr' }"
+    >
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h3 id="app-settings-title">{{ $t('Settings for {name}', { name: settingsApp.displayName }) }}</h3>
+          <span class="font-mono text-dim">({{ settingsApp.name }})</span>
         </div>
-        <div v-if="settingsError" class="ui-alert ui-alert-error">{{ settingsError }}</div>
-        <form class="app-settings-form" @submit.prevent="saveAppSettings">
-          <div class="app-settings-body">
+        <button
+          type="button"
+          class="btn-icon btn-close"
+          :title="$t('Close')"
+          :aria-label="$t('Close')"
+          @click="closeAppSettings"
+        >
+          ×
+        </button>
+      </div>
+      <div v-if="settingsError" class="ui-alert ui-alert-error">{{ settingsError }}</div>
+      <form class="app-settings-form" @submit.prevent="saveAppSettings">
+        <div class="app-settings-body">
           <template v-if="settingsApp.name === 'recyclarr' && recyclarrMeta">
-            <label class="ui-field"><span><input type="checkbox" v-model="settingsForm.recyclarrPrefs.manual_override" /> {{ $t('Manual configuration — preserve my YAML exactly') }}</span><small>{{ $t('Automatic generation and endpoint changes are paused while enabled. Save to apply. Edited YAML automatically enables manual mode.') }}</small></label>
+            <label class="ui-field"
+              ><span
+                ><input type="checkbox" v-model="settingsForm.recyclarrPrefs.manual_override" />
+                {{ $t('Manual configuration — preserve my YAML exactly') }}</span
+              ><small>{{
+                $t(
+                  'Automatic generation and endpoint changes are paused while enabled. Save to apply. Edited YAML automatically enables manual mode.',
+                )
+              }}</small></label
+            >
             <p class="settings-hint">
-              {{ $t('Official TRaSH Guides profiles via Recyclarr v8. HD is on by default; 4K is opt-in. Saving profile checkboxes regenerates YAML. Editing YAML marks the file as custom until you reset.') }}
+              {{
+                $t(
+                  'Official TRaSH Guides profiles via Recyclarr v8. HD is on by default; 4K is opt-in. Saving profile checkboxes regenerates YAML. Editing YAML marks the file as custom until you reset.',
+                )
+              }}
             </p>
-            <p v-if="recyclarrMeta.yaml_path" class="settings-hint font-mono">{{ recyclarrMeta.yaml_path }}</p>
+            <p v-if="recyclarrMeta.yaml_path" class="settings-hint font-mono">
+              {{ recyclarrMeta.yaml_path }}
+            </p>
             <label v-for="profile in recyclarrMeta.profiles" :key="profile.id" class="ui-switch-row">
               <div class="ui-switch-copy">
                 <strong>{{ profile.label }}</strong>
-                <a :href="profile.guide" target="_blank" rel="noopener noreferrer" class="link-btn">{{ $t('Guide') }}</a>
+                <a :href="profile.guide" target="_blank" rel="noopener noreferrer" class="link-btn">{{
+                  $t('Guide')
+                }}</a>
               </div>
               <button
                 type="button"
@@ -373,188 +414,251 @@ watch(
               {{ $t('Folder naming') }}
               <UiSelect
                 v-model="settingsForm.recyclarrNaming"
-                :options="(recyclarrMeta.naming_options || []).map((opt) => ({ value: opt.id, label: opt.label }))"
+                :options="
+                  (recyclarrMeta.naming_options || []).map((opt) => ({ value: opt.id, label: opt.label }))
+                "
               />
             </label>
             <label class="ui-field">
               recyclarr.yml
-              <textarea v-model="settingsForm.recyclarrYaml" class="ui-input font-mono recyclarr-yaml" spellcheck="false" />
+              <textarea
+                v-model="settingsForm.recyclarrYaml"
+                class="ui-input font-mono recyclarr-yaml"
+                spellcheck="false"
+              />
             </label>
-            <p v-if="recyclarrMeta.user_edited || settingsForm.recyclarrYaml !== settingsForm.recyclarrOriginalYaml" class="settings-hint">
-              {{ $t('Custom YAML is kept as-is on Save. Profile checkboxes apply only when the YAML is unchanged.') }}
+            <p
+              v-if="
+                recyclarrMeta.user_edited || settingsForm.recyclarrYaml !== settingsForm.recyclarrOriginalYaml
+              "
+              class="settings-hint"
+            >
+              {{
+                $t(
+                  'Custom YAML is kept as-is on Save. Profile checkboxes apply only when the YAML is unchanged.',
+                )
+              }}
             </p>
           </template>
           <template v-else>
-          <label class="ui-field">
-            {{ $t('Listen port') }}
-            <input
-              v-model.number="settingsForm.port"
-              class="ui-input font-mono"
-              type="number"
-              min="1024"
-              max="65535"
-              required
-            />
-          </label>
-          <p v-if="settingsMeta?.default_port" class="settings-hint">
-            {{ $t('Default is') }} {{ settingsMeta.default_port }}.
-            <button
-              type="button"
-              class="link-btn"
-              @click="settingsForm.port = settingsMeta.default_port"
-            >
-              {{ $t('Reset') }}
-            </button>
-          </p>
-          <p v-if="openUiUrl" class="settings-hint">
-            {{ $t('Open UI:') }}
-            <a :href="openUiUrl" target="_blank" rel="noopener noreferrer" class="link-btn font-mono" @click="openApp($event, service.name, openUiUrl)">{{ openUiUrl }}</a>
-          </p>
-          <div v-if="settingsApp.name === 'neutarr'" class="ui-field-block">
             <label class="ui-field">
-              {{ $t('First-run setup token') }}
-              <span class="setup-token-row">
-                <input
-                  id="neutarr-setup-token"
-                  class="ui-input font-mono"
-                  type="text"
-                  readonly
-                  :value="settingsMeta?.setup_token || ''"
-                  :placeholder="$t('Appears after NeutArr starts, until setup finishes')"
-                />
-                <button
-                  type="button"
-                  class="ui-btn ui-btn-ghost"
-                  :disabled="!settingsMeta?.setup_token"
-                  @click="copySetupToken"
-                >
-                  {{ setupTokenCopied ? $t("Copied") : $t("Copy") }}
-                </button>
-              </span>
-            </label>
-            <p class="settings-hint">
-              {{ $t("NeutArr writes this the first time it starts. Paste it into NeutArr's setup screen. The token is removed after the account is created.") }}
-            </p>
-          </div>
-          <div v-if="settingsMeta?.daemon !== false" class="ui-switch-row">
-            <div class="ui-switch-copy">
-              <strong>{{ $t('Start with the manager') }}</strong>
-              <span>{{ $t('When on, this app starts after the appliance boots if it is installed.') }}</span>
-            </div>
-            <button
-              type="button"
-              class="ui-switch"
-              role="switch"
-              :aria-checked="settingsForm.autostart ? 'true' : 'false'"
-              @click="settingsForm.autostart = !settingsForm.autostart"
-            >
-              <span class="ui-switch-thumb"></span>
-            </button>
-          </div>
-          <ul v-if="settingsApp.name === 'cleanuparr' && settingsMeta?.notes?.length" class="app-settings-notes">
-            <li v-for="note in settingsMeta.notes" :key="note">{{ $t(note) }}</li>
-          </ul>
-          <div v-if="['jellyfin', 'seerr', 'cleanuparr'].includes(settingsApp.name)" class="ui-field-block">
-            <label class="ui-field">
-              {{ settingsMeta?.display_name || settingsApp.name }} {{ $t('API key') }}
+              {{ $t('Listen port') }}
               <input
-                v-model="settingsForm.apiKey"
+                v-model.number="settingsForm.port"
                 class="ui-input font-mono"
-                type="password"
-                autocomplete="off"
-                :placeholder="settingsMeta?.api_key_configured
-                  ? $t('Saved — paste a new key to replace')
-                  : (settingsApp.name === 'cleanuparr' ? $t('Account → API Key') : settingsApp.name === 'seerr' ? $t('Settings → General → API Key') : $t('Dashboard → API Keys'))"
+                type="number"
+                min="1024"
+                max="65535"
+                required
               />
             </label>
-            <p class="settings-hint">
-              {{ $t('Optional. Saved keys are used for') }}
-              {{ settingsApp.name === 'cleanuparr' ? $t('Automatic app connections') : settingsApp.name === 'seerr' ? $t('Home search and requests') : $t('Recently added') }}{{ $t('. Leave empty to keep the current key.') }}
+            <p v-if="settingsMeta?.default_port" class="settings-hint">
+              {{ $t('Default is') }} {{ settingsMeta.default_port }}.
+              <button type="button" class="link-btn" @click="settingsForm.port = settingsMeta.default_port">
+                {{ $t('Reset') }}
+              </button>
             </p>
-          </div>
-          <div v-if="settingsApp.name === 'plex'" class="ui-switch-row">
-            <div class="ui-switch-copy">
-              <strong>{{ $t('Plex Pass beta releases') }}</strong>
-              <span>{{ $t('Update to Plex Pass beta builds instead of stable ones. Needs a Plex Pass account signed in on the server.') }}</span>
-            </div>
-            <button
-              type="button"
-              class="ui-switch"
-              role="switch"
-              :aria-checked="settingsForm.plexBeta ? 'true' : 'false'"
-              @click="settingsForm.plexBeta = !settingsForm.plexBeta"
-            >
-              <span class="ui-switch-thumb"></span>
-            </button>
-          </div>
-          <div v-if="settingsApp.name === 'qbittorrent'" class="ui-switch-row">
-            <div class="ui-switch-copy">
-              <strong>{{ $t('VueTorrent WebUI') }}</strong>
-              <span>
-                {{ $t('On by default. Uses') }}
-                <a href="https://github.com/VueTorrent/VueTorrent" target="_blank" rel="noopener noreferrer">VueTorrent</a>
-                {{ $t('instead of the stock qBittorrent WebUI. Turn off for the stock UI. Turning back on re-downloads the latest release. Sonarr, Radarr, and Lidarr still use the same WebAPI.') }}
-              </span>
-              <span v-if="settingsMeta?.vuetorrent_version" class="settings-hint">
-                {{ $t('Installed') }} {{ settingsMeta?.vuetorrent_version }}
-              </span>
-              <button
-                v-if="settingsForm.vuetorrent"
-                type="button"
-                class="ui-btn ui-btn-ghost"
-                style="margin-top: 0.4rem; align-self: flex-start"
-                :disabled="vuetorrentUpdating || settingsLoading"
-                @click="updateVueTorrent"
+            <p v-if="openUiUrl" class="settings-hint">
+              {{ $t('Open UI:') }}
+              <a
+                :href="openUiUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="link-btn font-mono"
+                @click="openApp($event, service.name, openUiUrl)"
+                >{{ openUiUrl }}</a
               >
-                {{ vuetorrentUpdating ? $t("Updating VueTorrent…") : $t("Update VueTorrent") }}
+            </p>
+            <div v-if="settingsApp.name === 'neutarr'" class="ui-field-block">
+              <label class="ui-field">
+                {{ $t('First-run setup token') }}
+                <span class="setup-token-row">
+                  <input
+                    id="neutarr-setup-token"
+                    class="ui-input font-mono"
+                    type="text"
+                    readonly
+                    :value="settingsMeta?.setup_token || ''"
+                    :placeholder="$t('Appears after NeutArr starts, until setup finishes')"
+                  />
+                  <button
+                    type="button"
+                    class="ui-btn ui-btn-ghost"
+                    :disabled="!settingsMeta?.setup_token"
+                    @click="copySetupToken"
+                  >
+                    {{ setupTokenCopied ? $t('Copied') : $t('Copy') }}
+                  </button>
+                </span>
+              </label>
+              <p class="settings-hint">
+                {{
+                  $t(
+                    "NeutArr writes this the first time it starts. Paste it into NeutArr's setup screen. The token is removed after the account is created.",
+                  )
+                }}
+              </p>
+            </div>
+            <div v-if="settingsMeta?.daemon !== false" class="ui-switch-row">
+              <div class="ui-switch-copy">
+                <strong>{{ $t('Start with the manager') }}</strong>
+                <span>{{
+                  $t('When on, this app starts after the appliance boots if it is installed.')
+                }}</span>
+              </div>
+              <button
+                type="button"
+                class="ui-switch"
+                role="switch"
+                :aria-checked="settingsForm.autostart ? 'true' : 'false'"
+                @click="settingsForm.autostart = !settingsForm.autostart"
+              >
+                <span class="ui-switch-thumb"></span>
               </button>
             </div>
-            <button
-              type="button"
-              class="ui-switch"
-              role="switch"
-              :aria-checked="settingsForm.vuetorrent ? 'true' : 'false'"
-              :disabled="vuetorrentUpdating"
-              @click="settingsForm.vuetorrent = !settingsForm.vuetorrent"
+            <ul
+              v-if="settingsApp.name === 'cleanuparr' && settingsMeta?.notes?.length"
+              class="app-settings-notes"
             >
-              <span class="ui-switch-thumb"></span>
-            </button>
-          </div>
-          <dl v-if="settingsMeta" class="app-settings-dl font-mono">
-            <div><dt>{{ $t('Config') }}</dt><dd>{{ settingsMeta.config_dir }}</dd></div>
-            <div><dt>{{ $t('Install') }}</dt><dd>{{ settingsMeta.install_dir }}</dd></div>
-            <div><dt>{{ $t('Health') }}</dt><dd>{{ settingsMeta.health_url }}</dd></div>
-          </dl>
-          <ul v-if="settingsApp.name !== 'cleanuparr' && settingsMeta?.notes?.length" class="app-settings-notes">
-            <li v-for="note in settingsMeta.notes" :key="note">{{ $t(note) }}</li>
-          </ul>
+              <li v-for="note in settingsMeta.notes" :key="note">{{ $t(note) }}</li>
+            </ul>
+            <div v-if="['jellyfin', 'seerr', 'cleanuparr'].includes(settingsApp.name)" class="ui-field-block">
+              <label class="ui-field">
+                {{ settingsMeta?.display_name || settingsApp.name }} {{ $t('API key') }}
+                <input
+                  v-model="settingsForm.apiKey"
+                  class="ui-input font-mono"
+                  type="password"
+                  autocomplete="off"
+                  :placeholder="
+                    settingsMeta?.api_key_configured
+                      ? $t('Saved — paste a new key to replace')
+                      : settingsApp.name === 'cleanuparr'
+                        ? $t('Account → API Key')
+                        : settingsApp.name === 'seerr'
+                          ? $t('Settings → General → API Key')
+                          : $t('Dashboard → API Keys')
+                  "
+                />
+              </label>
+              <p class="settings-hint">
+                {{ $t('Optional. Saved keys are used for') }}
+                {{
+                  settingsApp.name === 'cleanuparr'
+                    ? $t('Automatic app connections')
+                    : settingsApp.name === 'seerr'
+                      ? $t('Home search and requests')
+                      : $t('Recently added')
+                }}{{ $t('. Leave empty to keep the current key.') }}
+              </p>
+            </div>
+            <div v-if="settingsApp.name === 'plex'" class="ui-switch-row">
+              <div class="ui-switch-copy">
+                <strong>{{ $t('Plex Pass beta releases') }}</strong>
+                <span>{{
+                  $t(
+                    'Update to Plex Pass beta builds instead of stable ones. Needs a Plex Pass account signed in on the server.',
+                  )
+                }}</span>
+              </div>
+              <button
+                type="button"
+                class="ui-switch"
+                role="switch"
+                :aria-checked="settingsForm.plexBeta ? 'true' : 'false'"
+                @click="settingsForm.plexBeta = !settingsForm.plexBeta"
+              >
+                <span class="ui-switch-thumb"></span>
+              </button>
+            </div>
+            <div v-if="settingsApp.name === 'qbittorrent'" class="ui-switch-row">
+              <div class="ui-switch-copy">
+                <strong>{{ $t('VueTorrent WebUI') }}</strong>
+                <span>
+                  {{ $t('On by default. Uses') }}
+                  <a href="https://github.com/VueTorrent/VueTorrent" target="_blank" rel="noopener noreferrer"
+                    >VueTorrent</a
+                  >
+                  {{
+                    $t(
+                      'instead of the stock qBittorrent WebUI. Turn off for the stock UI. Turning back on re-downloads the latest release. Sonarr, Radarr, and Lidarr still use the same WebAPI.',
+                    )
+                  }}
+                </span>
+                <span v-if="settingsMeta?.vuetorrent_version" class="settings-hint">
+                  {{ $t('Installed') }} {{ settingsMeta?.vuetorrent_version }}
+                </span>
+                <button
+                  v-if="settingsForm.vuetorrent"
+                  type="button"
+                  class="ui-btn ui-btn-ghost"
+                  style="margin-top: 0.4rem; align-self: flex-start"
+                  :disabled="vuetorrentUpdating || settingsLoading"
+                  @click="updateVueTorrent"
+                >
+                  {{ vuetorrentUpdating ? $t('Updating VueTorrent…') : $t('Update VueTorrent') }}
+                </button>
+              </div>
+              <button
+                type="button"
+                class="ui-switch"
+                role="switch"
+                :aria-checked="settingsForm.vuetorrent ? 'true' : 'false'"
+                :disabled="vuetorrentUpdating"
+                @click="settingsForm.vuetorrent = !settingsForm.vuetorrent"
+              >
+                <span class="ui-switch-thumb"></span>
+              </button>
+            </div>
+            <dl v-if="settingsMeta" class="app-settings-dl font-mono">
+              <div>
+                <dt>{{ $t('Config') }}</dt>
+                <dd>{{ settingsMeta.config_dir }}</dd>
+              </div>
+              <div>
+                <dt>{{ $t('Install') }}</dt>
+                <dd>{{ settingsMeta.install_dir }}</dd>
+              </div>
+              <div>
+                <dt>{{ $t('Health') }}</dt>
+                <dd>{{ settingsMeta.health_url }}</dd>
+              </div>
+            </dl>
+            <ul
+              v-if="settingsApp.name !== 'cleanuparr' && settingsMeta?.notes?.length"
+              class="app-settings-notes"
+            >
+              <li v-for="note in settingsMeta.notes" :key="note">{{ $t(note) }}</li>
+            </ul>
           </template>
-          </div>
-          <div class="wizard-nav app-settings-actions">
-            <button type="button" class="ui-btn ui-btn-ghost" @click="closeAppSettings">{{ $t('Cancel') }}</button>
-            <button
-              v-if="settingsApp.name === 'recyclarr'"
-              type="button"
-              class="ui-btn ui-btn-ghost"
-              :disabled="settingsLoading"
-              @click="resetRecyclarrDefaults"
-            >
-              {{ $t('Restore TRaSH defaults') }}
-            </button>
-            <button
-              v-if="settingsApp.name === 'recyclarr'"
-              type="button"
-              class="ui-btn ui-btn-ghost"
-              :disabled="settingsLoading || !!actionLoading.recyclarr"
-              @click="syncRecyclarr"
-            >
-              {{ $t('Sync now') }}
-            </button>
-            <button type="submit" class="ui-btn ui-btn-primary" :disabled="settingsLoading">
-              {{ settingsLoading ? $t('Saving…') : $t('Save') }}
-            </button>
-          </div>
-        </form>
-      </div>
+        </div>
+        <div class="wizard-nav app-settings-actions">
+          <button type="button" class="ui-btn ui-btn-ghost" @click="closeAppSettings">
+            {{ $t('Cancel') }}
+          </button>
+          <button
+            v-if="settingsApp.name === 'recyclarr'"
+            type="button"
+            class="ui-btn ui-btn-ghost"
+            :disabled="settingsLoading"
+            @click="resetRecyclarrDefaults"
+          >
+            {{ $t('Restore TRaSH defaults') }}
+          </button>
+          <button
+            v-if="settingsApp.name === 'recyclarr'"
+            type="button"
+            class="ui-btn ui-btn-ghost"
+            :disabled="settingsLoading || !!actionLoading.recyclarr"
+            @click="syncRecyclarr"
+          >
+            {{ $t('Sync now') }}
+          </button>
+          <button type="submit" class="ui-btn ui-btn-primary" :disabled="settingsLoading">
+            {{ settingsLoading ? $t('Saving…') : $t('Save') }}
+          </button>
+        </div>
+      </form>
     </div>
+  </div>
 </template>

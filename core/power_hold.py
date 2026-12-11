@@ -20,7 +20,11 @@ from urllib.parse import quote
 
 import requests
 
-from core.integrations.arr_app import ConfigUnsupported, servarr_config_apply, servarr_config_read
+from core.integrations.arr_app import (
+    ConfigUnsupported,
+    servarr_config_apply,
+    servarr_config_read,
+)
 from core.integrations.bazarr import BazarrClient
 from core.integrations.credentials import get_application_api_key
 from core.integrations.hooks import patch_neutarr_file, read_neutarr_file
@@ -59,15 +63,22 @@ def _arr_base(plugin) -> str:
 
 
 def _arr_headers(plugin) -> dict[str, str]:
-    return {"Content-Type": "application/json", "X-Api-Key": get_application_api_key(plugin.name) or ""}
+    return {
+        "Content-Type": "application/json",
+        "X-Api-Key": get_application_api_key(plugin.name) or "",
+    }
 
 
 def _arr_read(plugin) -> dict[str, Any]:
-    return servarr_config_read(_arr_base(plugin), _arr_headers(plugin), "indexer", ["rssSyncInterval"])
+    return servarr_config_read(
+        _arr_base(plugin), _arr_headers(plugin), "indexer", ["rssSyncInterval"]
+    )
 
 
 def _arr_hold(plugin, saved: dict[str, Any]) -> None:
-    servarr_config_apply(_arr_base(plugin), _arr_headers(plugin), "indexer", {"rssSyncInterval": 0})
+    servarr_config_apply(
+        _arr_base(plugin), _arr_headers(plugin), "indexer", {"rssSyncInterval": 0}
+    )
 
 
 def _arr_restore(plugin, saved: dict[str, Any]) -> None:
@@ -87,12 +98,23 @@ def _jellyfin_headers(plugin) -> dict[str, str]:
 
 
 def _jellyfin_read(plugin) -> dict[str, Any]:
-    resp = requests.get(f"{_jellyfin_base(plugin)}/ScheduledTasks", headers=_jellyfin_headers(plugin), timeout=8)
+    resp = requests.get(
+        f"{_jellyfin_base(plugin)}/ScheduledTasks",
+        headers=_jellyfin_headers(plugin),
+        timeout=8,
+    )
     resp.raise_for_status()
     rows = resp.json()
     task = None
     if isinstance(rows, list):
-        task = next((row for row in rows if isinstance(row, dict) and row.get("Key") == "RefreshLibrary"), None)
+        task = next(
+            (
+                row
+                for row in rows
+                if isinstance(row, dict) and row.get("Key") == "RefreshLibrary"
+            ),
+            None,
+        )
     if task is None or not isinstance(task.get("Triggers"), list):
         raise NotSupported("no library scan task")
     return {"task_id": str(task["Id"]), "triggers": task["Triggers"]}
@@ -100,7 +122,9 @@ def _jellyfin_read(plugin) -> dict[str, Any]:
 
 def _jellyfin_set_triggers(plugin, saved: dict[str, Any], triggers: list) -> None:
     url = f"{_jellyfin_base(plugin)}/ScheduledTasks/{quote(saved['task_id'], safe='')}/Triggers"
-    resp = requests.post(url, headers=_jellyfin_headers(plugin), json=triggers, timeout=8)
+    resp = requests.post(
+        url, headers=_jellyfin_headers(plugin), json=triggers, timeout=8
+    )
     resp.raise_for_status()
 
 
@@ -142,9 +166,16 @@ BAZARR_NEVER = 876000
 _BAZARR_READ = {
     "sonarr": ["full_update", "full_update_day", "full_update_hour"],
     "radarr": ["full_update", "full_update_day", "full_update_hour"],
-    "general": ["wanted_search_frequency", "wanted_search_frequency_movie", "upgrade_frequency"],
+    "general": [
+        "wanted_search_frequency",
+        "wanted_search_frequency_movie",
+        "upgrade_frequency",
+    ],
 }
-_BAZARR_SCAN_TASKS = {"sonarr": "series_full_scan_subtitles", "radarr": "movies_full_scan_subtitles"}
+_BAZARR_SCAN_TASKS = {
+    "sonarr": "series_full_scan_subtitles",
+    "radarr": "movies_full_scan_subtitles",
+}
 _BAZARR_INTERVAL_TASKS = {
     "general.wanted_search_frequency": "wanted_search_missing_subtitles_series",
     "general.wanted_search_frequency_movie": "wanted_search_missing_subtitles_movies",
@@ -153,7 +184,9 @@ _BAZARR_INTERVAL_TASKS = {
 
 
 def _bazarr_client(plugin) -> BazarrClient:
-    return BazarrClient(port=plugin.port, api_key=get_application_api_key("bazarr", plugin.config_dir))
+    return BazarrClient(
+        port=plugin.port, api_key=get_application_api_key("bazarr", plugin.config_dir)
+    )
 
 
 def _bazarr_read(plugin) -> dict[str, Any]:
@@ -161,7 +194,10 @@ def _bazarr_read(plugin) -> dict[str, Any]:
 
 
 def _bazarr_hold(plugin, saved: dict[str, Any]) -> None:
-    values: dict[str, Any] = {"sonarr.full_update": "Manually", "radarr.full_update": "Manually"}
+    values: dict[str, Any] = {
+        "sonarr.full_update": "Manually",
+        "radarr.full_update": "Manually",
+    }
     values.update({key: BAZARR_NEVER for key in _BAZARR_INTERVAL_TASKS})
     _bazarr_client(plugin).write_settings(values)
 
@@ -186,7 +222,12 @@ def _bazarr_scan_due(saved: dict[str, Any], section: str, now: datetime) -> bool
     elif mode != "Daily":
         return False
     scan_at = now.replace(hour=hour, minute=0, second=0, microsecond=0)
-    return in_window(scan_at, settings.power_save_start, settings.power_save_end, settings.power_save_days)
+    return in_window(
+        scan_at,
+        settings.power_save_start,
+        settings.power_save_end,
+        settings.power_save_days,
+    )
 
 
 def _in_quiet_window() -> bool:
@@ -206,7 +247,11 @@ def _bazarr_catch_up(client: BazarrClient, saved: dict[str, Any]) -> None:
     from core.update_schedule import local_now
 
     now = local_now(settings.timezone)
-    tasks = [task for section, task in _BAZARR_SCAN_TASKS.items() if _bazarr_scan_due(saved, section, now)]
+    tasks = [
+        task
+        for section, task in _BAZARR_SCAN_TASKS.items()
+        if _bazarr_scan_due(saved, section, now)
+    ]
     for key, task in _BAZARR_INTERVAL_TASKS.items():
         freq = _as_int(saved.get(key))
         if freq is not None and freq >= 24 and freq != BAZARR_NEVER:
@@ -215,7 +260,9 @@ def _bazarr_catch_up(client: BazarrClient, saved: dict[str, Any]) -> None:
         try:
             client.run_task(task)
         except Exception as exc:
-            logger.warning("power save catch-up %s failed: %s", task, type(exc).__name__)
+            logger.warning(
+                "power save catch-up %s failed: %s", task, type(exc).__name__
+            )
 
 
 def _bazarr_restore(plugin, saved: dict[str, Any]) -> None:
@@ -233,7 +280,9 @@ def _neutarr_read(plugin) -> dict[str, Any]:
     saved: dict[str, Any] = {}
     for name in _NEUTARR_FILES:
         try:
-            saved[name] = read_neutarr_file(Path(plugin.config_dir), name).get("enabled", True)
+            saved[name] = read_neutarr_file(Path(plugin.config_dir), name).get(
+                "enabled", True
+            )
         except FileNotFoundError:
             continue
     if not saved:
@@ -328,21 +377,29 @@ def _hold_all_sync() -> dict[str, str]:
                     results[name] = "unsupported"
                     continue
                 except Exception as exc:
-                    logger.warning("power save could not read %s: %s", name, type(exc).__name__)
+                    logger.warning(
+                        "power save could not read %s: %s", name, type(exc).__name__
+                    )
                     results[name] = "failed"
                     continue
                 state[name] = saved
                 try:
                     _write_state(state)
                 except Exception as exc:
-                    logger.warning("power save could not save state for %s: %s", name, type(exc).__name__)
+                    logger.warning(
+                        "power save could not save state for %s: %s",
+                        name,
+                        type(exc).__name__,
+                    )
                     del state[name]
                     results[name] = "failed"
                     continue
             try:
                 apply(plugin, saved)
             except Exception as exc:
-                logger.warning("power save hold failed for %s: %s", name, type(exc).__name__)
+                logger.warning(
+                    "power save hold failed for %s: %s", name, type(exc).__name__
+                )
                 results[name] = "failed"
             else:
                 results[name] = "held"
@@ -361,7 +418,11 @@ def _restore_all_sync() -> dict[str, str]:
         running = _running()
         results: dict[str, str] = {}
         for name in list(state):
-            if name not in HOLDERS or not catalog.has(name) or not catalog.get(name).is_installed():
+            if (
+                name not in HOLDERS
+                or not catalog.has(name)
+                or not catalog.get(name).is_installed()
+            ):
                 del state[name]
                 continue
             if name not in running:
@@ -370,7 +431,9 @@ def _restore_all_sync() -> dict[str, str]:
             try:
                 HOLDERS[name][2](catalog.get(name), state[name])
             except Exception as exc:
-                logger.warning("power save restore failed for %s: %s", name, type(exc).__name__)
+                logger.warning(
+                    "power save restore failed for %s: %s", name, type(exc).__name__
+                )
                 results[name] = "failed"
                 continue
             del state[name]
@@ -405,7 +468,9 @@ async def release_for_maintenance() -> None:
     try:
         await restore_all()
     except Exception as exc:
-        logger.warning("power save release before maintenance failed: %s", type(exc).__name__)
+        logger.warning(
+            "power save release before maintenance failed: %s", type(exc).__name__
+        )
 
 
 async def repair_on_startup() -> None:

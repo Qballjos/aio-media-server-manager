@@ -74,13 +74,21 @@ individual Docker containers for each application.
 _FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
 
 # Before the first admin exists, only what the setup screen needs to render and submit.
-_PRE_SETUP_ROUTES = {("GET", "/api/auth/status"), ("HEAD", "/api/auth/status"), ("POST", "/api/auth/setup")}
+_PRE_SETUP_ROUTES = {
+    ("GET", "/api/auth/status"),
+    ("HEAD", "/api/auth/status"),
+    ("POST", "/api/auth/setup"),
+}
 
 
-def _pre_setup_allowed(method: str, path: str, headers: list[tuple[bytes, bytes]] = ()) -> bool:
+def _pre_setup_allowed(
+    method: str, path: str, headers: list[tuple[bytes, bytes]] = ()
+) -> bool:
     if (method, path) in _PRE_SETUP_ROUTES:
         return True
-    if method in ("GET", "HEAD") and (path == "/api/branding" or path.startswith("/api/branding/")):
+    if method in ("GET", "HEAD") and (
+        path == "/api/branding" or path.startswith("/api/branding/")
+    ):
         return True
     # Operator backup recovery (docs/security-operations.md); the backups router verifies the token.
     return (
@@ -103,9 +111,15 @@ class SetupGateMiddleware:
         path = scope.get("path") or "/"
         root = (scope.get("root_path") or "").rstrip("/")
         if root and path.startswith(root + "/"):
-            path = path[len(root):]
-        method = "WEBSOCKET" if scope["type"] == "websocket" else scope.get("method", "GET").upper()
-        if not (path == "/api" or path.startswith("/api/")) or _pre_setup_allowed(method, path, scope.get("headers") or []):
+            path = path[len(root) :]
+        method = (
+            "WEBSOCKET"
+            if scope["type"] == "websocket"
+            else scope.get("method", "GET").upper()
+        )
+        if not (path == "/api" or path.startswith("/api/")) or _pre_setup_allowed(
+            method, path, scope.get("headers") or []
+        ):
             await self.app(scope, receive, send)
             return
         if not await asyncio.to_thread(auth_manager.setup_required):
@@ -114,22 +128,33 @@ class SetupGateMiddleware:
         if scope["type"] == "websocket":
             await send({"type": "websocket.close", "code": 1008})
             return
-        body = json.dumps({"detail": "Create the administrator account first."}).encode()
-        await send({
-            "type": "http.response.start",
-            "status": 403,
-            "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())],
-        })
+        body = json.dumps(
+            {"detail": "Create the administrator account first."}
+        ).encode()
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 403,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(body)).encode()),
+                ],
+            }
+        )
         await send({"type": "http.response.body", "body": body})
 
 
 def inline_script_hashes(html: str) -> list[str]:
     """CSP sources for each inline <script> (the theme bootstrap in index.html)."""
     hashes = []
-    for match in re.finditer(r"<script(?P<attrs>[^>]*)>(?P<body>.*?)</script>", html, re.S | re.I):
+    for match in re.finditer(
+        r"<script(?P<attrs>[^>]*)>(?P<body>.*?)</script>", html, re.S | re.I
+    ):
         if "src=" in match["attrs"].lower():
             continue
-        digest = base64.b64encode(hashlib.sha256(match["body"].encode("utf-8")).digest()).decode("ascii")
+        digest = base64.b64encode(
+            hashlib.sha256(match["body"].encode("utf-8")).digest()
+        ).decode("ascii")
         hashes.append(f"'sha256-{digest}'")
     return hashes
 
@@ -142,19 +167,21 @@ def content_security_policy() -> str:
         scripts = inline_script_hashes(index.read_text(encoding="utf-8"))
     except OSError:
         scripts = []
-    return "; ".join([
-        "default-src 'self'",
-        "script-src " + " ".join(["'self'", *scripts]),
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-        "font-src 'self' data: https://fonts.gstatic.com",
-        "img-src 'self' data: blob: https:",
-        "connect-src 'self' ws: wss: data: blob:",
-        "frame-src https://www.youtube-nocookie.com https://www.youtube.com",
-        "worker-src 'self'",
-        "frame-ancestors 'self'",
-        "object-src 'none'",
-        "base-uri 'self'",
-    ])
+    return "; ".join(
+        [
+            "default-src 'self'",
+            "script-src " + " ".join(["'self'", *scripts]),
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+            "font-src 'self' data: https://fonts.gstatic.com",
+            "img-src 'self' data: blob: https:",
+            "connect-src 'self' ws: wss: data: blob:",
+            "frame-src https://www.youtube-nocookie.com https://www.youtube.com",
+            "worker-src 'self'",
+            "frame-ancestors 'self'",
+            "object-src 'none'",
+            "base-uri 'self'",
+        ]
+    )
 
 
 class SecurityHeadersMiddleware:
@@ -182,9 +209,12 @@ class SecurityHeadersMiddleware:
                 headers.extend(item for item in self.defaults if item[0] not in present)
                 if https:
                     headers = [
-                        (name, value + b"; Secure")
-                        if name.lower() == b"set-cookie" and b"secure" not in value.lower()
-                        else (name, value)
+                        (
+                            (name, value + b"; Secure")
+                            if name.lower() == b"set-cookie"
+                            and b"secure" not in value.lower()
+                            else (name, value)
+                        )
                         for name, value in headers
                     ]
                 message = {**message, "headers": headers}
@@ -228,7 +258,9 @@ def create_app() -> FastAPI:
 
             await asyncio.wait_for(power_hold.restore_for_shutdown(), 5)
         except Exception as exc:  # the supervisor and startup repair cover a miss
-            logger.warning("Power save restore at teardown failed: %s", type(exc).__name__)
+            logger.warning(
+                "Power save restore at teardown failed: %s", type(exc).__name__
+            )
         logger.info("FastAPI application shutting down.")
 
     async def _boot_apps() -> None:
@@ -252,7 +284,9 @@ def create_app() -> FastAPI:
             try:
                 await power_hold.repair_on_startup()
             except Exception as exc:
-                logger.warning("Power save startup repair failed: %s", type(exc).__name__)
+                logger.warning(
+                    "Power save startup repair failed: %s", type(exc).__name__
+                )
             await power_save_loop()
 
         asyncio.create_task(_power_save_boot())
@@ -307,7 +341,9 @@ def create_app() -> FastAPI:
                 continue
             if plugin.name in VPN_TUNNELED_APPS:
                 try:
-                    await asyncio.to_thread(vpn_manager.assert_can_start_tunneled_app, plugin.name)
+                    await asyncio.to_thread(
+                        vpn_manager.assert_can_start_tunneled_app, plugin.name
+                    )
                 except VpnIsolationError:
                     held.append(plugin.name)
                     continue
@@ -316,7 +352,10 @@ def create_app() -> FastAPI:
             logger.warning("%s will start once the VPN tunnel is up.", ", ".join(held))
             hold_for_tunnel(held)
         by_name = {plugin.name: plugin for plugin in pending}
-        ordered = [by_name[name] for name in boot_autostart_order([plugin.name for plugin in pending])]
+        ordered = [
+            by_name[name]
+            for name in boot_autostart_order([plugin.name for plugin in pending])
+        ]
         started = False
         started_all: list = []
         phase = 0
@@ -352,7 +391,11 @@ def create_app() -> FastAPI:
             asyncio.create_task(schedule_full_wiring(wait_for_apps=True))
         return started_all
 
-    api_docs = os.environ.get("AMM_API_DOCS", "").strip().lower() in ("1", "true", "yes")
+    api_docs = os.environ.get("AMM_API_DOCS", "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+    )
     app = FastAPI(
         title="AIO Media Server Manager",
         description=_APP_DESCRIPTION,
@@ -369,7 +412,9 @@ def create_app() -> FastAPI:
     app.add_middleware(SecurityHeadersMiddleware, csp=content_security_policy())
     app.add_middleware(SetupGateMiddleware)
 
-    trusted = [item.strip() for item in settings.trusted_proxies.split(",") if item.strip()]
+    trusted = [
+        item.strip() for item in settings.trusted_proxies.split(",") if item.strip()
+    ]
     if settings.cloudflare_tunnel_enabled and "127.0.0.1" not in trusted:
         trusted.append("127.0.0.1")
     if trusted:
@@ -424,7 +469,12 @@ def create_app() -> FastAPI:
         path = request.url.path or "/"
         content_type = response.headers.get("content-type", "")
         # sw.js and the manifest have fixed names, so a cache (or a CDN in front) would keep old copies.
-        if path == "/" or path.endswith(".html") or path in ("/sw.js", "/manifest.json") or "text/html" in content_type:
+        if (
+            path == "/"
+            or path.endswith(".html")
+            or path in ("/sw.js", "/manifest.json")
+            or "text/html" in content_type
+        ):
             response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
             response.headers["Pragma"] = "no-cache"
         elif path.startswith("/assets/") and response.status_code == 200:
@@ -439,12 +489,18 @@ def create_app() -> FastAPI:
         if payload is None:
             raise HTTPException(status_code=404, detail="Favicon is not available.")
         body, media_type = payload
-        return Response(content=body, media_type=media_type, headers={"Cache-Control": "public, max-age=3600"})
+        return Response(
+            content=body,
+            media_type=media_type,
+            headers={"Cache-Control": "public, max-age=3600"},
+        )
 
     # Mount frontend dist if built
     frontend_dist = _FRONTEND / "dist"
     if frontend_dist.is_dir():
-        app.mount("/", StaticFiles(directory=str(frontend_dist), html=True), name="frontend")
+        app.mount(
+            "/", StaticFiles(directory=str(frontend_dist), html=True), name="frontend"
+        )
 
     return app
 

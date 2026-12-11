@@ -72,7 +72,9 @@ async def test_update_reports_each_step_while_the_api_keeps_answering(tmp_path: 
     assert _old_versions(plugin) == []
 
 
-async def test_a_failed_update_puts_the_old_version_back_and_keeps_no_extra_copies(tmp_path: Path):
+async def test_a_failed_update_puts_the_old_version_back_and_keeps_no_extra_copies(
+    tmp_path: Path,
+):
     def install():
         (plugin.install_dir / "half.txt").write_text("broken", encoding="utf-8")
         raise RuntimeError("boom")

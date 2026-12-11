@@ -32,7 +32,9 @@ def normalize_arch(machine: str) -> str:
     return "arm64" if machine.lower() in {"aarch64", "arm64"} else "amd64"
 
 
-def primary_media_server(installed: frozenset[str], wizard_choice: object) -> str | None:
+def primary_media_server(
+    installed: frozenset[str], wizard_choice: object
+) -> str | None:
     servers = installed & frozenset(MEDIA_SERVERS)
     if isinstance(wizard_choice, str) and wizard_choice in servers:
         return wizard_choice
@@ -52,7 +54,9 @@ def build_facts(
     return Facts(
         installed=inst,
         running=frozenset(name for name in inst if running(name)),
-        primary_media_server=primary_media_server(inst, wizard_selections.get("media_server")),
+        primary_media_server=primary_media_server(
+            inst, wizard_selections.get("media_server")
+        ),
         arch=normalize_arch(platform.machine()),
         ports={name: port_for(name, 0) for name in inst},
         config_dirs={name: config_dir_for(name) for name in inst},

@@ -11,7 +11,9 @@
     "test:e2e": "playwright test",
     "screenshots": "npm run build && playwright test --config playwright.screenshots.config.js",
     "test:posters": "npm run build && playwright test --config playwright.webkit.config.js poster-loading.spec.js",
-    "test:webkit": "npm run build && playwright test --config playwright.webkit.config.js"
+    "test:webkit": "npm run build && playwright test --config playwright.webkit.config.js",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@simplewebauthn/browser": "^14.0.0",
@@ -23,6 +25,7 @@
   "devDependencies": {
     "@playwright/test": "1.65.1",
     "@vitejs/plugin-vue": "^6.1.1",
+    "prettier": "3.10.2",
     "vite": "^8.4.1"
   }
 }

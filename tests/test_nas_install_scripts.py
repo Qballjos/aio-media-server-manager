@@ -299,13 +299,31 @@ services:
 def _migrate(platform, tmp_path, env):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
-    for name, body in {"id": "echo 0", "docker": 'exit "${DOCKER_STATUS:-0}"', "modprobe": "exit 0"}.items():
+    for name, body in {
+        "id": "echo 0",
+        "docker": 'exit "${DOCKER_STATUS:-0}"',
+        "modprobe": "exit 0",
+    }.items():
         p = bin_dir / name
         p.write_text("#!/bin/sh\n" + body + "\n")
         p.chmod(0o755)
-    defaults = {"RC_DIR": str(tmp_path / "rc.d"), "TUN_MODULE": str(tmp_path / "no-tun.ko")}
-    full = dict(os.environ, PATH=f'{bin_dir}:{os.environ["PATH"]}', RESTART="0", TUN_PATH=str(tmp_path / "no-tun"), **{**defaults, **env})
-    return subprocess.run(["sh", str(ROOT / f"deploy/{platform}/migrate.sh")], env=full, text=True, capture_output=True)
+    defaults = {
+        "RC_DIR": str(tmp_path / "rc.d"),
+        "TUN_MODULE": str(tmp_path / "no-tun.ko"),
+    }
+    full = dict(
+        os.environ,
+        PATH=f'{bin_dir}:{os.environ["PATH"]}',
+        RESTART="0",
+        TUN_PATH=str(tmp_path / "no-tun"),
+        **{**defaults, **env},
+    )
+    return subprocess.run(
+        ["sh", str(ROOT / f"deploy/{platform}/migrate.sh")],
+        env=full,
+        text=True,
+        capture_output=True,
+    )
 
 
 def test_synology_migration_drops_privileged_and_keeps_settings(tmp_path):
@@ -317,12 +335,16 @@ def test_synology_migration_drops_privileged_and_keeps_settings(tmp_path):
     result = _migrate("synology", tmp_path, {"PROJECT": str(project)})
     assert result.returncode == 0, result.stderr
     text = compose.read_text()
-    assert "privileged: true\n" not in text.replace("# Last resort if the VPN still fails: privileged: true\n", "")
+    assert "privileged: true\n" not in text.replace(
+        "# Last resort if the VPN still fails: privileged: true\n", ""
+    )
     assert "SYS_MODULE" not in text
     assert "      - NET_ADMIN\n      - SYS_ADMIN\n" in text
     assert 'net.ipv4.ip_forward: "1"' in text
     assert "    devices:\n      - /dev/dri:/dev/dri\n" in text
-    assert "/dev/net/tun:/dev/net/tun" not in text  # a missing node must never block start
+    assert (
+        "/dev/net/tun:/dev/net/tun" not in text
+    )  # a missing node must never block start
     assert text.count('      - "c 10:200 rwm"') == 1
     assert text.count("apparmor:unconfined") == 1
     assert '      - "8080:8080"' in text and 'PUID: "1026"' in text
@@ -339,7 +361,11 @@ def test_synology_migration_replaces_tun_mapping_with_cgroup_rule(tmp_path):
     project.mkdir()
     compose = project / "docker-compose.yml"
     # An install migrated by an earlier script mapped the host node directly.
-    compose.write_text(OLD_SYNOLOGY_COMPOSE.replace("      - /dev/dri:/dev/dri\n", "      - /dev/net/tun:/dev/net/tun\n"))
+    compose.write_text(
+        OLD_SYNOLOGY_COMPOSE.replace(
+            "      - /dev/dri:/dev/dri\n", "      - /dev/net/tun:/dev/net/tun\n"
+        )
+    )
     result = _migrate("synology", tmp_path, {"PROJECT": str(project)})
     assert result.returncode == 0, result.stderr
     text = compose.read_text()
@@ -379,7 +405,9 @@ def test_unraid_migration_drops_privileged_and_keeps_settings(tmp_path):
     assert root.findtext("Privileged") == "false"
     params = root.findtext("ExtraParams")
     assert "SYS_MODULE" not in params
-    assert params.startswith("--cap-add=NET_ADMIN --cap-add=SYS_ADMIN --sysctl net.ipv4.ip_forward=1")
+    assert params.startswith(
+        "--cap-add=NET_ADMIN --cap-add=SYS_ADMIN --sysctl net.ipv4.ip_forward=1"
+    )
     assert "--memory=8g" in params
     targets = [c.get("Target") for c in root.findall("Config")]
     assert targets.count("/dev/net/tun") == 1 and "/dev/dri" in targets
@@ -403,7 +431,10 @@ def test_synology_migration_keeps_other_security_opts(tmp_path):
     project = tmp_path / "project"
     project.mkdir()
     compose = project / "docker-compose.yml"
-    compose.write_text(OLD_SYNOLOGY_COMPOSE + "    security_opt:\n      - no-new-privileges:false\n      - apparmor:docker-default\n")
+    compose.write_text(
+        OLD_SYNOLOGY_COMPOSE
+        + "    security_opt:\n      - no-new-privileges:false\n      - apparmor:docker-default\n"
+    )
     result = _migrate("synology", tmp_path, {"PROJECT": str(project)})
     assert result.returncode == 0, result.stderr
     text = compose.read_text()
@@ -426,7 +457,9 @@ def test_synology_migration_is_stable_without_devices(tmp_path):
     project = tmp_path / "project"
     project.mkdir()
     compose = project / "docker-compose.yml"
-    compose.write_text(OLD_SYNOLOGY_COMPOSE.replace("    devices:\n      - /dev/dri:/dev/dri\n", ""))
+    compose.write_text(
+        OLD_SYNOLOGY_COMPOSE.replace("    devices:\n      - /dev/dri:/dev/dri\n", "")
+    )
     first = _migrate("synology", tmp_path, {"PROJECT": str(project)})
     assert first.returncode == 0, first.stderr
     once = compose.read_text()
@@ -450,7 +483,9 @@ def test_synology_migration_installs_tun_boot_script_when_module_exists(tmp_path
     (project / "docker-compose.yml").write_text(OLD_SYNOLOGY_COMPOSE)
     module = tmp_path / "tun.ko"
     module.write_text("")
-    result = _migrate("synology", tmp_path, {"PROJECT": str(project), "TUN_MODULE": str(module)})
+    result = _migrate(
+        "synology", tmp_path, {"PROJECT": str(project), "TUN_MODULE": str(module)}
+    )
     assert result.returncode == 0, result.stderr
     boot = tmp_path / "rc.d" / "aio-media-manager-tun.sh"
     assert boot.stat().st_mode & 0o111
@@ -484,7 +519,9 @@ def test_synology_migration_explains_driver_that_did_not_load(tmp_path):
     (project / "docker-compose.yml").write_text(OLD_SYNOLOGY_COMPOSE)
     module = tmp_path / "tun.ko"
     module.write_text("")  # present, but insmod cannot load it here
-    result = _migrate("synology", tmp_path, {"PROJECT": str(project), "TUN_MODULE": str(module)})
+    result = _migrate(
+        "synology", tmp_path, {"PROJECT": str(project), "TUN_MODULE": str(module)}
+    )
     assert result.returncode == 0, result.stderr
     assert "could not be loaded right now" in result.stdout
     assert "not supported" not in result.stdout

@@ -51,7 +51,9 @@ class ArchiveExtractor:
 
         name = archive_path.name.lower()
 
-        if name.endswith((".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.xz", ".txz", ".tar")):
+        if name.endswith(
+            (".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.xz", ".txz", ".tar")
+        ):
             cls._extract_tar(archive_path, destination_dir)
         elif name.endswith(".zip"):
             cls._extract_zip(archive_path, destination_dir)
@@ -152,7 +154,9 @@ class ArchiveExtractor:
                 if res.returncode == 0:
                     return
             except subprocess.SubprocessError as exc:
-                logger.debug("dpkg-deb failed, falling back to built-in ar extractor: %s", exc)
+                logger.debug(
+                    "dpkg-deb failed, falling back to built-in ar extractor: %s", exc
+                )
 
         cls._extract_deb_builtin(archive_path, target_dir)
 
@@ -164,22 +168,30 @@ class ArchiveExtractor:
         with open(deb_path, "rb") as fh:
             magic = fh.read(8)
             if magic != b"!<arch>\n":
-                raise ValueError(f"Not a valid Debian (.deb) or ar archive: {deb_path.name}")
+                raise ValueError(
+                    f"Not a valid Debian (.deb) or ar archive: {deb_path.name}"
+                )
 
             while True:
                 header = fh.read(60)
                 if len(header) < 60:
                     break
-                filename = header[:16].decode("ascii", errors="ignore").strip().rstrip("/")
+                filename = (
+                    header[:16].decode("ascii", errors="ignore").strip().rstrip("/")
+                )
                 try:
-                    file_size = int(header[48:58].decode("ascii", errors="ignore").strip())
+                    file_size = int(
+                        header[48:58].decode("ascii", errors="ignore").strip()
+                    )
                 except ValueError:
                     break
 
                 # The application payload is in data.tar.*
                 if filename.startswith("data.tar"):
                     data_bytes = fh.read(file_size)
-                    with tarfile.open(fileobj=io.BytesIO(data_bytes), mode="r:*") as data_tar:
+                    with tarfile.open(
+                        fileobj=io.BytesIO(data_bytes), mode="r:*"
+                    ) as data_tar:
                         for member in data_tar.getmembers():
                             dest_path = (target_dir / member.name).resolve()
                             if not cls._is_safe_path(target_dir, dest_path):
@@ -195,7 +207,9 @@ class ArchiveExtractor:
                 # Advance past content (ar aligns to 2-byte boundaries)
                 fh.seek(file_size + (file_size % 2), io.SEEK_CUR)
 
-        raise ValueError(f"No data.tar archive found inside Debian package {deb_path.name}")
+        raise ValueError(
+            f"No data.tar archive found inside Debian package {deb_path.name}"
+        )
 
     # ------------------------------------------------------------------
     # Raw single binary
@@ -226,7 +240,10 @@ class ArchiveExtractor:
             if wrapper.name in ("usr", "etc", "opt", "var"):
                 return
 
-            logger.debug("Stripping single top-level directory '%s' from extraction", wrapper.name)
+            logger.debug(
+                "Stripping single top-level directory '%s' from extraction",
+                wrapper.name,
+            )
             temp_wrapper = target_dir.parent / f".{target_dir.name}_temp_wrapper"
             wrapper.rename(temp_wrapper)
             try:

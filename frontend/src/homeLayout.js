@@ -2,10 +2,27 @@
 
 import { computed, ref } from 'vue'
 import { apiRequest } from './api.js'
-import { BP_ORDER, bpForWidth, deriveLayout, fromLegacy, normalizeLayout, normalizeMediaLayout, WIDGETS } from './homeGrid.js'
+import {
+  BP_ORDER,
+  bpForWidth,
+  deriveLayout,
+  fromLegacy,
+  normalizeLayout,
+  normalizeMediaLayout,
+  WIDGETS,
+} from './homeGrid.js'
 
 // HomepagePanel takes everything layout-related from here.
-export { BREAKPOINTS, BP_ORDER, GRID_IDS, WIDGETS, collapseEmptyRows, firstFree, fitItem, resolve } from './homeGrid.js'
+export {
+  BREAKPOINTS,
+  BP_ORDER,
+  GRID_IDS,
+  WIDGETS,
+  collapseEmptyRows,
+  firstFree,
+  fitItem,
+  resolve,
+} from './homeGrid.js'
 
 /** The blocks of the old order-and-width Home; still read to build the first grid. */
 export const HOME_BLOCKS = [
@@ -77,9 +94,13 @@ export const homeGridSaves = ref(0)
 /** The screen size this window is, by the same widths Home's CSS uses. */
 export const viewportBp = ref(typeof window === 'undefined' ? 'desktop' : bpForWidth(window.innerWidth))
 if (typeof window !== 'undefined') {
-  window.addEventListener('resize', () => {
-    viewportBp.value = bpForWidth(window.innerWidth)
-  }, { passive: true })
+  window.addEventListener(
+    'resize',
+    () => {
+      viewportBp.value = bpForWidth(window.innerWidth)
+    },
+    { passive: true },
+  )
 }
 
 function cache(key, value) {
@@ -128,12 +149,18 @@ async function patch(body) {
 /** Desktop as arranged, or as the old order-and-width Home looked. */
 function desktopBase() {
   if (homeGrid.value.desktop) return homeGrid.value.desktop
-  const legacy = normalizeLayout(fromLegacy({ order: homeLayout.value, sizes: homeSizes.value, hidden: homeHidden.value }), 'desktop')
-  return normalizeLayout(legacy.map((item) => {
-    if (!MEDIA_WIDGETS.includes(item.id) || homeSizes.value[item.id]) return item
-    const [w, h] = WIDGETS[item.id].size.desktop
-    return { ...item, w, h }
-  }), 'desktop')
+  const legacy = normalizeLayout(
+    fromLegacy({ order: homeLayout.value, sizes: homeSizes.value, hidden: homeHidden.value }),
+    'desktop',
+  )
+  return normalizeLayout(
+    legacy.map((item) => {
+      if (!MEDIA_WIDGETS.includes(item.id) || homeSizes.value[item.id]) return item
+      const [w, h] = WIDGETS[item.id].size.desktop
+      return { ...item, w, h }
+    }),
+    'desktop',
+  )
 }
 
 /** The layout for a screen size: as arranged there, or derived from desktop until someone arranges it. */

@@ -17,7 +17,8 @@ const props = defineProps({
 const emit = defineEmits(['preview', 'add', 'done', 'undo'])
 
 const ICONS = {
-  phone: 'M7 3h10a2.5 2.5 0 0 1 2.5 2.5v13A2.5 2.5 0 0 1 17 21H7a2.5 2.5 0 0 1-2.5-2.5v-13A2.5 2.5 0 0 1 7 3zM11 18h2',
+  phone:
+    'M7 3h10a2.5 2.5 0 0 1 2.5 2.5v13A2.5 2.5 0 0 1 17 21H7a2.5 2.5 0 0 1-2.5-2.5v-13A2.5 2.5 0 0 1 7 3zM11 18h2',
   tablet: 'M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2',
   desktop: 'M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 20h6M12 16v4',
 }
@@ -44,22 +45,53 @@ watch(
         <button type="button" class="ui-btn ui-btn-ghost" @click="emit('undo')">{{ $t('Undo') }}</button>
       </div>
       <div class="home-edit-bar glass-pill" role="toolbar" :aria-label="$t('Arrange Home')">
-        <div v-if="previewOptions.length > 1" class="home-edit-sizes" role="group" :aria-label="$t('Screen size to arrange')">
+        <div
+          v-if="previewOptions.length > 1"
+          class="home-edit-sizes"
+          role="group"
+          :aria-label="$t('Screen size to arrange')"
+        >
           <button
             v-for="size in previewOptions"
             :key="size"
             type="button"
             :aria-pressed="size === bp"
-            :title="$t('{label} layout · {count} columns', { label: $t(BREAKPOINTS[size].label), count: BREAKPOINTS[size].cols })"
+            :title="
+              $t('{label} layout · {count} columns', {
+                label: $t(BREAKPOINTS[size].label),
+                count: BREAKPOINTS[size].cols,
+              })
+            "
             :aria-label="$t('{label} layout', { label: $t(BREAKPOINTS[size].label) })"
             @click="emit('preview', size)"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="ICONS[size]" /></svg>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path :d="ICONS[size]" />
+            </svg>
           </button>
         </div>
-        <button v-if="notOn" type="button" class="home-edit-noton" @click="emit('add')">{{ $t('{count} not on {size}', { count: notOn, size: $t(BREAKPOINTS[bp].label) }) }}</button>
+        <button v-if="notOn" type="button" class="home-edit-noton" @click="emit('add')">
+          {{ $t('{count} not on {size}', { count: notOn, size: $t(BREAKPOINTS[bp].label) }) }}
+        </button>
         <button type="button" class="ui-btn ui-btn-primary" @click="emit('add')">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.4"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M12 5v14M5 12h14" />
+          </svg>
           {{ $t('Add widget') }}
         </button>
         <button type="button" class="ui-btn ui-btn-ghost" @click="emit('done')">{{ $t('Done') }}</button>
@@ -93,7 +125,9 @@ watch(
   padding: 0.35rem;
   border-radius: var(--radius-glass);
   background: var(--control-bg);
-  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    var(--glass-shadow);
 }
 .home-edit-bar .ui-btn svg {
   width: 1rem;
@@ -160,7 +194,9 @@ watch(
   padding: 0.3rem 0.35rem 0.3rem 1rem;
   background: var(--control-bg);
   font-size: var(--text-body);
-  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    var(--glass-shadow);
 }
 @media (prefers-reduced-motion: reduce) {
   .home-edit-saved {

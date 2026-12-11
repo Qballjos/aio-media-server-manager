@@ -52,8 +52,11 @@ class BackupJobs:
 
     def _begin(self, kind: str, name: str | None = None) -> dict[str, Any]:
         from core.maintenance import action_conflict
+
         if action_conflict("backup"):
-            raise BackupBusyError("Wait for installation, update or backup maintenance to finish.")
+            raise BackupBusyError(
+                "Wait for installation, update or backup maintenance to finish."
+            )
         if self.busy:
             raise BackupBusyError(f"A backup {self.job['kind']} is already running.")
         self.job = {
@@ -78,21 +81,40 @@ class BackupJobs:
 
         return update
 
-    def _launch(self, job: dict[str, Any], work: Callable[[], Awaitable[dict[str, Any]]]) -> dict[str, Any]:
+    def _launch(
+        self, job: dict[str, Any], work: Callable[[], Awaitable[dict[str, Any]]]
+    ) -> dict[str, Any]:
         async def runner() -> None:
             try:
                 job["result"] = await work()
                 job["status"] = "done"
-                done = {"backup": "Backup completed", "restore": "Restore completed"}.get(job["kind"])
+                done = {
+                    "backup": "Backup completed",
+                    "restore": "Restore completed",
+                }.get(job["kind"])
                 if done:
                     from core.notifications import notify
-                    await asyncio.to_thread(notify, "backups", done, f"{job.get('name') or 'The backup'} finished without errors.", "ok")
+
+                    await asyncio.to_thread(
+                        notify,
+                        "backups",
+                        done,
+                        f"{job.get('name') or 'The backup'} finished without errors.",
+                        "ok",
+                    )
             except Exception as exc:
                 logger.error("Backup %s failed (%s)", job["kind"], type(exc).__name__)
                 job["status"] = "error"
                 job["error"] = _BACKUP_FAILURE
                 from core.notifications import notify
-                await asyncio.to_thread(notify, "backups", f"Backup {job['kind']} failed", "Open Settings → Backups for details and retry.", "problem")
+
+                await asyncio.to_thread(
+                    notify,
+                    "backups",
+                    f"Backup {job['kind']} failed",
+                    "Open Settings → Backups for details and retry.",
+                    "problem",
+                )
             finally:
                 job["finished_at"] = time.time()
                 job["stage"] = job["status"]
@@ -109,43 +131,69 @@ class BackupJobs:
     # Backup
     # ------------------------------------------------------------------
 
-    def start_backup(self, label: str | None = None, *, kind: str = "manual") -> dict[str, Any]:
+    def start_backup(
+        self, label: str | None = None, *, kind: str = "manual"
+    ) -> dict[str, Any]:
         job = self._begin("backup")
         return self._launch(job, lambda: self._run_backup(job, label, kind))
 
-    async def _run_backup(self, job: dict[str, Any], label: str | None, kind: str) -> dict[str, Any]:
+    async def _run_backup(
+        self, job: dict[str, Any], label: str | None, kind: str
+    ) -> dict[str, Any]:
         job["stage"] = "archiving"
         try:
             with backup_in_progress():
                 await _release_held_apps()
                 result = await asyncio.to_thread(
-                    self.manager.create_backup, label, kind=kind, progress=self._progress(job)
+                    self.manager.create_backup,
+                    label,
+                    kind=kind,
+                    progress=self._progress(job),
                 )
                 job["name"] = result["name"]
                 from core.external_backups import ExternalBackups
+
                 external = ExternalBackups(self.settings)
                 if external.config().get("enabled"):
                     job["stage"] = "encrypting and verifying external copy"
-                    result["external"] = await asyncio.to_thread(external.export, result["name"])
+                    result["external"] = await asyncio.to_thread(
+                        external.export, result["name"]
+                    )
         except Exception:
             self._record(kind, ok=False, error=_BACKUP_FAILURE)
             raise
         job["name"] = result["name"]
-        self._record(kind, ok=True, name=result["name"], warnings=len(result.get("warnings") or []))
+        self._record(
+            kind,
+            ok=True,
+            name=result["name"],
+            warnings=len(result.get("warnings") or []),
+        )
         return result
 
     def start_external(self, action: str, name: str) -> dict[str, Any]:
         from core.external_backups import ExternalBackups
+
         external = ExternalBackups(self.settings)
-        functions = {"export": external.export, "import": external.import_backup, "drill": external.drill}
+        functions = {
+            "export": external.export,
+            "import": external.import_backup,
+            "drill": external.drill,
+        }
         if action not in functions:
             raise ValueError("Invalid external backup action")
         job = self._begin(action, name)
+
         async def work():
             with backup_in_progress():
                 await _release_held_apps()
-                job["stage"] = {"export": "encrypting and uploading", "import": "downloading and decrypting", "drill": "testing restore in a temporary folder"}[action]
+                job["stage"] = {
+                    "export": "encrypting and uploading",
+                    "import": "downloading and decrypting",
+                    "drill": "testing restore in a temporary folder",
+                }[action]
                 return await asyncio.to_thread(functions[action], name)
+
         return self._launch(job, work)
 
     # ------------------------------------------------------------------
@@ -158,7 +206,9 @@ class BackupJobs:
 
         async def work() -> dict[str, Any]:
             job["stage"] = "verifying"
-            return await asyncio.to_thread(self.manager.verify_backup, name, self._progress(job))
+            return await asyncio.to_thread(
+                self.manager.verify_backup, name, self._progress(job)
+            )
 
         return self._launch(job, work)
 
@@ -166,7 +216,9 @@ class BackupJobs:
     # Restore
     # ------------------------------------------------------------------
 
-    def start_restore(self, name: str, sections: Optional[list[str]] = None) -> dict[str, Any]:
+    def start_restore(
+        self, name: str, sections: Optional[list[str]] = None
+    ) -> dict[str, Any]:
         self.manager.resolve_archive(name)
         blocked = pause_reason()
         if blocked in {"install", "update", "backup"}:
@@ -174,15 +226,21 @@ class BackupJobs:
         job = self._begin("restore", name)
         return self._launch(job, lambda: self._run_restore(job, name, sections))
 
-    async def _run_restore(self, job: dict[str, Any], name: str, sections: Optional[list[str]]) -> dict[str, Any]:
+    async def _run_restore(
+        self, job: dict[str, Any], name: str, sections: Optional[list[str]]
+    ) -> dict[str, Any]:
         from applications.catalog import ApplicationCatalog, refresh_live_catalogs
         from core.supervisor import ProcessSupervisor
 
-        wanted = None if not sections or "all" in sections else {s.lower() for s in sections}
+        wanted = (
+            None if not sections or "all" in sections else {s.lower() for s in sections}
+        )
         with backup_in_progress():
             await _release_held_apps()
             job["stage"] = "verifying"
-            check = await asyncio.to_thread(self.manager.verify_backup, name, self._progress(job))
+            check = await asyncio.to_thread(
+                self.manager.verify_backup, name, self._progress(job)
+            )
             if not check.get("ok"):
                 raise RuntimeError(f"Backup failed verification: {check.get('error')}")
 
@@ -197,7 +255,11 @@ class BackupJobs:
 
             supervisor = ProcessSupervisor.get()
             catalog = ApplicationCatalog(app_settings=self.settings)
-            running = {row["name"] for row in supervisor.list_processes() if row.get("state") == "running"}
+            running = {
+                row["name"]
+                for row in supervisor.list_processes()
+                if row.get("state") == "running"
+            }
             to_stop = [
                 plugin.name
                 for plugin in catalog.all_plugins()
@@ -235,9 +297,13 @@ class BackupJobs:
                         restarted.append(app_name)
                     except Exception as exc:
                         if isinstance(exc, VpnIsolationError):
-                            logger.warning("Left %s stopped after restore: %s", app_name, exc)
+                            logger.warning(
+                                "Left %s stopped after restore: %s", app_name, exc
+                            )
                         else:
-                            logger.warning("Could not restart %s after restore: %s", app_name, exc)
+                            logger.warning(
+                                "Could not restart %s after restore: %s", app_name, exc
+                            )
                         failed.append(app_name)
             await asyncio.to_thread(self.manager.prune)
         result["safety_backup"] = safety["name"]
@@ -282,7 +348,9 @@ class BackupJobs:
         except OSError as exc:
             logger.debug("Could not write %s: %s", self.state_file, exc)
 
-    def _record(self, kind: str, *, ok: bool, name: str = "", error: str = "", warnings: int = 0) -> None:
+    def _record(
+        self, kind: str, *, ok: bool, name: str = "", error: str = "", warnings: int = 0
+    ) -> None:
         state = self.load_state()
         now = time.time()
         state["last_attempt_at"] = now
@@ -319,7 +387,9 @@ class BackupJobs:
 
         hour, minute = parse_hhmm(self.settings.backup_time)
         last_at = self.load_state().get("last_scheduled_at")
-        if setup_completed_at is not None and (last_at is None or last_at < setup_completed_at):
+        if setup_completed_at is not None and (
+            last_at is None or last_at < setup_completed_at
+        ):
             last_at = setup_completed_at
         return schedule_due(
             schedule=self.settings.backup_schedule,
@@ -338,7 +408,9 @@ class BackupJobs:
             return "paused"
         due = self.due(setup_completed_at=wizard_engine.completed_at())
         # A backup due during quiet hours runs after the window ends, not at the first non-quiet tick.
-        deferred = self.settings.backup_schedule != "off" and bool(self.load_state().get("deferred"))
+        deferred = self.settings.backup_schedule != "off" and bool(
+            self.load_state().get("deferred")
+        )
         if is_quiet() or (window_active() and deferred):
             if due:
                 self._set_deferred(True)

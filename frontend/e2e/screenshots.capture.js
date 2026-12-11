@@ -37,7 +37,12 @@ async function settle(page) {
 
 async function shot(page, theme, name, options = {}) {
   await settle(page)
-  await page.screenshot({ path: resolve(outRoot, theme, `${name}.png`), animations: 'disabled', caret: 'hide', ...options })
+  await page.screenshot({
+    path: resolve(outRoot, theme, `${name}.png`),
+    animations: 'disabled',
+    caret: 'hide',
+    ...options,
+  })
 }
 
 for (const theme of ['light', 'dark']) {
@@ -57,8 +62,11 @@ for (const theme of ['light', 'dark']) {
 
     // After sign-in the profile theme wins, so store the wanted theme there.
     const status = await page.evaluate(async (wanted) => {
-      const cookie = document.cookie.split(';').map(p => p.trim()).find(p => p.startsWith('amm_csrf='))
-      const csrf = cookie ? decodeURIComponent(cookie.slice(9)) : (sessionStorage.getItem('amm_csrf') || '')
+      const cookie = document.cookie
+        .split(';')
+        .map((p) => p.trim())
+        .find((p) => p.startsWith('amm_csrf='))
+      const csrf = cookie ? decodeURIComponent(cookie.slice(9)) : sessionStorage.getItem('amm_csrf') || ''
       localStorage.setItem('amm-theme', wanted)
       const res = await fetch('/api/auth/visuals', {
         method: 'PATCH',

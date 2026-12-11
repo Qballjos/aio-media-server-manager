@@ -85,23 +85,31 @@ def _private_key() -> ec.EllipticCurvePrivateKey:
         pem = secret_store.get_secret(VAPID_SECRET)
         if pem:
             try:
-                key = serialization.load_pem_private_key(pem.encode("ascii"), password=None)
+                key = serialization.load_pem_private_key(
+                    pem.encode("ascii"), password=None
+                )
                 if isinstance(key, ec.EllipticCurvePrivateKey):
                     return key
             except ValueError:
-                logger.warning("Stored Web Push key is unreadable; generating a new one")
+                logger.warning(
+                    "Stored Web Push key is unreadable; generating a new one"
+                )
             # Subscriptions are bound to the old public key, so they no longer work.
             _save([])
         key = ec.generate_private_key(ec.SECP256R1())
         pem = key.private_bytes(
-            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
         ).decode("ascii")
         secret_store.save_secret(VAPID_SECRET, pem)
         return key
 
 
 def _raw_public(key: ec.EllipticCurvePublicKey) -> bytes:
-    return key.public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+    return key.public_bytes(
+        serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint
+    )
 
 
 def public_key() -> str:
@@ -111,10 +119,16 @@ def public_key() -> str:
 
 def _vapid_header(endpoint: str, key: ec.EllipticCurvePrivateKey) -> str:
     parts = urlsplit(endpoint)
-    header = _b64url(json.dumps({"typ": "JWT", "alg": "ES256"}, separators=(",", ":")).encode())
+    header = _b64url(
+        json.dumps({"typ": "JWT", "alg": "ES256"}, separators=(",", ":")).encode()
+    )
     claims = _b64url(
         json.dumps(
-            {"aud": f"{parts.scheme}://{parts.netloc}", "exp": int(time.time()) + 12 * 3600, "sub": VAPID_SUBJECT},
+            {
+                "aud": f"{parts.scheme}://{parts.netloc}",
+                "exp": int(time.time()) + 12 * 3600,
+                "sub": VAPID_SUBJECT,
+            },
             separators=(",", ":"),
         ).encode()
     )
@@ -128,11 +142,19 @@ def _vapid_header(endpoint: str, key: ec.EllipticCurvePrivateKey) -> str:
 
 
 def _hkdf(salt: bytes, ikm: bytes, info: bytes, length: int) -> bytes:
-    return HKDF(algorithm=hashes.SHA256(), length=length, salt=salt, info=info).derive(ikm)
+    return HKDF(algorithm=hashes.SHA256(), length=length, salt=salt, info=info).derive(
+        ikm
+    )
 
 
-def encrypt(payload: bytes, p256dh: str, auth: str, *, salt: bytes | None = None,
-            server_key: ec.EllipticCurvePrivateKey | None = None) -> bytes:
+def encrypt(
+    payload: bytes,
+    p256dh: str,
+    auth: str,
+    *,
+    salt: bytes | None = None,
+    server_key: ec.EllipticCurvePrivateKey | None = None,
+) -> bytes:
     """Encrypt one push message body (single aes128gcm record, RFC 8291)."""
     ua_public = _b64url_decode(p256dh)
     auth_secret = _b64url_decode(auth)
@@ -145,7 +167,9 @@ def encrypt(payload: bytes, p256dh: str, auth: str, *, salt: bytes | None = None
     cek = _hkdf(salt, ikm, b"Content-Encoding: aes128gcm\x00", 16)
     nonce = _hkdf(salt, ikm, b"Content-Encoding: nonce\x00", 12)
     ciphertext = AESGCM(cek).encrypt(nonce, payload + b"\x02", None)
-    return salt + struct.pack("!IB", RECORD_SIZE, len(as_public)) + as_public + ciphertext
+    return (
+        salt + struct.pack("!IB", RECORD_SIZE, len(as_public)) + as_public + ciphertext
+    )
 
 
 # --------------------------------------------------------------------------- endpoint checks
@@ -155,11 +179,15 @@ _NAT64 = ipaddress.ip_network("64:ff9b::/96")
 
 def _resolve(host: str, port: int) -> list[str]:
     """Every address ``host`` resolves to (tests replace this; no real DNS there)."""
-    return [info[4][0] for info in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)]
+    return [
+        info[4][0] for info in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    ]
 
 
 def _is_public(address: str) -> bool:
-    ip: ipaddress.IPv4Address | ipaddress.IPv6Address = ipaddress.ip_address(address.split("%", 1)[0])
+    ip: ipaddress.IPv4Address | ipaddress.IPv6Address = ipaddress.ip_address(
+        address.split("%", 1)[0]
+    )
     if isinstance(ip, ipaddress.IPv6Address):
         if ip.ipv4_mapped:
             ip = ip.ipv4_mapped
@@ -168,7 +196,12 @@ def _is_public(address: str) -> bool:
         elif ip in _NAT64:
             ip = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
     return ip.is_global and not (
-        ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved or ip.is_unspecified
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_multicast
+        or ip.is_reserved
+        or ip.is_unspecified
     )
 
 
@@ -184,7 +217,13 @@ def check_endpoint(endpoint: str) -> None:
         port = parts.port or 443
     except ValueError:
         port = 0
-    if parts.scheme != "https" or not parts.hostname or port != 443 or parts.username or parts.password:
+    if (
+        parts.scheme != "https"
+        or not parts.hostname
+        or port != 443
+        or parts.username
+        or parts.password
+    ):
         raise ValueError("Push endpoint must be a public https URL")
     try:
         addresses = _resolve(parts.hostname, port)
@@ -208,7 +247,14 @@ def _load() -> list[dict[str, Any]]:
         return []
     if not isinstance(data, list):
         return []
-    return [row for row in data if isinstance(row, dict) and row.get("endpoint") and row.get("p256dh") and row.get("auth")]
+    return [
+        row
+        for row in data
+        if isinstance(row, dict)
+        and row.get("endpoint")
+        and row.get("p256dh")
+        and row.get("auth")
+    ]
 
 
 def _save(rows: list[dict[str, Any]]) -> None:
@@ -248,7 +294,11 @@ def subscribe(sub: dict, label: str, owner: Owner | None = None) -> None:
     if owner:
         row["owner"] = list(owner)
     with _lock:
-        rows = [r for r in _load() if not (r["endpoint"] == endpoint and _same_owner(r, owner))]
+        rows = [
+            r
+            for r in _load()
+            if not (r["endpoint"] == endpoint and _same_owner(r, owner))
+        ]
         mine = [r for r in rows if _same_owner(r, owner)] + [row]
         others = [r for r in rows if not _same_owner(r, owner)]
         _save((others + mine[-MAX_SUBSCRIPTIONS:])[-MAX_TOTAL_SUBSCRIPTIONS:])
@@ -259,8 +309,12 @@ def unsubscribe(endpoint: str, owner: Owner | None = None) -> None:
     with _lock:
         rows = _load()
         kept = [
-            r for r in rows
-            if not (_same_owner(r, owner) and (r["endpoint"] == endpoint or r.get("id") == endpoint))
+            r
+            for r in rows
+            if not (
+                _same_owner(r, owner)
+                and (r["endpoint"] == endpoint or r.get("id") == endpoint)
+            )
         ]
         if len(kept) != len(rows):
             _save(kept)
@@ -268,17 +322,26 @@ def unsubscribe(endpoint: str, owner: Owner | None = None) -> None:
 
 def list_subscriptions(owner: Owner | None = None) -> list[dict]:
     return [
-        {"id": r.get("id") or subscription_id(r["endpoint"]), "label": r.get("label") or "Browser",
-         "created": r.get("created"), "service": urlsplit(r["endpoint"]).hostname or ""}
-        for r in _load() if _same_owner(r, owner)
+        {
+            "id": r.get("id") or subscription_id(r["endpoint"]),
+            "label": r.get("label") or "Browser",
+            "created": r.get("created"),
+            "service": urlsplit(r["endpoint"]).hostname or "",
+        }
+        for r in _load()
+        if _same_owner(r, owner)
     ]
 
 
 # --------------------------------------------------------------------------- sending
 
 
-def _send_one(row: dict[str, Any], payload: bytes, urgency: str, key: ec.EllipticCurvePrivateKey) -> int:
-    check_endpoint(row["endpoint"])  # DNS may have changed since the subscription was stored
+def _send_one(
+    row: dict[str, Any], payload: bytes, urgency: str, key: ec.EllipticCurvePrivateKey
+) -> int:
+    check_endpoint(
+        row["endpoint"]
+    )  # DNS may have changed since the subscription was stored
     body = encrypt(payload, row["p256dh"], row["auth"])
     response = requests.post(
         row["endpoint"],
@@ -296,8 +359,15 @@ def _send_one(row: dict[str, Any], payload: bytes, urgency: str, key: ec.Ellipti
     return response.status_code
 
 
-def send_all(subject: str, body: str, level: str = "info", *, owner: Owner | None = None,
-             url: str | None = None, tag: str | None = None) -> None:
+def send_all(
+    subject: str,
+    body: str,
+    level: str = "info",
+    *,
+    owner: Owner | None = None,
+    url: str | None = None,
+    tag: str | None = None,
+) -> None:
     """Push to every subscription of ``owner`` (None: the administrator's devices only).
 
     Raises RuntimeError when none exist or every send failed.
@@ -306,7 +376,12 @@ def send_all(subject: str, body: str, level: str = "info", *, owner: Owner | Non
     if not rows:
         raise RuntimeError("No devices are subscribed to Web Push")
     key = _private_key()
-    message = {"title": (subject or "")[:120], "body": (body or "")[:1500], "level": level, "tag": tag or f"amm-{level}"}
+    message = {
+        "title": (subject or "")[:120],
+        "body": (body or "")[:1500],
+        "level": level,
+        "tag": tag or f"amm-{level}",
+    }
     if url:
         message["url"] = url[:500]
     payload = json.dumps(message).encode("utf-8")
@@ -338,8 +413,15 @@ def send_all(subject: str, body: str, level: str = "info", *, owner: Owner | Non
             # An expired endpoint is gone for every owner that shares it (admin and member in one browser).
             _save([r for r in _load() if r["endpoint"] not in gone])
     if not sent:
-        raise RuntimeError(f"Web Push failed for every device ({', '.join(sorted(set(errors)))})")
+        raise RuntimeError(
+            f"Web Push failed for every device ({', '.join(sorted(set(errors)))})"
+        )
 
 
 def send_test(owner: Owner | None = None) -> None:
-    send_all("Test notification", "Web Push from AIO Media Server Manager is working.", "info", owner=owner)
+    send_all(
+        "Test notification",
+        "Web Push from AIO Media Server Manager is working.",
+        "info",
+        owner=owner,
+    )

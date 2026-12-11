@@ -20,7 +20,9 @@ export function addMemberWidget(layout, id, bp) {
 }
 
 export function defaultMemberLayout(bp) {
-  return Object.keys(MEMBER_WIDGETS).filter(id => id !== 'resume').reduce((layout, id) => addMemberWidget(layout, id, bp), [])
+  return Object.keys(MEMBER_WIDGETS)
+    .filter((id) => id !== 'resume')
+    .reduce((layout, id) => addMemberWidget(layout, id, bp), [])
 }
 
 function storageKey(account) {
@@ -46,7 +48,7 @@ export function saveMemberLayouts(account, layouts) {
 export function memberLayoutFor(layouts, bp) {
   if (!Array.isArray(layouts[bp])) return defaultMemberLayout(bp)
   const layout = normalizeLayout(layouts[bp], bp, MEMBER_WIDGETS)
-  if (layouts.greetingAdded || layout.some(item => item.id === 'greeting')) return layout
+  if (layouts.greetingAdded || layout.some((item) => item.id === 'greeting')) return layout
   const [w, h] = MEMBER_WIDGETS.greeting.size[bp]
-  return [{ id: 'greeting', x: 0, y: 0, w, h }, ...layout.map(item => ({ ...item, y: item.y + h }))]
+  return [{ id: 'greeting', x: 0, y: 0, w, h }, ...layout.map((item) => ({ ...item, y: item.y + h }))]
 }

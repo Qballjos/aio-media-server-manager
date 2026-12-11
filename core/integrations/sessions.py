@@ -38,7 +38,9 @@ def app_session_cookies(
         from core.integrations.plex import PlexClient
         from core.integrations.seerr import seerr_admin_login
 
-        token = PlexClient(config_dir=plex_config_dir).token if plex_config_dir else None
+        token = (
+            PlexClient(config_dir=plex_config_dir).token if plex_config_dir else None
+        )
         client = seerr_admin_login(port, plex_token=token)
         return client.http.cookies if client else None
 

@@ -23,7 +23,10 @@ export function openvpnNeedsLogin(text) {
     const tokens = line.split(/\s+/)
     const comment = tokens.findIndex((tok, i) => i > 0 && (tok.startsWith('#') || tok.startsWith(';')))
     if (comment > 0) tokens.length = comment
-    const directive = tokens[0].replace(/^-+/, '').replace(/^["']|["']$/g, '').toLowerCase()
+    const directive = tokens[0]
+      .replace(/^-+/, '')
+      .replace(/^["']|["']$/g, '')
+      .toLowerCase()
     if (directive !== 'auth-user-pass') continue
     if (tokens.length > 1) return false
     bare = true

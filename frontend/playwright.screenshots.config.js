@@ -11,7 +11,14 @@ export default defineConfig({
   retries: 0,
   timeout: 120000,
   reporter: [['list']],
-  use: { ...devices['Desktop Chrome'], baseURL: `http://127.0.0.1:${port}`, locale: 'en-US', timezoneId: 'Europe/Amsterdam', viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 },
+  use: {
+    ...devices['Desktop Chrome'],
+    baseURL: `http://127.0.0.1:${port}`,
+    locale: 'en-US',
+    timezoneId: 'Europe/Amsterdam',
+    viewport: { width: 1280, height: 720 },
+    deviceScaleFactor: 1,
+  },
   webServer: {
     command: `${process.env.E2E_PYTHON || resolve('../.venv/bin/python')} ../scripts/e2e_server.py --preview`,
     url: `http://127.0.0.1:${port}/health`,

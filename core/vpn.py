@@ -10,6 +10,7 @@ routing — no nested netns. The only NAT is a DNS redirect for that uid.
 from __future__ import annotations
 
 import logging
+
 # os, shutil and subprocess are also patched through this module by tests
 # (core.vpn.os.mknod, core.vpn.shutil.which, core.vpn.subprocess.run).
 import os
@@ -105,7 +106,9 @@ def _tun_node_ready(path: Path) -> bool:
         return False
 
 
-def ensure_tun_device(path: Path | None = None, *, linux: bool | None = None) -> str | None:
+def ensure_tun_device(
+    path: Path | None = None, *, linux: bool | None = None
+) -> str | None:
     """Create /dev/net/tun when the node is missing.
 
     Synology kernels usually have no WireGuard module, so wg-quick falls back to
@@ -129,7 +132,7 @@ def ensure_tun_device(path: Path | None = None, *, linux: bool | None = None) ->
         return (
             "VPN could not create /dev/net/tun "
             f"({exc}). The container needs access to the TUN device: add the "
-            "device_cgroup_rules entry \"c 10:200 rwm\" (or map /dev/net/tun), "
+            'device_cgroup_rules entry "c 10:200 rwm" (or map /dev/net/tun), '
             "then save VPN again in Settings → Network."
         )
     if _tun_node_ready(node):
@@ -198,7 +201,9 @@ class VpnManager(VpnStatusMixin, VpnIsolationMixin, VpnRoutingMixin, VpnNetnsMix
         self._invalidate_runtime_cache()
         return {"status": "started", **self.status()}
 
-    def _launch_openvpn(self, remote_ips: dict[str, str] | None = None, extra: list[str] | None = None) -> str | None:
+    def _launch_openvpn(
+        self, remote_ips: dict[str, str] | None = None, extra: list[str] | None = None
+    ) -> str | None:
         """Start the OpenVPN daemon on a sanitized copy; an error message, or None once it runs."""
         exe = shutil.which("openvpn")
         if not exe:
@@ -236,7 +241,9 @@ class VpnManager(VpnStatusMixin, VpnIsolationMixin, VpnRoutingMixin, VpnNetnsMix
         try:
             subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=60)
         except subprocess.CalledProcessError as exc:
-            return vpn_start_failure_detail(exc.returncode, exc.stderr or "", exc.stdout or "")
+            return vpn_start_failure_detail(
+                exc.returncode, exc.stderr or "", exc.stdout or ""
+            )
         except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
             return str(exc)
         return None
@@ -250,7 +257,9 @@ class VpnManager(VpnStatusMixin, VpnIsolationMixin, VpnRoutingMixin, VpnNetnsMix
         through table 200, behind the same blackhole and owner-match kill switch.
         """
         if shutil.which("setpriv") is None:
-            return self._fail("setpriv (util-linux) is required for OpenVPN app isolation.")
+            return self._fail(
+                "setpriv (util-linux) is required for OpenVPN app isolation."
+            )
         self._ensure_vpn_app_user()
         self._stop_openvpn_daemons()
         vpn_endpoint_relay.stop()
@@ -261,14 +270,21 @@ class VpnManager(VpnStatusMixin, VpnIsolationMixin, VpnRoutingMixin, VpnNetnsMix
         # Resolve the servers once here and pin them, so the daemon never needs
         # DNS again and the status page can show which address it uses.
         remote_ips = self._resolve_openvpn_remotes()
-        self._cached_underlay_ips = list(dict.fromkeys(remote_ips.values())) or self._resolve_underlay_ips()
+        self._cached_underlay_ips = (
+            list(dict.fromkeys(remote_ips.values())) or self._resolve_underlay_ips()
+        )
         log_path = self._openvpn_runtime_dir() / "openvpn.log"
         error = self._launch_openvpn(
             remote_ips,
             [
-                "--dev", OPENVPN_IFACE, "--dev-type", "tun",
-                "--route-nopull", "--route-noexec",
-                "--log", str(log_path),
+                "--dev",
+                OPENVPN_IFACE,
+                "--dev-type",
+                "tun",
+                "--route-nopull",
+                "--route-noexec",
+                "--log",
+                str(log_path),
             ],
         )
         if error:
@@ -309,14 +325,20 @@ class VpnManager(VpnStatusMixin, VpnIsolationMixin, VpnRoutingMixin, VpnNetnsMix
                 return True
             elapsed = time.monotonic() - started
             # The daemon writes its pid file just after it forks; allow for that.
-            if elapsed >= timeout_seconds or (elapsed >= 5.0 and not self._openvpn_daemon_alive()):
+            if elapsed >= timeout_seconds or (
+                elapsed >= 5.0 and not self._openvpn_daemon_alive()
+            ):
                 return False
             time.sleep(1.0)
 
     @staticmethod
     def _openvpn_log_tail(path: Path, lines: int = 3) -> str:
         try:
-            tail = path.read_text(encoding="utf-8", errors="replace").strip().splitlines()[-lines:]
+            tail = (
+                path.read_text(encoding="utf-8", errors="replace")
+                .strip()
+                .splitlines()[-lines:]
+            )
         except OSError:
             return ""
         return " | ".join(line.strip() for line in tail)[:600]
@@ -329,12 +351,16 @@ class VpnManager(VpnStatusMixin, VpnIsolationMixin, VpnRoutingMixin, VpnNetnsMix
         """
         auth_path = runtime_config.parent / "auth.txt"
         auth_path.unlink(missing_ok=True)
-        if not openvpn_needs_credentials(runtime_config.read_text(encoding="utf-8", errors="replace")):
+        if not openvpn_needs_credentials(
+            runtime_config.read_text(encoding="utf-8", errors="replace")
+        ):
             return []
         credentials = openvpn_credentials()
         if credentials is None:
             return None
-        fd = os.open(auth_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        fd = os.open(
+            auth_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600
+        )
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
             stream.write(f"{credentials[0]}\n{credentials[1]}\n")
         return ["--auth-user-pass", str(auth_path)]
@@ -416,12 +442,16 @@ class VpnManager(VpnStatusMixin, VpnIsolationMixin, VpnRoutingMixin, VpnNetnsMix
                     time.sleep(0.2)
             pidfile.unlink(missing_ok=True)
 
-    def _prepared_openvpn_config(self, remote_ips: dict[str, str] | None = None) -> Path:
+    def _prepared_openvpn_config(
+        self, remote_ips: dict[str, str] | None = None
+    ) -> Path:
         """Private sanitized copy of the OpenVPN profile for the root daemon."""
         raw = self.config_path.read_text(encoding="utf-8", errors="replace")
         cleaned, dropped = sanitize_openvpn_profile(raw)
         if dropped:
-            logger.warning("Ignoring OpenVPN directives at launch: %s", ", ".join(dropped))
+            logger.warning(
+                "Ignoring OpenVPN directives at launch: %s", ", ".join(dropped)
+            )
         if remote_ips:
             cleaned = pin_openvpn_remotes(cleaned, remote_ips)
         dest = self._openvpn_runtime_dir() / "client.ovpn"
@@ -449,7 +479,9 @@ class VpnManager(VpnStatusMixin, VpnIsolationMixin, VpnRoutingMixin, VpnNetnsMix
                 "Check DNS on the NAS or use a numeric Endpoint in the profile."
             )
         if shutil.which("setpriv") is None:
-            return self._fail("setpriv (util-linux) is required for WireGuard app isolation.")
+            return self._fail(
+                "setpriv (util-linux) is required for WireGuard app isolation."
+            )
         self._ensure_vpn_app_user()
 
         # Tear down leftover nested-netns / relay experiments from older builds.
@@ -478,7 +510,9 @@ class VpnManager(VpnStatusMixin, VpnIsolationMixin, VpnRoutingMixin, VpnNetnsMix
         if go_bin:
             env["WG_QUICK_USERSPACE_IMPLEMENTATION"] = go_bin
             self._wireguard_impl = "wireguard-go"
-            logger.info("WireGuard using wireguard-go; this kernel has no WireGuard module.")
+            logger.info(
+                "WireGuard using wireguard-go; this kernel has no WireGuard module."
+            )
         else:
             self._wireguard_impl = "kernel"
             logger.info("WireGuard using the kernel module.")
@@ -492,7 +526,11 @@ class VpnManager(VpnStatusMixin, VpnIsolationMixin, VpnRoutingMixin, VpnNetnsMix
                 env=env,
             )
         except subprocess.CalledProcessError as exc:
-            return self._fail(vpn_start_failure_detail(exc.returncode, exc.stderr or "", exc.stdout or ""))
+            return self._fail(
+                vpn_start_failure_detail(
+                    exc.returncode, exc.stderr or "", exc.stdout or ""
+                )
+            )
         except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
             return self._fail(str(exc))
 

@@ -20,7 +20,12 @@ from core.cloudflare_api import (
 )
 from core.cloudflare_api import planned_routes
 from core.homepage import clear_homepage_snapshot_cache
-from core.public_hostnames import ACCESS_GATE_APPS, PublicHostnameError, load_hostnames, save_hostnames
+from core.public_hostnames import (
+    ACCESS_GATE_APPS,
+    PublicHostnameError,
+    load_hostnames,
+    save_hostnames,
+)
 from core.cloudflare_tunnel import cloudflare_tunnel
 from core.settings import settings
 
@@ -36,16 +41,26 @@ def _sync_after_hostname_change() -> None:
 
         sync_shelfmark_audiobook_library_url(settings.config_dir / "shelfmark")
     except Exception as exc:
-        logger.debug("Shelfmark library URL sync after hostname change failed (%s: %s)", type(exc).__name__, exc)
+        logger.debug(
+            "Shelfmark library URL sync after hostname change failed (%s: %s)",
+            type(exc).__name__,
+            exc,
+        )
     try:
         from core.integrations.sabnzbd import ensure_sabnzbd_public_access
 
         ensure_sabnzbd_public_access(settings.config_dir / "sabnzbd")
     except Exception as exc:
-        logger.debug("SABnzbd public access sync after hostname change failed (%s: %s)", type(exc).__name__, exc)
+        logger.debug(
+            "SABnzbd public access sync after hostname change failed (%s: %s)",
+            type(exc).__name__,
+            exc,
+        )
 
 
-async def _apply_access_for_published(result: dict[str, Any], host_map: dict[str, Any] | None) -> dict[str, Any]:
+async def _apply_access_for_published(
+    result: dict[str, Any], host_map: dict[str, Any] | None
+) -> dict[str, Any]:
     """Put Cloudflare Access on every exposed gated app, including NeutArr.
 
     Publishing the subdomain is what makes the hostname public. Access follows
@@ -62,7 +77,10 @@ async def _apply_access_for_published(result: dict[str, Any], host_map: dict[str
         access = await apply_access(hostnames=host_map)
     except CloudflareApiError as exc:
         result["access_error"] = str(exc)
-        result["warning"] = "Published hostnames are reachable from the internet. Cloudflare Access was not updated: " + str(exc)
+        result["warning"] = (
+            "Published hostnames are reachable from the internet. Cloudflare Access was not updated: "
+            + str(exc)
+        )
         return result
     applied = access.get("applied") or []
     result["access"] = {"applied": applied, "removed": access.get("removed") or []}
@@ -101,10 +119,15 @@ class AccessBody(BaseModel):
     public_app_base_domain: Optional[str] = None
 
 
-def _entries_as_dict(raw: dict[str, HostnameEntry] | None) -> dict[str, dict[str, Any]] | None:
+def _entries_as_dict(
+    raw: dict[str, HostnameEntry] | None,
+) -> dict[str, dict[str, Any]] | None:
     if raw is None:
         return None
-    return {name: {"subdomain": row.subdomain, "enabled": row.enabled} for name, row in raw.items()}
+    return {
+        name: {"subdomain": row.subdomain, "enabled": row.enabled}
+        for name, row in raw.items()
+    }
 
 
 @router.get("")
@@ -115,7 +138,9 @@ async def list_hostnames(request: Request) -> dict[str, Any]:
     try:
         tunnel_ids = decode_tunnel_token()
     except CloudflareApiError:
-        tunnel_decode_error = "Save a valid Cloudflare Tunnel connector token to load tunnel details."
+        tunnel_decode_error = (
+            "Save a valid Cloudflare Tunnel connector token to load tunnel details."
+        )
     tunnel_status = cloudflare_tunnel.status()
     return {
         "public_app_base_domain": settings.public_app_base_domain,
@@ -148,11 +173,15 @@ async def put_hostnames(request: Request, body: HostnamesPut) -> dict[str, Any]:
             # Empty string clears; omit field to keep. A value that is not a token never replaces the saved one.
             set_api_token(body.cloudflare_api_token)
         except CloudflareApiError as exc:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+            ) from exc
     try:
         saved = save_hostnames(_entries_as_dict(body.hostnames) or {})
     except PublicHostnameError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
     clear_homepage_snapshot_cache()
     _sync_after_hostname_change()
     return {
@@ -182,11 +211,15 @@ async def publish(request: Request, body: PublishBody | None = None) -> dict[str
         try:
             host_map = save_hostnames(host_map)
         except PublicHostnameError as exc:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+            ) from exc
     try:
         result = await publish_hostnames(hostnames=host_map)
     except CloudflareApiError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
     result = await _apply_access_for_published(result, host_map)
     clear_homepage_snapshot_cache()
     _sync_after_hostname_change()
@@ -213,7 +246,9 @@ async def get_access(request: Request) -> dict[str, Any]:
 
 
 @router.post("/access")
-async def post_access(request: Request, body: AccessBody | None = None) -> dict[str, Any]:
+async def post_access(
+    request: Request, body: AccessBody | None = None
+) -> dict[str, Any]:
     _ensure_authenticated(request)
     body = body or AccessBody()
     _apply_base_domain(body.public_app_base_domain)
@@ -222,11 +257,15 @@ async def post_access(request: Request, body: AccessBody | None = None) -> dict[
         try:
             host_map = save_hostnames(host_map)
         except PublicHostnameError as exc:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+            ) from exc
     try:
         result = await apply_access(emails=body.emails, hostnames=host_map)
     except CloudflareApiError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
     clear_homepage_snapshot_cache()
     return result
 
@@ -237,4 +276,6 @@ async def verify(request: Request) -> dict[str, Any]:
     try:
         return await verify_api_access()
     except CloudflareApiError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc

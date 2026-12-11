@@ -255,7 +255,13 @@ def save_slot(slot: str, data: bytes) -> dict[str, Any]:
     ext, _mime = detected
     if slot == "favicon" and ext not in {".png", ".ico", ".jpg", ".jpeg", ".webp"}:
         raise ValueError("Favicon must be PNG, ICO, JPEG, or WebP.")
-    if slot in {"header", "logo"} and ext not in {".png", ".jpg", ".jpeg", ".webp", ".gif"}:
+    if slot in {"header", "logo"} and ext not in {
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".webp",
+        ".gif",
+    }:
         raise ValueError("Use PNG, JPEG, WebP, or GIF for this image.")
     size = _png_size(data)
     if size and (size[0] > 2048 or size[1] > 2048):
@@ -297,9 +303,17 @@ def clear_slot(slot: str) -> dict[str, Any]:
 
 
 # The app icons the browser, iOS and installed PWAs fetch before any JavaScript runs.
-_DEFAULT_ICONS = {"favicon": "logo-aio-media-manager.png", "apple-touch-icon": "apple-touch-icon.png"}
+_DEFAULT_ICONS = {
+    "favicon": "logo-aio-media-manager.png",
+    "apple-touch-icon": "apple-touch-icon.png",
+}
 _DEFAULT_MANIFEST_ICONS = [
-    {"src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any"},
+    {
+        "src": "/apple-touch-icon.png",
+        "sizes": "180x180",
+        "type": "image/png",
+        "purpose": "any",
+    },
     {"src": "/pwa-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
     {"src": "/pwa-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
 ]
@@ -392,12 +406,14 @@ def web_manifest() -> dict[str, Any]:
     path = _resolve_file("favicon", meta)
     if path is not None:
         size = _png_size(path.read_bytes()[:32])
-        icons = [{
-            "src": asset_url("favicon", meta),
-            "sizes": f"{size[0]}x{size[1]}" if size else "any",
-            "type": _MIME_BY_EXT.get(path.suffix.lower(), "image/png"),
-            "purpose": "any",
-        }]
+        icons = [
+            {
+                "src": asset_url("favicon", meta),
+                "sizes": f"{size[0]}x{size[1]}" if size else "any",
+                "type": _MIME_BY_EXT.get(path.suffix.lower(), "image/png"),
+                "purpose": "any",
+            }
+        ]
     # Absolute paths: the manifest lives under /api/branding/, so "./" would start the app there (a 404).
     return {
         "id": "/",

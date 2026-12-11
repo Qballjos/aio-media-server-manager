@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from api.app import create_app
 from core.settings import Settings
-from core.wizard import WizardEngine, WIZARD_STEPS
+from core.wizard import WizardEngine
 from core.crypto import SecretStore
 from core.shared_credentials import save_shared_admin_credentials
 
@@ -32,7 +32,14 @@ def test_wizard_engine_lifecycle(tmp_path: Path):
     assert "system" in step2["platform"]
 
     # Step 3: Storage update
-    engine.update_step_selections(3, {"media_dir": "/custom/media", "config_dir": "/custom/config", "download_dir": "/custom/downloads"})
+    engine.update_step_selections(
+        3,
+        {
+            "media_dir": "/custom/media",
+            "config_dir": "/custom/config",
+            "download_dir": "/custom/downloads",
+        },
+    )
     status = engine.get_status()
     assert status["selections"]["media_dir"] == "/custom/media"
     assert status["selections"]["download_dir"] == "/custom/downloads"
@@ -43,14 +50,20 @@ def test_wizard_engine_lifecycle(tmp_path: Path):
     assert engine.get_status()["selections"]["download_clients"] == ["sabnzbd"]
 
     step5 = engine.get_step_data(5)
-    assert {opt["id"] for opt in step5["options"]} >= {"sabnzbd", "nzbget", "qbittorrent"}
+    assert {opt["id"] for opt in step5["options"]} >= {
+        "sabnzbd",
+        "nzbget",
+        "qbittorrent",
+    }
     assert all(opt.get("help_url") for opt in step5["options"])
 
     step10 = engine.get_step_data(10)
     assert "bazarr" in step10["selected"]
     assert "cleanuparr" in {opt["id"] for opt in step10["options"]}
     assert "cleanuparr" not in step10["selected"]
-    engine.update_step_selections(10, {"recommended_preview": [*step10["selected"], "cleanuparr"]})
+    engine.update_step_selections(
+        10, {"recommended_preview": [*step10["selected"], "cleanuparr"]}
+    )
     assert "cleanuparr" in engine._target_apps()
     from applications.community import FlaresolverrApp
     from core.installer.arch import detect_system_arch
@@ -63,7 +76,12 @@ def test_wizard_engine_lifecycle(tmp_path: Path):
         assert "flaresolverr" not in {opt["id"] for opt in step10["options"]}
 
     step7 = engine.get_step_data(7)
-    assert {opt["id"] for opt in step7["options"]} >= {"prowlarr", "sonarr", "radarr", "lidarr"}
+    assert {opt["id"] for opt in step7["options"]} >= {
+        "prowlarr",
+        "sonarr",
+        "radarr",
+        "lidarr",
+    }
 
     step8 = engine.get_step_data(8)
     plex = next(opt for opt in step8["options"] if opt["id"] == "plex")
@@ -119,7 +137,9 @@ def test_wizard_engine_lifecycle(tmp_path: Path):
 def test_wizard_omits_unsupported_architecture_apps(tmp_path, monkeypatch):
     from core.installer.arch import PlatformArch
 
-    monkeypatch.setattr("applications.base.detect_system_arch", lambda: PlatformArch.ARM64)
+    monkeypatch.setattr(
+        "applications.base.detect_system_arch", lambda: PlatformArch.ARM64
+    )
     cfg = Settings(
         config_dir=tmp_path / "config",
         download_dir=tmp_path / "downloads",
@@ -129,15 +149,26 @@ def test_wizard_omits_unsupported_architecture_apps(tmp_path, monkeypatch):
     engine = WizardEngine(state_file=tmp_path / "wizard_state.json", cfg=cfg)
 
     step5 = engine.get_step_data(5)
-    assert {opt["id"] for opt in step5["options"]} == {"sabnzbd", "nzbget", "qbittorrent"}
+    assert {opt["id"] for opt in step5["options"]} == {
+        "sabnzbd",
+        "nzbget",
+        "qbittorrent",
+    }
 
     step7 = engine.get_step_data(7)
-    assert {opt["id"] for opt in step7["options"]} == {"prowlarr", "sonarr", "radarr", "lidarr"}
+    assert {opt["id"] for opt in step7["options"]} == {
+        "prowlarr",
+        "sonarr",
+        "radarr",
+        "lidarr",
+    }
 
     step10 = engine.get_step_data(10)
     assert "flaresolverr" not in {opt["id"] for opt in step10["options"]}
 
-    engine.update_step_selections(10, {"recommended_preview": ["bazarr", "flaresolverr"]})
+    engine.update_step_selections(
+        10, {"recommended_preview": ["bazarr", "flaresolverr"]}
+    )
     targets = set(engine._target_apps())
     assert "bazarr" in targets
     assert "flaresolverr" not in targets
@@ -168,8 +199,12 @@ def test_wizard_writes_pasted_vpn_config(tmp_path: Path):
     assert engine.get_status()["selections"]["vpn_config_path"] == str(dest)
 
 
-def test_wizard_blank_qbittorrent_login_uses_manager_account(tmp_path: Path, monkeypatch):
-    store = SecretStore(key_path=tmp_path / "secret.key", storage_path=tmp_path / "secrets.enc")
+def test_wizard_blank_qbittorrent_login_uses_manager_account(
+    tmp_path: Path, monkeypatch
+):
+    store = SecretStore(
+        key_path=tmp_path / "secret.key", storage_path=tmp_path / "secrets.enc"
+    )
     monkeypatch.setattr("core.wizard.secret_store", store)
     monkeypatch.setattr("core.shared_credentials.secret_store", store)
     save_shared_admin_credentials("qballjos", "ManagerPass123!")
@@ -188,7 +223,12 @@ def test_wizard_blank_qbittorrent_login_uses_manager_account(tmp_path: Path, mon
 @pytest.mark.asyncio
 async def test_wizard_api_endpoints(tmp_path: Path, monkeypatch, signed_in):
     from api.routers import wizard as wizard_router
-    cfg = Settings(config_dir=tmp_path / "config", media_dir=tmp_path / "media", download_dir=tmp_path / "downloads")
+
+    cfg = Settings(
+        config_dir=tmp_path / "config",
+        media_dir=tmp_path / "media",
+        download_dir=tmp_path / "downloads",
+    )
     monkeypatch.setattr(wizard_router, "wizard_engine", WizardEngine(cfg=cfg))
     app = create_app()
     client = TestClient(app)
@@ -226,7 +266,9 @@ async def test_wizard_api_endpoints(tmp_path: Path, monkeypatch, signed_in):
     assert res_skip.json()["completed"] is True
 
 
-def test_wizard_stores_cloudflare_token_outside_state_and_enables_tunnel(tmp_path: Path):
+def test_wizard_stores_cloudflare_token_outside_state_and_enables_tunnel(
+    tmp_path: Path,
+):
     cfg = Settings(
         config_dir=tmp_path / "config",
         download_dir=tmp_path / "downloads",
@@ -236,12 +278,18 @@ def test_wizard_stores_cloudflare_token_outside_state_and_enables_tunnel(tmp_pat
     engine = WizardEngine(state_file=tmp_path / "wizard_state.json", cfg=cfg)
     engine.update_step_selections(
         6,
-        {"vpn_provider": "none", "cloudflare_tunnel_enabled": True, "cloudflare_tunnel_token": "eyJ-tunnel-token"},
+        {
+            "vpn_provider": "none",
+            "cloudflare_tunnel_enabled": True,
+            "cloudflare_tunnel_token": "eyJ-tunnel-token",
+        },
     )
     token_file = Path(cfg.cloudflare_tunnel_token_file)
     assert token_file.read_text(encoding="utf-8").strip() == "eyJ-tunnel-token"
     assert "cloudflare_tunnel_token" not in engine.get_status()["selections"]
-    assert "eyJ-tunnel-token" not in (tmp_path / "wizard_state.json").read_text(encoding="utf-8")
+    assert "eyJ-tunnel-token" not in (tmp_path / "wizard_state.json").read_text(
+        encoding="utf-8"
+    )
     step6 = engine.get_step_data(6)
     assert step6["cloudflare_tunnel_enabled"] is True
     assert step6["has_cloudflare_token"] is True
@@ -265,6 +313,12 @@ def test_wizard_keeps_a_tunnel_that_was_already_on(tmp_path: Path):
     assert step6["cloudflare_tunnel_enabled"] is True
     assert engine.get_step_data(11)["summary"]["cloudflare_tunnel_enabled"] is True
     # The wizard UI posts the switch back as it was shown.
-    engine.update_step_selections(6, {"vpn_provider": "none", "cloudflare_tunnel_enabled": step6["cloudflare_tunnel_enabled"]})
+    engine.update_step_selections(
+        6,
+        {
+            "vpn_provider": "none",
+            "cloudflare_tunnel_enabled": step6["cloudflare_tunnel_enabled"],
+        },
+    )
     engine.apply_initial_settings()
     assert cfg.cloudflare_tunnel_enabled is True

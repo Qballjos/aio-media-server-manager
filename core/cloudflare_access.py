@@ -80,7 +80,9 @@ def parse_emails(raw: str | list[str] | None) -> list[str]:
     return found
 
 
-def policy_include(identity_providers: list[dict[str, Any]], emails: list[str]) -> list[dict[str, Any]]:
+def policy_include(
+    identity_providers: list[dict[str, Any]], emails: list[str]
+) -> list[dict[str, Any]]:
     """Who may pass Access.
 
     Emails are an OR list. Without emails, only a Cloudflare login method that
@@ -92,7 +94,9 @@ def policy_include(identity_providers: list[dict[str, Any]], emails: list[str]) 
     locked = [
         row
         for row in identity_providers
-        if row.get("type") == "cloudflare" and row.get("restrict_to_account_members") and row.get("id")
+        if row.get("type") == "cloudflare"
+        and row.get("restrict_to_account_members")
+        and row.get("id")
     ]
     if locked and len(locked) == len(identity_providers):
         return [{"login_method": {"id": str(row["id"])}} for row in locked]
@@ -123,7 +127,11 @@ async def _cf_list(path: str) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for page in range(1, 21):
         result = await _cf("GET", path, params={"page": page, "per_page": 50})
-        batch = [row for row in result if isinstance(row, dict)] if isinstance(result, list) else []
+        batch = (
+            [row for row in result if isinstance(row, dict)]
+            if isinstance(result, list)
+            else []
+        )
         rows.extend(batch)
         if len(batch) < 50:
             break
@@ -168,7 +176,9 @@ def _app_body(
     }
 
 
-async def _upsert_policy(account_id: str, policy_id: str, include: list[dict[str, Any]]) -> str:
+async def _upsert_policy(
+    account_id: str, policy_id: str, include: list[dict[str, Any]]
+) -> str:
     body = {"name": _POLICY_NAME, "decision": "allow", "include": include}
     base = f"/accounts/{account_id}/access/policies"
     if policy_id:
@@ -196,7 +206,9 @@ async def _upsert_policy(account_id: str, policy_id: str, include: list[dict[str
     created = await _cf("POST", base, json_body=body)
     new_id = str((created or {}).get("id") or "").strip()
     if not new_id:
-        raise CloudflareApiError("Cloudflare did not return an id for the Access policy.")
+        raise CloudflareApiError(
+            "Cloudflare did not return an id for the Access policy."
+        )
     return new_id
 
 
@@ -263,10 +275,14 @@ async def apply_access(
     emails: str | list[str] | None = None,
     hostnames: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    parsed = parse_emails(emails) if emails is not None else load_access_state()["emails"]
+    parsed = (
+        parse_emails(emails) if emails is not None else load_access_state()["emails"]
+    )
     account_id = decode_tunnel_token().get("account_id", "")
     if not account_id:
-        raise CloudflareApiError("Tunnel connector token is missing. Save it under Cloudflare Tunnel first.")
+        raise CloudflareApiError(
+            "Tunnel connector token is missing. Save it under Cloudflare Tunnel first."
+        )
 
     providers = await list_identity_providers(account_id)
     if not providers:
@@ -276,7 +292,9 @@ async def apply_access(
         )
     include = policy_include(providers, parsed)
     state = load_access_state()
-    policy_id = await _upsert_policy(account_id, str(state.get("policy_id") or ""), include)
+    policy_id = await _upsert_policy(
+        account_id, str(state.get("policy_id") or ""), include
+    )
 
     routes = planned_routes(hostnames=hostnames)
     wanted = [row for row in routes if row.get("access_gate") and row.get("enabled")]
@@ -288,7 +306,9 @@ async def apply_access(
         )
 
     listed = await _cf_list(f"/accounts/{account_id}/access/apps")
-    by_domain = {str(row.get("domain") or "").lower(): row for row in listed if row.get("domain")}
+    by_domain = {
+        str(row.get("domain") or "").lower(): row for row in listed if row.get("domain")
+    }
     idp_ids = [str(row["id"]) for row in providers if row.get("id")]
     stored_apps = dict(state.get("apps") or {})
     applied: list[dict[str, str]] = []
@@ -298,7 +318,9 @@ async def apply_access(
         name = str(row["name"])
         if name not in ACCESS_GATE_APPS:
             continue
-        previous = stored_apps.get(name) if isinstance(stored_apps.get(name), dict) else {}
+        previous = (
+            stored_apps.get(name) if isinstance(stored_apps.get(name), dict) else {}
+        )
         previous_id = str((previous or {}).get("id") or "")
         if not row.get("enabled"):
             if previous_id and previous.get("created"):
@@ -321,7 +343,11 @@ async def apply_access(
             payload=payload,
             known_by_domain=by_domain,
         )
-        stored_apps[name] = {"id": app_id, "hostname": hostname, "created": bool(previous.get("created") or created)}
+        stored_apps[name] = {
+            "id": app_id,
+            "hostname": hostname,
+            "created": bool(previous.get("created") or created),
+        }
         applied.append({"name": name, "hostname": hostname, "id": app_id})
 
     save_access_state({"emails": parsed, "policy_id": policy_id, "apps": stored_apps})
@@ -329,7 +355,9 @@ async def apply_access(
         "ok": True,
         "policy_id": policy_id,
         "emails": parsed,
-        "identity_providers": [{"name": row["name"], "type": row["type"]} for row in providers],
+        "identity_providers": [
+            {"name": row["name"], "type": row["type"]} for row in providers
+        ],
         "applied": applied,
         "removed": removed,
     }

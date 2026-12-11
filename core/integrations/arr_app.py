@@ -10,7 +10,9 @@ import requests
 logger = logging.getLogger(__name__)
 
 _PROTOCOL = {"Sabnzbd": "usenet", "Nzbget": "usenet", "QBittorrent": "torrent"}
-_CATEGORY_FIELDS = frozenset({"tvcategory", "moviecategory", "musiccategory", "category"})
+_CATEGORY_FIELDS = frozenset(
+    {"tvcategory", "moviecategory", "musiccategory", "category"}
+)
 
 
 def sabnzbd_download_client_fields(
@@ -66,7 +68,13 @@ def post_servarr_download_client(
         )
         if resp.status_code in (200, 201):
             return True
-        logger.warning("%s add %s failed (%s): %s", label, implementation, resp.status_code, resp.text[:500])
+        logger.warning(
+            "%s add %s failed (%s): %s",
+            label,
+            implementation,
+            resp.status_code,
+            resp.text[:500],
+        )
         return False
     except Exception as exc:
         logger.debug("%s add %s error: %s", label, implementation, exc)
@@ -111,9 +119,13 @@ def _download_client_payload(
     }
 
 
-def _schema_template(base_url: str, headers: dict[str, str], implementation: str) -> dict[str, Any] | None:
+def _schema_template(
+    base_url: str, headers: dict[str, str], implementation: str
+) -> dict[str, Any] | None:
     try:
-        resp = requests.get(f"{base_url}/downloadclient/schema", headers=headers, timeout=8.0)
+        resp = requests.get(
+            f"{base_url}/downloadclient/schema", headers=headers, timeout=8.0
+        )
         if resp.status_code != 200:
             return None
         rows = resp.json()
@@ -128,9 +140,22 @@ def _schema_template(base_url: str, headers: dict[str, str], implementation: str
     return None
 
 
-def _overlay_fields(schema_fields: list[Any], overrides: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    values = {str(item.get("name") or "").lower(): item.get("value") for item in overrides if item.get("name")}
-    category = next((values[name] for name in ("tvcategory", "moviecategory", "musiccategory", "category") if name in values), None)
+def _overlay_fields(
+    schema_fields: list[Any], overrides: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    values = {
+        str(item.get("name") or "").lower(): item.get("value")
+        for item in overrides
+        if item.get("name")
+    }
+    category = next(
+        (
+            values[name]
+            for name in ("tvcategory", "moviecategory", "musiccategory", "category")
+            if name in values
+        ),
+        None,
+    )
     merged: list[dict[str, Any]] = []
     seen: set[str] = set()
     for field in schema_fields:
@@ -180,7 +205,9 @@ class ArrAppClient:
 
     def get_root_folders(self) -> list[dict[str, Any]]:
         try:
-            resp = requests.get(f"{self.base_url}/rootfolder", headers=self._headers(), timeout=5.0)
+            resp = requests.get(
+                f"{self.base_url}/rootfolder", headers=self._headers(), timeout=5.0
+            )
             if resp.status_code == 200:
                 return resp.json()
         except Exception as exc:
@@ -189,7 +216,10 @@ class ArrAppClient:
 
     def add_root_folder(self, path: str) -> bool:
         folders = self.get_root_folders()
-        if any(str(item.get("path", "")).rstrip("/") == path.rstrip("/") for item in folders):
+        if any(
+            str(item.get("path", "")).rstrip("/") == path.rstrip("/")
+            for item in folders
+        ):
             logger.info("%s root folder '%s' already configured.", self.label, path)
             return True
         try:
@@ -206,7 +236,9 @@ class ArrAppClient:
 
     def get_download_clients(self) -> list[dict[str, Any]]:
         try:
-            resp = requests.get(f"{self.base_url}/downloadclient", headers=self._headers(), timeout=5.0)
+            resp = requests.get(
+                f"{self.base_url}/downloadclient", headers=self._headers(), timeout=5.0
+            )
             if resp.status_code == 200:
                 return resp.json()
         except Exception as exc:
@@ -222,7 +254,10 @@ class ArrAppClient:
         username: str = "",
         password: str = "",
     ) -> bool:
-        if any(item.get("implementation") == "Sabnzbd" for item in self.get_download_clients()):
+        if any(
+            item.get("implementation") == "Sabnzbd"
+            for item in self.get_download_clients()
+        ):
             return True
         return self._post_download_client(
             "SABnzbd (AMM)",
@@ -246,7 +281,10 @@ class ArrAppClient:
         password: str = "tegbzn6789",
         category: str = "",
     ) -> bool:
-        if any(item.get("implementation") == "Nzbget" for item in self.get_download_clients()):
+        if any(
+            item.get("implementation") == "Nzbget"
+            for item in self.get_download_clients()
+        ):
             return True
         return self._post_download_client(
             "NZBGet (AMM)",
@@ -270,7 +308,10 @@ class ArrAppClient:
         password: str = "adminadmin",
         category: str = "",
     ) -> bool:
-        if any(item.get("implementation") == "QBittorrent" for item in self.get_download_clients()):
+        if any(
+            item.get("implementation") == "QBittorrent"
+            for item in self.get_download_clients()
+        ):
             return True
         return self._post_download_client(
             "qBittorrent (AMM)",
@@ -308,7 +349,9 @@ class ConfigUnsupported(Exception):
     """The app's settings API does not expose a field this rule needs."""
 
 
-def servarr_config_get(base_url: str, headers: dict[str, str], section: str) -> dict[str, Any]:
+def servarr_config_get(
+    base_url: str, headers: dict[str, str], section: str
+) -> dict[str, Any]:
     resp = requests.get(f"{base_url}/config/{section}", headers=headers, timeout=5.0)
     resp.raise_for_status()
     data = resp.json()
@@ -317,7 +360,9 @@ def servarr_config_get(base_url: str, headers: dict[str, str], section: str) -> 
     return data
 
 
-def servarr_config_read(base_url: str, headers: dict[str, str], section: str, keys: list[str]) -> dict[str, Any]:
+def servarr_config_read(
+    base_url: str, headers: dict[str, str], section: str, keys: list[str]
+) -> dict[str, Any]:
     """Current values of *keys*; a missing key means this app version lacks the setting."""
     cfg = servarr_config_get(base_url, headers, section)
     missing = [key for key in keys if key not in cfg]
@@ -332,27 +377,41 @@ def servarr_config_apply(
     """Read-then-write round trip, like the app's own UI; only *values* change."""
     cfg = servarr_config_get(base_url, headers, section)
     cfg.update(values)
-    resp = requests.put(f"{base_url}/config/{section}", headers=headers, json=cfg, timeout=8.0)
+    resp = requests.put(
+        f"{base_url}/config/{section}", headers=headers, json=cfg, timeout=8.0
+    )
     if resp.status_code not in (200, 201, 202):
         raise RuntimeError(f"config/{section} update failed ({resp.status_code})")
 
 
-def servarr_notifications(base_url: str, headers: dict[str, str], implementation: str) -> list[dict[str, Any]]:
+def servarr_notifications(
+    base_url: str, headers: dict[str, str], implementation: str
+) -> list[dict[str, Any]]:
     """The app's connections of one kind (Settings → Connect). Secret fields come back masked."""
     resp = requests.get(f"{base_url}/notification", headers=headers, timeout=5.0)
     resp.raise_for_status()
     rows = resp.json()
     if not isinstance(rows, list):
         return []
-    return [row for row in rows if isinstance(row, dict) and row.get("implementation") == implementation]
+    return [
+        row
+        for row in rows
+        if isinstance(row, dict) and row.get("implementation") == implementation
+    ]
 
 
-def servarr_notification_schema(base_url: str, headers: dict[str, str], implementation: str) -> dict[str, Any]:
+def servarr_notification_schema(
+    base_url: str, headers: dict[str, str], implementation: str
+) -> dict[str, Any]:
     """The app's template for one connection kind. No schema entry means unsupported."""
     resp = requests.get(f"{base_url}/notification/schema", headers=headers, timeout=8.0)
     resp.raise_for_status()
     schema = next(
-        (row for row in resp.json() if isinstance(row, dict) and row.get("implementation") == implementation),
+        (
+            row
+            for row in resp.json()
+            if isinstance(row, dict) and row.get("implementation") == implementation
+        ),
         None,
     )
     if schema is None:
@@ -362,12 +421,20 @@ def servarr_notification_schema(base_url: str, headers: dict[str, str], implemen
 
 def servarr_supported_events(schema: dict[str, Any]) -> set[str]:
     """Event flags (onDownload, onRename, …) this connection kind supports in this app version."""
-    return {f"on{key[len('supportsOn'):]}" for key, value in schema.items() if key.startswith("supportsOn") and value}
+    return {
+        f"on{key[len('supportsOn'):]}"
+        for key, value in schema.items()
+        if key.startswith("supportsOn") and value
+    }
 
 
-def servarr_notification_test(base_url: str, headers: dict[str, str], row: dict[str, Any]) -> bool:
+def servarr_notification_test(
+    base_url: str, headers: dict[str, str], row: dict[str, Any]
+) -> bool:
     """Run the app's own connection test. A masked secret is filled in by the app itself."""
-    resp = requests.post(f"{base_url}/notification/test", headers=headers, json=row, timeout=20.0)
+    resp = requests.post(
+        f"{base_url}/notification/test", headers=headers, json=row, timeout=20.0
+    )
     return resp.status_code in (200, 201, 202, 204)
 
 
@@ -387,7 +454,10 @@ def servarr_notification_update(
     for flag in flags:
         payload[flag] = True
     resp = requests.put(
-        f"{base_url}/notification/{row['id']}", headers=headers, params={"forceSave": "true"}, json=payload,
+        f"{base_url}/notification/{row['id']}",
+        headers=headers,
+        params={"forceSave": "true"},
+        json=payload,
         timeout=15.0,
     )
     if resp.status_code not in (200, 201, 202):
@@ -417,13 +487,19 @@ def servarr_notification_add(
         if flag in schema or flag in servarr_supported_events(schema):
             payload[flag] = True
     post = requests.post(
-        f"{base_url}/notification", headers=headers, params={"forceSave": "true"}, json=payload, timeout=15.0
+        f"{base_url}/notification",
+        headers=headers,
+        params={"forceSave": "true"},
+        json=payload,
+        timeout=15.0,
     )
     if post.status_code not in (200, 201):
         raise RuntimeError(f"notification create failed ({post.status_code})")
 
 
-def servarr_clients_read(base_url: str, headers: dict[str, str], keys: tuple[str, ...]) -> dict[str, Any]:
+def servarr_clients_read(
+    base_url: str, headers: dict[str, str], keys: tuple[str, ...]
+) -> dict[str, Any]:
     """True per key only when every download client has it on."""
     resp = requests.get(f"{base_url}/downloadclient", headers=headers, timeout=5.0)
     resp.raise_for_status()
@@ -436,26 +512,38 @@ def servarr_clients_read(base_url: str, headers: dict[str, str], keys: tuple[str
     return {k: all(bool(c[k]) for c in clients) for k in keys}
 
 
-def servarr_clients_apply(base_url: str, headers: dict[str, str], values: dict[str, Any]) -> None:
+def servarr_clients_apply(
+    base_url: str, headers: dict[str, str], values: dict[str, Any]
+) -> None:
     resp = requests.get(f"{base_url}/downloadclient", headers=headers, timeout=5.0)
     resp.raise_for_status()
     for client in resp.json():
-        if not isinstance(client, dict) or all(client.get(k) == v for k, v in values.items()):
+        if not isinstance(client, dict) or all(
+            client.get(k) == v for k, v in values.items()
+        ):
             continue
         client.update(values)
         put = requests.put(
-            f"{base_url}/downloadclient/{client['id']}", headers=headers,
-            params={"forceSave": "true"}, json=client, timeout=10.0,
+            f"{base_url}/downloadclient/{client['id']}",
+            headers=headers,
+            params={"forceSave": "true"},
+            json=client,
+            timeout=10.0,
         )
         if put.status_code not in (200, 202):
             raise RuntimeError(f"download client update failed ({put.status_code})")
 
 
-STOCK_QUALITY_PROFILES = frozenset({"Any", "SD", "HD-720p", "HD-1080p", "Ultra-HD", "HD - 720p/1080p"})
+STOCK_QUALITY_PROFILES = frozenset(
+    {"Any", "SD", "HD-720p", "HD-1080p", "Ultra-HD", "HD - 720p/1080p"}
+)
 
 
 def servarr_removable_stock_profiles(
-    base_url: str, headers: dict[str, str], library_path: str, keep_ids: frozenset[int] = frozenset()
+    base_url: str,
+    headers: dict[str, str],
+    library_path: str,
+    keep_ids: frozenset[int] = frozenset(),
 ) -> list[dict[str, Any]]:
     """Unused built-in profiles, but only once other profiles (Recyclarr's) exist.
 
@@ -468,12 +556,22 @@ def servarr_removable_stock_profiles(
         raise RuntimeError("no synced quality profiles yet")
     items = requests.get(f"{base_url}{library_path}", headers=headers, timeout=20.0)
     items.raise_for_status()
-    used = {i.get("qualityProfileId") for i in items.json() if isinstance(i, dict)} | set(keep_ids)
-    return [p for p in profiles if p.get("name") in STOCK_QUALITY_PROFILES and p.get("id") not in used]
+    used = {
+        i.get("qualityProfileId") for i in items.json() if isinstance(i, dict)
+    } | set(keep_ids)
+    return [
+        p
+        for p in profiles
+        if p.get("name") in STOCK_QUALITY_PROFILES and p.get("id") not in used
+    ]
 
 
-def servarr_delete_profiles(base_url: str, headers: dict[str, str], profiles: list[dict[str, Any]]) -> None:
+def servarr_delete_profiles(
+    base_url: str, headers: dict[str, str], profiles: list[dict[str, Any]]
+) -> None:
     for profile in profiles:
-        resp = requests.delete(f"{base_url}/qualityprofile/{profile['id']}", headers=headers, timeout=8.0)
+        resp = requests.delete(
+            f"{base_url}/qualityprofile/{profile['id']}", headers=headers, timeout=8.0
+        )
         if resp.status_code not in (200, 204):
             raise RuntimeError(f"quality profile delete failed ({resp.status_code})")

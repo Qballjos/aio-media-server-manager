@@ -15,9 +15,7 @@ from core.storage import read_text_nofollow, write_text_nofollow
 
 logger = logging.getLogger(__name__)
 
-_AUTH_HEADER = (
-    'MediaBrowser Client="AIO Media Server Manager", Device="AMM", DeviceId="amm-jellyfin", Version="1.0.0", Token=""'
-)
+_AUTH_HEADER = 'MediaBrowser Client="AIO Media Server Manager", Device="AMM", DeviceId="amm-jellyfin", Version="1.0.0", Token=""'
 _PLACEHOLDER_USERS = ("jellyfin", "root", "MyJellyfinUser")
 _STARTUP_CONFIG = {
     "UICulture": "en-US",
@@ -49,12 +47,17 @@ def _jellyfin_listen_port(config_dir: Path | None, fallback: int = 8096) -> int:
         if stored:
             return stored
     except Exception as exc:
-        logger.debug("Could not read stored Jellyfin port (%s: %s)", type(exc).__name__, exc)
+        logger.debug(
+            "Could not read stored Jellyfin port (%s: %s)", type(exc).__name__, exc
+        )
     if config_dir:
         xml = Path(config_dir) / "network.xml"
         if xml.is_file():
             try:
-                match = re.search(r"<InternalHttpPort>(\d+)</InternalHttpPort>", read_text_nofollow(xml))
+                match = re.search(
+                    r"<InternalHttpPort>(\d+)</InternalHttpPort>",
+                    read_text_nofollow(xml),
+                )
                 if match:
                     return int(match.group(1))
             except OSError:
@@ -212,7 +215,11 @@ class JellyfinClient:
                     timeout=8.0,
                 )
                 if resp.status_code != 200:
-                    logger.debug("Jellyfin authenticate failed (%s): %s", resp.status_code, resp.text[:300])
+                    logger.debug(
+                        "Jellyfin authenticate failed (%s): %s",
+                        resp.status_code,
+                        resp.text[:300],
+                    )
                     continue
                 data = resp.json()
                 token = str((data or {}).get("AccessToken") or "").strip()
@@ -245,17 +252,28 @@ class JellyfinClient:
             logger.debug("Jellyfin public users error: %s", exc)
             return []
 
-    def _member_quick_connect(self, method: str, path: str, device_id: str, **kwargs) -> dict:
+    def _member_quick_connect(
+        self, method: str, path: str, device_id: str, **kwargs
+    ) -> dict:
         headers = self._headers()
         for name in ("Authorization", "X-Emby-Authorization"):
-            headers[name] = headers[name].replace('DeviceId="amm-jellyfin"', f'DeviceId="{device_id}"')
+            headers[name] = headers[name].replace(
+                'DeviceId="amm-jellyfin"', f'DeviceId="{device_id}"'
+            )
         try:
             response = requests.request(
-                method, f"{self.base_url}{path}", headers=headers,
-                timeout=8, allow_redirects=False, **kwargs,
+                method,
+                f"{self.base_url}{path}",
+                headers=headers,
+                timeout=8,
+                allow_redirects=False,
+                **kwargs,
             )
             if response.status_code in (401, 403):
-                raise HTTPException(409, "Jellyfin Quick Connect is disabled or the attempt is no longer valid.")
+                raise HTTPException(
+                    409,
+                    "Jellyfin Quick Connect is disabled or the attempt is no longer valid.",
+                )
             if response.status_code == 404 and path == "/QuickConnect/Connect":
                 raise HTTPException(404, "Jellyfin Quick Connect attempt expired.")
             if response.status_code != 200:
@@ -270,24 +288,40 @@ class JellyfinClient:
     def begin_member_sign_in(self, device_id: str) -> tuple[str, str]:
         result = self._member_quick_connect("POST", "/QuickConnect/Initiate", device_id)
         code, secret = result.get("Code"), result.get("Secret")
-        if isinstance(code, str) and re.fullmatch(r"[0-9]{6}", code) and isinstance(secret, str) and secret:
+        if (
+            isinstance(code, str)
+            and re.fullmatch(r"[0-9]{6}", code)
+            and isinstance(secret, str)
+            and secret
+        ):
             return code, secret
         raise HTTPException(502, "Jellyfin returned an invalid Quick Connect code.")
 
-    def finish_member_sign_in(self, device_id: str, secret: str) -> tuple[str, str, str] | None:
-        state = self._member_quick_connect("GET", "/QuickConnect/Connect", device_id, params={"Secret": secret})
+    def finish_member_sign_in(
+        self, device_id: str, secret: str
+    ) -> tuple[str, str, str] | None:
+        state = self._member_quick_connect(
+            "GET", "/QuickConnect/Connect", device_id, params={"Secret": secret}
+        )
         if state.get("Authenticated") is False:
             return None
         if state.get("Authenticated") is not True:
-            raise HTTPException(502, "Jellyfin returned an invalid Quick Connect state.")
+            raise HTTPException(
+                502, "Jellyfin returned an invalid Quick Connect state."
+            )
         result = self._member_quick_connect(
-            "POST", "/Users/AuthenticateWithQuickConnect", device_id, json={"Secret": secret},
+            "POST",
+            "/Users/AuthenticateWithQuickConnect",
+            device_id,
+            json={"Secret": secret},
         )
         user = result.get("User")
         account_id = user.get("Id") if isinstance(user, dict) else None
         server_id = result.get("ServerId")
         token = result.get("AccessToken")
-        if all(isinstance(value, str) and value for value in (server_id, account_id, token)):
+        if all(
+            isinstance(value, str) and value for value in (server_id, account_id, token)
+        ):
             return server_id, account_id, token
         raise HTTPException(502, "Jellyfin did not verify the server and account.")
 
@@ -314,8 +348,12 @@ class JellyfinClient:
         if placeholder is None:
             logger.warning("Jellyfin startup wizard API was not ready.")
             return False
-        self._post_json("/Startup/Configuration", {**_STARTUP_CONFIG, "ServerName": "Jellyfin"})
-        created = self._post_json("/Startup/User", {"Name": username, "Password": password})
+        self._post_json(
+            "/Startup/Configuration", {**_STARTUP_CONFIG, "ServerName": "Jellyfin"}
+        )
+        created = self._post_json(
+            "/Startup/User", {"Name": username, "Password": password}
+        )
         if created is None or created.status_code not in (200, 204, 403):
             status = created.status_code if created is not None else "no-response"
             body = created.text[:300] if created is not None else ""
@@ -328,7 +366,9 @@ class JellyfinClient:
         user_ok = created is not None and created.status_code in (200, 204)
         already_set = created is not None and created.status_code == 403
         if not user_ok and not already_set:
-            logger.warning("Refusing to complete Jellyfin setup: first user was not created.")
+            logger.warning(
+                "Refusing to complete Jellyfin setup: first user was not created."
+            )
             return False
         self._post_json(
             "/Startup/RemoteAccess",
@@ -360,7 +400,9 @@ class JellyfinClient:
         deadline = time.monotonic() + timeout
         while time.monotonic() <= deadline:
             try:
-                cfg = requests.get(f"{self.base_url}/Startup/Configuration", timeout=4.0)
+                cfg = requests.get(
+                    f"{self.base_url}/Startup/Configuration", timeout=4.0
+                )
                 user = requests.get(f"{self.base_url}/Startup/User", timeout=8.0)
                 if cfg.status_code == 200 and user.status_code == 200:
                     payload = user.json() if user.content else {}
@@ -372,7 +414,9 @@ class JellyfinClient:
             time.sleep(0.5)
         return None
 
-    def _post_json(self, path: str, payload: dict[str, Any] | None) -> requests.Response | None:
+    def _post_json(
+        self, path: str, payload: dict[str, Any] | None
+    ) -> requests.Response | None:
         try:
             kwargs: dict[str, Any] = {"timeout": 8.0}
             if payload is not None:
@@ -394,7 +438,9 @@ class JellyfinClient:
             )
             if resp.status_code not in (200, 204):
                 return ""
-            listed = requests.get(f"{self.base_url}/Auth/Keys", headers=self._headers(), timeout=5.0)
+            listed = requests.get(
+                f"{self.base_url}/Auth/Keys", headers=self._headers(), timeout=5.0
+            )
             if listed.status_code != 200:
                 return ""
             data = listed.json()
@@ -493,7 +539,9 @@ class JellyfinClient:
             logger.debug("Jellyfin set_transcoding_temp_path error: %s", exc)
             return False
 
-    def ensure_jellyfin_ffmpeg(self, ffmpeg_path: str = "/usr/lib/jellyfin-ffmpeg/ffmpeg") -> bool:
+    def ensure_jellyfin_ffmpeg(
+        self, ffmpeg_path: str = "/usr/lib/jellyfin-ffmpeg/ffmpeg"
+    ) -> bool:
         """Point EncodingOptions at jellyfin-ffmpeg when the binary exists in the image."""
         if not Path(ffmpeg_path).is_file():
             return True
@@ -508,7 +556,10 @@ class JellyfinClient:
             cfg = resp.json()
             if not isinstance(cfg, dict):
                 return False
-            if cfg.get("EncoderAppPath") == ffmpeg_path and cfg.get("EncoderAppPathDisplay") == ffmpeg_path:
+            if (
+                cfg.get("EncoderAppPath") == ffmpeg_path
+                and cfg.get("EncoderAppPathDisplay") == ffmpeg_path
+            ):
                 return True
             cfg["EncoderAppPath"] = ffmpeg_path
             cfg["EncoderAppPathDisplay"] = ffmpeg_path
@@ -527,7 +578,11 @@ class JellyfinClient:
         """Current EncodingOptions values; a missing key means this Jellyfin lacks the option."""
         from core.integrations.arr_app import ConfigUnsupported
 
-        resp = requests.get(f"{self.base_url}/System/Configuration/encoding", headers=self._headers(), timeout=5.0)
+        resp = requests.get(
+            f"{self.base_url}/System/Configuration/encoding",
+            headers=self._headers(),
+            timeout=5.0,
+        )
         resp.raise_for_status()
         cfg = resp.json()
         missing = [key for key in keys if not isinstance(cfg, dict) or key not in cfg]
@@ -537,12 +592,19 @@ class JellyfinClient:
 
     def apply_encoding(self, values: dict[str, Any]) -> None:
         """Read-then-write round trip; only *values* change."""
-        resp = requests.get(f"{self.base_url}/System/Configuration/encoding", headers=self._headers(), timeout=5.0)
+        resp = requests.get(
+            f"{self.base_url}/System/Configuration/encoding",
+            headers=self._headers(),
+            timeout=5.0,
+        )
         resp.raise_for_status()
         cfg = resp.json()
         cfg.update(values)
         put = requests.post(
-            f"{self.base_url}/System/Configuration/encoding", headers=self._headers(), json=cfg, timeout=8.0
+            f"{self.base_url}/System/Configuration/encoding",
+            headers=self._headers(),
+            json=cfg,
+            timeout=8.0,
         )
         if put.status_code not in (200, 204):
             raise RuntimeError(f"Jellyfin encoding update failed ({put.status_code})")
@@ -587,12 +649,16 @@ class JellyfinClient:
             elif count > 0:
                 return False
         if corrupt:
-            logger.warning("Jellyfin database is malformed; quarantining it and reopening the wizard.")
+            logger.warning(
+                "Jellyfin database is malformed; quarantining it and reopening the wizard."
+            )
             if not quarantine_corrupt_jellyfin_database(self.config_dir):
                 logger.warning("Could not quarantine the corrupt Jellyfin database.")
                 return False
         elif not mark_jellyfin_wizard_incomplete(self.config_dir):
-            logger.warning("Jellyfin has no local users; could not reopen the startup wizard.")
+            logger.warning(
+                "Jellyfin has no local users; could not reopen the startup wizard."
+            )
             return False
         if not self._restart_jellyfin():
             logger.warning(
@@ -600,7 +666,9 @@ class JellyfinClient:
             )
             return False
         if not self._wait_wizard_open():
-            logger.warning("Jellyfin did not return to the startup wizard after restart.")
+            logger.warning(
+                "Jellyfin did not return to the startup wizard after restart."
+            )
             return False
         return self.complete_startup(username, password)
 
@@ -626,17 +694,25 @@ class JellyfinClient:
     def _align_logged_in_user(self, username: str, password: str) -> bool:
         user_id = self._user_id or self._first_user_id()
         if not user_id:
-            created = self._post_auth_json("/Users/New", {"Name": username, "Password": password})
+            created = self._post_auth_json(
+                "/Users/New", {"Name": username, "Password": password}
+            )
             return created is not None and created.status_code in (200, 204)
         current = (self._user_name or "").strip()
-        if current.lower() != username.lower() and not self._rename_user(user_id, username):
-            created = self._post_auth_json("/Users/New", {"Name": username, "Password": password})
+        if current.lower() != username.lower() and not self._rename_user(
+            user_id, username
+        ):
+            created = self._post_auth_json(
+                "/Users/New", {"Name": username, "Password": password}
+            )
             return created is not None and created.status_code in (200, 204)
         return self._set_password(user_id, password)
 
     def _first_user_id(self) -> str:
         try:
-            resp = requests.get(f"{self.base_url}/Users", headers=self._headers(), timeout=5.0)
+            resp = requests.get(
+                f"{self.base_url}/Users", headers=self._headers(), timeout=5.0
+            )
             if resp.status_code != 200:
                 return ""
             users = resp.json()
@@ -645,7 +721,9 @@ class JellyfinClient:
             for user in users:
                 if not isinstance(user, dict) or not user.get("Id"):
                     continue
-                policy = user.get("Policy") if isinstance(user.get("Policy"), dict) else {}
+                policy = (
+                    user.get("Policy") if isinstance(user.get("Policy"), dict) else {}
+                )
                 if policy.get("IsAdministrator") is False:
                     continue
                 return str(user["Id"])
@@ -663,7 +741,9 @@ class JellyfinClient:
                 headers=self._headers(),
                 timeout=5.0,
             )
-            payload: dict[str, Any] = current.json() if current.status_code == 200 and current.content else {}
+            payload: dict[str, Any] = (
+                current.json() if current.status_code == 200 and current.content else {}
+            )
             if not isinstance(payload, dict):
                 payload = {}
             payload["Name"] = username
@@ -701,7 +781,9 @@ class JellyfinClient:
                 return True
         return False
 
-    def _post_auth_json(self, path: str, payload: dict[str, Any]) -> requests.Response | None:
+    def _post_auth_json(
+        self, path: str, payload: dict[str, Any]
+    ) -> requests.Response | None:
         try:
             return requests.post(
                 f"{self.base_url}{path}",

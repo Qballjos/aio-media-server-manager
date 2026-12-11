@@ -57,12 +57,31 @@ def test_log_websocket_accepts_access_cookie(tmp_path, monkeypatch):
     )
     assert _authenticate_ws(websocket) is True
     # The query-string token path is gone; only the HttpOnly cookie authenticates.
-    assert _authenticate_ws(SimpleNamespace(cookies={}, query_params={"token": token}, headers=same_origin)) is False
-    assert _authenticate_ws(SimpleNamespace(cookies={}, query_params={}, headers=same_origin)) is False
+    assert (
+        _authenticate_ws(
+            SimpleNamespace(
+                cookies={}, query_params={"token": token}, headers=same_origin
+            )
+        )
+        is False
+    )
+    assert (
+        _authenticate_ws(
+            SimpleNamespace(cookies={}, query_params={}, headers=same_origin)
+        )
+        is False
+    )
     from starlette.requests import Request
-    auth_manager.revoke_request_session(Request({
-        "type": "http", "method": "POST", "headers": [(b"authorization", f"Bearer {token}".encode())],
-    }))
+
+    auth_manager.revoke_request_session(
+        Request(
+            {
+                "type": "http",
+                "method": "POST",
+                "headers": [(b"authorization", f"Bearer {token}".encode())],
+            }
+        )
+    )
     assert _authenticate_ws(websocket) is False
 
 
@@ -76,7 +95,11 @@ async def test_logs_api_and_websocket(tmp_path: Path, signed_in):
     # Start process to generate logs
     await supervisor.start(
         name="test-logger-app",
-        cmd=["python3", "-c", "import sys; sys.stdout.write('Hello from test app\\n'); sys.stdout.flush()"],
+        cmd=[
+            "python3",
+            "-c",
+            "import sys; sys.stdout.write('Hello from test app\\n'); sys.stdout.flush()",
+        ],
         restart_policy=RestartPolicy.NEVER,
         log_dir=tmp_path / "logs",
     )
@@ -98,13 +121,19 @@ async def test_logs_api_and_websocket(tmp_path: Path, signed_in):
     res_dl = client.get("/api/logs/download?app=test-logger-app")
     assert res_dl.status_code == 200
     assert "Hello from test app" in res_dl.text
-    assert 'attachment; filename="test-logger-app-logs.txt"' in res_dl.headers.get("Content-Disposition", "")
+    assert 'attachment; filename="test-logger-app-logs.txt"' in res_dl.headers.get(
+        "Content-Disposition", ""
+    )
 
     # Test live stream subscriber queue
     q = supervisor.subscribe_logs("test-logger-app")
     await supervisor.start(
         name="test-logger-app",
-        cmd=["python3", "-c", "import sys; sys.stdout.write('Stream event msg\\n'); sys.stdout.flush()"],
+        cmd=[
+            "python3",
+            "-c",
+            "import sys; sys.stdout.write('Stream event msg\\n'); sys.stdout.flush()",
+        ],
         restart_policy=RestartPolicy.NEVER,
         log_dir=tmp_path / "logs",
     )

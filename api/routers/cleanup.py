@@ -51,14 +51,24 @@ async def cleanup_run(body: CleanupBody, request: Request) -> dict[str, Any]:
     if cleanup.is_running():
         raise HTTPException(status_code=409, detail="A cleanup is already running.")
     if pause_reason():
-        raise HTTPException(status_code=409, detail=f"Wait until {pause_reason()} has finished.")
+        raise HTTPException(
+            status_code=409, detail=f"Wait until {pause_reason()} has finished."
+        )
     unknown = set(body.leftovers) - _LEFTOVER_KINDS
     if unknown:
-        raise HTTPException(status_code=422, detail=f"Unknown cleanup item: {sorted(unknown)[0]}")
+        raise HTTPException(
+            status_code=422, detail=f"Unknown cleanup item: {sorted(unknown)[0]}"
+        )
     if not body.leftovers and not body.shrink:
         raise HTTPException(status_code=422, detail="Choose something to clean up.")
     task = asyncio.create_task(
-        cleanup.run(settings, catalog.all_plugins(), leftovers=body.leftovers, shrink=body.shrink, include_plex=body.include_plex)
+        cleanup.run(
+            settings,
+            catalog.all_plugins(),
+            leftovers=body.leftovers,
+            shrink=body.shrink,
+            include_plex=body.include_plex,
+        )
     )
     _background.add(task)
     task.add_done_callback(_background.discard)

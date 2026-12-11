@@ -15,7 +15,12 @@ from fastapi import APIRouter, HTTPException, Request
 import psutil
 
 from core.cloudflare_tunnel import cloudflare_tunnel
-from core.debug_access import can_view_debug, is_local_troubleshooting, require_local_or_debug_switch, require_local_or_session
+from core.debug_access import (
+    can_view_debug,
+    is_local_troubleshooting,
+    require_local_or_debug_switch,
+    require_local_or_session,
+)
 from core.library_layout import LibraryLayout
 from core.log_redactor import redact_log_line
 from core.metrics import collect_metrics

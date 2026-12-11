@@ -19,7 +19,6 @@ from pathlib import Path
 
 from core.vpn_dns import LISTEN_HOST as _VPN_DNS_CACHE
 from core.vpn_config import (
-    TORRENT_NETNS,
     VPN_TUNNELED_APPS,
     VPN_APP_USER,
     VPN_APP_UID,
@@ -101,7 +100,9 @@ class VpnIsolationMixin:
         if self.uses_uid_isolation():
             if shutil.which("setpriv") is None:
                 # Fail closed: never start torrent apps on the house WAN.
-                logger.error("setpriv not found; refusing to start tunneled apps without VPN UID isolation.")
+                logger.error(
+                    "setpriv not found; refusing to start tunneled apps without VPN UID isolation."
+                )
                 raise VpnIsolationError(
                     "setpriv (util-linux) is required to isolate tunneled apps "
                     "onto the VPN. Install util-linux or turn VPN off in Settings → Network."
@@ -123,7 +124,9 @@ class VpnIsolationMixin:
             ]
             return self._wrap_tunneled_resolv(isolated)
         # Fail closed if a future isolation mode has no wrapper here.
-        raise VpnIsolationError(f"No VPN isolation available for mode '{self.isolation_mode()}'.")
+        raise VpnIsolationError(
+            f"No VPN isolation available for mode '{self.isolation_mode()}'."
+        )
 
     def _wrap_tunneled_resolv(self, cmd: list[str]) -> list[str]:
         """Show VPN apps a resolver of their own. Everyone else keeps the container file.
@@ -152,9 +155,15 @@ class VpnIsolationMixin:
 
     def _write_tunneled_resolv(self) -> Path | None:
         servers = (_VPN_DNS_CACHE, *_VPN_UID_DNS_SERVERS)
-        content = "".join(f"nameserver {server}\n" for server in servers) + _VPN_UID_RESOLV_OPTIONS
-        script = "#!/bin/sh\nmount --bind \"$1\" /etc/resolv.conf || exit 1\nshift\nexec \"$@\"\n"
-        for directory in (Path("/run/amm-vpn"), Path(self.settings.config_dir) / "vpn" / ".run"):
+        content = (
+            "".join(f"nameserver {server}\n" for server in servers)
+            + _VPN_UID_RESOLV_OPTIONS
+        )
+        script = '#!/bin/sh\nmount --bind "$1" /etc/resolv.conf || exit 1\nshift\nexec "$@"\n'
+        for directory in (
+            Path("/run/amm-vpn"),
+            Path(self.settings.config_dir) / "vpn" / ".run",
+        ):
             try:
                 directory.mkdir(parents=True, exist_ok=True)
                 path = directory / "resolv.tunneled.conf"
@@ -165,13 +174,18 @@ class VpnIsolationMixin:
                         ", ".join(_VPN_UID_DNS_SERVERS),
                     )
                 launcher = directory / "enter-tunnel.sh"
-                if not launcher.is_file() or launcher.read_text(encoding="utf-8") != script:
+                if (
+                    not launcher.is_file()
+                    or launcher.read_text(encoding="utf-8") != script
+                ):
                     launcher.write_text(script, encoding="utf-8")
                     launcher.chmod(0o755)
                 return path
             except OSError:
                 continue
-        logger.warning("Could not write the VPN uid resolver. Tunneled apps keep the container DNS.")
+        logger.warning(
+            "Could not write the VPN uid resolver. Tunneled apps keep the container DNS."
+        )
         return None
 
     def assert_can_start_tunneled_app(self, name: str) -> None:
@@ -215,7 +229,9 @@ class VpnIsolationMixin:
 
         try:
             catalog = ApplicationCatalog(app_settings=self.settings)
-            config_dir = Path(catalog.get(name).config_dir) if catalog.has(name) else None
+            config_dir = (
+                Path(catalog.get(name).config_dir) if catalog.has(name) else None
+            )
         except Exception:
             logger.debug("Could not resolve config dir for %s", name, exc_info=True)
             config_dir = None
@@ -414,8 +430,15 @@ class VpnIsolationMixin:
                 VPN_APP_USER,
             ]
             result = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
-            if result.returncode != 0 and "already exists" not in (result.stderr or "").lower():
-                logger.warning("Could not create %s user: %s", VPN_APP_USER, (result.stderr or "")[:200])
+            if (
+                result.returncode != 0
+                and "already exists" not in (result.stderr or "").lower()
+            ):
+                logger.warning(
+                    "Could not create %s user: %s",
+                    VPN_APP_USER,
+                    (result.stderr or "")[:200],
+                )
         try:
             os.chown(home, VPN_APP_UID, VPN_APP_GID)
         except OSError:
@@ -457,7 +480,9 @@ class VpnIsolationMixin:
             return False
         if not path.is_dir():
             return True
-        file_mode = None if mode is None else (0o644 if mode == 0o755 else (mode & 0o666))
+        file_mode = (
+            None if mode is None else (0o644 if mode == 0o755 else (mode & 0o666))
+        )
         # Stat first and only write what differs: chown/chmod on every file is what makes a
         # large downloads share slow, and most entries are already right after the first boot.
         for root, dirs, files in os.walk(path):
@@ -474,7 +499,9 @@ class VpnIsolationMixin:
                         want = file_mode
                     else:
                         want = None
-                    if want is not None and (changed or stat.S_IMODE(st.st_mode) != want):
+                    if want is not None and (
+                        changed or stat.S_IMODE(st.st_mode) != want
+                    ):
                         os.chmod(target, want)
                 except OSError:
                     pass
@@ -545,7 +572,9 @@ class VpnIsolationMixin:
                 if token_path not in joined and exe_name not in joined:
                     continue
                 # Ignore unrelated processes that only mention the name in args.
-                if not any(token_path in part or part.endswith(exe_name) for part in cmdline):
+                if not any(
+                    token_path in part or part.endswith(exe_name) for part in cmdline
+                ):
                     continue
                 uids = proc.info.get("uids")
                 real_uid = getattr(uids, "real", None) if uids is not None else None

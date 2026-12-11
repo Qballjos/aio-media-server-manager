@@ -48,7 +48,9 @@ def test_library_layout_paths_are_under_configured_roots(tmp_path: Path):
     layout = LibraryLayout.from_settings(cfg)
     payload = layout.as_dict()
     assert payload["libraries"]["anime"] == str(tmp_path / "lib" / "anime")
-    assert payload["complete_categories"]["music"] == str(tmp_path / "dl" / "complete" / "music")
+    assert payload["complete_categories"]["music"] == str(
+        tmp_path / "dl" / "complete" / "music"
+    )
     assert layout.bookdrop == tmp_path / "dl" / "complete" / "books"
     assert layout.bookdrop == layout.complete_path("books")
     assert layout.books == tmp_path / "lib" / "books"
@@ -73,19 +75,25 @@ def test_parallel_storage_checks_preserve_existing_files(tmp_path, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier
 
-    marker = tmp_path / '.amm_write_test'
-    marker.write_text('existing data')
+    marker = tmp_path / ".amm_write_test"
+    marker.write_text("existing data")
     together = Barrier(2)
     touch = Path.touch
+
     def concurrent_touch(path, *args, **kwargs):
         result = touch(path, *args, **kwargs)
         if path == marker:
             together.wait(timeout=5)
         return result
-    monkeypatch.setattr(Path, 'touch', concurrent_touch)
-    monkeypatch.setattr('core.storage._detect_fs_type', lambda path: 'test')
+
+    monkeypatch.setattr(Path, "touch", concurrent_touch)
+    monkeypatch.setattr("core.storage._detect_fs_type", lambda path: "test")
     with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(pool.map(lambda _: StorageManager._inspect_path(tmp_path, 'probe'), range(2)))
+        results = list(
+            pool.map(
+                lambda _: StorageManager._inspect_path(tmp_path, "probe"), range(2)
+            )
+        )
     assert all(info.writable for info in results)
-    assert marker.read_text() == 'existing data'
+    assert marker.read_text() == "existing data"
     assert list(tmp_path.iterdir()) == [marker]

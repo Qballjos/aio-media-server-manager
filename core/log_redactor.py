@@ -17,25 +17,46 @@ from core.crypto import secret_store
 # Generic patterns for sensitive values in logs, URLs, headers, and configs
 _SENSITIVE_PATTERNS = [
     # WireGuard keys (PrivateKey = / PresharedKey = base64, also private_key: "...")
-    (re.compile(r"(?i)\b((?:private|preshared)[_ ]?key[\"']?\s*[:=]\s*[\"']?)([A-Za-z0-9+/]{40,}={0,2})"), r"\1[REDACTED_KEY]"),
+    (
+        re.compile(
+            r"(?i)\b((?:private|preshared)[_ ]?key[\"']?\s*[:=]\s*[\"']?)([A-Za-z0-9+/]{40,}={0,2})"
+        ),
+        r"\1[REDACTED_KEY]",
+    ),
     # Bare JWTs (header.payload.signature)
-    (re.compile(r"\beyJ[A-Za-z0-9_-]{5,}\.eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*"), "[REDACTED_JWT]"),
+    (
+        re.compile(r"\beyJ[A-Za-z0-9_-]{5,}\.eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*"),
+        "[REDACTED_JWT]",
+    ),
     # Base64 JSON blobs such as Cloudflare tunnel tokens ({"a":...,"t":...,"s":...})
     (re.compile(r"\beyJ[A-Za-z0-9+/_-]{30,}={0,2}"), "[REDACTED_TOKEN]"),
     # api_key / apikey parameter
-    (re.compile(r"(?i)(api[_-]?key[:=\s'\"]+)([a-zA-Z0-9_\-]{8,})"), r"\1[REDACTED_API_KEY]"),
+    (
+        re.compile(r"(?i)(api[_-]?key[:=\s'\"]+)([a-zA-Z0-9_\-]{8,})"),
+        r"\1[REDACTED_API_KEY]",
+    ),
     # token / auth_token parameter
     (re.compile(r"(?i)(token[:=\s'\"]+)([a-zA-Z0-9_\-\.]{8,})"), r"\1[REDACTED_TOKEN]"),
     # password / pass / secret parameter
-    (re.compile(r"(?i)(password|passwd|secret)[:=\s'\"]+([^&\s,'\"\n]{4,})"), r"\1=[REDACTED_SECRET]"),
+    (
+        re.compile(r"(?i)(password|passwd|secret)[:=\s'\"]+([^&\s,'\"\n]{4,})"),
+        r"\1=[REDACTED_SECRET]",
+    ),
     # Authorization header (Bearer / Basic)
-    (re.compile(r"(?i)(authorization[:\s]+(?:Bearer|Basic)\s+)([a-zA-Z0-9_\-\.\+/=]+)"), r"\1[REDACTED_AUTH]"),
+    (
+        re.compile(
+            r"(?i)(authorization[:\s]+(?:Bearer|Basic)\s+)([a-zA-Z0-9_\-\.\+/=]+)"
+        ),
+        r"\1[REDACTED_AUTH]",
+    ),
     # 32 or 40 hex char strings that look like API hashes (e.g. Sonarr/Radarr/Prowlarr API keys)
     (re.compile(r"\b[a-f0-9]{32}\b"), "[REDACTED_KEY]"),
 ]
 
 # Do not treat hostnames, usernames, or catalog names as credentials.
-_STORED_SECRET_KEY = re.compile(r"(password|passwd|secret|token|api_key|apikey|_key$|claim)", re.IGNORECASE)
+_STORED_SECRET_KEY = re.compile(
+    r"(password|passwd|secret|token|api_key|apikey|_key$|claim)", re.IGNORECASE
+)
 _MIN_STORED_SECRET_LEN = 8
 
 
@@ -94,7 +115,9 @@ class RedactingFilter(logging.Filter):
         try:
             if record.name == "uvicorn.access" and isinstance(record.args, tuple):
                 # uvicorn's access formatter reads the args tuple itself.
-                record.args = tuple(redact_log_line(a) if isinstance(a, str) else a for a in record.args)
+                record.args = tuple(
+                    redact_log_line(a) if isinstance(a, str) else a for a in record.args
+                )
                 return True
             message = record.getMessage()
             if message.startswith(_ALLOWED_PREFIXES):

@@ -25,7 +25,9 @@ class RemoveBody(BaseModel):
 
 
 class PauseBody(BaseModel):
-    minutes: int | None = Field(default=None, ge=1, le=24 * 60)  # empty pauses until resumed
+    minutes: int | None = Field(
+        default=None, ge=1, le=24 * 60
+    )  # empty pauses until resumed
 
 
 def _ensure_authenticated(request: Request) -> None:
@@ -45,7 +47,12 @@ async def resume_downloads(request: Request) -> dict[str, Any]:
     return await asyncio.to_thread(resume_all)
 
 
-@router.post("/remove", summary="Remove stuck downloads; Sonarr/Radarr blocklist them and search again")
+@router.post(
+    "/remove",
+    summary="Remove stuck downloads; Sonarr/Radarr blocklist them and search again",
+)
 async def remove_stuck_downloads(body: RemoveBody, request: Request) -> dict[str, Any]:
     _ensure_authenticated(request)
-    return await asyncio.to_thread(remove_downloads, [item.model_dump() for item in body.items])
+    return await asyncio.to_thread(
+        remove_downloads, [item.model_dump() for item in body.items]
+    )

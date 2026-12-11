@@ -72,7 +72,11 @@ class FlaresolverrApp(SimpleApplication):
             "PORT": str(self.port),
             "LOG_LEVEL": "info",
         }
-        chrome = shutil.which("chromium") or shutil.which("chromium-browser") or shutil.which("google-chrome")
+        chrome = (
+            shutil.which("chromium")
+            or shutil.which("chromium-browser")
+            or shutil.which("google-chrome")
+        )
         if chrome:
             env["CHROME_BIN"] = chrome
         return env
@@ -82,7 +86,9 @@ class FlaresolverrApp(SimpleApplication):
 
         self._prepare_runtime_permissions(executable.parent)
         self._provide_chromedriver(executable.parent)
-        return vpn_manager.wrap_isolated_command(super().build_start_command(executable))
+        return vpn_manager.wrap_isolated_command(
+            super().build_start_command(executable)
+        )
 
     @staticmethod
     def _provide_chromedriver(runtime: Path) -> None:
@@ -96,19 +102,31 @@ class FlaresolverrApp(SimpleApplication):
 
         link = FLARESOLVERR_DRIVER_LINK
         chrome = runtime / "_internal" / "chrome" / "chrome"
-        if not chrome.is_file() or not link.parent.is_dir() or (link.exists() and not link.is_symlink()):
+        if (
+            not chrome.is_file()
+            or not link.parent.is_dir()
+            or (link.exists() and not link.is_symlink())
+        ):
             return
         try:
             link.unlink(missing_ok=True)  # never leave a driver for an older Chrome
             output = subprocess.run(
-                [str(chrome), "--version"], capture_output=True, text=True, timeout=15, check=True
+                [str(chrome), "--version"],
+                capture_output=True,
+                text=True,
+                timeout=15,
+                check=True,
             ).stdout
             major = re.search(r"(\d+)(?:\.\d+){3}", output).group(1)
             driver = runtime / f"aio-chromedriver-{major}"
             if not driver.is_file():
-                with urllib.request.urlopen(f"{CHROME_FOR_TESTING}/LATEST_RELEASE_{major}", timeout=30) as reply:
+                with urllib.request.urlopen(
+                    f"{CHROME_FOR_TESTING}/LATEST_RELEASE_{major}", timeout=30
+                ) as reply:
                     version = reply.read().decode().strip()
-                url = f"{CHROMEDRIVER_BUCKET}/{version}/linux64/chromedriver-linux64.zip"
+                url = (
+                    f"{CHROMEDRIVER_BUCKET}/{version}/linux64/chromedriver-linux64.zip"
+                )
                 with urllib.request.urlopen(url, timeout=60) as reply:
                     archive = zipfile.ZipFile(io.BytesIO(reply.read()))
                 partial = driver.with_suffix(".part")
@@ -122,7 +140,11 @@ class FlaresolverrApp(SimpleApplication):
             link.symlink_to(driver)
         except Exception as exc:  # FlareSolverr can still try its own download
             # ERROR so it reaches the debug report.
-            logger.error("Could not provide chromedriver for FlareSolverr from %s: %s", CHROMEDRIVER_BUCKET, exc)
+            logger.error(
+                "Could not provide chromedriver for FlareSolverr from %s: %s",
+                CHROMEDRIVER_BUCKET,
+                exc,
+            )
 
     @staticmethod
     def _prepare_runtime_permissions(runtime: Path) -> None:
@@ -250,7 +272,7 @@ class GrimmoryApp(SimpleApplication):
                 # rotates installs that still use the old fixed password. printf is a shell
                 # builtin, so the password never appears in a process argv.
                 'case "$DATABASE_PASSWORD" in ""|*[!0-9a-f]*) echo "Grimmory database password is missing or invalid" >&2; exit 1;; esac',
-                'printf "CREATE DATABASE IF NOT EXISTS grimmory; CREATE USER IF NOT EXISTS \'grimmory\'@\'127.0.0.1\' IDENTIFIED BY \'%s\'; ALTER USER \'grimmory\'@\'127.0.0.1\' IDENTIFIED BY \'%s\'; GRANT ALL ON grimmory.* TO \'grimmory\'@\'127.0.0.1\'; FLUSH PRIVILEGES;\\n" "$DATABASE_PASSWORD" "$DATABASE_PASSWORD" | mariadb --user=root --socket="$MARIADB_SOCK" >/dev/null 2>&1 || true',
+                "printf \"CREATE DATABASE IF NOT EXISTS grimmory; CREATE USER IF NOT EXISTS 'grimmory'@'127.0.0.1' IDENTIFIED BY '%s'; ALTER USER 'grimmory'@'127.0.0.1' IDENTIFIED BY '%s'; GRANT ALL ON grimmory.* TO 'grimmory'@'127.0.0.1'; FLUSH PRIVILEGES;\\n\" \"$DATABASE_PASSWORD\" \"$DATABASE_PASSWORD\" | mariadb --user=root --socket=\"$MARIADB_SOCK\" >/dev/null 2>&1 || true",
                 'exec "$JAVA_BIN" --enable-preview --enable-native-access=ALL-UNNAMED -jar "$JAR"',
             ],
         )
@@ -282,7 +304,11 @@ class ShelfmarkApp(SimpleApplication):
         )
 
     def extra_env(self) -> dict[str, str]:
-        from applications.shelfmark_mirrors import _app_installed, _app_port, shelfmark_download_client_env
+        from applications.shelfmark_mirrors import (
+            _app_installed,
+            _app_port,
+            shelfmark_download_client_env,
+        )
         from core.vpn import TORRENT_BRIDGE_HOST, vpn_manager
 
         layout = LibraryLayout.from_settings(default_settings)
@@ -303,14 +329,20 @@ class ShelfmarkApp(SimpleApplication):
         }
         env.update(shelfmark_download_client_env())
         if _app_installed("grimmory"):
-            host = TORRENT_BRIDGE_HOST if vpn_manager.uses_netns_isolation() else "127.0.0.1"
+            host = (
+                TORRENT_BRIDGE_HOST
+                if vpn_manager.uses_netns_isolation()
+                else "127.0.0.1"
+            )
             env["BOOKLORE_HOST"] = f"http://{host}:{_app_port('grimmory', 6060)}"
         return env
 
     def build_start_command(self, executable: Path) -> list[str]:
         from core.vpn import vpn_manager
 
-        return vpn_manager.wrap_isolated_command(super().build_start_command(executable))
+        return vpn_manager.wrap_isolated_command(
+            super().build_start_command(executable)
+        )
 
     def start_command(self) -> list[str]:
         ensure_shelfmark_venv(self.install_dir)
@@ -330,8 +362,16 @@ class ShelfmarkApp(SimpleApplication):
         npm = shutil.which("npm")
         if npm and (frontend / "package.json").is_file():
             # package.json scripts live in the PUID-owned install dir: never run them as root.
-            run_app_tool([npm, "ci"], cwd=frontend, check=True, capture_output=True, text=True)
-            run_app_tool([npm, "run", "build"], cwd=frontend, check=True, capture_output=True, text=True)
+            run_app_tool(
+                [npm, "ci"], cwd=frontend, check=True, capture_output=True, text=True
+            )
+            run_app_tool(
+                [npm, "run", "build"],
+                cwd=frontend,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
             dist = frontend / "dist"
             target = self.install_dir / "frontend-dist"
             if dist.is_dir():

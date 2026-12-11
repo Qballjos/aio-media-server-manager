@@ -11,7 +11,14 @@ from typing import Any
 from core.storage import read_text_nofollow, write_text_nofollow
 
 FINAL_OUTCOMES = frozenset(
-    {"applied", "already_matching", "skipped_user_value", "declined", "pending_review", "skipped"}
+    {
+        "applied",
+        "already_matching",
+        "skipped_user_value",
+        "declined",
+        "pending_review",
+        "skipped",
+    }
 )
 _lock = threading.RLock()
 
@@ -48,7 +55,9 @@ class Ledger:
             return True
         if entry.get("outcome") not in FINAL_OUTCOMES:
             return True  # failed rules retry on the next run
-        return entry.get("version") != version or entry.get("fingerprint") != fingerprint
+        return (
+            entry.get("version") != version or entry.get("fingerprint") != fingerprint
+        )
 
     def record(
         self,
@@ -87,4 +96,6 @@ class Ledger:
 
     def _save(self, data: dict[str, Any]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        write_text_nofollow(self.path, json.dumps(data, indent=2, sort_keys=True) + "\n", mode=0o600)
+        write_text_nofollow(
+            self.path, json.dumps(data, indent=2, sort_keys=True) + "\n", mode=0o600
+        )

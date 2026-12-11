@@ -7,12 +7,20 @@ with automatic secret and credential redaction.
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from typing import Any, Optional
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect, status
+from fastapi import (
+    APIRouter,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    WebSocket,
+    WebSocketDisconnect,
+    status,
+)
 
 from core.auth import COOKIE_ACCESS, auth_manager
 from core.log_redactor import redact_log_line
@@ -25,7 +33,9 @@ router = APIRouter(prefix="/api/logs", tags=["Logs"])
 
 def _ensure_authenticated(request: Request) -> None:
     if auth_manager.setup_required():
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required."
+        )
     auth_manager.authenticate_request(request)
 
 
@@ -57,7 +67,9 @@ async def get_logs(
     request: Request,
     app: Optional[str] = Query(None, description="Filter logs by application name"),
     search: Optional[str] = Query(None, description="Case-insensitive text search"),
-    level: Optional[str] = Query(None, description="Filter by level: error, warning, info, debug"),
+    level: Optional[str] = Query(
+        None, description="Filter by level: error, warning, info, debug"
+    ),
     limit: int = Query(200, ge=1, le=2000, description="Max lines to return"),
 ) -> dict[str, Any]:
     """
@@ -88,13 +100,21 @@ async def get_logs(
         lvl = level.lower()
         if lvl == "error":
             all_lines = [
-                item for item in all_lines
-                if any(w in item["raw"].lower() for w in ("error", "fatal", "exception", "critical", "fail"))
+                item
+                for item in all_lines
+                if any(
+                    w in item["raw"].lower()
+                    for w in ("error", "fatal", "exception", "critical", "fail")
+                )
             ]
         elif lvl == "warning":
             all_lines = [
-                item for item in all_lines
-                if any(w in item["raw"].lower() for w in ("warn", "warning", "error", "fatal", "exception"))
+                item
+                for item in all_lines
+                if any(
+                    w in item["raw"].lower()
+                    for w in ("warn", "warning", "error", "fatal", "exception")
+                )
             ]
 
     # Limit

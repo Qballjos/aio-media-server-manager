@@ -11,12 +11,20 @@ from core.integrations.local_auth import (
     set_neutarr_login,
     set_servarr_forms_auth,
 )
-from core.shared_credentials import save_shared_admin_credentials, shared_admin_credentials
-from core.integrations.qbittorrent import apply_qbittorrent_webui_login, target_webui_credentials
+from core.shared_credentials import (
+    save_shared_admin_credentials,
+    shared_admin_credentials,
+)
+from core.integrations.qbittorrent import (
+    apply_qbittorrent_webui_login,
+    target_webui_credentials,
+)
 
 
 def test_save_and_read_shared_admin_credentials(tmp_path: Path, monkeypatch):
-    store = SecretStore(key_path=tmp_path / "secret.key", storage_path=tmp_path / "secrets.enc")
+    store = SecretStore(
+        key_path=tmp_path / "secret.key", storage_path=tmp_path / "secrets.enc"
+    )
     monkeypatch.setattr("core.shared_credentials.secret_store", store)
     assert shared_admin_credentials() is None
     save_shared_admin_credentials("amm", "SharedPass123!")
@@ -24,7 +32,9 @@ def test_save_and_read_shared_admin_credentials(tmp_path: Path, monkeypatch):
 
 
 def test_qbittorrent_credentials_follow_manager_login(tmp_path: Path, monkeypatch):
-    store = SecretStore(key_path=tmp_path / "secret.key", storage_path=tmp_path / "secrets.enc")
+    store = SecretStore(
+        key_path=tmp_path / "secret.key", storage_path=tmp_path / "secrets.enc"
+    )
     monkeypatch.setattr("core.shared_credentials.secret_store", store)
     monkeypatch.setattr("core.integrations.qbittorrent.secret_store", store)
     save_shared_admin_credentials("qballjos", "ManagerPass123!")
@@ -35,7 +45,9 @@ def test_qbittorrent_credentials_follow_manager_login(tmp_path: Path, monkeypatc
 
 
 def test_apply_qbittorrent_webui_login_sets_preferences(tmp_path: Path, monkeypatch):
-    store = SecretStore(key_path=tmp_path / "secret.key", storage_path=tmp_path / "secrets.enc")
+    store = SecretStore(
+        key_path=tmp_path / "secret.key", storage_path=tmp_path / "secrets.enc"
+    )
     monkeypatch.setattr("core.shared_credentials.secret_store", store)
     monkeypatch.setattr("core.integrations.qbittorrent.secret_store", store)
     save_shared_admin_credentials("qballjos", "ManagerPass123!")
@@ -57,7 +69,9 @@ def test_apply_qbittorrent_webui_login_sets_preferences(tmp_path: Path, monkeypa
             return True
 
     monkeypatch.setattr("core.integrations.qbittorrent.QBittorrentClient", FakeClient)
-    assert apply_qbittorrent_webui_login(tmp_path, 8081, restart_if_needed=False) is True
+    assert (
+        apply_qbittorrent_webui_login(tmp_path, 8081, restart_if_needed=False) is True
+    )
     conf = (tmp_path / "qBittorrent" / "qBittorrent.conf").read_text(encoding="utf-8")
     assert "WebUI\\Username=qballjos" in conf
     assert "WebUI\\Password_PBKDF2=" in conf
@@ -69,9 +83,16 @@ def test_apply_qbittorrent_webui_login_sets_preferences(tmp_path: Path, monkeypa
 @patch("core.integrations.local_auth.requests.put")
 @patch("core.integrations.local_auth.requests.get")
 def test_set_servarr_forms_auth(mock_get, mock_put):
-    mock_get.return_value = MagicMock(status_code=200, json=lambda: {"port": 8989, "bindAddress": "*"})
+    mock_get.return_value = MagicMock(
+        status_code=200, json=lambda: {"port": 8989, "bindAddress": "*"}
+    )
     mock_put.return_value = MagicMock(status_code=202)
-    assert set_servarr_forms_auth("http://127.0.0.1:8989/api/v3", "key", "amm", "SharedPass123!") is True
+    assert (
+        set_servarr_forms_auth(
+            "http://127.0.0.1:8989/api/v3", "key", "amm", "SharedPass123!"
+        )
+        is True
+    )
     payload = mock_put.call_args.kwargs["json"]
     assert payload["authenticationMethod"] == "forms"
     assert payload["username"] == "amm"
@@ -122,19 +143,33 @@ def test_set_neutarr_login_requires_login_for_local_addresses(tmp_path: Path):
     # The Cloudflare tunnel connects from 127.0.0.1, so a local bypass opens NeutArr to the internet.
     general = tmp_path / "general.json"
     general.write_text(
-        json.dumps({"local_access_bypass": True, "auth_mode": "local_bypass", "ui_theme": "dark"}),
+        json.dumps(
+            {
+                "local_access_bypass": True,
+                "auth_mode": "local_bypass",
+                "ui_theme": "dark",
+            }
+        ),
         encoding="utf-8",
     )
     assert set_neutarr_login(tmp_path, "amm", "SharedPass123!") is True
     data = json.loads(general.read_text(encoding="utf-8"))
-    assert data == {"local_access_bypass": False, "auth_mode": "login", "ui_theme": "dark"}
+    assert data == {
+        "local_access_bypass": False,
+        "auth_mode": "login",
+        "ui_theme": "dark",
+    }
 
 
-def test_neutarr_start_closes_local_bypass_on_existing_install(tmp_path: Path, monkeypatch):
+def test_neutarr_start_closes_local_bypass_on_existing_install(
+    tmp_path: Path, monkeypatch
+):
     from applications.base import SimpleApplication
     from applications.extended import NeutarrApp
 
-    (tmp_path / "general.json").write_text('{"local_access_bypass": true}', encoding="utf-8")
+    (tmp_path / "general.json").write_text(
+        '{"local_access_bypass": true}', encoding="utf-8"
+    )
     monkeypatch.setattr(SimpleApplication, "start_command", lambda self: ["neutarr"])
     app = NeutarrApp()
     app.config_dir = tmp_path
@@ -144,7 +179,9 @@ def test_neutarr_start_closes_local_bypass_on_existing_install(tmp_path: Path, m
 
 
 @patch("core.integrations.local_auth.requests.post")
-def test_set_neutarr_login_creates_first_user_with_setup_token(mock_post, tmp_path: Path):
+def test_set_neutarr_login_creates_first_user_with_setup_token(
+    mock_post, tmp_path: Path
+):
     (tmp_path / ".setup-token").write_text("tok123\n", encoding="utf-8")
     mock_post.return_value = MagicMock(status_code=201)
     assert set_neutarr_login(tmp_path, "amm", "SharedPass123!", port=9705) is True
@@ -167,28 +204,58 @@ def test_set_neutarr_login_skips_setup_without_token(mock_post, tmp_path: Path):
 
 @patch("requests.put")
 @patch("requests.get")
-def test_set_servarr_forms_auth_restarts_app_when_auth_method_changes(mock_get, mock_put, monkeypatch):
+def test_set_servarr_forms_auth_restarts_app_when_auth_method_changes(
+    mock_get, mock_put, monkeypatch
+):
     from core.integrations import local_auth
 
     restarted = []
-    monkeypatch.setattr(local_auth, "restart_app_if_running", lambda name: restarted.append(name))
-    mock_get.return_value = MagicMock(status_code=200, json=lambda: {"authenticationMethod": "none", "port": 9696})
+    monkeypatch.setattr(
+        local_auth, "restart_app_if_running", lambda name: restarted.append(name)
+    )
+    mock_get.return_value = MagicMock(
+        status_code=200, json=lambda: {"authenticationMethod": "none", "port": 9696}
+    )
     mock_put.return_value = MagicMock(status_code=202)
     # Servarr only reads the authentication method at startup, so a change needs a restart.
-    assert set_servarr_forms_auth("http://127.0.0.1:9696/api/v1", "key", "amm", "SharedPass123!", name="prowlarr") is True
+    assert (
+        set_servarr_forms_auth(
+            "http://127.0.0.1:9696/api/v1",
+            "key",
+            "amm",
+            "SharedPass123!",
+            name="prowlarr",
+        )
+        is True
+    )
     assert restarted == ["prowlarr"]
 
 
 @patch("requests.put")
 @patch("requests.get")
-def test_set_servarr_forms_auth_leaves_app_running_when_already_forms(mock_get, mock_put, monkeypatch):
+def test_set_servarr_forms_auth_leaves_app_running_when_already_forms(
+    mock_get, mock_put, monkeypatch
+):
     from core.integrations import local_auth
 
     restarted = []
-    monkeypatch.setattr(local_auth, "restart_app_if_running", lambda name: restarted.append(name))
-    mock_get.return_value = MagicMock(status_code=200, json=lambda: {"authenticationMethod": "forms", "port": 8989})
+    monkeypatch.setattr(
+        local_auth, "restart_app_if_running", lambda name: restarted.append(name)
+    )
+    mock_get.return_value = MagicMock(
+        status_code=200, json=lambda: {"authenticationMethod": "forms", "port": 8989}
+    )
     mock_put.return_value = MagicMock(status_code=202)
-    assert set_servarr_forms_auth("http://127.0.0.1:8989/api/v3", "key", "amm", "SharedPass123!", name="sonarr") is True
+    assert (
+        set_servarr_forms_auth(
+            "http://127.0.0.1:8989/api/v3",
+            "key",
+            "amm",
+            "SharedPass123!",
+            name="sonarr",
+        )
+        is True
+    )
     assert restarted == []
 
 
@@ -198,7 +265,11 @@ def test_shared_logins_run_before_slow_media_setup(tmp_path, monkeypatch):
 
     events = []
     manager = engine.IntegrationEngine(Settings(config_dir=tmp_path / "config"))
-    monkeypatch.setattr(engine, "apply_shared_local_logins", lambda **kwargs: events.append("shared logins") or [])
+    monkeypatch.setattr(
+        engine,
+        "apply_shared_local_logins",
+        lambda **kwargs: events.append("shared logins") or [],
+    )
     storage = MagicMock()
 
     def stop_at_storage():
@@ -212,23 +283,35 @@ def test_shared_logins_run_before_slow_media_setup(tmp_path, monkeypatch):
     assert events == ["shared logins", "media folders"]
 
 
-async def test_ready_servarr_gets_aio_login_before_waiting_for_shared_wiring(tmp_path, monkeypatch):
+async def test_ready_servarr_gets_aio_login_before_waiting_for_shared_wiring(
+    tmp_path, monkeypatch
+):
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
     from core.integrations import lifecycle
 
     events = []
     plugin = SimpleNamespace(
-        name="prowlarr", port=9696, config_dir=tmp_path,
-        manifest=SimpleNamespace(daemon=True), start_command=lambda: ["Prowlarr"],
-        working_directory=lambda: tmp_path, extra_env=lambda: {},
+        name="prowlarr",
+        port=9696,
+        config_dir=tmp_path,
+        manifest=SimpleNamespace(daemon=True),
+        start_command=lambda: ["Prowlarr"],
+        working_directory=lambda: tmp_path,
+        extra_env=lambda: {},
     )
     supervisor = SimpleNamespace(start=AsyncMock())
     monkeypatch.setattr(lifecycle.ProcessSupervisor, "get", lambda: supervisor)
-    monkeypatch.setattr(lifecycle.vpn_manager, "assert_can_start_tunneled_app", lambda name: None)
+    monkeypatch.setattr(
+        lifecycle.vpn_manager, "assert_can_start_tunneled_app", lambda name: None
+    )
     healthy = AsyncMock(return_value=True)
     monkeypatch.setattr(lifecycle, "_wait_healthy", healthy)
-    monkeypatch.setattr(lifecycle, "wait_for_application_api_key", AsyncMock(return_value="test-api-key"))
+    monkeypatch.setattr(
+        lifecycle,
+        "wait_for_application_api_key",
+        AsyncMock(return_value="test-api-key"),
+    )
     monkeypatch.setattr(lifecycle, "set_job", lambda *args, **kwargs: None)
 
     def configure_login(**kwargs):
@@ -283,7 +366,13 @@ def test_concurrent_servarr_login_setup_changes_auth_and_restarts_once(monkeypat
     def configure(second=False):
         if second:
             second_started.set()
-        return set_servarr_forms_auth("http://127.0.0.1:9696/api/v1", "key", "amm", "SharedPass123!", name="prowlarr")
+        return set_servarr_forms_auth(
+            "http://127.0.0.1:9696/api/v1",
+            "key",
+            "amm",
+            "SharedPass123!",
+            name="prowlarr",
+        )
 
     monkeypatch.setattr(local_auth.requests, "get", get)
     monkeypatch.setattr(local_auth.requests, "put", put)
@@ -310,15 +399,22 @@ def test_shared_login_pass_reports_progress_per_app(monkeypatch):
     messages: list[str] = []
     monkeypatch.setattr(local_auth, "set_wiring_progress", messages.append)
     monkeypatch.setattr(local_auth, "shared_admin_credentials", lambda: ("amm", "pw"))
-    monkeypatch.setattr(local_auth, "set_servarr_forms_auth", lambda *args, **kwargs: True)
-    monkeypatch.setattr(BazarrClient, "set_ui_auth", lambda self, username, password, config_dir: True)
+    monkeypatch.setattr(
+        local_auth, "set_servarr_forms_auth", lambda *args, **kwargs: True
+    )
+    monkeypatch.setattr(
+        BazarrClient, "set_ui_auth", lambda self, username, password, config_dir: True
+    )
     local_auth.apply_shared_local_logins(
         installed=lambda name: name in {"sonarr", "bazarr"},
         port_for=lambda name, fallback: fallback,
         api_key_for=lambda name: "k",
         config_dir_for=lambda name: Path("/tmp/aio-test"),
     )
-    assert messages == ["Setting the AIO login in Sonarr", "Setting the AIO login in Bazarr"]
+    assert messages == [
+        "Setting the AIO login in Sonarr",
+        "Setting the AIO login in Bazarr",
+    ]
 
 
 def test_patch_bazarr_auth_yaml_leaves_bazarr_normalised_config_alone(tmp_path: Path):

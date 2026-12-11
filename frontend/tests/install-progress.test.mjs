@@ -15,10 +15,24 @@ import * as homeLayout from '../src/homeLayout.js'
 
 function setup(file, exports, apiRequest) {
   const source = readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8')
-  const script = source.match(/<script setup>([\s\S]*?)<\/script>/)[1].replace(/^import .*\n/gm, '')
+  const script = source
+    .match(/<script setup>([\s\S]*?)<\/script>/)[1]
+    .replace(/^import\s[^']*'[^']*'\n/gm, '')
   return runInNewContext(`${script}\n;({${exports.join(',')}})`, {
-    computed, reactive, ref, apiRequest, useHomeCalendar, useHomeDownloads, useHomeRails, useHomeRequests, useHomeSearch, useHomeStatus, t, ...homeLayout,
-    homeSnapshotCache: { snapshot: null }, partialRetryDelay: () => null,
+    computed,
+    reactive,
+    ref,
+    apiRequest,
+    useHomeCalendar,
+    useHomeDownloads,
+    useHomeRails,
+    useHomeRequests,
+    useHomeSearch,
+    useHomeStatus,
+    t,
+    ...homeLayout,
+    homeSnapshotCache: { snapshot: null },
+    partialRetryDelay: () => null,
     readJson: async (response) => response.data,
     defineEmits: () => () => {},
     defineProps: () => ({}),
@@ -27,18 +41,29 @@ function setup(file, exports, apiRequest) {
     onMounted: () => {},
     onUnmounted: () => {},
     watch: () => {},
-    setTimeout: () => { throw new Error('Must not wait for configuration to enqueue the next app') },
+    setTimeout: () => {
+      throw new Error('Must not wait for configuration to enqueue the next app')
+    },
   })
 }
 
 test('wizard shows configuration and real progress without blocking the next package', async () => {
   const row = {
-    name: 'seerr', installed: true, install_job: 'configuring',
-    install_message: 'Waiting for Jellyfin', install_updated_at: 123,
+    name: 'seerr',
+    installed: true,
+    install_job: 'configuring',
+    install_message: 'Waiting for Jellyfin',
+    install_updated_at: 123,
   }
-  const panel = setup('WizardPanel.vue', ['installProgress', 'refreshInstallProgress', 'waitForAppInstall', 'installPercent'],
-    async () => ({ ok: true, data: { applications: [row] } }))
-  panel.installProgress.value = [{ name: 'seerr', status: 'installing' }, { name: 'sonarr', status: 'queued' }]
+  const panel = setup(
+    'WizardPanel.vue',
+    ['installProgress', 'refreshInstallProgress', 'waitForAppInstall', 'installPercent'],
+    async () => ({ ok: true, data: { applications: [row] } }),
+  )
+  panel.installProgress.value = [
+    { name: 'seerr', status: 'installing' },
+    { name: 'sonarr', status: 'queued' },
+  ]
   await panel.waitForAppInstall('seerr')
   assert.equal(panel.installProgress.value[0].status, 'configuring')
   assert.equal(panel.installProgress.value[0].message, 'Waiting for Jellyfin')
@@ -54,7 +79,11 @@ test('wizard shows configuration and real progress without blocking the next pac
 })
 
 test('failed live job immediately disables a cached running Home tile', () => {
-  const panel = setup('HomepagePanel.vue', ['snapshot', 'installJobs', 'launcherGroups', 'launcherOpen'], async () => {})
+  const panel = setup(
+    'HomepagePanel.vue',
+    ['snapshot', 'installJobs', 'launcherGroups', 'launcherOpen'],
+    async () => {},
+  )
   panel.snapshot.value.apps = [{ name: 'seerr', state: 'running', category: 'requests' }]
   panel.installJobs.value = { seerr: { status: 'failed', message: 'Build failed', updated_at: 123 } }
   const app = panel.launcherGroups.value[0].apps[0]
@@ -65,9 +94,19 @@ test('failed live job immediately disables a cached running Home tile', () => {
 })
 
 test('incomplete rollback disables a cached running Home tile and keeps recovery details', () => {
-  const panel = setup('HomepagePanel.vue', ['snapshot', 'installJobs', 'launcherGroups', 'launcherOpen'], async () => {})
+  const panel = setup(
+    'HomepagePanel.vue',
+    ['snapshot', 'installJobs', 'launcherGroups', 'launcherOpen'],
+    async () => {},
+  )
   panel.snapshot.value.apps = [{ name: 'seerr', state: 'running', category: 'requests' }]
-  panel.installJobs.value = { seerr: { status: 'rollback_failed', message: 'Recovery incomplete: snapshot failed', updated_at: 123 } }
+  panel.installJobs.value = {
+    seerr: {
+      status: 'rollback_failed',
+      message: 'Recovery incomplete: snapshot failed',
+      updated_at: 123,
+    },
+  }
   const app = panel.launcherGroups.value[0].apps[0]
   assert.equal(app.state_label, 'Recovery incomplete')
   assert.equal(app.sick, true)
@@ -82,9 +121,10 @@ test('home uses real timestamps, preserves stale progress, and refreshes once on
   const panel = setup('HomepagePanel.vue', ['snapshot', 'installJobs', 'loadInstallJobs'], async (path) => {
     calls.push(path)
     if (offline) throw new Error('Network unavailable')
-    const data = path === '/api/catalog/install-jobs'
-      ? { jobs: [{ ...job }] }
-      : { apps: [{ name: 'seerr', state: 'running' }] }
+    const data =
+      path === '/api/catalog/install-jobs'
+        ? { jobs: [{ ...job }] }
+        : { apps: [{ name: 'seerr', state: 'running' }] }
     return { ok: true, data }
   })
   panel.snapshot.value.apps = [{ name: 'seerr', state: 'configuring' }]

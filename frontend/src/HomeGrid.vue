@@ -44,9 +44,14 @@ const rowCell = computed(() => Math.min(cell.value, MAX_ROW) * displayScale.valu
 const rowPitch = computed(() => rowCell.value + gap.value)
 // Render in a fixed order: a node Vue moves loses its running transition and keyboard focus.
 const widgetIds = computed(() => Object.keys(props.widgetSpecs))
-const shown = computed(() => [...(live.value || props.layout)].sort((a, b) =>
-  widgetIds.value.indexOf(a.id) - widgetIds.value.indexOf(b.id)))
-const rowCount = computed(() => shown.value.reduce((most, item) => Math.max(most, item.y + item.h), 0) + (props.editing ? 3 : 0))
+const shown = computed(() =>
+  [...(live.value || props.layout)].sort(
+    (a, b) => widgetIds.value.indexOf(a.id) - widgetIds.value.indexOf(b.id),
+  ),
+)
+const rowCount = computed(
+  () => shown.value.reduce((most, item) => Math.max(most, item.y + item.h), 0) + (props.editing ? 3 : 0),
+)
 const height = computed(() => (rowCount.value ? rowCount.value * rowPitch.value - gap.value : 0))
 
 const span = (n) => n * cell.value + (n - 1) * gap.value
@@ -80,15 +85,25 @@ function sizedText(id, item) {
 }
 
 function itemLabel(item) {
-  return t('{name}, {w} by {h}, column {x}, row {y}', { name: label(item.id), w: item.w, h: item.h, x: item.x + 1, y: item.y + 1 })
+  return t('{name}, {w} by {h}, column {x}, row {y}', {
+    name: label(item.id),
+    w: item.w,
+    h: item.h,
+    x: item.x + 1,
+    y: item.y + 1,
+  })
 }
 
 /** Jumps from a new screen size or window width are not moves; only animate what the user does. */
 function settle() {
   noAnim.value = true
-  nextTick(() => requestAnimationFrame(() => requestAnimationFrame(() => {
-    noAnim.value = false
-  })))
+  nextTick(() =>
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        noAnim.value = false
+      }),
+    ),
+  )
 }
 
 let observer = null
@@ -109,13 +124,19 @@ onUnmounted(() => {
   finish()
 })
 // A drag that started on one screen size must not land on another.
-watch(() => props.bp, () => {
-  if (act) end(false)
-  settle()
-})
-watch(() => props.editing, (on) => {
-  if (!on && act) end(false)
-})
+watch(
+  () => props.bp,
+  () => {
+    if (act) end(false)
+    settle()
+  },
+)
+watch(
+  () => props.editing,
+  (on) => {
+    if (!on && act) end(false)
+  },
+)
 
 // ---- pointer: drag, resize, tap ----
 let act = null
@@ -124,9 +145,23 @@ let base = null
 function onDown(event, id) {
   if (!props.editing || act || event.button > 0) return
   if (event.target.closest('.hg-x')) return
-  const kind = event.target.closest('[data-rz]') ? 'resize' : event.target.closest('[data-grip]') ? 'drag' : 'pending'
+  const kind = event.target.closest('[data-rz]')
+    ? 'resize'
+    : event.target.closest('[data-grip]')
+      ? 'drag'
+      : 'pending'
   const mouse = event.pointerType === 'mouse'
-  act = { id, el: event.currentTarget, pid: event.pointerId, sx: event.clientX, sy: event.clientY, lx: event.clientX, ly: event.clientY, mouse, kind }
+  act = {
+    id,
+    el: event.currentTarget,
+    pid: event.pointerId,
+    sx: event.clientX,
+    sy: event.clientY,
+    lx: event.clientX,
+    ly: event.clientY,
+    mouse,
+    kind,
+  }
   // Touch on the widget itself stays a scroll; only the grip and the corner take the finger.
   if (kind !== 'pending' || mouse) event.preventDefault()
   if (kind === 'drag') beginDrag()
@@ -351,7 +386,12 @@ function onKey(event, id) {
       </defs>
       <rect width="100%" height="100%" :fill="`url(#${patternId})`" />
     </svg>
-    <div class="hg-marker" :class="{ 'is-on': marker, 'is-sizing': active?.kind === 'resize' }" :style="markerStyle" aria-hidden="true">
+    <div
+      class="hg-marker"
+      :class="{ 'is-on': marker, 'is-sizing': active?.kind === 'resize' }"
+      :style="markerStyle"
+      aria-hidden="true"
+    >
       <span v-if="marker">{{ marker.w }} × {{ marker.h }}</span>
     </div>
     <div
@@ -375,19 +415,58 @@ function onKey(event, id) {
     >
       <div class="hg-body"><slot :name="item.id" /></div>
       <template v-if="editing">
-        <button type="button" class="hg-x" tabindex="-1" :aria-label="$t('Remove {name}', { name: label(item.id) })" :title="$t('Remove {name}', { name: label(item.id) })" @click.stop="emit('remove', item.id)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        <button
+          type="button"
+          class="hg-x"
+          tabindex="-1"
+          :aria-label="$t('Remove {name}', { name: label(item.id) })"
+          :title="$t('Remove {name}', { name: label(item.id) })"
+          @click.stop="emit('remove', item.id)"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.8"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
         </button>
-        <span class="hg-grip" data-grip :title="$t('Move {name}', { name: label(item.id) })" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7" /><circle cx="15" cy="6" r="1.7" /><circle cx="9" cy="12" r="1.7" /><circle cx="15" cy="12" r="1.7" /><circle cx="9" cy="18" r="1.7" /><circle cx="15" cy="18" r="1.7" /></svg>
+        <span
+          class="hg-grip"
+          data-grip
+          :title="$t('Move {name}', { name: label(item.id) })"
+          aria-hidden="true"
+        >
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <circle cx="9" cy="6" r="1.7" />
+            <circle cx="15" cy="6" r="1.7" />
+            <circle cx="9" cy="12" r="1.7" />
+            <circle cx="15" cy="12" r="1.7" />
+            <circle cx="9" cy="18" r="1.7" />
+            <circle cx="15" cy="18" r="1.7" />
+          </svg>
         </span>
         <span class="hg-rz" data-rz :title="$t('Resize {name}', { name: label(item.id) })" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M8 19L19 8M14 19l5-5" /></svg>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.6"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M8 19L19 8M14 19l5-5" />
+          </svg>
         </span>
       </template>
     </div>
     <p class="hg-sr" aria-live="polite">{{ said }}</p>
-    <p v-if="editing" :id="hintId" class="hg-sr">{{ $t('Arrow keys move. Shift and arrow keys resize. Delete removes. Enter opens size options.') }}</p>
+    <p v-if="editing" :id="hintId" class="hg-sr">
+      {{ $t('Arrow keys move. Shift and arrow keys resize. Delete removes. Enter opens size options.') }}
+    </p>
   </div>
 </template>
 
@@ -420,7 +499,10 @@ function onKey(event, id) {
   position: absolute;
   top: 0;
   left: 0;
-  transition: transform var(--hg-duration) var(--hg-easing), width var(--hg-duration) var(--hg-easing), height var(--hg-duration) var(--hg-easing);
+  transition:
+    transform var(--hg-duration) var(--hg-easing),
+    width var(--hg-duration) var(--hg-easing),
+    height var(--hg-duration) var(--hg-easing);
   will-change: transform;
 }
 .hg.no-anim .hg-item,
@@ -438,7 +520,9 @@ function onKey(event, id) {
   flex-direction: column;
   min-width: 0;
   border-radius: var(--radius-glass);
-  transition: translate var(--hg-duration) var(--hg-easing), box-shadow var(--hg-duration) var(--hg-easing);
+  transition:
+    translate var(--hg-duration) var(--hg-easing),
+    box-shadow var(--hg-duration) var(--hg-easing);
 }
 .hg-body > :deep(*) {
   flex: 1 1 auto;
@@ -462,7 +546,10 @@ function onKey(event, id) {
 .hg-item.is-lifted .hg-body,
 .hg-item.is-resizing .hg-body {
   translate: 0 -3px;
-  box-shadow: 0 0 0 1px var(--glass-highlight), 0 8px 16px -8px rgb(0 0 0 / 0.45), var(--glass-shadow);
+  box-shadow:
+    0 0 0 1px var(--glass-highlight),
+    0 8px 16px -8px rgb(0 0 0 / 0.45),
+    var(--glass-shadow);
 }
 /* In edit mode a widget is something to arrange, not to use. */
 .hg.is-editing .hg-body {
@@ -498,7 +585,11 @@ function onKey(event, id) {
   border: 1.5px solid var(--border-strong);
   opacity: 0;
   pointer-events: none;
-  transition: transform var(--hg-duration) var(--hg-easing), width var(--hg-duration) var(--hg-easing), height var(--hg-duration) var(--hg-easing), opacity var(--hg-duration) var(--hg-easing);
+  transition:
+    transform var(--hg-duration) var(--hg-easing),
+    width var(--hg-duration) var(--hg-easing),
+    height var(--hg-duration) var(--hg-easing),
+    opacity var(--hg-duration) var(--hg-easing);
 }
 .hg-marker.is-on {
   opacity: 1;
@@ -530,7 +621,12 @@ function onKey(event, id) {
   box-shadow: var(--glass-shadow);
   backdrop-filter: blur(var(--glass-blur));
   -webkit-backdrop-filter: blur(var(--glass-blur));
-  transition: color var(--hg-duration) var(--hg-easing), background-color var(--hg-duration) var(--hg-easing), border-color var(--hg-duration) var(--hg-easing), box-shadow var(--hg-duration) var(--hg-easing), opacity var(--hg-duration) var(--hg-easing);
+  transition:
+    color var(--hg-duration) var(--hg-easing),
+    background-color var(--hg-duration) var(--hg-easing),
+    border-color var(--hg-duration) var(--hg-easing),
+    box-shadow var(--hg-duration) var(--hg-easing),
+    opacity var(--hg-duration) var(--hg-easing);
 }
 .hg-grip:hover,
 .hg-rz:hover,
@@ -539,7 +635,9 @@ function onKey(event, id) {
   color: var(--color-primary);
   background: var(--floating-bg);
   border-color: var(--border-active);
-  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    var(--glass-shadow);
 }
 .hg-item.is-lifted .hg-grip {
   cursor: grabbing;

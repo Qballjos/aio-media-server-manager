@@ -5,7 +5,16 @@ import TwoFactorSettings from './TwoFactorSettings.vue'
 import PasskeySettings from './PasskeySettings.vue'
 
 const { form, saving, account } = inject('settings')
-const { passwordForm, passwordSaving, profileAvatar, avatarUploading, uploadProfileAvatar, resetProfileAvatar, saveAccount, savePassword } = account
+const {
+  passwordForm,
+  passwordSaving,
+  profileAvatar,
+  avatarUploading,
+  uploadProfileAvatar,
+  resetProfileAvatar,
+  saveAccount,
+  savePassword,
+} = account
 const passkeyRevision = ref(0)
 </script>
 
@@ -18,7 +27,11 @@ const passkeyRevision = ref(0)
     </div>
     <div class="brand-asset-list account-avatar-block">
       <div class="brand-asset-row">
-        <div class="account-avatar-preview" :class="{ 'has-image': profileAvatar.has_avatar && profileAvatar.avatar_url }" aria-hidden="true">
+        <div
+          class="account-avatar-preview"
+          :class="{ 'has-image': profileAvatar.has_avatar && profileAvatar.avatar_url }"
+          aria-hidden="true"
+        >
           <img
             v-if="profileAvatar.has_avatar && profileAvatar.avatar_url"
             :src="profileAvatar.avatar_url"
@@ -36,7 +49,7 @@ const passkeyRevision = ref(0)
         </div>
         <div class="brand-asset-actions">
           <label class="ui-btn ui-btn-ghost brand-upload-btn">
-            {{ avatarUploading ? $t("Uploading…") : $t('Upload') }}
+            {{ avatarUploading ? $t('Uploading…') : $t('Upload') }}
             <input
               type="file"
               accept="image/png,image/jpeg,image/webp,image/gif"
@@ -57,19 +70,25 @@ const passkeyRevision = ref(0)
       </div>
     </div>
     <form class="form-stack profile-form" @submit.prevent="saveAccount">
-      <label class="ui-field">{{ $t('Username') }}
+      <label class="ui-field"
+        >{{ $t('Username') }}
         <input v-model="form.username" class="ui-input" required />
       </label>
-      <label class="ui-field">{{ $t('First name') }}
+      <label class="ui-field"
+        >{{ $t('First name') }}
         <input v-model="form.first_name" class="ui-input" maxlength="80" autocomplete="given-name" />
       </label>
-      <label class="ui-field">{{ $t('Last name') }}
+      <label class="ui-field"
+        >{{ $t('Last name') }}
         <input v-model="form.last_name" class="ui-input" maxlength="80" autocomplete="family-name" />
       </label>
-      <label class="ui-field">{{ $t('Email') }}
+      <label class="ui-field"
+        >{{ $t('Email') }}
         <input v-model="form.email" type="email" class="ui-input" required />
       </label>
-      <button type="submit" class="ui-btn ui-btn-primary" :disabled="saving">{{ saving ? $t('Saving…') : $t('Save profile') }}</button>
+      <button type="submit" class="ui-btn ui-btn-primary" :disabled="saving">
+        {{ saving ? $t('Saving…') : $t('Save profile') }}
+      </button>
     </form>
   </div>
   <div class="glass-card settings-card">
@@ -78,16 +97,41 @@ const passkeyRevision = ref(0)
       <p>{{ $t('Enter your current password and choose a new password.') }}</p>
     </div>
     <form class="form-stack profile-form" @submit.prevent="savePassword">
-      <label class="ui-field">{{ $t('Current password') }}
-        <input v-model="passwordForm.current_password" type="password" class="ui-input" required autocomplete="current-password" />
+      <label class="ui-field"
+        >{{ $t('Current password') }}
+        <input
+          v-model="passwordForm.current_password"
+          type="password"
+          class="ui-input"
+          required
+          autocomplete="current-password"
+        />
       </label>
-      <label class="ui-field">{{ $t('New password') }}
-        <input v-model="passwordForm.new_password" type="password" class="ui-input" required minlength="8" autocomplete="new-password" />
+      <label class="ui-field"
+        >{{ $t('New password') }}
+        <input
+          v-model="passwordForm.new_password"
+          type="password"
+          class="ui-input"
+          required
+          minlength="8"
+          autocomplete="new-password"
+        />
       </label>
-      <label class="ui-field">{{ $t('Confirm new password') }}
-        <input v-model="passwordForm.confirm_password" type="password" class="ui-input" required minlength="8" autocomplete="new-password" />
+      <label class="ui-field"
+        >{{ $t('Confirm new password') }}
+        <input
+          v-model="passwordForm.confirm_password"
+          type="password"
+          class="ui-input"
+          required
+          minlength="8"
+          autocomplete="new-password"
+        />
       </label>
-      <button type="submit" class="ui-btn ui-btn-primary" :disabled="passwordSaving">{{ passwordSaving ? $t('Saving…') : $t('Change password') }}</button>
+      <button type="submit" class="ui-btn ui-btn-primary" :disabled="passwordSaving">
+        {{ passwordSaving ? $t('Saving…') : $t('Change password') }}
+      </button>
     </form>
   </div>
   <StreamingSettings scope="admin" />

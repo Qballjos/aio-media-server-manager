@@ -33,7 +33,9 @@ def list_pending(rules: list[Rule], ledger: Ledger) -> list[dict[str, Any]]:
     return items
 
 
-def _pending(rules: list[Rule], ledger: Ledger, rule_id: str) -> tuple[Rule, dict[str, Any]]:
+def _pending(
+    rules: list[Rule], ledger: Ledger, rule_id: str
+) -> tuple[Rule, dict[str, Any]]:
     entry = ledger.get(rule_id)
     rule = next((r for r in rules if r.id == rule_id), None)
     if rule is None or not entry or entry.get("outcome") != "pending_review":
@@ -41,20 +43,28 @@ def _pending(rules: list[Rule], ledger: Ledger, rule_id: str) -> tuple[Rule, dic
     return rule, entry
 
 
-def apply_pending(facts: Facts, rules: list[Rule], ledger: Ledger, rule_id: str) -> None:
+def apply_pending(
+    facts: Facts, rules: list[Rule], ledger: Ledger, rule_id: str
+) -> None:
     rule, entry = _pending(rules, ledger, rule_id)
     if not facts.answering(rule.target):
         raise RuntimeError("target app is not running")
     desired = rule.desired(facts)
     rule.apply(facts, desired)
     ledger.record(
-        rule_id, version=entry.get("version", rule.version), fingerprint=entry.get("fingerprint"),
-        outcome="applied", desired=desired,
+        rule_id,
+        version=entry.get("version", rule.version),
+        fingerprint=entry.get("fingerprint"),
+        outcome="applied",
+        desired=desired,
     )
 
 
 def dismiss_pending(rules: list[Rule], ledger: Ledger, rule_id: str) -> None:
     _, entry = _pending(rules, ledger, rule_id)
     ledger.record(
-        rule_id, version=entry.get("version", 1), fingerprint=entry.get("fingerprint"), outcome="declined"
+        rule_id,
+        version=entry.get("version", 1),
+        fingerprint=entry.get("fingerprint"),
+        outcome="declined",
     )

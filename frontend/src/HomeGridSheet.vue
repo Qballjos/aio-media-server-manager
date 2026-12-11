@@ -66,13 +66,34 @@ onUnmounted(() => {
         role="dialog"
         aria-modal="true"
         @keydown="trapDialogTab($event, $event.currentTarget)"
-        :aria-label="mode === 'add' ? $t('Add widget') : $t('{name} settings', { name: $t(WIDGETS[item.id].label) })"
+        :aria-label="
+          mode === 'add' ? $t('Add widget') : $t('{name} settings', { name: $t(WIDGETS[item.id].label) })
+        "
       >
         <div class="home-sheet-head">
           <h3>{{ mode === 'add' ? $t('Add widget') : $t(WIDGETS[item.id].label) }}</h3>
-          <span class="home-sheet-dim">{{ mode === 'add' ? $t('{size} · {count} columns', { size: $t(size.label), count: size.cols }) : `${item.w} × ${item.h}` }}</span>
-          <button ref="closeButton" type="button" class="ui-btn ui-btn-ghost ui-btn-icon" :aria-label="$t('Close')" @click="emit('close')">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          <span class="home-sheet-dim">{{
+            mode === 'add'
+              ? $t('{size} · {count} columns', { size: $t(size.label), count: size.cols })
+              : `${item.w} × ${item.h}`
+          }}</span>
+          <button
+            ref="closeButton"
+            type="button"
+            class="ui-btn ui-btn-ghost ui-btn-icon"
+            :aria-label="$t('Close')"
+            @click="emit('close')"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
           </button>
         </div>
 
@@ -80,10 +101,22 @@ onUnmounted(() => {
           <div class="home-sheet-section">
             <span class="home-sheet-label">{{ $t('Add to') }}</span>
             <div class="home-sheet-options" role="group" :aria-label="$t('Add to')">
-              <button type="button" class="home-sheet-option" :class="{ 'is-on': !everySize }" :aria-pressed="!everySize" @click="everySize = false">
+              <button
+                type="button"
+                class="home-sheet-option"
+                :class="{ 'is-on': !everySize }"
+                :aria-pressed="!everySize"
+                @click="everySize = false"
+              >
                 {{ $t('This size') }}<small>{{ $t('{size} only', { size: $t(size.label) }) }}</small>
               </button>
-              <button type="button" class="home-sheet-option" :class="{ 'is-on': everySize }" :aria-pressed="everySize" @click="everySize = true">
+              <button
+                type="button"
+                class="home-sheet-option"
+                :class="{ 'is-on': everySize }"
+                :aria-pressed="everySize"
+                @click="everySize = true"
+              >
                 {{ $t('Every size') }}<small>{{ $t('Phone, Tablet and Desktop') }}</small>
               </button>
             </div>
@@ -91,10 +124,20 @@ onUnmounted(() => {
           <div class="home-sheet-section">
             <span class="home-sheet-label">{{ $t('Widgets') }}</span>
             <div v-if="missing.length" class="home-sheet-pick">
-              <button v-for="id in missing" :key="id" type="button" class="home-sheet-row" @click="emit('add', id, everySize)">
+              <button
+                v-for="id in missing"
+                :key="id"
+                type="button"
+                class="home-sheet-row"
+                @click="emit('add', id, everySize)"
+              >
                 <span class="home-sheet-row-text">
                   <strong>{{ $t(WIDGETS[id].label) }}</strong>
-                  <span>{{ elsewhere[id]?.length ? $t('On {sizes}', { sizes: elsewhere[id].map((label) => $t(label)).join(', ') }) : $t('Not on any screen size yet') }}</span>
+                  <span>{{
+                    elsewhere[id]?.length
+                      ? $t('On {sizes}', { sizes: elsewhere[id].map((label) => $t(label)).join(', ') })
+                      : $t('Not on any screen size yet')
+                  }}</span>
                 </span>
                 <span class="home-sheet-dim">{{ startSize(id) }}</span>
               </button>
@@ -119,9 +162,13 @@ onUnmounted(() => {
                 {{ $t(name) }}<small>{{ w }} × {{ h }}</small>
               </button>
             </div>
-            <p class="home-sheet-note">{{ $t('Or drag the corner of the widget for any size in between.') }}</p>
+            <p class="home-sheet-note">
+              {{ $t('Or drag the corner of the widget for any size in between.') }}
+            </p>
           </div>
-          <button type="button" class="ui-btn ui-btn-ghost home-sheet-remove" @click="emit('remove')">{{ $t('Remove from {size}', { size: $t(size.label) }) }}</button>
+          <button type="button" class="ui-btn ui-btn-ghost home-sheet-remove" @click="emit('remove')">
+            {{ $t('Remove from {size}', { size: $t(size.label) }) }}
+          </button>
         </template>
       </div>
     </div>

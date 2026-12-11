@@ -125,7 +125,7 @@ async function checkAuthStatus({ retries = 6 } = {}) {
         applySession(data)
         emit('status', data)
         if (data.authenticated) emit('session', data)
-        else if (!data.setup_required && !await checkMediaSession()) loadMediaProvider()
+        else if (!data.setup_required && !(await checkMediaSession())) loadMediaProvider()
         authReady.value = true
         if (passkeyReady.value) nextTick(startPasskeyAutofill)
         return
@@ -267,207 +267,276 @@ onUnmounted(() => {
 </script>
 
 <template>
-      <LanguageSelect v-if="authReady" codes />
-      <section v-if="!authReady" class="auth-card-wrapper animate-fade">
-        <AppLoader label="Connecting to the manager" />
-      </section>
-      <section v-else-if="authStatusError" class="auth-card-wrapper animate-fade">
-        <div ref="cardRef" class="glass-card auth-card" :style="tiltStyle">
-          <div class="auth-glare" :style="glareStyle"></div>
-          <div class="card-header-accent">
-            <h2>{{ $t('Manager unreachable') }}</h2>
-            <p role="alert">{{ authStatusError }}</p>
-          </div>
-          <button type="button" class="ui-btn ui-btn-primary btn-block" @click="checkAuthStatus({ retries: 6 })">
-            {{ $t('Retry connection') }}
+  <LanguageSelect v-if="authReady" codes />
+  <section v-if="!authReady" class="auth-card-wrapper animate-fade">
+    <AppLoader label="Connecting to the manager" />
+  </section>
+  <section v-else-if="authStatusError" class="auth-card-wrapper animate-fade">
+    <div ref="cardRef" class="glass-card auth-card" :style="tiltStyle">
+      <div class="auth-glare" :style="glareStyle"></div>
+      <div class="card-header-accent">
+        <h2>{{ $t('Manager unreachable') }}</h2>
+        <p role="alert">{{ authStatusError }}</p>
+      </div>
+      <button type="button" class="ui-btn ui-btn-primary btn-block" @click="checkAuthStatus({ retries: 6 })">
+        {{ $t('Retry connection') }}
+      </button>
+    </div>
+  </section>
+  <!-- 1. First-run Admin Setup View -->
+  <section v-else-if="authStatus.setup_required" class="auth-card-wrapper animate-fade">
+    <div ref="cardRef" class="glass-card auth-card" :style="tiltStyle">
+      <div class="auth-glare" :style="glareStyle"></div>
+      <div class="card-glow"></div>
+      <div class="card-header-accent">
+        <img :src="brandLogoUrl" :alt="brandTitle" class="auth-logo" />
+        <span class="accent-badge">{{ $t('SETUP') }}</span>
+        <h2>{{ $t('Create administrator') }}</h2>
+        <p>{{ $t('Create the local admin account that protects the dashboard and API.') }}</p>
+      </div>
+
+      <form @submit.prevent="handleSetup" class="auth-form">
+        <div v-if="authError" class="alert-banner alert-error" role="alert">
+          {{ authError }}
+        </div>
+
+        <div class="form-group">
+          <label class="ui-field"
+            >{{ $t('Setup token') }}
+            <input
+              v-model="authForm.setupToken"
+              type="text"
+              required
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              aria-describedby="setup-token-help"
+              class="ui-input font-mono"
+            />
+          </label>
+          <p id="setup-token-help" class="ui-field-hint">
+            {{
+              $t(
+                'Copy the one-time setup token from the manager log. With Docker, run docker logs on the container and look for “First-run setup token”.',
+              )
+            }}
+          </p>
+        </div>
+
+        <div class="form-group">
+          <label class="ui-field"
+            >{{ $t('Username') }}
+            <input
+              v-model="authForm.username"
+              type="text"
+              placeholder="admin"
+              required
+              autocomplete="username"
+              class="ui-input font-mono"
+            />
+          </label>
+        </div>
+
+        <div class="form-group">
+          <label class="ui-field"
+            >{{ $t('Email address') }}
+            <input
+              v-model="authForm.email"
+              type="email"
+              placeholder="you@example.com"
+              required
+              autocomplete="email"
+              class="ui-input"
+            />
+          </label>
+        </div>
+
+        <div class="form-group">
+          <label class="ui-field"
+            >{{ $t('Password (minimum 8 characters)') }}
+            <input
+              v-model="authForm.password"
+              type="password"
+              autocomplete="new-password"
+              placeholder="••••••••••••"
+              required
+              class="ui-input"
+            />
+          </label>
+        </div>
+
+        <div class="form-group">
+          <label class="ui-field"
+            >{{ $t('Confirm password') }}
+            <input
+              v-model="authForm.confirmPassword"
+              type="password"
+              autocomplete="new-password"
+              placeholder="••••••••••••"
+              required
+              class="ui-input"
+            />
+          </label>
+        </div>
+
+        <button
+          type="submit"
+          :disabled="authLoading"
+          class="ui-btn ui-btn-primary btn-block"
+          :aria-label="authLoading ? $t('Working…') : undefined"
+        >
+          <span v-if="authLoading" class="spinner"></span>
+          <span v-else>{{ $t('Create account') }}</span>
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- 2. Login View (when not authenticated & setup done) -->
+  <section v-else-if="!authStatus.authenticated" class="auth-card-wrapper animate-fade">
+    <div ref="cardRef" class="glass-card auth-card" :style="tiltStyle">
+      <div class="auth-glare" :style="glareStyle"></div>
+      <div class="card-glow"></div>
+      <div class="card-header-accent">
+        <img :src="brandLogoUrl" :alt="brandTitle" class="auth-logo" />
+        <h2>{{ $t('Sign in') }}</h2>
+        <p v-if="brandLoginMessage" class="auth-personal-message">{{ brandLoginMessage }}</p>
+      </div>
+
+      <form v-show="signInMode === 'admin'" @submit.prevent="handleLogin" class="auth-form">
+        <div v-if="authError" class="alert-banner alert-error" role="alert">
+          {{ authError }}
+        </div>
+
+        <template v-if="passkeyReady && !factorRequired">
+          <button
+            type="button"
+            class="ui-btn ui-btn-primary btn-block"
+            :disabled="authLoading"
+            @click="handlePasskeyLogin"
+          >
+            {{ $t('Sign in with a passkey') }}
           </button>
-        </div>
-      </section>
-      <!-- 1. First-run Admin Setup View -->
-      <section v-else-if="authStatus.setup_required" class="auth-card-wrapper animate-fade">
-        <div ref="cardRef" class="glass-card auth-card" :style="tiltStyle">
-          <div class="auth-glare" :style="glareStyle"></div>
-          <div class="card-glow"></div>
-          <div class="card-header-accent">
-            <img
-              :src="brandLogoUrl"
-              :alt="brandTitle"
-              class="auth-logo"
+          <p class="auth-divider">
+            <span>{{ $t('or use your password') }}</span>
+          </p>
+        </template>
+
+        <div v-show="!factorRequired" class="form-group">
+          <label class="ui-field"
+            >{{ $t('Username') }}
+            <input
+              ref="usernameInput"
+              v-model="authForm.username"
+              type="text"
+              placeholder="admin"
+              required
+              autofocus
+              :autocomplete="passkeyReady ? 'username webauthn' : 'username'"
+              class="ui-input font-mono"
             />
-            <span class="accent-badge">{{ $t('SETUP') }}</span>
-            <h2>{{ $t('Create administrator') }}</h2>
-            <p>{{ $t('Create the local admin account that protects the dashboard and API.') }}</p>
-          </div>
-
-          <form @submit.prevent="handleSetup" class="auth-form">
-            <div v-if="authError" class="alert-banner alert-error" role="alert">
-              {{ authError }}
-            </div>
-
-            <div class="form-group">
-              <label class="ui-field">{{ $t('Setup token') }}
-              <input
-                v-model="authForm.setupToken"
-                type="text"
-                required
-                autocomplete="off"
-                autocapitalize="off"
-                spellcheck="false"
-                aria-describedby="setup-token-help"
-                class="ui-input font-mono"
-              />
-              </label>
-              <p id="setup-token-help" class="ui-field-hint">{{ $t('Copy the one-time setup token from the manager log. With Docker, run docker logs on the container and look for “First-run setup token”.') }}</p>
-            </div>
-
-            <div class="form-group">
-              <label class="ui-field">{{ $t('Username') }}
-              <input
-                v-model="authForm.username"
-                type="text"
-                placeholder="admin"
-                required
-                autocomplete="username"
-                class="ui-input font-mono"
-              />
-              </label>
-            </div>
-
-            <div class="form-group">
-              <label class="ui-field">{{ $t('Email address') }}
-              <input
-                v-model="authForm.email"
-                type="email"
-                placeholder="you@example.com"
-                required
-                autocomplete="email"
-                class="ui-input"
-              />
-              </label>
-            </div>
-
-            <div class="form-group">
-              <label class="ui-field">{{ $t('Password (minimum 8 characters)') }}
-              <input
-                v-model="authForm.password"
-                type="password"
-                autocomplete="new-password"
-                placeholder="••••••••••••"
-                required
-                class="ui-input"
-              />
-              </label>
-            </div>
-
-            <div class="form-group">
-              <label class="ui-field">{{ $t('Confirm password') }}
-              <input
-                v-model="authForm.confirmPassword"
-                type="password"
-                autocomplete="new-password"
-                placeholder="••••••••••••"
-                required
-                class="ui-input"
-              />
-              </label>
-            </div>
-
-            <button type="submit" :disabled="authLoading" class="ui-btn ui-btn-primary btn-block" :aria-label="authLoading ? $t('Working…') : undefined">
-              <span v-if="authLoading" class="spinner"></span>
-              <span v-else>{{ $t('Create account') }}</span>
-            </button>
-          </form>
+          </label>
         </div>
-      </section>
 
-      <!-- 2. Login View (when not authenticated & setup done) -->
-      <section v-else-if="!authStatus.authenticated" class="auth-card-wrapper animate-fade">
-        <div ref="cardRef" class="glass-card auth-card" :style="tiltStyle">
-          <div class="auth-glare" :style="glareStyle"></div>
-          <div class="card-glow"></div>
-          <div class="card-header-accent">
-            <img
-              :src="brandLogoUrl"
-              :alt="brandTitle"
-              class="auth-logo"
+        <div v-show="!factorRequired" class="form-group">
+          <label class="ui-field"
+            >{{ $t('Password') }}
+            <input
+              v-model="authForm.password"
+              type="password"
+              autocomplete="current-password"
+              placeholder="••••••••••••"
+              required
+              class="ui-input"
             />
-            <h2>{{ $t('Sign in') }}</h2>
-            <p v-if="brandLoginMessage" class="auth-personal-message">{{ brandLoginMessage }}</p>
-          </div>
-
-          <form v-show="signInMode === 'admin'" @submit.prevent="handleLogin" class="auth-form">
-            <div v-if="authError" class="alert-banner alert-error" role="alert">
-              {{ authError }}
-            </div>
-
-            <template v-if="passkeyReady && !factorRequired">
-              <button type="button" class="ui-btn ui-btn-primary btn-block" :disabled="authLoading" @click="handlePasskeyLogin">
-                {{ $t('Sign in with a passkey') }}
-              </button>
-              <p class="auth-divider"><span>{{ $t('or use your password') }}</span></p>
-            </template>
-
-            <div v-show="!factorRequired" class="form-group">
-              <label class="ui-field">{{ $t('Username') }}
-              <input
-                ref="usernameInput"
-                v-model="authForm.username"
-                type="text"
-                placeholder="admin"
-                required
-                autofocus
-                :autocomplete="passkeyReady ? 'username webauthn' : 'username'"
-                class="ui-input font-mono"
-              />
-              </label>
-            </div>
-
-            <div v-show="!factorRequired" class="form-group">
-              <label class="ui-field">{{ $t('Password') }}
-              <input
-                v-model="authForm.password"
-                type="password"
-                autocomplete="current-password"
-                placeholder="••••••••••••"
-                required
-                class="ui-input"
-              />
-              </label>
-            </div>
-
-            <div v-if="factorRequired" class="form-group">
-              <label class="ui-field">{{ $t('Authenticator or recovery code') }}
-                <input ref="factorInput" v-model="factorCode" class="ui-input" autocomplete="one-time-code"
-                       autocapitalize="off" spellcheck="false" maxlength="128" required />
-              </label>
-            </div>
-
-            <button type="submit" :disabled="authLoading" class="ui-btn btn-block"
-                    :class="passkeyReady && !factorRequired ? 'ui-btn-ghost' : 'ui-btn-primary'"
-                    :aria-label="authLoading ? $t('Working…') : undefined">
-              <span v-if="authLoading" class="spinner"></span>
-              <span v-else>{{ factorRequired ? $t('Verify and sign in') : (passkeyReady ? $t('Sign in with password') : $t('Sign in')) }}</span>
-            </button>
-            <button v-if="factorRequired" type="button" class="ui-btn ui-btn-ghost" :disabled="authLoading" @click="resetLogin">
-              {{ $t('Back') }}
-            </button>
-          </form>
-          <MediaSignIn v-if="mediaProvider && signInMode === 'media'" :provider="mediaProvider"
-                       :disabled="authLoading" @session="openMediaSession" />
-          <div v-if="mediaProvider && !factorRequired" class="sign-in-switch">
-            <button type="button" class="ui-btn ui-btn-ghost btn-block" :disabled="authLoading"
-                    @click="signInMode = signInMode === 'media' ? 'admin' : 'media'">
-              {{ signInMode === 'media'
-                ? $t('Sign in as administrator')
-                : (mediaProvider === 'plex' ? $t('Media user? Sign in with Plex') : $t('Media user? Sign in with Jellyfin')) }}
-            </button>
-          </div>
+          </label>
         </div>
-      </section>
+
+        <div v-if="factorRequired" class="form-group">
+          <label class="ui-field"
+            >{{ $t('Authenticator or recovery code') }}
+            <input
+              ref="factorInput"
+              v-model="factorCode"
+              class="ui-input"
+              autocomplete="one-time-code"
+              autocapitalize="off"
+              spellcheck="false"
+              maxlength="128"
+              required
+            />
+          </label>
+        </div>
+
+        <button
+          type="submit"
+          :disabled="authLoading"
+          class="ui-btn btn-block"
+          :class="passkeyReady && !factorRequired ? 'ui-btn-ghost' : 'ui-btn-primary'"
+          :aria-label="authLoading ? $t('Working…') : undefined"
+        >
+          <span v-if="authLoading" class="spinner"></span>
+          <span v-else>{{
+            factorRequired
+              ? $t('Verify and sign in')
+              : passkeyReady
+                ? $t('Sign in with password')
+                : $t('Sign in')
+          }}</span>
+        </button>
+        <button
+          v-if="factorRequired"
+          type="button"
+          class="ui-btn ui-btn-ghost"
+          :disabled="authLoading"
+          @click="resetLogin"
+        >
+          {{ $t('Back') }}
+        </button>
+      </form>
+      <MediaSignIn
+        v-if="mediaProvider && signInMode === 'media'"
+        :provider="mediaProvider"
+        :disabled="authLoading"
+        @session="openMediaSession"
+      />
+      <div v-if="mediaProvider && !factorRequired" class="sign-in-switch">
+        <button
+          type="button"
+          class="ui-btn ui-btn-ghost btn-block"
+          :disabled="authLoading"
+          @click="signInMode = signInMode === 'media' ? 'admin' : 'media'"
+        >
+          {{
+            signInMode === 'media'
+              ? $t('Sign in as administrator')
+              : mediaProvider === 'plex'
+                ? $t('Media user? Sign in with Plex')
+                : $t('Media user? Sign in with Jellyfin')
+          }}
+        </button>
+      </div>
+    </div>
+  </section>
 </template>
 
 <style scoped>
-.auth-divider { display: flex; align-items: center; gap: .75rem; margin: 0; color: var(--text-muted); }
-.auth-divider::before, .auth-divider::after { content: ""; flex: 1; border-top: 1px solid var(--border-subtle); }
-.sign-in-switch { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border-subtle); }
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  color: var(--text-muted);
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--border-subtle);
+}
+.sign-in-switch {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-subtle);
+}
 </style>

@@ -17,10 +17,15 @@ function setup(t, { expiresIn = 180_000, responses = [] } = {}) {
     },
     expiresAt: Date.now() + expiresIn,
     onDone: (data) => calls.done.push(data),
-    onExpired: () => { calls.expired += 1 },
+    onExpired: () => {
+      calls.expired += 1
+    },
     onError: (error) => calls.errors.push(error.message),
   })
-  const advance = async (ms) => { t.mock.timers.tick(ms); await flush() }
+  const advance = async (ms) => {
+    t.mock.timers.tick(ms)
+    await flush()
+  }
   return { poll, calls, advance }
 }
 
@@ -66,12 +71,19 @@ test('stops when cancelled', async (t) => {
 
 test('never stacks requests while one is in flight', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 })
-  let inFlight = 0, peak = 0, release
+  let inFlight = 0,
+    peak = 0,
+    release
   const poll = pollMediaSignIn({
     check: () => {
       inFlight += 1
       peak = Math.max(peak, inFlight)
-      return new Promise((resolve) => { release = () => { inFlight -= 1; resolve(null) } })
+      return new Promise((resolve) => {
+        release = () => {
+          inFlight -= 1
+          resolve(null)
+        }
+      })
     },
     expiresAt: 180_000,
   })

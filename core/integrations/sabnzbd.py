@@ -20,7 +20,17 @@ from core.storage import chmod_nofollow, read_text_nofollow
 logger = logging.getLogger(__name__)
 
 _JUNK_SERVER_NAMES = frozenset(
-    {"host", "port", "username", "password", "connections", "ssl", "enable", "displayname", "name"}
+    {
+        "host",
+        "port",
+        "username",
+        "password",
+        "connections",
+        "ssl",
+        "enable",
+        "displayname",
+        "name",
+    }
 )
 
 _INI_KEY = re.compile(r"(?im)^api_key\s*=\s*[\"']?([0-9a-zA-Z]{16,})[\"']?")
@@ -83,7 +93,11 @@ def read_sabnzbd_ini_server(config_dir: Path | None) -> dict[str, Any] | None:
             blocks[-1][key.strip().lower()] = value
     for block in blocks:
         host = block.get("host", "").strip()
-        if not host or block["_name"] in _JUNK_SERVER_NAMES or block.get("enable", "1") == "0":
+        if (
+            not host
+            or block["_name"] in _JUNK_SERVER_NAMES
+            or block.get("enable", "1") == "0"
+        ):
             continue
         return {
             "host": host,
@@ -97,11 +111,15 @@ def read_sabnzbd_ini_server(config_dir: Path | None) -> dict[str, Any] | None:
 
 
 class SABnzbdClient:
-    def __init__(self, host: str = "127.0.0.1", port: int = 8085, api_key: Optional[str] = None):
+    def __init__(
+        self, host: str = "127.0.0.1", port: int = 8085, api_key: Optional[str] = None
+    ):
         self.base_url = f"http://{host}:{port}/api"
         self.api_key = api_key
 
-    def _request(self, mode: str, extra_params: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    def _request(
+        self, mode: str, extra_params: Optional[dict[str, Any]] = None
+    ) -> dict[str, Any]:
         params = {"mode": mode, "output": "json"}
         if self.api_key:
             params["apikey"] = self.api_key
@@ -118,14 +136,18 @@ class SABnzbdClient:
 
     def get_misc_config(self, keys: list[str]) -> dict[str, Any]:
         data = self._request("get_config", {"section": "misc"})
-        misc = (data.get("config") or {}).get("misc") if isinstance(data, dict) else None
+        misc = (
+            (data.get("config") or {}).get("misc") if isinstance(data, dict) else None
+        )
         if not isinstance(misc, dict) or data.get("status") is False:
             raise RuntimeError("SABnzbd get_config failed")
         return {key: misc.get(key) for key in keys}
 
     def set_misc_config(self, values: dict[str, Any]) -> None:
         for key, value in values.items():
-            data = self._request("set_config", {"section": "misc", "keyword": key, "value": value})
+            data = self._request(
+                "set_config", {"section": "misc", "keyword": key, "value": value}
+            )
             if data.get("status") is False:
                 raise RuntimeError(f"SABnzbd set_config {key} failed")
 
@@ -143,7 +165,9 @@ class SABnzbdClient:
         want = (name or "").strip().lower()
         if not want:
             return False
-        return want in {item.lower() for item in self.get_categories() if item not in {"*", ""}}
+        return want in {
+            item.lower() for item in self.get_categories() if item not in {"*", ""}
+        }
 
     def add_category(self, name: str, dir_path: str = "") -> bool:
         """Create or update a category (SABnzbd 5: set_config on the categories section)."""
@@ -175,11 +199,17 @@ class SABnzbdClient:
             "set_config",
             {"section": "misc", "keyword": "download_dir", "value": incomplete_dir},
         )
-        return bool(complete_ok.get("status", False)) and bool(incomplete_ok.get("status", False))
+        return bool(complete_ok.get("status", False)) and bool(
+            incomplete_ok.get("status", False)
+        )
 
     def set_login(self, username: str, password: str) -> bool:
-        user_ok = self._request("set_config", {"section": "misc", "keyword": "username", "value": username})
-        pass_ok = self._request("set_config", {"section": "misc", "keyword": "password", "value": password})
+        user_ok = self._request(
+            "set_config", {"section": "misc", "keyword": "username", "value": username}
+        )
+        pass_ok = self._request(
+            "set_config", {"section": "misc", "keyword": "password", "value": password}
+        )
         return bool(user_ok.get("status", False)) and bool(pass_ok.get("status", False))
 
     def add_news_server(
@@ -227,7 +257,11 @@ class SABnzbdClient:
         if ok:
             logger.info("Configured SABnzbd Usenet server '%s'.", name)
         else:
-            logger.warning("SABnzbd Usenet server '%s' was not saved (%s).", name, res.get("error") or res)
+            logger.warning(
+                "SABnzbd Usenet server '%s' was not saved (%s).",
+                name,
+                res.get("error") or res,
+            )
         return ok
 
     def list_servers(self) -> list[dict[str, Any]]:
@@ -236,7 +270,9 @@ class SABnzbdClient:
         seen: set[str] = set()
         unique: list[dict[str, Any]] = []
         for item in rows:
-            ident = str(item.get("name") or item.get("displayname") or item.get("host") or "")
+            ident = str(
+                item.get("name") or item.get("displayname") or item.get("host") or ""
+            )
             if ident in seen:
                 continue
             seen.add(ident)
@@ -249,8 +285,14 @@ class SABnzbdClient:
         if not want:
             return True
         for item in self.list_servers():
-            if want in (str(item.get("host") or "").strip().lower(), str(item.get("name") or "").strip().lower()):
-                self._request("del_config", {"section": "servers", "keyword": str(item.get("name") or host)})
+            if want in (
+                str(item.get("host") or "").strip().lower(),
+                str(item.get("name") or "").strip().lower(),
+            ):
+                self._request(
+                    "del_config",
+                    {"section": "servers", "keyword": str(item.get("name") or host)},
+                )
         return not self._has_news_server(host)
 
     def _has_news_server(self, host: str) -> bool:
@@ -285,7 +327,10 @@ def _server_dicts(obj: Any) -> list[dict[str, Any]]:
     found: list[dict[str, Any]] = []
     if isinstance(obj, dict):
         keys = {str(key).lower() for key in obj}
-        if "host" in keys or ("name" in keys and ("ssl" in keys or "connections" in keys or "displayname" in keys)):
+        if "host" in keys or (
+            "name" in keys
+            and ("ssl" in keys or "connections" in keys or "displayname" in keys)
+        ):
             found.append(obj)
         else:
             for value in obj.values():
@@ -447,7 +492,10 @@ def _sabnzbd_public_hostnames() -> list[str]:
 
         base = (live.public_app_base_domain or "").strip().strip(".").lower()
         entry = load_hostnames().get("sabnzbd") or {}
-        sub = subdomain_for("sabnzbd") or str(entry.get("subdomain") or "").strip().lower()
+        sub = (
+            subdomain_for("sabnzbd")
+            or str(entry.get("subdomain") or "").strip().lower()
+        )
         if base and sub:
             hosts.append(f"{sub}.{base}")
         last = str(entry.get("last_published") or "").strip().lower()
@@ -459,7 +507,9 @@ def _sabnzbd_public_hostnames() -> list[str]:
         if sub:
             hosts.append(sub)
     except Exception as exc:
-        logger.debug("Could not read SABnzbd public hostnames (%s: %s)", type(exc).__name__, exc)
+        logger.debug(
+            "Could not read SABnzbd public hostnames (%s: %s)", type(exc).__name__, exc
+        )
     # Preserve order, drop empties/dupes.
     seen: set[str] = set()
     out: list[str] = []
@@ -512,7 +562,9 @@ def _set_misc_ini_value(text: str, key: str, value: str) -> tuple[str, bool]:
     return "\n".join(out) + ending, changed
 
 
-def ensure_sabnzbd_public_access(config_dir: Path | None, *, api_key: str | None = None, port: int = 8085) -> bool:
+def ensure_sabnzbd_public_access(
+    config_dir: Path | None, *, api_key: str | None = None, port: int = 8085
+) -> bool:
     """Allow Cloudflare/public Host access without the access-denied page.
 
     Sets ``inet_exposure`` so external clients can reach the UI (login still
@@ -561,7 +613,16 @@ def ensure_sabnzbd_public_access(config_dir: Path | None, *, api_key: str | None
     key = (api_key or parsed.get("api_key") or "").strip()
     if key:
         client = SABnzbdClient(port=int(port) or 8085, api_key=key)
-        client._request("set_config", {"section": "misc", "keyword": "inet_exposure", "value": exposure})
-        client._request("set_config", {"section": "misc", "keyword": "host_whitelist", "value": whitelist})
-        client._request("set_config", {"section": "misc", "keyword": "local_ranges", "value": local_ranges})
+        client._request(
+            "set_config",
+            {"section": "misc", "keyword": "inet_exposure", "value": exposure},
+        )
+        client._request(
+            "set_config",
+            {"section": "misc", "keyword": "host_whitelist", "value": whitelist},
+        )
+        client._request(
+            "set_config",
+            {"section": "misc", "keyword": "local_ranges", "value": local_ranges},
+        )
     return changed

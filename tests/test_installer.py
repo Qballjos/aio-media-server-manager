@@ -27,38 +27,64 @@ from core.settings import Settings
 
 def test_matches_arch_pattern():
     # x86_64 / amd64 samples
-    assert matches_arch_pattern("Sonarr.main.4.0.14.2939.linux-x64.tar.gz", PlatformArch.X86_64)
-    assert not matches_arch_pattern("Sonarr.main.4.0.14.2939.linux-x64.tar.gz", PlatformArch.ARM64)
+    assert matches_arch_pattern(
+        "Sonarr.main.4.0.14.2939.linux-x64.tar.gz", PlatformArch.X86_64
+    )
+    assert not matches_arch_pattern(
+        "Sonarr.main.4.0.14.2939.linux-x64.tar.gz", PlatformArch.ARM64
+    )
 
     # arm64 samples
-    assert matches_arch_pattern("Sonarr.main.4.0.14.2939.linux-arm64.tar.gz", PlatformArch.ARM64)
-    assert not matches_arch_pattern("Sonarr.main.4.0.14.2939.linux-arm64.tar.gz", PlatformArch.X86_64)
+    assert matches_arch_pattern(
+        "Sonarr.main.4.0.14.2939.linux-arm64.tar.gz", PlatformArch.ARM64
+    )
+    assert not matches_arch_pattern(
+        "Sonarr.main.4.0.14.2939.linux-arm64.tar.gz", PlatformArch.X86_64
+    )
 
     # Core netcore style
-    assert matches_arch_pattern("prowlarr.master.1.31.2.4975.linux-core-x64.tar.gz", PlatformArch.X86_64)
-    assert matches_arch_pattern("prowlarr.master.1.31.2.4975.linux-core-arm64.tar.gz", PlatformArch.ARM64)
+    assert matches_arch_pattern(
+        "prowlarr.master.1.31.2.4975.linux-core-x64.tar.gz", PlatformArch.X86_64
+    )
+    assert matches_arch_pattern(
+        "prowlarr.master.1.31.2.4975.linux-core-arm64.tar.gz", PlatformArch.ARM64
+    )
 
     # Debian packages
-    assert matches_arch_pattern("jellyfin-server_10.10.6-1_amd64.deb", PlatformArch.X86_64)
-    assert matches_arch_pattern("jellyfin-server_10.10.6-1_arm64.deb", PlatformArch.ARM64)
-    assert not matches_arch_pattern("jellyfin-server_10.10.6-1_amd64.deb", PlatformArch.ARM64)
+    assert matches_arch_pattern(
+        "jellyfin-server_10.10.6-1_amd64.deb", PlatformArch.X86_64
+    )
+    assert matches_arch_pattern(
+        "jellyfin-server_10.10.6-1_arm64.deb", PlatformArch.ARM64
+    )
+    assert not matches_arch_pattern(
+        "jellyfin-server_10.10.6-1_amd64.deb", PlatformArch.ARM64
+    )
 
 
 def test_score_asset_match():
     # Valid linux x64 tarball gets positive score
-    score_linux = score_asset_match("app-v1.0.0-linux-x64.tar.gz", PlatformArch.X86_64, PlatformOS.LINUX)
+    score_linux = score_asset_match(
+        "app-v1.0.0-linux-x64.tar.gz", PlatformArch.X86_64, PlatformOS.LINUX
+    )
     assert score_linux > 0
 
     # Windows build should be rejected for Linux target
-    score_win = score_asset_match("app-v1.0.0-windows-x64.zip", PlatformArch.X86_64, PlatformOS.LINUX)
+    score_win = score_asset_match(
+        "app-v1.0.0-windows-x64.zip", PlatformArch.X86_64, PlatformOS.LINUX
+    )
     assert score_win < 0
 
     # Checksum files should be rejected
-    score_sum = score_asset_match("app-v1.0.0-linux-x64.tar.gz.sha256", PlatformArch.X86_64, PlatformOS.LINUX)
+    score_sum = score_asset_match(
+        "app-v1.0.0-linux-x64.tar.gz.sha256", PlatformArch.X86_64, PlatformOS.LINUX
+    )
     assert score_sum < 0
 
     # Wrong architecture should be rejected
-    score_wrong_arch = score_asset_match("app-v1.0.0-linux-arm64.tar.gz", PlatformArch.X86_64, PlatformOS.LINUX)
+    score_wrong_arch = score_asset_match(
+        "app-v1.0.0-linux-arm64.tar.gz", PlatformArch.X86_64, PlatformOS.LINUX
+    )
     assert score_wrong_arch < 0
 
 
@@ -90,8 +116,14 @@ def test_select_asset_allows_preferred_jar():
     release = {
         "tag_name": "v1.0.0",
         "assets": [
-            {"name": "openapi.json", "browser_download_url": "http://example/openapi.json"},
-            {"name": "grimmory.jar", "browser_download_url": "http://example/grimmory.jar"},
+            {
+                "name": "openapi.json",
+                "browser_download_url": "http://example/openapi.json",
+            },
+            {
+                "name": "grimmory.jar",
+                "browser_download_url": "http://example/grimmory.jar",
+            },
         ],
     }
     asset = client.select_asset(
@@ -110,8 +142,14 @@ def test_select_asset_rejects_preferred_wrong_arch():
     release = {
         "tag_name": "v3.5.2",
         "assets": [
-            {"name": "flaresolverr_linux_x64.tar.gz", "browser_download_url": "http://example/x64"},
-            {"name": "flaresolverr_windows_x64.zip", "browser_download_url": "http://example/win"},
+            {
+                "name": "flaresolverr_linux_x64.tar.gz",
+                "browser_download_url": "http://example/x64",
+            },
+            {
+                "name": "flaresolverr_windows_x64.zip",
+                "browser_download_url": "http://example/win",
+            },
         ],
     }
     with pytest.raises(ValueError, match="No compatible binary asset"):
@@ -130,8 +168,14 @@ def test_select_asset_prefers_matching_linux_arch():
     release = {
         "tag_name": "v3.5.2",
         "assets": [
-            {"name": "flaresolverr_linux_x64.tar.gz", "browser_download_url": "http://example/x64"},
-            {"name": "flaresolverr_linux_aarch64.tar.gz", "browser_download_url": "http://example/arm"},
+            {
+                "name": "flaresolverr_linux_x64.tar.gz",
+                "browser_download_url": "http://example/x64",
+            },
+            {
+                "name": "flaresolverr_linux_aarch64.tar.gz",
+                "browser_download_url": "http://example/arm",
+            },
         ],
     }
     asset = client.select_asset(
@@ -175,11 +219,19 @@ def test_select_asset_rejects_unknown_host_arch():
     release = {
         "tag_name": "v1.0.0",
         "assets": [
-            {"name": "App.linux-core-x64.tar.gz", "browser_download_url": "http://example/x64"},
+            {
+                "name": "App.linux-core-x64.tar.gz",
+                "browser_download_url": "http://example/x64",
+            },
         ],
     }
     with pytest.raises(ValueError, match="unrecognized"):
-        client.select_asset(release, PlatformArch.UNKNOWN, PlatformOS.LINUX, preferred_patterns=("linux",))
+        client.select_asset(
+            release,
+            PlatformArch.UNKNOWN,
+            PlatformOS.LINUX,
+            preferred_patterns=("linux",),
+        )
 
 
 def test_select_asset_rejects_linux_tarball_without_arch():
@@ -189,7 +241,10 @@ def test_select_asset_rejects_linux_tarball_without_arch():
     release = {
         "tag_name": "v1.0.0",
         "assets": [
-            {"name": "recyclarr-linux.tar.gz", "browser_download_url": "http://example/generic"},
+            {
+                "name": "recyclarr-linux.tar.gz",
+                "browser_download_url": "http://example/generic",
+            },
         ],
     }
     with pytest.raises(ValueError, match="No compatible binary asset"):
@@ -208,13 +263,32 @@ def test_select_asset_arr_linux_core_matches_host():
     release = {
         "tag_name": "v4.0.14.2939",
         "assets": [
-            {"name": "Sonarr.main.4.0.14.2939.linux-core-x64.tar.gz", "browser_download_url": "u-x64"},
-            {"name": "Sonarr.main.4.0.14.2939.linux-core-arm64.tar.gz", "browser_download_url": "u-arm"},
-            {"name": "Sonarr.main.4.0.14.2939.osx-core-arm64.tar.gz", "browser_download_url": "u-osx"},
+            {
+                "name": "Sonarr.main.4.0.14.2939.linux-core-x64.tar.gz",
+                "browser_download_url": "u-x64",
+            },
+            {
+                "name": "Sonarr.main.4.0.14.2939.linux-core-arm64.tar.gz",
+                "browser_download_url": "u-arm",
+            },
+            {
+                "name": "Sonarr.main.4.0.14.2939.osx-core-arm64.tar.gz",
+                "browser_download_url": "u-osx",
+            },
         ],
     }
-    arm = client.select_asset(release, PlatformArch.ARM64, PlatformOS.LINUX, preferred_patterns=("linux-core", "linux"))
-    x64 = client.select_asset(release, PlatformArch.X86_64, PlatformOS.LINUX, preferred_patterns=("linux-core", "linux"))
+    arm = client.select_asset(
+        release,
+        PlatformArch.ARM64,
+        PlatformOS.LINUX,
+        preferred_patterns=("linux-core", "linux"),
+    )
+    x64 = client.select_asset(
+        release,
+        PlatformArch.X86_64,
+        PlatformOS.LINUX,
+        preferred_patterns=("linux-core", "linux"),
+    )
     assert arm["name"] == "Sonarr.main.4.0.14.2939.linux-core-arm64.tar.gz"
     assert x64["name"] == "Sonarr.main.4.0.14.2939.linux-core-x64.tar.gz"
 
@@ -239,19 +313,33 @@ def test_select_asset_qbittorrent_and_nzbget_match_host():
         ],
     }
     assert (
-        client.select_asset(qbit, PlatformArch.ARM64, PlatformOS.LINUX, preferred_patterns=("qbittorrent-nox",))["name"]
+        client.select_asset(
+            qbit,
+            PlatformArch.ARM64,
+            PlatformOS.LINUX,
+            preferred_patterns=("qbittorrent-nox",),
+        )["name"]
         == "aarch64-qbittorrent-nox"
     )
     assert (
-        client.select_asset(qbit, PlatformArch.X86_64, PlatformOS.LINUX, preferred_patterns=("qbittorrent-nox",))["name"]
+        client.select_asset(
+            qbit,
+            PlatformArch.X86_64,
+            PlatformOS.LINUX,
+            preferred_patterns=("qbittorrent-nox",),
+        )["name"]
         == "x86_64-qbittorrent-nox"
     )
     assert (
-        client.select_asset(nzb, PlatformArch.ARM64, PlatformOS.LINUX, preferred_patterns=(r"\.deb$",))["name"]
+        client.select_asset(
+            nzb, PlatformArch.ARM64, PlatformOS.LINUX, preferred_patterns=(r"\.deb$",)
+        )["name"]
         == "nzbget-26.3-arm64.deb"
     )
     assert (
-        client.select_asset(nzb, PlatformArch.X86_64, PlatformOS.LINUX, preferred_patterns=(r"\.deb$",))["name"]
+        client.select_asset(
+            nzb, PlatformArch.X86_64, PlatformOS.LINUX, preferred_patterns=(r"\.deb$",)
+        )["name"]
         == "nzbget-26.3-amd64.deb"
     )
 
@@ -259,7 +347,11 @@ def test_select_asset_qbittorrent_and_nzbget_match_host():
 def test_catalog_github_apps_never_select_wrong_cpu(tmp_path):
     from applications.catalog import ApplicationCatalog
     from applications.manifest import InstallMethod
-    from core.installer.arch import filename_has_cpu_arch, is_arch_neutral_asset, matches_arch_pattern
+    from core.installer.arch import (
+        filename_has_cpu_arch,
+        is_arch_neutral_asset,
+        matches_arch_pattern,
+    )
     from core.installer.github import GitHubReleaseClient
     from core.settings import Settings
 
@@ -292,7 +384,10 @@ def test_catalog_github_apps_never_select_wrong_cpu(tmp_path):
     ]
     release = {
         "tag_name": "v1.0.0",
-        "assets": [{"name": name, "browser_download_url": f"http://example/{name}"} for name in names],
+        "assets": [
+            {"name": name, "browser_download_url": f"http://example/{name}"}
+            for name in names
+        ],
     }
     github_apps = [
         plugin
@@ -313,13 +408,13 @@ def test_catalog_github_apps_never_select_wrong_cpu(tmp_path):
                 continue
             selected = asset["name"]
             if filename_has_cpu_arch(selected):
-                assert matches_arch_pattern(selected, host), (
-                    f"{plugin.name} selected {selected} for {host.value}"
-                )
+                assert matches_arch_pattern(
+                    selected, host
+                ), f"{plugin.name} selected {selected} for {host.value}"
             else:
-                assert is_arch_neutral_asset(selected), (
-                    f"{plugin.name} selected non-neutral {selected} for {host.value}"
-                )
+                assert is_arch_neutral_asset(
+                    selected
+                ), f"{plugin.name} selected non-neutral {selected} for {host.value}"
 
 
 def test_plex_linux_build_never_defaults():
@@ -497,15 +592,21 @@ def test_download_checksum_verification(tmp_path, monkeypatch, known_length):
 
     import requests
 
-    monkeypatch.setattr(requests, "get", lambda url, stream=True, timeout=None: MockResponse(payload))
+    monkeypatch.setattr(
+        requests, "get", lambda url, stream=True, timeout=None: MockResponse(payload)
+    )
 
     dest = tmp_path / "downloaded_file.tar.gz"
 
     # Successful download with matching SHA
     progress = []
     computed_sha = installer.download_file(
-        "http://fake.url/pkg.tar.gz", dest, expected_sha256=expected_hash,
-        progress_callback=lambda downloaded, total: progress.append((downloaded, total)),
+        "http://fake.url/pkg.tar.gz",
+        dest,
+        expected_sha256=expected_hash,
+        progress_callback=lambda downloaded, total: progress.append(
+            (downloaded, total)
+        ),
     )
     assert computed_sha == expected_hash
     assert dest.read_bytes() == payload
@@ -513,10 +614,17 @@ def test_download_checksum_verification(tmp_path, monkeypatch, known_length):
 
     # Corrupted / mismatched SHA raises ValueError and removes temp file
     with pytest.raises(ValueError, match="Checksum verification failed"):
-        installer.download_file("http://fake.url/pkg.tar.gz", dest, expected_sha256="wronghash00000000000000000000000000000000000000000000000000000000")
+        installer.download_file(
+            "http://fake.url/pkg.tar.gz",
+            dest,
+            expected_sha256="wronghash00000000000000000000000000000000000000000000000000000000",
+        )
 
 
-@pytest.mark.parametrize("workflow,custom_callback", [("github", False), ("url", True), ("github_source", False)])
+@pytest.mark.parametrize(
+    "workflow,custom_callback",
+    [("github", False), ("url", True), ("github_source", False)],
+)
 def test_install_workflows_report_progress_and_preserve_callback(
     tmp_path, monkeypatch, workflow, custom_callback
 ):
@@ -525,10 +633,12 @@ def test_install_workflows_report_progress_and_preserve_callback(
     cfg = Settings(config_dir=tmp_path / "config", install_dir=tmp_path / "apps")
     github = MagicMock()
     github.get_latest_release.return_value = {
-        "tag_name": "v1", "zipball_url": "https://example.org/source.zip"
+        "tag_name": "v1",
+        "zipball_url": "https://example.org/source.zip",
     }
     github.select_asset.return_value = {
-        "name": "app.zip", "browser_download_url": "https://example.org/app.zip"
+        "name": "app.zip",
+        "browser_download_url": "https://example.org/app.zip",
     }
     github.find_checksum.return_value = None
     installer = AppInstaller(app_settings=cfg, github_client=github)
@@ -675,6 +785,7 @@ def test_child_python_prefers_env_override(tmp_path: Path, monkeypatch):
     fake.chmod(0o755)
     monkeypatch.setenv("AMM_CHILD_PYTHON", str(fake))
     assert child_python() == str(fake)
+
 
 @pytest.mark.parametrize("failure", [False, True])
 def test_package_download_is_temporary(tmp_path, failure):

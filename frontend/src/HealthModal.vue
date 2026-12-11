@@ -111,26 +111,31 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <div class="modal-backdrop" @click.self="closeHealthModal">
-      <div class="health-modal glass-dialog animate-scale" @click.stop>
-        <div class="modal-header">
-          <div class="modal-title-group">
-            <h3>{{ $t('Host health') }}</h3>
-            <span class="font-mono" :class="healthTone === 'ok' ? 'text-emerald' : 'text-warn'">
-              {{ healthTone === 'ok' ? $t("OK") : $t("HIGH LOAD") }}
-            </span>
-          </div>
-          <button type="button" class="btn-icon" :title="$t('Close')" @click="closeHealthModal">×</button>
+  <div class="modal-backdrop" @click.self="closeHealthModal">
+    <div class="health-modal glass-dialog animate-scale" @click.stop>
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h3>{{ $t('Host health') }}</h3>
+          <span class="font-mono" :class="healthTone === 'ok' ? 'text-emerald' : 'text-warn'">
+            {{ healthTone === 'ok' ? $t('OK') : $t('HIGH LOAD') }}
+          </span>
         </div>
-        <div class="health-body">
-          <div class="health-charts">
+        <button type="button" class="btn-icon" :title="$t('Close')" @click="closeHealthModal">×</button>
+      </div>
+      <div class="health-body">
+        <div class="health-charts">
           <article class="health-chart-card">
             <div class="health-chart-head">
               <span>{{ $t('CPU') }}</span>
               <strong class="font-mono">{{ cpuPercent != null ? Math.round(cpuPercent) + '%' : '—' }}</strong>
             </div>
             <p class="health-chart-meta">{{ info?.metrics?.cpu_count || '—' }} {{ $t('cores') }}</p>
-            <svg class="health-svg" :viewBox="`0 0 ${cpuChart.w} ${cpuChart.h}`" preserveAspectRatio="none" aria-hidden="true">
+            <svg
+              class="health-svg"
+              :viewBox="`0 0 ${cpuChart.w} ${cpuChart.h}`"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
               <path :d="cpuChart.fill" class="health-fill cpu"></path>
               <path :d="cpuChart.line" class="health-line cpu"></path>
             </svg>
@@ -144,7 +149,12 @@ onUnmounted(() => {
               {{ formatBytes((info?.metrics?.memory?.total || 0) - (info?.metrics?.memory?.available || 0)) }}
               {{ $t('used of') }} {{ formatBytes(info?.metrics?.memory?.total) }}
             </p>
-            <svg class="health-svg" :viewBox="`0 0 ${memChart.w} ${memChart.h}`" preserveAspectRatio="none" aria-hidden="true">
+            <svg
+              class="health-svg"
+              :viewBox="`0 0 ${memChart.w} ${memChart.h}`"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
               <path :d="memChart.fill" class="health-fill mem"></path>
               <path :d="memChart.line" class="health-line mem"></path>
             </svg>
@@ -152,50 +162,60 @@ onUnmounted(() => {
           <article class="health-chart-card">
             <div class="health-chart-head">
               <span>{{ $t('Disk') }}</span>
-              <strong class="font-mono">{{ diskPercent != null ? Math.round(diskPercent) + '%' : '—' }}</strong>
+              <strong class="font-mono">{{
+                diskPercent != null ? Math.round(diskPercent) + '%' : '—'
+              }}</strong>
             </div>
             <p class="health-chart-meta">
               {{ formatBytes(info?.metrics?.disk?.used) }}
-              {{ $t('used ·') }} {{ formatBytes(diskFree) }} {{ $t('free of') }} {{ formatBytes(info?.metrics?.disk?.total) }}
+              {{ $t('used ·') }} {{ formatBytes(diskFree) }} {{ $t('free of') }}
+              {{ formatBytes(info?.metrics?.disk?.total) }}
             </p>
-            <svg class="health-svg" :viewBox="`0 0 ${diskChart.w} ${diskChart.h}`" preserveAspectRatio="none" aria-hidden="true">
+            <svg
+              class="health-svg"
+              :viewBox="`0 0 ${diskChart.w} ${diskChart.h}`"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
               <path :d="diskChart.fill" class="health-fill disk"></path>
               <path :d="diskChart.line" class="health-line disk"></path>
             </svg>
           </article>
-          </div>
-          <article class="health-apps-card">
-            <div class="health-chart-head">
-              <span>{{ $t('Applications') }}</span>
-              <strong class="font-mono">{{ healthProcesses.length }}</strong>
-            </div>
-            <p class="health-chart-meta">{{ $t('CPU and RAM include all processes for each app.') }}</p>
-            <p v-if="!healthProcesses.length" class="health-chart-meta">{{ $t('No running apps yet. Start them from Catalog.') }}</p>
-            <div v-else class="health-apps-table-wrap">
-              <table class="health-apps-table">
-                <thead>
-                  <tr>
-                    <th>{{ $t('App') }}</th>
-                    <th>{{ $t('CPU') }}</th>
-                    <th>RAM</th>
-                    <th class="hide-narrow">{{ $t('Share') }}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="row in healthProcesses" :key="row.name">
-                    <td>
-                      <span class="health-app-name">{{ row.displayName }}</span>
-                      <span class="health-app-state">{{ row.state || $t('stopped') }}</span>
-                    </td>
-                    <td class="font-mono">{{ formatCpu(row.cpu_percent) }}</td>
-                    <td class="font-mono">{{ row.memory_rss != null ? formatBytes(row.memory_rss) : '—' }}</td>
-                    <td class="font-mono hide-narrow">{{ formatMemShare(row.memory_percent) }}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </article>
         </div>
+        <article class="health-apps-card">
+          <div class="health-chart-head">
+            <span>{{ $t('Applications') }}</span>
+            <strong class="font-mono">{{ healthProcesses.length }}</strong>
+          </div>
+          <p class="health-chart-meta">{{ $t('CPU and RAM include all processes for each app.') }}</p>
+          <p v-if="!healthProcesses.length" class="health-chart-meta">
+            {{ $t('No running apps yet. Start them from Catalog.') }}
+          </p>
+          <div v-else class="health-apps-table-wrap">
+            <table class="health-apps-table">
+              <thead>
+                <tr>
+                  <th>{{ $t('App') }}</th>
+                  <th>{{ $t('CPU') }}</th>
+                  <th>RAM</th>
+                  <th class="hide-narrow">{{ $t('Share') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in healthProcesses" :key="row.name">
+                  <td>
+                    <span class="health-app-name">{{ row.displayName }}</span>
+                    <span class="health-app-state">{{ row.state || $t('stopped') }}</span>
+                  </td>
+                  <td class="font-mono">{{ formatCpu(row.cpu_percent) }}</td>
+                  <td class="font-mono">{{ row.memory_rss != null ? formatBytes(row.memory_rss) : '—' }}</td>
+                  <td class="font-mono hide-narrow">{{ formatMemShare(row.memory_percent) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
       </div>
     </div>
+  </div>
 </template>

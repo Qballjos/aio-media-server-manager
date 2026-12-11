@@ -36,9 +36,12 @@ def _saved_openvpn_remotes() -> set[str]:
     if settings.vpn_protocol != "openvpn":
         return set()
     try:
-        return openvpn_remote_hosts(vpn_manager.config_path.read_text(encoding="utf-8", errors="replace"))
+        return openvpn_remote_hosts(
+            vpn_manager.config_path.read_text(encoding="utf-8", errors="replace")
+        )
     except OSError:
         return set()
+
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/settings", tags=["Settings"])
@@ -94,7 +97,11 @@ def _homepage_key_status(name: str) -> dict[str, Any]:
         detail = "Saved. App is stopped."
     elif configured and running:
         working, probe = _probe_homepage_key(name, key, port)
-        detail = "Working." if working else (probe or "Saved, but the app did not accept the key.")
+        detail = (
+            "Working."
+            if working
+            else (probe or "Saved, but the app did not accept the key.")
+        )
     elif running:
         detail = "App is running, but no API key is saved."
     return {
@@ -139,7 +146,9 @@ def _probe_homepage_key(name: str, key: str, port: int) -> tuple[bool, str]:
 
 def _ensure_authenticated(request: Request) -> str:
     if auth_manager.setup_required():
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Setup required.")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Setup required."
+        )
     return auth_manager.authenticate_request(request)
 
 
@@ -177,8 +186,12 @@ class SettingsPatch(BaseModel):
     backup_weekday: Optional[int] = Field(default=None, ge=0, le=6)
     backup_day_of_month: Optional[int] = Field(default=None, ge=1, le=28)
     power_save_enabled: Optional[bool] = None
-    power_save_start: Optional[str] = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
-    power_save_end: Optional[str] = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    power_save_start: Optional[str] = Field(
+        default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$"
+    )
+    power_save_end: Optional[str] = Field(
+        default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$"
+    )
     power_save_days: Optional[str] = Field(default=None, pattern=r"^[0-6](,[0-6])*$")
 
 
@@ -306,9 +319,13 @@ async def patch_settings(body: SettingsPatch, request: Request) -> dict[str, Any
     if body.vpn_protocol is not None:
         proto = body.vpn_protocol.strip().lower()
         if proto not in {"wireguard", "openvpn"}:
-            raise HTTPException(status_code=422, detail="vpn_protocol must be wireguard or openvpn.")
+            raise HTTPException(
+                status_code=422, detail="vpn_protocol must be wireguard or openvpn."
+            )
         settings.vpn_protocol = proto
-    requested_vpn_path = body.vpn_config_path.strip() if body.vpn_config_path is not None else ""
+    requested_vpn_path = (
+        body.vpn_config_path.strip() if body.vpn_config_path is not None else ""
+    )
     if body.vpn_config_text:
         vpn_warnings: list[str] = []
         previous_remotes = _saved_openvpn_remotes()
@@ -317,7 +334,10 @@ async def patch_settings(body: SettingsPatch, request: Request) -> dict[str, Any
                 settings,
                 body.vpn_config_text,
                 protocol=settings.vpn_protocol,
-                path=requested_vpn_path or (str(settings.vpn_config_path) if settings.vpn_config_path else None),
+                path=requested_vpn_path
+                or (
+                    str(settings.vpn_config_path) if settings.vpn_config_path else None
+                ),
                 warnings=vpn_warnings,
             )
         except ValueError as exc:
@@ -325,15 +345,26 @@ async def patch_settings(body: SettingsPatch, request: Request) -> dict[str, Any
         notes.append(f"Wrote VPN config to {dest}.")
         notes.extend(vpn_warnings)
         new_remotes = _saved_openvpn_remotes()
-        if previous_remotes and new_remotes != previous_remotes and not body.vpn_password:
+        if (
+            previous_remotes
+            and new_remotes != previous_remotes
+            and not body.vpn_password
+        ):
             # A profile for another server must not receive the saved login unasked.
             forget_openvpn_password()
-            notes.append("The VPN server changed, so the saved VPN password was removed. Enter it again.")
-    elif requested_vpn_path and Path(requested_vpn_path).expanduser() != settings.vpn_config_path:
+            notes.append(
+                "The VPN server changed, so the saved VPN password was removed. Enter it again."
+            )
+    elif (
+        requested_vpn_path
+        and Path(requested_vpn_path).expanduser() != settings.vpn_config_path
+    ):
         # Only profiles inside the managed VPN directory may be selected; the
         # tunnel daemon reads them as root.
         try:
-            settings.vpn_config_path = select_vpn_config_path(settings, requested_vpn_path)
+            settings.vpn_config_path = select_vpn_config_path(
+                settings, requested_vpn_path
+            )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
     if body.vpn_username or body.vpn_password:
@@ -344,11 +375,20 @@ async def patch_settings(body: SettingsPatch, request: Request) -> dict[str, Any
         notes.append("Saved the VPN login.")
     vpn_form_saved = any(
         value is not None
-        for value in (body.vpn_config_text, body.vpn_config_path, body.vpn_protocol, body.vpn_username, body.vpn_password)
+        for value in (
+            body.vpn_config_text,
+            body.vpn_config_path,
+            body.vpn_protocol,
+            body.vpn_username,
+            body.vpn_password,
+        )
     )
     if vpn_form_saved and settings.vpn_protocol == "openvpn":
         login = openvpn_credentials_status(vpn_manager.config_path, "openvpn")
-        if login["openvpn_credentials_required"] and not login["openvpn_credentials_saved"]:
+        if (
+            login["openvpn_credentials_required"]
+            and not login["openvpn_credentials_saved"]
+        ):
             notes.append(
                 "This OpenVPN profile asks for a username and password. "
                 "Enter the login from your VPN provider and save again."
@@ -371,11 +411,17 @@ async def patch_settings(body: SettingsPatch, request: Request) -> dict[str, Any
 
         clear_homepage_snapshot_cache()
         try:
-            from applications.shelfmark_mirrors import sync_shelfmark_audiobook_library_url
+            from applications.shelfmark_mirrors import (
+                sync_shelfmark_audiobook_library_url,
+            )
 
             sync_shelfmark_audiobook_library_url(settings.config_dir / "shelfmark")
         except Exception as exc:
-            logger.debug("Shelfmark library URL sync after domain change failed (%s: %s)", type(exc).__name__, exc)
+            logger.debug(
+                "Shelfmark library URL sync after domain change failed (%s: %s)",
+                type(exc).__name__,
+                exc,
+            )
         notes.append(
             "Public app domain saved. Home and Catalog Open UI links use https://<app>."
             + (domain or "<derived-host>")
@@ -409,13 +455,25 @@ async def patch_settings(body: SettingsPatch, request: Request) -> dict[str, Any
         else:
             secret_store.delete_secret(f"{app_name}_api_key")
             notes.append(f"Cleared {label} API key.")
-    if body.update_check_schedule is not None or body.update_apply_schedule is not None or body.update_time is not None:
-        from core.update_schedule import normalize_apply_schedule, normalize_check_schedule, parse_hhmm
+    if (
+        body.update_check_schedule is not None
+        or body.update_apply_schedule is not None
+        or body.update_time is not None
+    ):
+        from core.update_schedule import (
+            normalize_apply_schedule,
+            normalize_check_schedule,
+            parse_hhmm,
+        )
 
         if body.update_check_schedule is not None:
-            settings.update_check_schedule = normalize_check_schedule(body.update_check_schedule)
+            settings.update_check_schedule = normalize_check_schedule(
+                body.update_check_schedule
+            )
         if body.update_apply_schedule is not None:
-            settings.update_apply_schedule = normalize_apply_schedule(body.update_apply_schedule)
+            settings.update_apply_schedule = normalize_apply_schedule(
+                body.update_apply_schedule
+            )
         if body.update_time is not None:
             hour, minute = parse_hhmm(body.update_time)
             settings.update_time = f"{hour:02d}:{minute:02d}"
@@ -450,9 +508,19 @@ async def patch_settings(body: SettingsPatch, request: Request) -> dict[str, Any
     try:
         settings.save()
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Could not save settings: {exc}") from exc
+        raise HTTPException(
+            status_code=500, detail=f"Could not save settings: {exc}"
+        ) from exc
 
-    if any(v is not None for v in (body.power_save_enabled, body.power_save_start, body.power_save_end, body.power_save_days)):
+    if any(
+        v is not None
+        for v in (
+            body.power_save_enabled,
+            body.power_save_start,
+            body.power_save_end,
+            body.power_save_days,
+        )
+    ):
         try:
             from core.power_save import power_save
 
@@ -465,8 +533,12 @@ async def patch_settings(body: SettingsPatch, request: Request) -> dict[str, Any
 
         result = await bring_up_vpn(vpn_manager)
         if result.get("status") == "error":
-            notes.append(f"VPN start failed: {result.get('detail') or 'unknown error'}.")
-            notes.append("qBittorrent, Prowlarr, Flaresolverr, and Shelfmark are stopped so they cannot leak.")
+            notes.append(
+                f"VPN start failed: {result.get('detail') or 'unknown error'}."
+            )
+            notes.append(
+                "qBittorrent, Prowlarr, Flaresolverr, and Shelfmark are stopped so they cannot leak."
+            )
         elif result.get("tunnel_up"):
             started = result.get("started_apps") or []
             notes.append("VPN started.")
@@ -478,7 +550,9 @@ async def patch_settings(body: SettingsPatch, request: Request) -> dict[str, Any
                 "qBittorrent, Prowlarr, Flaresolverr, and Shelfmark stay stopped."
             )
     elif body.vpn_enabled is True and vpn_was_enabled:
-        notes.append("VPN settings saved. Tunnel left running; use Restart if you changed the profile.")
+        notes.append(
+            "VPN settings saved. Tunnel left running; use Restart if you changed the profile."
+        )
     elif body.vpn_enabled is False and vpn_was_enabled:
         from core.integrations.lifecycle import start_tunneled_apps, stop_tunneled_apps
 
@@ -487,7 +561,9 @@ async def patch_settings(body: SettingsPatch, request: Request) -> dict[str, Any
         # Isolation may already have stopped tunneled apps while the tunnel was down.
         # With VPN off they may run on the house network again.
         started = await start_tunneled_apps(stopped or None)
-        notes.append("VPN stopped. Kill switch is off — qBittorrent, Prowlarr, Flaresolverr, and Shelfmark can use the house network.")
+        notes.append(
+            "VPN stopped. Kill switch is off — qBittorrent, Prowlarr, Flaresolverr, and Shelfmark can use the house network."
+        )
         if started:
             notes.append("Started " + ", ".join(started) + " on the house network.")
     elif body.vpn_enabled is False and not vpn_was_enabled:
@@ -528,10 +604,18 @@ async def patch_settings(body: SettingsPatch, request: Request) -> dict[str, Any
                 restarted.append(name)
             except Exception as exc:
                 if isinstance(exc, VpnIsolationError):
-                    logger.warning("Left '%s' stopped after settings change: %s", name, exc)
+                    logger.warning(
+                        "Left '%s' stopped after settings change: %s", name, exc
+                    )
                 else:
-                    logger.warning("Could not restart %s after settings change: %s", name, exc)
-        notes.append("Restarted child processes after PUID/PGID change." if restarted else "No running children to restart.")
+                    logger.warning(
+                        "Could not restart %s after settings change: %s", name, exc
+                    )
+        notes.append(
+            "Restarted child processes after PUID/PGID change."
+            if restarted
+            else "No running children to restart."
+        )
 
     payload = public_settings()
     payload["notes"] = notes

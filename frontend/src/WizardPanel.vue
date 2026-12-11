@@ -33,35 +33,44 @@ const TITLE = {
   8: 'Media server',
   9: 'Requests',
   10: 'Recommended tools',
-  11: 'Review & install'
+  11: 'Review & install',
 }
 
 const flowIndex = computed(() => FLOW.indexOf(step.value) + 1)
 
 const installTotal = computed(() => installProgress.value.length)
-const installDoneCount = computed(() =>
-  installProgress.value.filter((item) =>
-    ['started', 'failed', 'already_installed'].includes(item.status)
-  ).length
+const installDoneCount = computed(
+  () =>
+    installProgress.value.filter((item) => ['started', 'failed', 'already_installed'].includes(item.status))
+      .length,
 )
 const installActive = computed(() =>
-  installProgress.value.find((item) => ['installing', 'configuring'].includes(item.status))
+  installProgress.value.find((item) => ['installing', 'configuring'].includes(item.status)),
 )
 const installPercent = computed(() => {
   if (!installTotal.value) return 0
   return Math.round((installDoneCount.value / installTotal.value) * 100)
 })
-const headerTitle = computed(() => t(installing.value ? 'Installing applications' : TITLE[step.value] || 'Setup'))
+const headerTitle = computed(() =>
+  t(installing.value ? 'Installing applications' : TITLE[step.value] || 'Setup'),
+)
 const headerSubtitle = computed(() => {
   if (installing.value && !installTotal.value) {
     return t('Saving your choices and starting catalog installs.')
   }
   if (installing.value) {
     const current = installActive.value
-    if (current) return `${displayName(current.name)}: ${current.message || installStatusLabel(current.status).toLowerCase()}`
-    return t('Finished {done} of {total} selected apps.', { done: installDoneCount.value, total: installTotal.value })
+    if (current)
+      return `${displayName(current.name)}: ${current.message || installStatusLabel(current.status).toLowerCase()}`
+    return t('Finished {done} of {total} selected apps.', {
+      done: installDoneCount.value,
+      total: installTotal.value,
+    })
   }
-  return t('Step {step} of {total} — pick your stack, then save and install.', { step: flowIndex.value, total: FLOW.length })
+  return t('Step {step} of {total} — pick your stack, then save and install.', {
+    step: flowIndex.value,
+    total: FLOW.length,
+  })
 })
 
 function isSelected(listKey, id) {
@@ -95,7 +104,7 @@ function isInstallTerminal(status) {
 
 function patchInstallItem(name, patch) {
   installProgress.value = installProgress.value.map((item) =>
-    item.name === name ? { ...item, ...patch } : item
+    item.name === name ? { ...item, ...patch } : item,
   )
 }
 
@@ -235,7 +244,7 @@ function bodyForStep(id) {
       usenet_port: Number(selections.usenet_port) || 563,
       usenet_ssl: !!selections.usenet_ssl,
       usenet_username: selections.usenet_username,
-      usenet_connections: Number(selections.usenet_connections) || 8
+      usenet_connections: Number(selections.usenet_connections) || 8,
     }
     if (selections.qbittorrent_password) body.qbittorrent_password = selections.qbittorrent_password
     if (selections.usenet_password) body.usenet_password = selections.usenet_password
@@ -251,10 +260,13 @@ function bodyForStep(id) {
       ...(selections.vpn_username ? { vpn_username: selections.vpn_username } : {}),
       ...(selections.vpn_password ? { vpn_password: selections.vpn_password } : {}),
       cloudflare_tunnel_enabled: !!selections.cloudflare_tunnel_enabled,
-      ...(selections.cloudflare_tunnel_token ? { cloudflare_tunnel_token: selections.cloudflare_tunnel_token } : {})
+      ...(selections.cloudflare_tunnel_token
+        ? { cloudflare_tunnel_token: selections.cloudflare_tunnel_token }
+        : {}),
     }
   }
-  if (id === 7) return { arr_apps: selections.arr_apps, public_indexers_opt_in: !!selections.public_indexers_opt_in }
+  if (id === 7)
+    return { arr_apps: selections.arr_apps, public_indexers_opt_in: !!selections.public_indexers_opt_in }
   if (id === 8) return { media_servers: selections.media_servers, plex_claim: selections.plex_claim }
   if (id === 9) return { request_system: selections.request_system }
   if (id === 10) return { recommended_preview: selections.recommended_preview }
@@ -268,7 +280,7 @@ async function next() {
     if (step.value >= FIRST && step.value < LAST) {
       const res = await apiRequest(`/api/wizard/step/${step.value}`, {
         method: 'POST',
-        body: JSON.stringify(bodyForStep(step.value))
+        body: JSON.stringify(bodyForStep(step.value)),
       })
       if (!res.ok) {
         const data = await readJson(res)
@@ -302,7 +314,7 @@ async function skip() {
   try {
     const res = await apiRequest('/api/wizard/skip', {
       method: 'POST',
-      signal: controller.signal
+      signal: controller.signal,
     })
     if (!res.ok) throw new Error(t('Could not skip wizard'))
   } catch (err) {
@@ -344,21 +356,19 @@ async function finish() {
     if (!res.ok) throw new Error(apiError(data, t('Wizard could not finish')))
     const apps = data.target_apps || []
     const already = new Set(
-      (data.installations || [])
-        .filter((row) => row.status === 'already_installed')
-        .map((row) => row.app)
+      (data.installations || []).filter((row) => row.status === 'already_installed').map((row) => row.app),
     )
     installProgress.value = apps.map((name) => ({
       name,
       displayName: displayName(name),
-      status: already.has(name) ? 'already_installed' : 'queued'
+      status: already.has(name) ? 'already_installed' : 'queued',
     }))
     await nextTick()
     await refreshInstallProgress()
     // Two installs at a time: a long source build (Seerr) must not hold up the
     // quick downloads queued behind it, while CPU and disk stay within reason.
     const queue = [...installProgress.value].filter(
-      (item) => !(item.installed || isInstallTerminal(item.status))
+      (item) => !(item.installed || isInstallTerminal(item.status)),
     )
     const lane = async () => {
       while (queue.length && !finishAborted) {
@@ -420,7 +430,12 @@ const reviewAppCount = computed(() => new Set(reviewGroups.value.flatMap((group)
 const reviewVpn = computed(() => {
   const provider = summary.value.vpn_provider
   if (!provider || provider === 'none') return t('off')
-  const name = provider === 'privadovpn' ? 'PrivadoVPN' : provider === 'custom' ? t('your own WireGuard or OpenVPN profile') : provider
+  const name =
+    provider === 'privadovpn'
+      ? 'PrivadoVPN'
+      : provider === 'custom'
+        ? t('your own WireGuard or OpenVPN profile')
+        : provider
   return summary.value.has_vpn_config ? t('{name}, config saved', { name }) : name
 })
 const showPlexClaim = computed(() => (selections.media_servers || []).includes('plex'))
@@ -450,11 +465,7 @@ onUnmounted(() => {
     <div class="wizard-card glass-card">
       <div class="wizard-glow"></div>
       <div class="wizard-header">
-        <img
-          :src="brandLogoUrl"
-          :alt="brandTitle"
-          class="wizard-logo"
-        />
+        <img :src="brandLogoUrl" :alt="brandTitle" class="wizard-logo" />
         <span class="wizard-badge">{{ $t('FIRST-RUN SETUP') }}</span>
         <h2>{{ headerTitle }}</h2>
         <p>{{ headerSubtitle }}</p>
@@ -464,7 +475,7 @@ onUnmounted(() => {
             :key="id"
             :class="{
               active: !installing && id === step,
-              done: installing || FLOW.indexOf(step) > index
+              done: installing || FLOW.indexOf(step) > index,
             }"
           >
             {{ index + 1 }}
@@ -479,7 +490,7 @@ onUnmounted(() => {
         <template v-if="installing">
           <div class="wizard-install">
             <div class="wizard-install-meta">
-              <span>{{ installTotal ? $t("Catalog installs") : $t("Preparing") }}</span>
+              <span>{{ installTotal ? $t('Catalog installs') : $t('Preparing') }}</span>
               <span class="font-mono">{{ installDoneCount }}/{{ installTotal || 0 }}</span>
             </div>
             <div
@@ -510,16 +521,25 @@ onUnmounted(() => {
                 </span>
                 <span class="wizard-install-name">
                   {{ displayName(item.name) }}
-                  <small v-if="item.status === 'failed' && item.detail" class="wizard-install-error">{{ item.detail }}</small>
+                  <small v-if="item.status === 'failed' && item.detail" class="wizard-install-error">{{
+                    item.detail
+                  }}</small>
                   <template v-else-if="['queued', 'installing', 'configuring'].includes(item.status)">
-                    <small v-if="item.message" class="wizard-install-detail" aria-live="polite">{{ item.message }}</small>
+                    <small v-if="item.message" class="wizard-install-detail" aria-live="polite">{{
+                      item.message
+                    }}</small>
                     <small v-if="item.updatedAt" class="wizard-install-detail">
-                      {{ $t('Last progress {when} ago', { when: formatUptime(progressNow - item.updatedAt) }) }}
+                      {{
+                        $t('Last progress {when} ago', { when: formatUptime(progressNow - item.updatedAt) })
+                      }}
                     </small>
                   </template>
                 </span>
                 <span class="wizard-status" :class="installBadgeClass(item.status)">
-                  <span v-if="item.status === 'installing' || item.status === 'configuring'" class="spinner spinner-sm"></span>
+                  <span
+                    v-if="item.status === 'installing' || item.status === 'configuring'"
+                    class="spinner spinner-sm"
+                  ></span>
                   <span v-else class="wizard-status-dot"></span>
                   {{ installStatusLabel(item.status) }}
                 </span>
@@ -541,11 +561,19 @@ onUnmounted(() => {
             <span>{{ $t('Config directory') }}</span>
             <input :value="selections.config_dir" class="ui-input font-mono" readonly />
           </label>
-          <p class="wizard-muted">{{ payload.hardlink_message }} {{ $t('Put both media and downloads under one host folder (for example') }} <code>/data/media</code> {{ $t('and') }} <code>/data/downloads</code>{{ $t(') so *Arr can hardlink instead of copying.') }}</p>
+          <p class="wizard-muted">
+            {{ payload.hardlink_message }}
+            {{ $t('Put both media and downloads under one host folder (for example') }}
+            <code>/data/media</code> {{ $t('and') }} <code>/data/downloads</code
+            >{{ $t(') so *Arr can hardlink instead of copying.') }}
+          </p>
         </template>
 
         <template v-else-if="step === 4">
-          <p class="wizard-muted">{{ $t('Filled from this host’s PUID/PGID (compose') }} <code>PUID</code>/<code>PGID</code>{{ $t(', otherwise 1000). Change only if the media user is different.') }}</p>
+          <p class="wizard-muted">
+            {{ $t('Filled from this host’s PUID/PGID (compose') }} <code>PUID</code>/<code>PGID</code
+            >{{ $t(', otherwise 1000). Change only if the media user is different.') }}
+          </p>
           <label class="ui-field">
             <span>PUID</span>
             <input v-model="selections.puid" type="number" min="1" class="ui-input font-mono" />
@@ -564,34 +592,80 @@ onUnmounted(() => {
               class="wizard-option"
               :class="{ selected: isSelected('download_clients', option.id) }"
             >
-              <input type="checkbox" :checked="isSelected('download_clients', option.id)" @change="toggle('download_clients', option.id)" />
+              <input
+                type="checkbox"
+                :checked="isSelected('download_clients', option.id)"
+                @change="toggle('download_clients', option.id)"
+              />
               <span class="wizard-app-badge">
-                <img v-if="appIconSrc(option.id)" :src="appIconSrc(option.id)" :alt="option.name" class="wizard-icon" />
+                <img
+                  v-if="appIconSrc(option.id)"
+                  :src="appIconSrc(option.id)"
+                  :alt="option.name"
+                  class="wizard-icon"
+                />
               </span>
               <span>{{ option.name }}</span>
-              <a v-if="optionHelp(option)" :href="optionHelp(option)" target="_blank" rel="noopener noreferrer" class="wizard-help" :title="$t('Official help')">?</a>
+              <a
+                v-if="optionHelp(option)"
+                :href="optionHelp(option)"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="wizard-help"
+                :title="$t('Official help')"
+                >?</a
+              >
             </label>
           </div>
           <template v-if="showQbitCreds">
             <label class="ui-field">
               <span>{{ $t('qBittorrent username') }}</span>
-              <input v-model="selections.qbittorrent_username" class="ui-input font-mono" :placeholder="$t('Leave blank to use the manager username')" />
+              <input
+                v-model="selections.qbittorrent_username"
+                class="ui-input font-mono"
+                :placeholder="$t('Leave blank to use the manager username')"
+              />
             </label>
             <label class="ui-field">
               <span>{{ $t('qBittorrent password') }}</span>
-              <input v-model="selections.qbittorrent_password" type="password" class="ui-input" :placeholder="$t('Leave blank to use the manager password')" />
+              <input
+                v-model="selections.qbittorrent_password"
+                type="password"
+                class="ui-input"
+                :placeholder="$t('Leave blank to use the manager password')"
+              />
             </label>
-            <p class="wizard-muted">{{ $t('Blank qBittorrent username and password use the same login as AIO Media Server Manager.') }}</p>
+            <p class="wizard-muted">
+              {{
+                $t('Blank qBittorrent username and password use the same login as AIO Media Server Manager.')
+              }}
+            </p>
           </template>
           <template v-if="showUsenetCreds">
-            <p class="wizard-muted">{{ $t('Optional. These Usenet provider details are pushed into SABnzbd and/or NZBGet after install.') }}</p>
+            <p class="wizard-muted">
+              {{
+                $t(
+                  'Optional. These Usenet provider details are pushed into SABnzbd and/or NZBGet after install.',
+                )
+              }}
+            </p>
             <label class="ui-field">
               <span>{{ $t('Usenet server host') }}</span>
-              <input v-model="selections.usenet_host" class="ui-input font-mono" placeholder="news.example.com" />
+              <input
+                v-model="selections.usenet_host"
+                class="ui-input font-mono"
+                placeholder="news.example.com"
+              />
             </label>
             <label class="ui-field">
               <span>{{ $t('Port') }}</span>
-              <input v-model.number="selections.usenet_port" type="number" min="1" max="65535" class="ui-input font-mono" />
+              <input
+                v-model.number="selections.usenet_port"
+                type="number"
+                min="1"
+                max="65535"
+                class="ui-input font-mono"
+              />
             </label>
             <label class="wizard-option" :class="{ selected: selections.usenet_ssl }">
               <input type="checkbox" v-model="selections.usenet_ssl" />
@@ -599,15 +673,31 @@ onUnmounted(() => {
             </label>
             <label class="ui-field">
               <span>{{ $t('Usenet username') }}</span>
-              <input v-model="selections.usenet_username" class="ui-input font-mono" :placeholder="$t('Username')" autocomplete="off" />
+              <input
+                v-model="selections.usenet_username"
+                class="ui-input font-mono"
+                :placeholder="$t('Username')"
+                autocomplete="off"
+              />
             </label>
             <label class="ui-field">
               <span>{{ $t('Usenet password') }}</span>
-              <input v-model="selections.usenet_password" type="password" class="ui-input" :placeholder="payload.has_usenet_password ? $t('Saved — leave blank to keep') : ''" />
+              <input
+                v-model="selections.usenet_password"
+                type="password"
+                class="ui-input"
+                :placeholder="payload.has_usenet_password ? $t('Saved — leave blank to keep') : ''"
+              />
             </label>
             <label class="ui-field">
               <span>{{ $t('Connections') }}</span>
-              <input v-model.number="selections.usenet_connections" type="number" min="1" max="100" class="ui-input font-mono" />
+              <input
+                v-model.number="selections.usenet_connections"
+                type="number"
+                min="1"
+                max="100"
+                class="ui-input font-mono"
+              />
             </label>
           </template>
         </template>
@@ -636,7 +726,13 @@ onUnmounted(() => {
               :login-saved="!!selections.vpn_login_saved"
             />
           </template>
-          <p class="wizard-muted">{{ $t('Remote access (optional). A Cloudflare Tunnel reaches the dashboard and apps over HTTPS without opening router ports; it starts right after this wizard.') }}</p>
+          <p class="wizard-muted">
+            {{
+              $t(
+                'Remote access (optional). A Cloudflare Tunnel reaches the dashboard and apps over HTTPS without opening router ports; it starts right after this wizard.',
+              )
+            }}
+          </p>
           <label class="wizard-option" :class="{ selected: selections.cloudflare_tunnel_enabled }">
             <input type="checkbox" v-model="selections.cloudflare_tunnel_enabled" />
             Cloudflare Tunnel
@@ -648,13 +744,22 @@ onUnmounted(() => {
               type="password"
               class="ui-input font-mono"
               autocomplete="off"
-              :placeholder="selections.has_cloudflare_token ? $t('Saved — leave blank to keep') : $t('Token from Cloudflare Zero Trust → Tunnels')"
+              :placeholder="
+                selections.has_cloudflare_token
+                  ? $t('Saved — leave blank to keep')
+                  : $t('Token from Cloudflare Zero Trust → Tunnels')
+              "
             />
           </label>
         </template>
 
         <template v-else-if="step === 7">
-          <label class="ui-field"><span><input type="checkbox" v-model="selections.public_indexers_opt_in" /> {{ $t('Add the starter set of public torrent indexers (optional)') }}</span><small>{{ $t('Off by default. You can add your own sources in Prowlarr.') }}</small></label>
+          <label class="ui-field"
+            ><span
+              ><input type="checkbox" v-model="selections.public_indexers_opt_in" />
+              {{ $t('Add the starter set of public torrent indexers (optional)') }}</span
+            ><small>{{ $t('Off by default. You can add your own sources in Prowlarr.') }}</small></label
+          >
           <div class="wizard-options">
             <label
               v-for="option in payload.options || []"
@@ -662,12 +767,29 @@ onUnmounted(() => {
               class="wizard-option"
               :class="{ selected: isSelected('arr_apps', option.id) }"
             >
-              <input type="checkbox" :checked="isSelected('arr_apps', option.id)" @change="toggle('arr_apps', option.id)" />
+              <input
+                type="checkbox"
+                :checked="isSelected('arr_apps', option.id)"
+                @change="toggle('arr_apps', option.id)"
+              />
               <span class="wizard-app-badge">
-                <img v-if="appIconSrc(option.id)" :src="appIconSrc(option.id)" :alt="option.name" class="wizard-icon" />
+                <img
+                  v-if="appIconSrc(option.id)"
+                  :src="appIconSrc(option.id)"
+                  :alt="option.name"
+                  class="wizard-icon"
+                />
               </span>
               <span>{{ option.name }}</span>
-              <a v-if="optionHelp(option)" :href="optionHelp(option)" target="_blank" rel="noopener noreferrer" class="wizard-help" :title="$t('Official help')">?</a>
+              <a
+                v-if="optionHelp(option)"
+                :href="optionHelp(option)"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="wizard-help"
+                :title="$t('Official help')"
+                >?</a
+              >
             </label>
           </div>
         </template>
@@ -680,18 +802,37 @@ onUnmounted(() => {
               class="wizard-option"
               :class="{ selected: isSelected('media_servers', option.id) }"
             >
-              <input type="checkbox" :checked="isSelected('media_servers', option.id)" @change="toggle('media_servers', option.id)" />
+              <input
+                type="checkbox"
+                :checked="isSelected('media_servers', option.id)"
+                @change="toggle('media_servers', option.id)"
+              />
               <span class="wizard-app-badge">
-                <img v-if="appIconSrc(option.id)" :src="appIconSrc(option.id)" :alt="option.name" class="wizard-icon" />
+                <img
+                  v-if="appIconSrc(option.id)"
+                  :src="appIconSrc(option.id)"
+                  :alt="option.name"
+                  class="wizard-icon"
+                />
               </span>
               <span>{{ option.name }}</span>
-              <a v-if="optionHelp(option)" :href="optionHelp(option)" target="_blank" rel="noopener noreferrer" class="wizard-help" :title="$t('Official help')">?</a>
+              <a
+                v-if="optionHelp(option)"
+                :href="optionHelp(option)"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="wizard-help"
+                :title="$t('Official help')"
+                >?</a
+              >
             </label>
           </div>
           <label v-if="showPlexClaim" class="ui-field">
             <span>{{ $t('Plex claim token') }}</span>
             <input v-model="selections.plex_claim" class="ui-input font-mono" placeholder="claim-…" />
-            <span class="wizard-muted">{{ $t('Optional. Get a token from plex.tv/claim, or sign in from the Plex UI later.') }}</span>
+            <span class="wizard-muted">{{
+              $t('Optional. Get a token from plex.tv/claim, or sign in from the Plex UI later.')
+            }}</span>
           </label>
         </template>
 
@@ -705,10 +846,23 @@ onUnmounted(() => {
             >
               <input type="radio" name="seerr" :value="option.id" v-model="selections.request_system" />
               <span class="wizard-app-badge">
-                <img v-if="appIconSrc(option.id)" :src="appIconSrc(option.id)" :alt="option.name" class="wizard-icon" />
+                <img
+                  v-if="appIconSrc(option.id)"
+                  :src="appIconSrc(option.id)"
+                  :alt="option.name"
+                  class="wizard-icon"
+                />
               </span>
               <span>{{ option.name }}</span>
-              <a v-if="optionHelp(option)" :href="optionHelp(option)" target="_blank" rel="noopener noreferrer" class="wizard-help" :title="$t('Official help')">?</a>
+              <a
+                v-if="optionHelp(option)"
+                :href="optionHelp(option)"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="wizard-help"
+                :title="$t('Official help')"
+                >?</a
+              >
             </label>
             <label class="wizard-option" :class="{ selected: selections.request_system === 'none' }">
               <input type="radio" name="seerr" value="none" v-model="selections.request_system" />
@@ -725,12 +879,29 @@ onUnmounted(() => {
               class="wizard-option"
               :class="{ selected: isSelected('recommended_preview', option.id) }"
             >
-              <input type="checkbox" :checked="isSelected('recommended_preview', option.id)" @change="toggle('recommended_preview', option.id)" />
+              <input
+                type="checkbox"
+                :checked="isSelected('recommended_preview', option.id)"
+                @change="toggle('recommended_preview', option.id)"
+              />
               <span class="wizard-app-badge">
-                <img v-if="appIconSrc(option.id)" :src="appIconSrc(option.id)" :alt="option.name" class="wizard-icon" />
+                <img
+                  v-if="appIconSrc(option.id)"
+                  :src="appIconSrc(option.id)"
+                  :alt="option.name"
+                  class="wizard-icon"
+                />
               </span>
               <span>{{ option.name }}</span>
-              <a v-if="optionHelp(option)" :href="optionHelp(option)" target="_blank" rel="noopener noreferrer" class="wizard-help" :title="$t('Official help')">?</a>
+              <a
+                v-if="optionHelp(option)"
+                :href="optionHelp(option)"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="wizard-help"
+                :title="$t('Official help')"
+                >?</a
+              >
             </label>
           </div>
         </template>
@@ -757,33 +928,44 @@ onUnmounted(() => {
             </li>
           </ul>
           <p class="wizard-review-network">
-            {{ $t('VPN: {vpn}. Remote access: {remote}.', { vpn: reviewVpn, remote: summary.cloudflare_tunnel_enabled ? 'Cloudflare Tunnel' : $t('off') }) }}
+            {{
+              $t('VPN: {vpn}. Remote access: {remote}.', {
+                vpn: reviewVpn,
+                remote: summary.cloudflare_tunnel_enabled ? 'Cloudflare Tunnel' : $t('off'),
+              })
+            }}
           </p>
         </template>
       </div>
 
       <div class="wizard-actions">
-        <button
-          v-if="installing"
-          type="button"
-          class="ui-btn ui-btn-ghost"
-          @click="leaveToHome"
-        >{{ $t('Open Home') }}</button>
-        <button
-          v-else
-          type="button"
-          class="ui-btn ui-btn-ghost"
-          :disabled="saving"
-          @click="skip"
-        >{{ $t('Skip for now') }}</button>
+        <button v-if="installing" type="button" class="ui-btn ui-btn-ghost" @click="leaveToHome">
+          {{ $t('Open Home') }}
+        </button>
+        <button v-else type="button" class="ui-btn ui-btn-ghost" :disabled="saving" @click="skip">
+          {{ $t('Skip for now') }}
+        </button>
         <div class="wizard-nav">
-          <button type="button" class="ui-btn ui-btn-ghost" :disabled="step === FIRST || saving || installing" @click="back">{{ $t('Back') }}</button>
-          <button v-if="step !== LAST" type="button" class="ui-btn ui-btn-primary" :disabled="saving || loading" @click="next">
+          <button
+            type="button"
+            class="ui-btn ui-btn-ghost"
+            :disabled="step === FIRST || saving || installing"
+            @click="back"
+          >
+            {{ $t('Back') }}
+          </button>
+          <button
+            v-if="step !== LAST"
+            type="button"
+            class="ui-btn ui-btn-primary"
+            :disabled="saving || loading"
+            @click="next"
+          >
             {{ saving ? $t('Saving…') : $t('Next') }}
           </button>
           <button v-else type="button" class="ui-btn ui-btn-primary" :disabled="installing" @click="finish">
             <span v-if="installing" class="spinner spinner-sm"></span>
-            {{ installing ? $t("Installing…") : $t("Save & install") }}
+            {{ installing ? $t('Installing…') : $t('Save & install') }}
           </button>
         </div>
       </div>
@@ -1060,8 +1242,12 @@ onUnmounted(() => {
   animation: wizard-indeterminate 1.2s ease-in-out infinite;
 }
 @keyframes wizard-indeterminate {
-  0% { transform: translateX(-120%); }
-  100% { transform: translateX(280%); }
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(280%);
+  }
 }
 .wizard-install-list {
   list-style: none;
@@ -1169,7 +1355,9 @@ onUnmounted(() => {
   height: 14px;
 }
 @keyframes wizard-spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 @media (max-width: 560px) {
   .wizard-actions {

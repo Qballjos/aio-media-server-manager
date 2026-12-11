@@ -37,7 +37,8 @@ def _settings(tmp_path: Path) -> Settings:
 def _auth_headers(client: TestClient) -> dict[str, str]:
     setup = client.post(
         "/api/auth/setup",
-        json={"setup_token": auth_manager.ensure_setup_token(), 
+        json={
+            "setup_token": auth_manager.ensure_setup_token(),
             "username": "admin",
             "email": "admin@example.com",
             "password": "StrongPassword123!",
@@ -128,7 +129,10 @@ def test_user_edited_yaml_is_preserved(tmp_path: Path):
         radarr_url="http://127.0.0.1:7878",
         radarr_key="old",
     )
-    save_yaml(root, "sonarr:\n  custom:\n    base_url: http://old\n    api_key: keepme\n    trash_id: abc\n")
+    save_yaml(
+        root,
+        "sonarr:\n  custom:\n    base_url: http://old\n    api_key: keepme\n    trash_id: abc\n",
+    )
     write_recyclarr_config(
         root,
         sonarr_url="http://127.0.0.1:8989",
@@ -149,7 +153,9 @@ def test_recyclarr_api_prefs_and_yaml(tmp_path: Path, monkeypatch):
     cfg = _settings(tmp_path)
     catalog = ApplicationCatalog(app_settings=cfg)
     monkeypatch.setattr("core.recyclarr.ApplicationCatalog", lambda: catalog)
-    monkeypatch.setattr("core.recyclarr.get_application_api_key", lambda _name: "test-key")
+    monkeypatch.setattr(
+        "core.recyclarr.get_application_api_key", lambda _name: "test-key"
+    )
     monkeypatch.setattr(auth_manager, "_settings", cfg)
 
     client = TestClient(create_app())
@@ -165,13 +171,20 @@ def test_recyclarr_api_prefs_and_yaml(tmp_path: Path, monkeypatch):
     assert "d1498e7d189fbe6c7110ceaabb7473e6" in body["yaml"]
     assert body["prefs"]["sonarr_web_2160p"] is True
 
-    saved = client.put("/api/recyclarr", json={"yaml": "sonarr:\n  hand-edit: true\n"}, headers=headers)
+    saved = client.put(
+        "/api/recyclarr", json={"yaml": "sonarr:\n  hand-edit: true\n"}, headers=headers
+    )
     assert saved.status_code == 200
     assert "hand-edit: true" in saved.json()["yaml"]
     assert saved.json()["user_edited"] is True
 
     assert client.post("/api/recyclarr/reset", headers=headers).status_code == 409
-    assert client.patch("/api/recyclarr", json={"manual_override": False}, headers=headers).status_code == 200
+    assert (
+        client.patch(
+            "/api/recyclarr", json={"manual_override": False}, headers=headers
+        ).status_code
+        == 200
+    )
     reset = client.post("/api/recyclarr/reset", headers=headers)
     assert reset.status_code == 200
     assert reset.json()["user_edited"] is False
@@ -190,7 +203,11 @@ def test_recyclarr_sync_runs_once(tmp_path: Path, monkeypatch):
     monkeypatch.setattr("core.recyclarr.git_executable", lambda: "/usr/bin/git")
     monkeypatch.setattr(auth_manager, "_settings", cfg)
 
-    completed = MagicMock(returncode=0, stdout="movies: Processing Radarr server movies\nmovies: Completed", stderr="")
+    completed = MagicMock(
+        returncode=0,
+        stdout="movies: Processing Radarr server movies\nmovies: Completed",
+        stderr="",
+    )
     with patch("core.recyclarr.subprocess.run", return_value=completed) as mock_run:
         client = TestClient(create_app())
         headers = _auth_headers(client)
@@ -211,7 +228,9 @@ def test_recyclarr_sync_runs_once(tmp_path: Path, monkeypatch):
     assert "RECYCLARR_APP_DATA" not in env
     assert env["PATH"].split(os.pathsep)[0] == "/usr/bin"
     assert (plugin.config_dir / "last-sync.json").is_file()
-    assert 'git_path: "/usr/bin/git"' in (plugin.config_dir / "settings.yml").read_text(encoding="utf-8")
+    assert 'git_path: "/usr/bin/git"' in (plugin.config_dir / "settings.yml").read_text(
+        encoding="utf-8"
+    )
 
 
 def test_recyclarr_sync_explains_missing_git(tmp_path: Path, monkeypatch):
@@ -293,7 +312,9 @@ def test_failed_sync_names_recyclarrs_own_error(tmp_path: Path, monkeypatch):
     )
 
 
-def _sync_with_output(tmp_path: Path, monkeypatch, output: str, returncode: int = 0) -> dict:
+def _sync_with_output(
+    tmp_path: Path, monkeypatch, output: str, returncode: int = 0
+) -> dict:
     catalog = ApplicationCatalog(app_settings=_settings(tmp_path))
     plugin = catalog.get("recyclarr")
     plugin.install_dir.mkdir(parents=True, exist_ok=True)
@@ -349,7 +370,10 @@ def _profile_block(text: str, marker: str) -> str:
 
 def test_sonarr_web_profiles_accept_bluray_and_hdtv_by_default(tmp_path: Path):
     text = _render(tmp_path, sonarr_web_2160p=True)
-    for marker, resolution in (("72dae194fc92bf828f32cde7744e51a1", "1080p"), ("d1498e7d189fbe6c7110ceaabb7473e6", "2160p")):
+    for marker, resolution in (
+        ("72dae194fc92bf828f32cde7744e51a1", "1080p"),
+        ("d1498e7d189fbe6c7110ceaabb7473e6", "2160p"),
+    ):
         block = _profile_block(text, marker)
         for source in ("WEBDL", "WEBRip", "Bluray", "HDTV"):
             assert f"- {source}-{resolution}" in block
@@ -362,13 +386,26 @@ def test_sonarr_web_profiles_accept_bluray_and_hdtv_by_default(tmp_path: Path):
 
 def test_older_tv_shows_profile_gets_720p_and_the_guide_scores(tmp_path: Path):
     text = _render(tmp_path)
-    profile = text.split("- name: older tv shows", 1)[1].split("    custom_formats:", 1)[0]
-    for quality in ("WEBDL-1080p", "Bluray-1080p", "HDTV-1080p", "WEBDL-720p", "Bluray-720p", "HDTV-720p"):
+    profile = text.split("- name: older tv shows", 1)[1].split(
+        "    custom_formats:", 1
+    )[0]
+    for quality in (
+        "WEBDL-1080p",
+        "Bluray-1080p",
+        "HDTV-1080p",
+        "WEBDL-720p",
+        "Bluray-720p",
+        "HDTV-720p",
+    ):
         assert f"- {quality}" in profile
-    unwanted = text.split("# [Unwanted] Unwanted Formats", 1)[1].split("\n        - trash_id:", 1)[0]
+    unwanted = text.split("# [Unwanted] Unwanted Formats", 1)[1].split(
+        "\n        - trash_id:", 1
+    )[0]
     # Naming a default group by hand stops its auto-sync, so the enabled guide profile is listed too.
     assert "- name: older tv shows" in unwanted
     assert "- trash_id: 72dae194fc92bf828f32cde7744e51a1" in unwanted
-    assert "- trash_id: d1498e7d189fbe6c7110ceaabb7473e6" in unwanted  # WEB-2160p is on by default
+    assert (
+        "- trash_id: d1498e7d189fbe6c7110ceaabb7473e6" in unwanted
+    )  # WEB-2160p is on by default
     without = _render(tmp_path, sonarr_older_tv=False)
     assert "older tv shows" not in without and "custom_format_groups" not in without

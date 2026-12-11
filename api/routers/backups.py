@@ -47,15 +47,28 @@ def _ensure_authenticated(request: Request) -> None:
         expected = os.environ.get("AMM_BACKUP_RECOVERY_TOKEN", "")
         supplied = request.headers.get("X-AIO-Recovery-Token", "")
         allowed = request.method == "GET" and not request.url.path.endswith("/download")
-        allowed = allowed or (request.method == "POST" and request.url.path.endswith(("/upload", "/restore", "/verify")))
-        if len(expected) >= 32 and supplied and secrets.compare_digest(expected.encode(), supplied.encode()) and allowed:
+        allowed = allowed or (
+            request.method == "POST"
+            and request.url.path.endswith(("/upload", "/restore", "/verify"))
+        )
+        if (
+            len(expected) >= 32
+            and supplied
+            and secrets.compare_digest(expected.encode(), supplied.encode())
+            and allowed
+        ):
             return
-        raise HTTPException(status_code=401, detail="Administrator login or an operator recovery token is required.")
+        raise HTTPException(
+            status_code=401,
+            detail="Administrator login or an operator recovery token is required.",
+        )
     auth_manager.authenticate_request(request)
 
 
 def _not_found() -> HTTPException:
-    return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Backup not found.")
+    return HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND, detail="Backup not found."
+    )
 
 
 def _busy() -> HTTPException:
@@ -85,8 +98,12 @@ async def backup_job(request: Request) -> dict[str, Any]:
     return {"job": backup_jobs.job_status()}
 
 
-@router.post("", status_code=status.HTTP_202_ACCEPTED, summary="Start a configuration backup")
-async def create_backup(request: Request, body: Optional[BackupCreate] = None) -> dict[str, Any]:
+@router.post(
+    "", status_code=status.HTTP_202_ACCEPTED, summary="Start a configuration backup"
+)
+async def create_backup(
+    request: Request, body: Optional[BackupCreate] = None
+) -> dict[str, Any]:
     _ensure_authenticated(request)
     try:
         job = backup_jobs.start_backup((body.label if body else None) or "manual")
@@ -95,21 +112,32 @@ async def create_backup(request: Request, body: Optional[BackupCreate] = None) -
     return {"job": job}
 
 
-@router.post("/upload", status_code=status.HTTP_201_CREATED, summary="Upload a backup archive")
+@router.post(
+    "/upload", status_code=status.HTTP_201_CREATED, summary="Upload a backup archive"
+)
 async def upload_backup(request: Request, filename: str = "") -> dict[str, Any]:
     _ensure_authenticated(request)
     root = manager.backup_root
     root.mkdir(parents=True, exist_ok=True)
-    name = filename if _UPLOAD_NAME_RE.match(filename or "") else f"amm-{time.strftime('%Y%m%d-%H%M%S')}-uploaded.tar.gz"
+    name = (
+        filename
+        if _UPLOAD_NAME_RE.match(filename or "")
+        else f"amm-{time.strftime('%Y%m%d-%H%M%S')}-uploaded.tar.gz"
+    )
     target = root / name
     if target.exists():
         target = root / name.replace(".tar.gz", f"-{int(time.time())}.tar.gz")
     declared = request.headers.get("content-length", "")
     if declared.isdigit() and int(declared) > _UPLOAD_LIMIT:
-        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Upload too large.")
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="Upload too large.",
+        )
     # Unique temp file in the destination folder: concurrent uploads never share it, and the
     # final rename stays on one filesystem so it is atomic.
-    fd, temp_name = tempfile.mkstemp(dir=root, prefix=f".{target.name}.", suffix=".partial")
+    fd, temp_name = tempfile.mkstemp(
+        dir=root, prefix=f".{target.name}.", suffix=".partial"
+    )
     partial = Path(temp_name)
     written = 0
     try:
@@ -117,10 +145,15 @@ async def upload_backup(request: Request, filename: str = "") -> dict[str, Any]:
             async for chunk in request.stream():
                 written += len(chunk)
                 if written > _UPLOAD_LIMIT:
-                    raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Upload too large.")
+                    raise HTTPException(
+                        status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                        detail="Upload too large.",
+                    )
                 fh.write(chunk)
         if not written:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Empty upload.")
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST, detail="Empty upload."
+            )
         try:
             await asyncio.to_thread(_check_archive, partial)
         except (tarfile.TarError, OSError, EOFError) as exc:
@@ -132,7 +165,14 @@ async def upload_backup(request: Request, filename: str = "") -> dict[str, Any]:
     finally:
         partial.unlink(missing_ok=True)
     await asyncio.to_thread(manager.ensure_sidecar, target)
-    item = next((row for row in await asyncio.to_thread(manager.list_backups) if row["name"] == target.name), None)
+    item = next(
+        (
+            row
+            for row in await asyncio.to_thread(manager.list_backups)
+            if row["name"] == target.name
+        ),
+        None,
+    )
     return {"status": "uploaded", "backup": item}
 
 
@@ -143,7 +183,14 @@ async def backup_details(name: str, request: Request) -> dict[str, Any]:
         sections = await asyncio.to_thread(manager.backup_sections, name)
     except FileNotFoundError as exc:
         raise _not_found() from exc
-    item = next((row for row in await asyncio.to_thread(manager.list_backups) if row["name"] == name), None)
+    item = next(
+        (
+            row
+            for row in await asyncio.to_thread(manager.list_backups)
+            if row["name"] == name
+        ),
+        None,
+    )
     return {"backup": item, "sections": sections}
 
 
@@ -157,7 +204,11 @@ async def download_backup(name: str, request: Request) -> FileResponse:
     return FileResponse(archive, media_type="application/gzip", filename=archive.name)
 
 
-@router.post("/{name}/verify", status_code=status.HTTP_202_ACCEPTED, summary="Verify backup checksums")
+@router.post(
+    "/{name}/verify",
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Verify backup checksums",
+)
 async def verify_backup(name: str, request: Request) -> dict[str, Any]:
     _ensure_authenticated(request)
     try:
@@ -168,8 +219,14 @@ async def verify_backup(name: str, request: Request) -> dict[str, Any]:
         raise _busy() from exc
 
 
-@router.post("/{name}/restore", status_code=status.HTTP_202_ACCEPTED, summary="Restore a configuration backup")
-async def restore_backup(name: str, request: Request, body: Optional[RestoreRequest] = None) -> dict[str, Any]:
+@router.post(
+    "/{name}/restore",
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Restore a configuration backup",
+)
+async def restore_backup(
+    name: str, request: Request, body: Optional[RestoreRequest] = None
+) -> dict[str, Any]:
     _ensure_authenticated(request)
     try:
         return {"job": backup_jobs.start_restore(name, body.sections if body else None)}
@@ -205,6 +262,7 @@ class ExternalActionBody(BaseModel):
 async def external_config(request: Request):
     auth_manager.authenticate_request(request)
     from core.external_backups import ExternalBackups
+
     return ExternalBackups(settings).public()
 
 
@@ -212,10 +270,15 @@ async def external_config(request: Request):
 async def save_external_config(body: ExternalConfigBody, request: Request):
     auth_manager.authenticate_request(request)
     from core.external_backups import ExternalBackups
+
     if backup_jobs.busy:
-        raise HTTPException(status_code=409, detail="Wait for the current backup operation to finish")
+        raise HTTPException(
+            status_code=409, detail="Wait for the current backup operation to finish"
+        )
     try:
-        return await asyncio.to_thread(ExternalBackups(settings).save, **body.model_dump())
+        return await asyncio.to_thread(
+            ExternalBackups(settings).save, **body.model_dump()
+        )
     except ValueError as exc:
         raise HTTPException(
             status_code=422,
@@ -226,12 +289,16 @@ async def save_external_config(body: ExternalConfigBody, request: Request):
         ) from exc
 
 
-@router.post("/external/{action}", status_code=202, summary="Export, import or test a backup")
+@router.post(
+    "/external/{action}", status_code=202, summary="Export, import or test a backup"
+)
 async def external_action(action: str, body: ExternalActionBody, request: Request):
     auth_manager.authenticate_request(request)
     try:
         return {"job": backup_jobs.start_external(action, body.name)}
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail="Invalid external backup action.") from exc
+        raise HTTPException(
+            status_code=422, detail="Invalid external backup action."
+        ) from exc
     except BackupBusyError as exc:
         raise _busy() from exc

@@ -32,7 +32,16 @@ from core.homepage import (
 from core.settings import Settings
 
 
-def _plugin(name: str, port: int, config_dir, *, daemon: bool = True, installed: bool = True, display: str | None = None, category: str = "automation"):
+def _plugin(
+    name: str,
+    port: int,
+    config_dir,
+    *,
+    daemon: bool = True,
+    installed: bool = True,
+    display: str | None = None,
+    category: str = "automation",
+):
     plugin = SimpleNamespace(
         name=name,
         port=port,
@@ -104,9 +113,11 @@ def test_homepage_public_urls_use_subdomains(tmp_path, monkeypatch):
     monkeypatch.setattr(live_settings, "config_dir", cfg.config_dir)
 
     catalog = FakeCatalog([_plugin("sonarr", 8989, tmp_path)])
-    with patch("core.homepage.ApplicationCatalog", return_value=catalog), patch(
-        "core.homepage._running_names", return_value={"sonarr"}
-    ), patch("core.homepage._process_states", return_value={}):
+    with (
+        patch("core.homepage.ApplicationCatalog", return_value=catalog),
+        patch("core.homepage._running_names", return_value={"sonarr"}),
+        patch("core.homepage._process_states", return_value={}),
+    ):
         snap = homepage_snapshot("media.example.com", force=True, scheme="https")
     assert snap["apps"][0]["url"] == "https://tv.example.com"
 
@@ -159,7 +170,6 @@ def test_homepage_cold_miss_returns_launcher_immediately(tmp_path, monkeypatch):
     assert snap.get("partial") is True
     assert snap["calendar"] == []
     assert started
-
 
 
 def test_homepage_stale_snapshot_returns_immediately(tmp_path, monkeypatch):
@@ -222,7 +232,10 @@ def test_homepage_hides_uninstalled_and_cli_apps(tmp_path):
     assert snap["requests"] == []
     assert snap["trending"] == []
     assert snap["seerr"]["available"] is False
-    notes = {(item["widget"], item["source"], item["state"]): item["detail"] for item in snap["widgets"]}
+    notes = {
+        (item["widget"], item["source"], item["state"]): item["detail"]
+        for item in snap["widgets"]
+    }
     assert notes[("calendar", "sonarr", "error")] == "running but no API key yet"
     assert notes[("calendar", "radarr", "skipped")] == "not installed"
     assert notes[("downloads", "sabnzbd", "skipped")] == "not installed"
@@ -243,13 +256,26 @@ def test_homepage_launcher_groups_by_category(tmp_path):
     )
     with (
         patch("core.homepage.ApplicationCatalog", return_value=catalog),
-        patch("core.homepage._running_names", return_value={"sonarr", "jellyfin", "seerr", "flaresolverr"}),
+        patch(
+            "core.homepage._running_names",
+            return_value={"sonarr", "jellyfin", "seerr", "flaresolverr"},
+        ),
         patch("core.homepage.get_application_api_key", return_value=None),
         patch("core.homepage._fetch_json", return_value=(None, "skipped")),
     ):
         snap = homepage_snapshot("nas.local")
-    assert [item["name"] for item in snap["apps"]] == ["jellyfin", "plex", "seerr", "sonarr"]
-    assert [item["category"] for item in snap["apps"]] == ["media", "media", "requests", "automation"]
+    assert [item["name"] for item in snap["apps"]] == [
+        "jellyfin",
+        "plex",
+        "seerr",
+        "sonarr",
+    ]
+    assert [item["category"] for item in snap["apps"]] == [
+        "media",
+        "media",
+        "requests",
+        "automation",
+    ]
     assert snap["apps"][1]["url"] == "http://nas.local:32400/web/index.html"
 
 
@@ -267,8 +293,16 @@ def test_homepage_launcher_marks_crash_loop_sick(tmp_path):
         patch(
             "core.homepage._process_states",
             return_value={
-                "sonarr": {"name": "sonarr", "state": "crash_loop", "is_crash_loop": True},
-                "radarr": {"name": "radarr", "state": "running", "is_crash_loop": False},
+                "sonarr": {
+                    "name": "sonarr",
+                    "state": "crash_loop",
+                    "is_crash_loop": True,
+                },
+                "radarr": {
+                    "name": "radarr",
+                    "state": "running",
+                    "is_crash_loop": False,
+                },
             },
         ),
         patch("core.homepage.get_application_api_key", return_value=None),
@@ -319,14 +353,19 @@ def test_homepage_downloads_include_speed(tmp_path):
     assert snap["downloads"][0]["speed_bps"] == 1_500_000
 
 
-@pytest.mark.parametrize(("season", "episode", "finale_type", "milestones"), [
-    (1, 1, "series", ["series-premiere", "series-finale"]),
-    (2, 1, None, ["season-premiere"]),
-    (2, 8, "season", ["season-finale"]),
-    (0, 1, None, []),
-    (1, 2, None, []),
-])
-def test_homepage_calendar_from_sonarr(tmp_path, season, episode, finale_type, milestones):
+@pytest.mark.parametrize(
+    ("season", "episode", "finale_type", "milestones"),
+    [
+        (1, 1, "series", ["series-premiere", "series-finale"]),
+        (2, 1, None, ["season-premiere"]),
+        (2, 8, "season", ["season-finale"]),
+        (0, 1, None, []),
+        (1, 2, None, []),
+    ],
+)
+def test_homepage_calendar_from_sonarr(
+    tmp_path, season, episode, finale_type, milestones
+):
     catalog = FakeCatalog([_plugin("sonarr", 8989, tmp_path)])
     with (
         patch("core.homepage.ApplicationCatalog", return_value=catalog),
@@ -343,7 +382,11 @@ def test_homepage_calendar_from_sonarr(tmp_path, season, episode, finale_type, m
                         "finaleType": finale_type,
                         "airDateUtc": "2026-09-24T20:00:00Z",
                         "hasFile": False,
-                        "series": {"title": "Example Show", "titleSlug": "example-show", "tvdbId": 10},
+                        "series": {
+                            "title": "Example Show",
+                            "titleSlug": "example-show",
+                            "tvdbId": 10,
+                        },
                     }
                 ],
                 None,
@@ -386,7 +429,11 @@ def test_homepage_calendar_opens_downloaded_title_on_jellyfin(tmp_path):
                         "tvdbId": 99,
                         "airDateUtc": "2026-09-24T20:00:00Z",
                         "hasFile": True,
-                        "series": {"title": "Example Show", "titleSlug": "example-show", "tvdbId": 10},
+                        "series": {
+                            "title": "Example Show",
+                            "titleSlug": "example-show",
+                            "tvdbId": 10,
+                        },
                     }
                 ],
                 None,
@@ -433,7 +480,10 @@ def test_homepage_calendar_opens_downloaded_title_on_jellyfin(tmp_path):
 
     with (
         patch("core.homepage.ApplicationCatalog", return_value=catalog),
-        patch("core.homepage._running_names", return_value={"sonarr", "radarr", "jellyfin"}),
+        patch(
+            "core.homepage._running_names",
+            return_value={"sonarr", "radarr", "jellyfin"},
+        ),
         patch("core.homepage.get_application_api_key", return_value="k"),
         patch("core.homepage._fetch_json", side_effect=fetch),
     ):
@@ -453,8 +503,16 @@ def test_homepage_calendar_opens_downloaded_title_on_jellyfin(tmp_path):
 def test_calendar_plex_guid_ids_skip_series_paths():
     from core.homepage import _plex_guid_ids
 
-    assert _plex_guid_ids({"Guid": [{"id": "tvdb://99"}, {"id": "tmdb://5"}]}) == {"tvdb": 99, "tmdb": 5}
-    assert _plex_guid_ids({"guid": "plex://episode/abc", "Guid": [{"id": "tvdb://12/1/2"}]}) == {}
+    assert _plex_guid_ids({"Guid": [{"id": "tvdb://99"}, {"id": "tmdb://5"}]}) == {
+        "tvdb": 99,
+        "tmdb": 5,
+    }
+    assert (
+        _plex_guid_ids(
+            {"guid": "plex://episode/abc", "Guid": [{"id": "tvdb://12/1/2"}]}
+        )
+        == {}
+    )
 
 
 def test_homepage_jellyfin_recent_has_poster_proxy(tmp_path):
@@ -466,7 +524,17 @@ def test_homepage_jellyfin_recent_has_poster_proxy(tmp_path):
         patch(
             "core.homepage._fetch_json",
             return_value=(
-                {"Items": [{"Id": "abc", "Name": "Dune", "Type": "Movie", "ProductionYear": 2021, "DateCreated": "2026-09-01"}]},
+                {
+                    "Items": [
+                        {
+                            "Id": "abc",
+                            "Name": "Dune",
+                            "Type": "Movie",
+                            "ProductionYear": 2021,
+                            "DateCreated": "2026-09-01",
+                        }
+                    ]
+                },
                 None,
             ),
         ),
@@ -480,18 +548,37 @@ def test_homepage_jellyfin_recent_has_poster_proxy(tmp_path):
 def test_homepage_jellyfin_recent_skips_virtual_placeholder_episodes(tmp_path):
     catalog = FakeCatalog([_plugin("jellyfin", 8096, tmp_path)])
     rows = [
-        {"Id": "v1", "Name": "Missing", "Type": "Episode", "SeriesName": "Bleach", "SeriesId": "s1", "LocationType": "Virtual", "DateCreated": "2026-12-05T10:00:48"},
-        {"Id": "r1", "Name": "Real", "Type": "Movie", "ProductionYear": 2021, "DateCreated": "2026-09-01"},
+        {
+            "Id": "v1",
+            "Name": "Missing",
+            "Type": "Episode",
+            "SeriesName": "Bleach",
+            "SeriesId": "s1",
+            "LocationType": "Virtual",
+            "DateCreated": "2026-12-05T10:00:48",
+        },
+        {
+            "Id": "r1",
+            "Name": "Real",
+            "Type": "Movie",
+            "ProductionYear": 2021,
+            "DateCreated": "2026-09-01",
+        },
     ]
     with (
         patch("core.homepage.ApplicationCatalog", return_value=catalog),
         patch("core.homepage._running_names", return_value={"jellyfin"}),
         patch("core.homepage.get_application_api_key", return_value="k"),
-        patch("core.homepage._fetch_json", return_value=({"Items": rows}, None)) as fetch,
+        patch(
+            "core.homepage._fetch_json", return_value=({"Items": rows}, None)
+        ) as fetch,
     ):
         snap = homepage_snapshot("nas.local", force=True)
     assert [item["title"] for item in snap["recent"]] == ["Real"]
-    assert any(c.kwargs.get("params", {}).get("IsMissing") == "false" for c in fetch.call_args_list)
+    assert any(
+        c.kwargs.get("params", {}).get("IsMissing") == "false"
+        for c in fetch.call_args_list
+    )
 
 
 def _episode(series: str, season: int, episode: int, when: str, **extra):
@@ -529,7 +616,10 @@ def test_collapse_full_season_hides_member_episodes():
     out = collapse_recent_series(rows)
     assert [item["title"] for item in out] == ["Severance", "Dune"]
     assert [item["mediaType"] for item in out] == ["tv", "movie"]
-    assert [item["id"] for item in out] == ["Severance", ""]  # the series id later title pages match on
+    assert [item["id"] for item in out] == [
+        "Severance",
+        "",
+    ]  # the series id later title pages match on
     assert out[0]["detail"] == "Season 01"
     assert out[0]["url"].endswith("id=season-1")
 
@@ -546,15 +636,41 @@ def test_collapse_folds_a_partial_season_and_keeps_a_lone_episode():
         ("Show", "Season 01 · 3 episodes"),
         ("Other", "S02E01"),
     ]
-    assert (out[0]["seasonNumber"], out[0]["episodeFrom"], out[0]["episodeTo"]) == (1, 4, 6)
-    assert (out[1]["seasonNumber"], out[1]["episodeFrom"], out[1]["episodeTo"]) == (2, 1, 1)
+    assert (out[0]["seasonNumber"], out[0]["episodeFrom"], out[0]["episodeTo"]) == (
+        1,
+        4,
+        6,
+    )
+    assert (out[1]["seasonNumber"], out[1]["episodeFrom"], out[1]["episodeTo"]) == (
+        2,
+        1,
+        1,
+    )
     assert out[0]["when"] == "2026-09-30T20:01:00"
 
 
 def test_collapse_shows_one_tile_for_a_series_across_seasons():
     rows = [
-        _episode("Friends", 3, n, f"2026-10-11T1{n % 10}:00:00", _series_id="friends", _season_id="s3") for n in (1, 5, 9, 12, 19)
-    ] + [_episode("Friends", 2, n, "2026-10-11T08:00:00", _series_id="friends", _season_id="s2") for n in (20, 21, 22, 23, 24)]
+        _episode(
+            "Friends",
+            3,
+            n,
+            f"2026-10-11T1{n % 10}:00:00",
+            _series_id="friends",
+            _season_id="s3",
+        )
+        for n in (1, 5, 9, 12, 19)
+    ] + [
+        _episode(
+            "Friends",
+            2,
+            n,
+            "2026-10-11T08:00:00",
+            _series_id="friends",
+            _season_id="s2",
+        )
+        for n in (20, 21, 22, 23, 24)
+    ]
     rows.append(
         {
             "source": "jellyfin",
@@ -606,17 +722,40 @@ def test_homepage_jellyfin_full_season_is_one_tile(tmp_path):
 def test_homepage_jellyfin_whole_series_does_not_push_out_the_rest(tmp_path):
     catalog = FakeCatalog([_plugin("jellyfin", 8096, tmp_path)])
     friends = [
-        {"Id": f"f{n}", "Type": "Episode", "SeriesName": "Friends", "SeriesId": "friends", "ParentIndexNumber": n // 24 + 1, "IndexNumber": n % 24 + 1, "DateCreated": "2026-10-22T12:14"}
+        {
+            "Id": f"f{n}",
+            "Type": "Episode",
+            "SeriesName": "Friends",
+            "SeriesId": "friends",
+            "ParentIndexNumber": n // 24 + 1,
+            "IndexNumber": n % 24 + 1,
+            "DateCreated": "2026-10-22T12:14",
+        }
         for n in range(240)
     ]
     older = [
-        {"Id": "r1", "Type": "Episode", "SeriesName": "Reacher", "SeriesId": "reacher", "ParentIndexNumber": 3, "IndexNumber": 1, "DateCreated": "2026-10-16T23:06"},
-        {"Id": "dune", "Type": "Movie", "Name": "Dune", "DateCreated": "2026-10-12T12:00"},
+        {
+            "Id": "r1",
+            "Type": "Episode",
+            "SeriesName": "Reacher",
+            "SeriesId": "reacher",
+            "ParentIndexNumber": 3,
+            "IndexNumber": 1,
+            "DateCreated": "2026-10-16T23:06",
+        },
+        {
+            "Id": "dune",
+            "Type": "Movie",
+            "Name": "Dune",
+            "DateCreated": "2026-10-12T12:00",
+        },
     ]
     library = friends + older
 
     def fake_fetch(url, **kwargs):
-        start, limit = int(kwargs["params"]["StartIndex"]), int(kwargs["params"]["Limit"])
+        start, limit = int(kwargs["params"]["StartIndex"]), int(
+            kwargs["params"]["Limit"]
+        )
         return {"Items": library[start : start + limit]}, None
 
     with (
@@ -672,7 +811,11 @@ def test_homepage_seerr_requests_keep_unfinished(tmp_path):
     fresh = (now - timedelta(days=2)).isoformat().replace("+00:00", "Z")
 
     def row(tmdb, media_status, updated, status=2):
-        return {"status": status, "updatedAt": updated, "media": {"tmdbId": tmdb, "mediaType": "movie", "status": media_status}}
+        return {
+            "status": status,
+            "updatedAt": updated,
+            "media": {"tmdbId": tmdb, "mediaType": "movie", "status": media_status},
+        }
 
     def fake_fetch(url, **_kwargs):
         if "/request" in url and "/discover/" not in url:
@@ -762,7 +905,9 @@ def test_homepage_seerr_trending_row(tmp_path):
     assert snap["trending"][0]["overview"] == "A court herbalist solves mysteries."
     assert snap["trending"][0]["voteAverage"] == 8.2
     assert snap["trending"][0]["poster"] == "https://image.tmdb.org/t/p/w185/t.jpg"
-    assert snap["trending"][0]["backdrop"] == "https://image.tmdb.org/t/p/w1280/wide.jpg"
+    assert (
+        snap["trending"][0]["backdrop"] == "https://image.tmdb.org/t/p/w1280/wide.jpg"
+    )
     assert snap["trending"][1]["title"] == "Hot Show"
     assert snap["trending"][1]["backdrop"] == ""
     assert snap["trending"][1]["can_request"] is False
@@ -777,7 +922,16 @@ def test_homepage_trending_fetches_the_asked_page(tmp_path):
 
     def fake_fetch(url, **kwargs):
         asked.append(kwargs["params"]["page"])
-        return {"results": [{"id": 42, "mediaType": "movie", "title": "Deep Cut", "mediaInfo": {"status": 1}}]}, None
+        return {
+            "results": [
+                {
+                    "id": 42,
+                    "mediaType": "movie",
+                    "title": "Deep Cut",
+                    "mediaInfo": {"status": 1},
+                }
+            ]
+        }, None
 
     with (
         patch("core.homepage.ApplicationCatalog", return_value=catalog),
@@ -807,7 +961,10 @@ def test_homepage_title_uses_seerr_overview_ratings_and_trailer(tmp_path):
             return (
                 {
                     "rt": {"criticsScore": 91, "audienceScore": 84},
-                    "imdb": {"criticsScore": 7.8, "url": "https://www.imdb.com/title/tt1/"},
+                    "imdb": {
+                        "criticsScore": 7.8,
+                        "url": "https://www.imdb.com/title/tt1/",
+                    },
                 },
                 None,
             )
@@ -822,11 +979,37 @@ def test_homepage_title_uses_seerr_overview_ratings_and_trailer(tmp_path):
                     "voteCount": 1200,
                     "mediaInfo": {"status": 1},
                     "relatedVideos": [
-                        {"site": "YouTube", "key": "teaser01abc", "type": "Teaser", "name": "Teaser"},
-                        {"site": "YouTube", "key": "clip0000001", "type": "Clip", "name": "Clip"},
-                        {"site": "YouTube", "key": "trailer0001", "type": "Trailer", "name": "Trailer"},
-                        {"site": "YouTube", "key": "official001", "type": "Trailer", "name": "Official Trailer"},
-                        {"site": "Vimeo", "key": "999", "type": "Trailer", "name": "Official Trailer", "url": "https://vimeo.com/999"},
+                        {
+                            "site": "YouTube",
+                            "key": "teaser01abc",
+                            "type": "Teaser",
+                            "name": "Teaser",
+                        },
+                        {
+                            "site": "YouTube",
+                            "key": "clip0000001",
+                            "type": "Clip",
+                            "name": "Clip",
+                        },
+                        {
+                            "site": "YouTube",
+                            "key": "trailer0001",
+                            "type": "Trailer",
+                            "name": "Trailer",
+                        },
+                        {
+                            "site": "YouTube",
+                            "key": "official001",
+                            "type": "Trailer",
+                            "name": "Official Trailer",
+                        },
+                        {
+                            "site": "Vimeo",
+                            "key": "999",
+                            "type": "Trailer",
+                            "name": "Official Trailer",
+                            "url": "https://vimeo.com/999",
+                        },
                     ],
                 },
                 None,
@@ -868,7 +1051,13 @@ def test_homepage_title_keeps_tmdb_score_when_ratings_fail(tmp_path):
                 "voteAverage": 8,
                 "voteCount": 10,
                 "mediaInfo": {"status": 5},
-                "relatedVideos": [{"url": "https://www.youtube.com/watch?v=fromurl01", "type": "Trailer", "name": "Trailer"}],
+                "relatedVideos": [
+                    {
+                        "url": "https://www.youtube.com/watch?v=fromurl01",
+                        "type": "Trailer",
+                        "name": "Trailer",
+                    }
+                ],
             },
             None,
         )
@@ -892,11 +1081,25 @@ def test_homepage_recent_pages_through_jellyfin_titles(tmp_path):
     asked = []
 
     def fake_fetch(url, **kwargs):
-        asked.append((kwargs["params"]["IncludeItemTypes"], kwargs["params"]["StartIndex"]))
+        asked.append(
+            (kwargs["params"]["IncludeItemTypes"], kwargs["params"]["StartIndex"])
+        )
         return {
             "Items": [
-                {"Type": "Series", "Id": "show-1", "Name": "Slow Horses", "ProductionYear": 2022, "DateCreated": "2026-10-22T09:00:00Z"},
-                {"Type": "Movie", "Id": "movie-1", "Name": "Brave", "ProductionYear": 2012, "DateCreated": "2026-10-21T09:00:00Z"},
+                {
+                    "Type": "Series",
+                    "Id": "show-1",
+                    "Name": "Slow Horses",
+                    "ProductionYear": 2022,
+                    "DateCreated": "2026-10-22T09:00:00Z",
+                },
+                {
+                    "Type": "Movie",
+                    "Id": "movie-1",
+                    "Name": "Brave",
+                    "ProductionYear": 2012,
+                    "DateCreated": "2026-10-21T09:00:00Z",
+                },
             ]
         }, None
 
@@ -909,7 +1112,10 @@ def test_homepage_recent_pages_through_jellyfin_titles(tmp_path):
         out = homepage_recent("nas.local", 3)
     assert asked == [("Series,Movie", "40")]
     assert out["page"] == 3 and out["error"] is None
-    assert [(item["title"], item["id"], item["mediaType"], item["detail"]) for item in out["items"]] == [
+    assert [
+        (item["title"], item["id"], item["mediaType"], item["detail"])
+        for item in out["items"]
+    ] == [
         ("Slow Horses", "show-1", "tv", "2022"),
         ("Brave", "movie-1", "movie", "2012"),
     ]
@@ -918,11 +1124,15 @@ def test_homepage_recent_pages_through_jellyfin_titles(tmp_path):
         patch("core.homepage.ApplicationCatalog", return_value=catalog),
         patch("core.homepage._running_names", return_value=set()),
     ):
-        assert homepage_recent("nas.local", 1)["items"] == []  # Jellyfin stopped: the rail just ends
+        assert (
+            homepage_recent("nas.local", 1)["items"] == []
+        )  # Jellyfin stopped: the rail just ends
 
 
 def test_homepage_widget_debug_http_error(tmp_path):
-    catalog = FakeCatalog([_plugin("sonarr", 8989, tmp_path), _plugin("radarr", 7878, tmp_path)])
+    catalog = FakeCatalog(
+        [_plugin("sonarr", 8989, tmp_path), _plugin("radarr", 7878, tmp_path)]
+    )
     with (
         patch("core.homepage.ApplicationCatalog", return_value=catalog),
         patch("core.homepage._running_names", return_value={"sonarr", "radarr"}),
@@ -931,7 +1141,9 @@ def test_homepage_widget_debug_http_error(tmp_path):
     ):
         snap = homepage_snapshot("host.local", force=True)
     assert snap["calendar"] == []
-    notes = {item["source"]: item for item in snap["widgets"] if item["widget"] == "calendar"}
+    notes = {
+        item["source"]: item for item in snap["widgets"] if item["widget"] == "calendar"
+    }
     assert notes["sonarr"]["state"] == "error"
     assert notes["sonarr"]["detail"] == "HTTP 401"
     assert notes["radarr"]["detail"] == "HTTP 401"
@@ -965,8 +1177,19 @@ def test_homepage_search_uses_seerr_when_running(tmp_path):
             return_value=(
                 {
                     "results": [
-                        {"id": 42, "mediaType": "movie", "title": "Dune", "releaseDate": "2021-01-01", "posterPath": "/x.jpg"},
-                        {"id": 7, "mediaType": "tv", "name": "Dune: Prophecy", "mediaInfo": {"status": 5}},
+                        {
+                            "id": 42,
+                            "mediaType": "movie",
+                            "title": "Dune",
+                            "releaseDate": "2021-01-01",
+                            "posterPath": "/x.jpg",
+                        },
+                        {
+                            "id": 7,
+                            "mediaType": "tv",
+                            "name": "Dune: Prophecy",
+                            "mediaInfo": {"status": 5},
+                        },
                         {"id": 9, "mediaType": "person", "name": "Denis Villeneuve"},
                     ]
                 },
@@ -988,7 +1211,9 @@ def test_homepage_search_uses_seerr_when_running(tmp_path):
 
 
 def test_homepage_search_falls_back_when_seerr_rejects_key(tmp_path):
-    catalog = FakeCatalog([_plugin("seerr", 5055, tmp_path), _plugin("radarr", 7878, tmp_path)])
+    catalog = FakeCatalog(
+        [_plugin("seerr", 5055, tmp_path), _plugin("radarr", 7878, tmp_path)]
+    )
     with (
         patch("core.homepage.ApplicationCatalog", return_value=catalog),
         patch("core.homepage._running_names", return_value={"seerr", "radarr"}),
@@ -996,7 +1221,9 @@ def test_homepage_search_falls_back_when_seerr_rejects_key(tmp_path):
         patch("core.homepage._fetch_json", return_value=(None, "HTTP 401")),
         patch(
             "core.homepage._get_json",
-            return_value=[{"tmdbId": 1, "id": 3, "hasFile": True, "title": "Dune", "year": 2021}],
+            return_value=[
+                {"tmdbId": 1, "id": 3, "hasFile": True, "title": "Dune", "year": 2021}
+            ],
         ),
     ):
         data = homepage_search("host", "dune")
@@ -1015,9 +1242,20 @@ def test_seerr_media_status_mapping():
     assert seerr_media_status({"mediaInfo": {"status": 7}}) == "deleted"
     assert seerr_media_status({"status": 2}) == "requested"
     assert seerr_media_status({"status": 5}) == "available"
-    assert seerr_media_status({"mediaInfo": {"status": 1, "mediaAddedAt": "2026-10-11T22:17:21Z"}}) == "deleted"
-    assert seerr_media_status({"mediaInfo": {"status": 1, "hasActiveRequest": True}}) == "requested"
-    assert seerr_media_status({"mediaInfo": {"status": 1, "requests": [{"status": 5}]}}) == "requested"
+    assert (
+        seerr_media_status(
+            {"mediaInfo": {"status": 1, "mediaAddedAt": "2026-10-11T22:17:21Z"}}
+        )
+        == "deleted"
+    )
+    assert (
+        seerr_media_status({"mediaInfo": {"status": 1, "hasActiveRequest": True}})
+        == "requested"
+    )
+    assert (
+        seerr_media_status({"mediaInfo": {"status": 1, "requests": [{"status": 5}]}})
+        == "requested"
+    )
     assert seerr_media_status({"mediaInfo": {"status": 1}}) == "missing"
 
 
@@ -1070,14 +1308,28 @@ def test_request_options_when_a_movie_has_several_folders(tmp_path):
     def fake_fetch(url, **kwargs):
         if url.endswith("/service/radarr"):
             return (
-                [{"id": 1, "name": "Radarr", "isDefault": True, "activeProfileId": 6, "activeDirectory": "/movies"}],
+                [
+                    {
+                        "id": 1,
+                        "name": "Radarr",
+                        "isDefault": True,
+                        "activeProfileId": 6,
+                        "activeDirectory": "/movies",
+                    }
+                ],
                 None,
             )
         if url.endswith("/service/radarr/1"):
             return (
                 {
-                    "profiles": [{"id": 6, "name": "HD-1080p"}, {"id": 7, "name": "Ultra-HD"}],
-                    "rootFolders": [{"id": 1, "path": "/movies"}, {"id": 2, "path": "/kids"}],
+                    "profiles": [
+                        {"id": 6, "name": "HD-1080p"},
+                        {"id": 7, "name": "Ultra-HD"},
+                    ],
+                    "rootFolders": [
+                        {"id": 1, "path": "/movies"},
+                        {"id": 2, "path": "/kids"},
+                    ],
                 },
                 None,
             )
@@ -1092,7 +1344,10 @@ def test_request_options_when_a_movie_has_several_folders(tmp_path):
         options = homepage_request_options("movie")
     assert options["needsChoice"] is True
     assert options["servers"][0]["folders"] == [{"path": "/movies"}, {"path": "/kids"}]
-    assert [profile["name"] for profile in options["servers"][0]["profiles"]] == ["HD-1080p", "Ultra-HD"]
+    assert [profile["name"] for profile in options["servers"][0]["profiles"]] == [
+        "HD-1080p",
+        "Ultra-HD",
+    ]
 
 
 def test_request_options_skip_popup_for_one_folder_and_profile(tmp_path):
@@ -1100,10 +1355,24 @@ def test_request_options_skip_popup_for_one_folder_and_profile(tmp_path):
 
     def fake_fetch(url, **kwargs):
         if url.endswith("/service/radarr"):
-            return ([{"id": 1, "name": "Radarr", "isDefault": True, "activeProfileId": 6, "activeDirectory": "/movies"}], None)
+            return (
+                [
+                    {
+                        "id": 1,
+                        "name": "Radarr",
+                        "isDefault": True,
+                        "activeProfileId": 6,
+                        "activeDirectory": "/movies",
+                    }
+                ],
+                None,
+            )
         if url.endswith("/service/radarr/1"):
             return (
-                {"profiles": [{"id": 6, "name": "HD-1080p"}], "rootFolders": [{"id": 1, "path": "/movies"}]},
+                {
+                    "profiles": [{"id": 6, "name": "HD-1080p"}],
+                    "rootFolders": [{"id": 1, "path": "/movies"}],
+                },
                 None,
             )
         return (None, "HTTP 404")
@@ -1130,7 +1399,13 @@ def test_homepage_request_sends_chosen_folder_and_profile(tmp_path):
         posted.return_value.status_code = 201
         posted.return_value.json.return_value = {}
         result = homepage_request(
-            {"mediaType": "movie", "mediaId": 42, "serverId": 1, "profileId": 7, "rootFolder": "/kids"}
+            {
+                "mediaType": "movie",
+                "mediaId": 42,
+                "serverId": 1,
+                "profileId": 7,
+                "rootFolder": "/kids",
+            }
         )
     assert result["ok"] is True
     sent = posted.call_args.kwargs["json"]
@@ -1163,7 +1438,12 @@ def test_homepage_api_requires_session(tmp_path, monkeypatch):
     client = TestClient(create_app())
     setup = client.post(
         "/api/auth/setup",
-        json={"setup_token": auth_manager.ensure_setup_token(), "username": "admin", "email": "admin@example.com", "password": "StrongPassword123!"},
+        json={
+            "setup_token": auth_manager.ensure_setup_token(),
+            "username": "admin",
+            "email": "admin@example.com",
+            "password": "StrongPassword123!",
+        },
     )
     assert setup.status_code == 200
     client.cookies.clear()
@@ -1172,23 +1452,38 @@ def test_homepage_api_requires_session(tmp_path, monkeypatch):
 
     token = setup.cookies["amm_access"]
     csrf = setup.json()["csrf_token"]
-    with patch("api.routers.homepage.homepage_snapshot", return_value={"apps": [], "calendar": [], "downloads": [], "recent": [], "seerr": {"available": False, "url": None}}):
+    with patch(
+        "api.routers.homepage.homepage_snapshot",
+        return_value={
+            "apps": [],
+            "calendar": [],
+            "downloads": [],
+            "recent": [],
+            "seerr": {"available": False, "url": None},
+        },
+    ):
         ok = client.get(
             "/api/homepage",
             headers={"Authorization": f"Bearer {token}", "X-CSRF-Token": csrf},
         )
     assert ok.status_code == 200
     assert ok.json()["apps"] == []
-    assert client.get("/api/homepage/calendar?start=2026-12-01").status_code in (401, 403)
+    assert client.get("/api/homepage/calendar?start=2026-12-01").status_code in (
+        401,
+        403,
+    )
     headers = {"Authorization": f"Bearer {token}"}
     query = "/api/homepage/calendar?start=2026-12-01"
-    with patch("api.routers.homepage.homepage_calendar", return_value={"items": [{}] * 401}) as calendar:
+    with patch(
+        "api.routers.homepage.homepage_calendar", return_value={"items": [{}] * 401}
+    ) as calendar:
         assert client.get(f"{query}&days=43", headers=headers).status_code == 422
         response = client.get(f"{query}&days=31", headers=headers)
         assert response.status_code == 200
         assert len(response.json()["items"]) == 401
-        calendar.assert_called_once_with("testserver", "http", date(2026, 12, 1), date(2026, 12, 31))
-
+        calendar.assert_called_once_with(
+            "testserver", "http", date(2026, 12, 1), date(2026, 12, 31)
+        )
 
 
 def test_homepage_launcher_explains_why_apps_are_stopped(tmp_path, monkeypatch):
@@ -1206,19 +1501,26 @@ def test_homepage_launcher_explains_why_apps_are_stopped(tmp_path, monkeypatch):
     )
     clear_jobs()
     set_job("seerr", "installing")
-    set_job("radarr", "configuring")  # process already runs, post-install wiring still busy
+    set_job(
+        "radarr", "configuring"
+    )  # process already runs, post-install wiring still busy
     monkeypatch.setattr(settings, "vpn_enabled", True)
     with (
         patch("core.homepage.ApplicationCatalog", return_value=catalog),
         patch("core.homepage._running_names", return_value={"radarr", "jellyfin"}),
         patch("core.homepage.vpn_manager.tunneled_apps_allowed", return_value=False),
-        patch("core.homepage.vpn_manager.status", return_value={"tunnel_up": False, "last_error": "handshake timed out"}),
+        patch(
+            "core.homepage.vpn_manager.status",
+            return_value={"tunnel_up": False, "last_error": "handshake timed out"},
+        ),
         patch("core.homepage.get_application_api_key", return_value=None),
         patch("core.homepage._fetch_json", return_value=(None, "skipped")),
     ):
         snap = homepage_snapshot("nas.local", force=True)
     clear_jobs()
-    by_name = {item["name"]: (item["state"], item["state_label"]) for item in snap["apps"]}
+    by_name = {
+        item["name"]: (item["state"], item["state_label"]) for item in snap["apps"]
+    }
     assert by_name["prowlarr"] == ("waiting_for_vpn", "Waiting for VPN")
     assert by_name["seerr"] == ("installing", "Installing…")
     assert by_name["sonarr"] == ("stopped", "Stopped")
@@ -1272,15 +1574,38 @@ def test_a_failing_source_keeps_the_last_good_items():
         "requests": [],
         "calendar": [],
         "widgets": [
-            {"widget": "recent", "source": "jellyfin", "state": "error", "detail": "timed out"},
-            {"widget": "trending", "source": "seerr", "state": "error", "detail": "timed out"},
-            {"widget": "requests", "source": "seerr", "state": "empty", "detail": "no requests"},
+            {
+                "widget": "recent",
+                "source": "jellyfin",
+                "state": "error",
+                "detail": "timed out",
+            },
+            {
+                "widget": "trending",
+                "source": "seerr",
+                "state": "error",
+                "detail": "timed out",
+            },
+            {
+                "widget": "requests",
+                "source": "seerr",
+                "state": "empty",
+                "detail": "no requests",
+            },
         ],
     }
-    previous = {"recent": [{"title": "Friends"}], "trending": [], "requests": [{"title": "Old"}]}
+    previous = {
+        "recent": [{"title": "Friends"}],
+        "trending": [],
+        "requests": [{"title": "Old"}],
+    }
     waiting = _keep_last_good(fresh, previous)
-    assert fresh["recent"] == [{"title": "Friends"}]  # kept instead of "Nothing recently added"
-    assert waiting == ["trending"]  # failed and nothing to fall back on: show it as loading
+    assert fresh["recent"] == [
+        {"title": "Friends"}
+    ]  # kept instead of "Nothing recently added"
+    assert waiting == [
+        "trending"
+    ]  # failed and nothing to fall back on: show it as loading
     assert fresh["requests"] == []  # really empty stays empty
 
 
@@ -1290,7 +1615,11 @@ def test_radarr_calendar_uses_earliest_home_release():
     rows = [
         {"title": "Cinema Only", "inCinemas": "2026-09-20T00:00:00Z"},
         {"title": "Physical Only", "physicalRelease": "2026-09-21T00:00:00Z"},
-        {"title": "Digital", "inCinemas": "2026-08-01T00:00:00Z", "digitalRelease": "2026-09-24T00:00:00Z"},
+        {
+            "title": "Digital",
+            "inCinemas": "2026-08-01T00:00:00Z",
+            "digitalRelease": "2026-09-24T00:00:00Z",
+        },
     ]
     items = _parse_radarr_calendar(rows)
     assert [(item["title"], item["when"]) for item in items] == [
@@ -1298,7 +1627,13 @@ def test_radarr_calendar_uses_earliest_home_release():
         ("Digital", "2026-09-24T00:00:00Z"),
     ]
     both = _parse_radarr_calendar(
-        [{"title": "Both", "digitalRelease": "2026-10-05T00:00:00Z", "physicalRelease": "2026-10-01T00:00:00Z"}]
+        [
+            {
+                "title": "Both",
+                "digitalRelease": "2026-10-05T00:00:00Z",
+                "physicalRelease": "2026-10-01T00:00:00Z",
+            }
+        ]
     )
     assert both[0]["when"] == "2026-10-01T00:00:00Z"
 
@@ -1309,7 +1644,10 @@ def test_collapse_sends_season_numbers_for_translation():
     assert out[0]["detail"] == "Specials · 2 episodes"
     assert (out[0]["seasonNumber"], out[0]["episodeCount"]) == (0, 2)
 
-    rows = [_episode("Show", 1, 1, "2026-09-30T20:00:00"), _episode("Show", 2, 1, "2026-09-30T21:00:00")]
+    rows = [
+        _episode("Show", 1, 1, "2026-09-30T20:00:00"),
+        _episode("Show", 2, 1, "2026-09-30T21:00:00"),
+    ]
     assert collapse_recent_series(rows)[0]["seasonCount"] == 2
 
 
@@ -1322,10 +1660,17 @@ def test_seerr_details_fall_back_to_english_for_untranslated_titles():
         calls.append(params)
         if params == {"language": "en"}:
             return {"name": "Devils' Crest"}, None
-        return {"name": "デモンズ・クレスト", "originalName": "デモンズ・クレスト", "originalLanguage": "ja"}, None
+        return {
+            "name": "デモンズ・クレスト",
+            "originalName": "デモンズ・クレスト",
+            "originalLanguage": "ja",
+        }, None
 
     with patch.object(homepage, "_fetch_json", fake_fetch):
-        assert homepage.seerr_catalog_details("http://seerr/api/v1", {}, "tv", 1)["title"] == "Devils' Crest"
+        assert (
+            homepage.seerr_catalog_details("http://seerr/api/v1", {}, "tv", 1)["title"]
+            == "Devils' Crest"
+        )
     assert calls == [None, {"language": "en"}]
 
 
@@ -1336,8 +1681,17 @@ def test_seerr_details_keep_translated_titles_without_extra_request():
 
     def fake_fetch(url, *, headers=None, params=None, timeout=None):
         calls.append(params)
-        return {"title": "Dune", "originalTitle": "Dune", "originalLanguage": "en"}, None
+        return {
+            "title": "Dune",
+            "originalTitle": "Dune",
+            "originalLanguage": "en",
+        }, None
 
     with patch.object(homepage, "_fetch_json", fake_fetch):
-        assert homepage.seerr_catalog_details("http://seerr/api/v1", {}, "movie", 1)["title"] == "Dune"
+        assert (
+            homepage.seerr_catalog_details("http://seerr/api/v1", {}, "movie", 1)[
+                "title"
+            ]
+            == "Dune"
+        )
     assert calls == [None]

@@ -9,14 +9,20 @@ test('an old Home keeps its order, hidden cards and hidden dock until someone ar
   home.homeHidden.value = ['trending', 'apps']
 
   const desktop = home.layoutFor('desktop')
-  assert.deepEqual(desktop.map((item) => item.id), ['downloads', 'greeting', 'searchbar', 'calendar', 'recent', 'requests'])
+  assert.deepEqual(
+    desktop.map((item) => item.id),
+    ['downloads', 'greeting', 'searchbar', 'calendar', 'recent', 'requests'],
+  )
   assert.equal(home.dockHidden.value, true)
   assert.ok(home.layoutFor('phone').every((item) => item.w === 4))
 
   // Showing the dock again leaves the hidden card hidden.
   await home.setDockHidden(false)
   assert.deepEqual(home.homeHidden.value, ['trending'])
-  assert.equal(home.layoutFor('desktop').some((item) => item.id === 'trending'), false)
+  assert.equal(
+    home.layoutFor('desktop').some((item) => item.id === 'trending'),
+    false,
+  )
 })
 
 test('arranging one screen size keeps desktop and leaves the others derived', () => {

@@ -47,7 +47,9 @@ class Env:
         self.state_file = tmp_path / "power_save_held.json"
         monkeypatch.setattr(settings, "config_dir", tmp_path)
         monkeypatch.setattr(power_hold, "_closing", False)
-        monkeypatch.setattr(power_hold, "_catalog", lambda: FakeCatalog(self.plugins.values()))
+        monkeypatch.setattr(
+            power_hold, "_catalog", lambda: FakeCatalog(self.plugins.values())
+        )
         monkeypatch.setattr(power_hold, "_running", lambda: set(self.running))
         monkeypatch.setattr(power_hold, "HOLDERS", {})
 
@@ -68,7 +70,9 @@ class Env:
 class Recorder:
     """A fake holder that records calls and can be told to fail."""
 
-    def __init__(self, originals=None, read_error=None, apply_error=None, restore_error=None):
+    def __init__(
+        self, originals=None, read_error=None, apply_error=None, restore_error=None
+    ):
         self.originals = originals if originals is not None else {"value": 30}
         self.read_error = read_error
         self.apply_error = apply_error
@@ -268,7 +272,9 @@ def test_sonarr_holder_sets_interval_zero_and_restores(env, monkeypatch):
         store.update(json)
         return _Resp(None, 202)
 
-    monkeypatch.setattr(power_hold, "get_application_api_key", lambda name, *a, **k: "KEY")
+    monkeypatch.setattr(
+        power_hold, "get_application_api_key", lambda name, *a, **k: "KEY"
+    )
     monkeypatch.setattr(requests, "get", fake_get)
     monkeypatch.setattr(requests, "put", fake_put)
 
@@ -291,13 +297,20 @@ def test_jellyfin_holder_clears_and_restores_triggers(env, monkeypatch):
 
     def fake_get(url, headers=None, timeout=None):
         assert url.endswith("/ScheduledTasks")
-        return _Resp([{"Key": "Other", "Id": "x", "Triggers": []}, {"Key": "RefreshLibrary", "Id": "abc/1", "Triggers": triggers}])
+        return _Resp(
+            [
+                {"Key": "Other", "Id": "x", "Triggers": []},
+                {"Key": "RefreshLibrary", "Id": "abc/1", "Triggers": triggers},
+            ]
+        )
 
     def fake_post(url, headers=None, json=None, timeout=None):
         posts.append((url, json))
         return _Resp(None, 204)
 
-    monkeypatch.setattr(power_hold, "get_application_api_key", lambda name, *a, **k: "JKEY")
+    monkeypatch.setattr(
+        power_hold, "get_application_api_key", lambda name, *a, **k: "JKEY"
+    )
     monkeypatch.setattr(requests, "get", fake_get)
     monkeypatch.setattr(requests, "post", fake_post)
 
@@ -306,7 +319,10 @@ def test_jellyfin_holder_clears_and_restores_triggers(env, monkeypatch):
     assert env.state() == {"jellyfin": {"task_id": "abc/1", "triggers": triggers}}
 
     assert run(power_hold.restore_all()) == {"jellyfin": "restored"}
-    assert posts[-1] == ("http://127.0.0.1:8989/ScheduledTasks/abc%2F1/Triggers", triggers)
+    assert posts[-1] == (
+        "http://127.0.0.1:8989/ScheduledTasks/abc%2F1/Triggers",
+        triggers,
+    )
     assert not env.state_file.exists()
 
 
@@ -419,7 +435,9 @@ class FakeBazarr:
 
 def use_bazarr(env, monkeypatch, values, *, now=NOW):
     monkeypatch.setattr(power_hold, "HOLDERS", {"bazarr": REAL_HOLDERS["bazarr"]})
-    monkeypatch.setattr(power_hold, "get_application_api_key", lambda name, *a, **k: "BKEY")
+    monkeypatch.setattr(
+        power_hold, "get_application_api_key", lambda name, *a, **k: "BKEY"
+    )
     monkeypatch.setattr(update_schedule, "local_now", lambda tz, **k: now)
     monkeypatch.setattr(settings, "power_save_enabled", True)
     monkeypatch.setattr(settings, "power_save_start", "01:00")
@@ -455,7 +473,10 @@ def test_bazarr_catch_up_runs_due_jobs_after_window(env, monkeypatch):
 
     assert run(power_hold.restore_all()) == {"bazarr": "restored"}
     assert fake.store == DUE_BAZARR
-    assert fake.tasks == ["series_full_scan_subtitles", "wanted_search_missing_subtitles_series"]
+    assert fake.tasks == [
+        "series_full_scan_subtitles",
+        "wanted_search_missing_subtitles_series",
+    ]
 
 
 def test_bazarr_catch_up_skipped_inside_window(env, monkeypatch):
@@ -484,7 +505,11 @@ def test_bazarr_catch_up_needs_scan_hour_in_window_and_long_interval(env, monkey
     env.state_file.write_text(json.dumps({"bazarr": values}), encoding="utf-8")
 
     assert run(power_hold.restore_all()) == {"bazarr": "restored"}
-    assert fake.tasks == ["movies_full_scan_subtitles", "wanted_search_missing_subtitles_movies", "upgrade_subtitles"]
+    assert fake.tasks == [
+        "movies_full_scan_subtitles",
+        "wanted_search_missing_subtitles_movies",
+        "upgrade_subtitles",
+    ]
 
 
 def test_bazarr_failed_catch_up_does_not_fail_restore(env, monkeypatch, caplog):
@@ -494,7 +519,10 @@ def test_bazarr_failed_catch_up_does_not_fail_restore(env, monkeypatch, caplog):
 
     assert run(power_hold.restore_all()) == {"bazarr": "restored"}
     assert fake.store == DUE_BAZARR
-    assert fake.tasks == ["series_full_scan_subtitles", "wanted_search_missing_subtitles_series"]
+    assert fake.tasks == [
+        "series_full_scan_subtitles",
+        "wanted_search_missing_subtitles_series",
+    ]
     assert not env.state_file.exists()
     assert "series_full_scan_subtitles" in caplog.text
     assert "RuntimeError" in caplog.text
@@ -510,18 +538,32 @@ def use_neutarr(env, monkeypatch, tmp_path):
 
 def test_neutarr_holder_pauses_existing_files_and_restores(env, monkeypatch, tmp_path):
     folder = use_neutarr(env, monkeypatch, tmp_path)
-    (folder / "sonarr.json").write_text(json.dumps({"enabled": True, "instances": []}), encoding="utf-8")
+    (folder / "sonarr.json").write_text(
+        json.dumps({"enabled": True, "instances": []}), encoding="utf-8"
+    )
     (folder / "radarr.json").write_text(json.dumps({"instances": []}), encoding="utf-8")
 
     assert run(power_hold.hold_all()) == {"neutarr": "held"}
-    assert json.loads((folder / "sonarr.json").read_text(encoding="utf-8")) == {"enabled": False, "instances": []}
-    assert json.loads((folder / "radarr.json").read_text(encoding="utf-8")) == {"instances": [], "enabled": False}
+    assert json.loads((folder / "sonarr.json").read_text(encoding="utf-8")) == {
+        "enabled": False,
+        "instances": [],
+    }
+    assert json.loads((folder / "radarr.json").read_text(encoding="utf-8")) == {
+        "instances": [],
+        "enabled": False,
+    }
     assert not (folder / "lidarr.json").exists()
     assert env.state() == {"neutarr": {"sonarr.json": True, "radarr.json": True}}
 
     assert run(power_hold.restore_all()) == {"neutarr": "restored"}
-    assert json.loads((folder / "sonarr.json").read_text(encoding="utf-8"))["enabled"] is True
-    assert json.loads((folder / "radarr.json").read_text(encoding="utf-8"))["enabled"] is True
+    assert (
+        json.loads((folder / "sonarr.json").read_text(encoding="utf-8"))["enabled"]
+        is True
+    )
+    assert (
+        json.loads((folder / "radarr.json").read_text(encoding="utf-8"))["enabled"]
+        is True
+    )
     assert not env.state_file.exists()
 
 

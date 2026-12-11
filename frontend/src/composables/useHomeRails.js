@@ -31,12 +31,16 @@ function recentDetail(item, full = false) {
   if (item.seasonNumber == null) return item.detail || ''
   const number = String(item.seasonNumber).padStart(2, '0')
   if (item.episodeFrom != null && !full) {
-    const episode = value => `E${String(value).padStart(2, '0')}`
-    const range = item.episodeTo > item.episodeFrom ? `${episode(item.episodeFrom)}–${episode(item.episodeTo)}` : episode(item.episodeFrom)
+    const episode = (value) => `E${String(value).padStart(2, '0')}`
+    const range =
+      item.episodeTo > item.episodeFrom
+        ? `${episode(item.episodeFrom)}–${episode(item.episodeTo)}`
+        : episode(item.episodeFrom)
     return `S${number}${range}`
   }
   if (item.episodeFrom != null && item.episodeFrom === item.episodeTo) return item.detail || ''
-  const season = item.seasonNumber === 0 ? t('Specials') : t(full ? 'Season {number}' : 'S{number}', { number })
+  const season =
+    item.seasonNumber === 0 ? t('Specials') : t(full ? 'Season {number}' : 'S{number}', { number })
   if (!item.episodeCount) return season
   return `${season} · ${t(full ? '{count} episodes' : '{count} ep.', { count: item.episodeCount })}`
 }
@@ -58,7 +62,8 @@ export function useHomeRails({
       const response = await apiRequest('/api/media-discovery/trending-filter')
       if (!response.ok) return
       const data = await readJson(response)
-      if (!trendingFilterBusy.value && ['all', 'movie', 'tv'].includes(data.filter)) trendingFilter.value = data.filter
+      if (!trendingFilterBusy.value && ['all', 'movie', 'tv'].includes(data.filter))
+        trendingFilter.value = data.filter
     } catch (_) {
       // Keep the current filter when the saved one cannot be loaded.
     }
@@ -70,7 +75,8 @@ export function useHomeRails({
     trendingFilterError.value = ''
     try {
       const response = await apiRequest('/api/media-discovery/trending-filter', {
-        method: 'PUT', body: JSON.stringify({ filter }),
+        method: 'PUT',
+        body: JSON.stringify({ filter }),
       })
       if (!response.ok) throw new Error()
       trendingFilter.value = filter
@@ -106,8 +112,7 @@ export function useHomeRails({
         const key = `${item.mediaType}-${item.mediaId}`
         if (seen.has(key)) return false
         seen.add(key)
-        return mediaTypeMatches(item, trendingFilter.value) &&
-          !isHiddenTrendingStatus(item)
+        return mediaTypeMatches(item, trendingFilter.value) && !isHiddenTrendingStatus(item)
       })
       .map((item) => withPublicUrls(item, 'seerr'))
   })
@@ -125,7 +130,8 @@ export function useHomeRails({
     const ident = youtubeIdFromUrl(item?.trailer || trendingDetail.value?.data?.trailer)
     if (!ident) return
     trailerPlayer.value = {
-      title: item?.title || trendingDetail.value?.data?.title || trendingDetail.value?.item?.title || t('Trailer'),
+      title:
+        item?.title || trendingDetail.value?.data?.title || trendingDetail.value?.item?.title || t('Trailer'),
       embedUrl: `https://www.youtube-nocookie.com/embed/${ident}?autoplay=1&rel=0`,
     }
   }
@@ -133,7 +139,14 @@ export function useHomeRails({
   async function openTrending(item) {
     if (!item?.mediaId) return
     const key = `${item.mediaType}:${item.mediaId}`
-    trendingDetail.value = { key, item, loading: !item.overview, pending: true, error: '', data: trendingSeed(item) }
+    trendingDetail.value = {
+      key,
+      item,
+      loading: !item.overview,
+      pending: true,
+      error: '',
+      data: trendingSeed(item),
+    }
     try {
       const res = await apiRequest(
         `/api/homepage/title?mediaType=${encodeURIComponent(item.mediaType || '')}&mediaId=${encodeURIComponent(item.mediaId)}`,
@@ -146,7 +159,9 @@ export function useHomeRails({
           ...trendingDetail.value,
           loading: false,
           pending: false,
-          error: trendingDetail.value.data?.overview ? '' : apiError(data, t('Could not load this title from Seerr.')),
+          error: trendingDetail.value.data?.overview
+            ? ''
+            : apiError(data, t('Could not load this title from Seerr.')),
         }
         return
       }
@@ -155,14 +170,22 @@ export function useHomeRails({
         if (value == null || value === '') continue
         next[field] = value
       }
-      trendingDetail.value = { ...trendingDetail.value, loading: false, pending: false, error: '', data: next }
+      trendingDetail.value = {
+        ...trendingDetail.value,
+        loading: false,
+        pending: false,
+        error: '',
+        data: next,
+      }
     } catch (err) {
       if (trendingDetail.value?.key !== key) return
       trendingDetail.value = {
         ...trendingDetail.value,
         loading: false,
         pending: false,
-        error: trendingDetail.value.data?.overview ? '' : (err.message || t('Could not load this title from Seerr.')),
+        error: trendingDetail.value.data?.overview
+          ? ''
+          : err.message || t('Could not load this title from Seerr.'),
       }
     }
   }

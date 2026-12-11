@@ -9,8 +9,14 @@ from typing import Any
 
 def probe_transcoding() -> dict[str, Any]:
     dri = Path("/dev/dri")
-    render_nodes = sorted(p.name for p in dri.glob("renderD*") if p.exists()) if dri.is_dir() else []
-    cards = sorted(p.name for p in dri.glob("card*") if p.exists()) if dri.is_dir() else []
+    render_nodes = (
+        sorted(p.name for p in dri.glob("renderD*") if p.exists())
+        if dri.is_dir()
+        else []
+    )
+    cards = (
+        sorted(p.name for p in dri.glob("card*") if p.exists()) if dri.is_dir() else []
+    )
     vaapi = bool(render_nodes) or which("vainfo") is not None
     nvidia = Path("/dev/nvidia0").exists() or which("nvidia-smi") is not None
     intel_qsv = _module_loaded("i915")

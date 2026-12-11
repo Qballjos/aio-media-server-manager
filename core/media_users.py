@@ -85,7 +85,9 @@ class MediaUsers:
             ).fetchone()
             return (row[0], json.loads(row[1])) if row else ("", [])
 
-    def set_streaming(self, account: tuple[str, str, str], country: str, provider_ids: list[int]) -> None:
+    def set_streaming(
+        self, account: tuple[str, str, str], country: str, provider_ids: list[int]
+    ) -> None:
         with self._database() as db:
             db.execute(
                 "INSERT INTO streaming_preferences VALUES (?, ?, ?, ?, ?) "
@@ -125,7 +127,9 @@ class MediaUsers:
                 account,
             ).fetchone()
 
-    def set_avatar(self, account: tuple[str, str, str], data: bytearray, mime: str) -> str:
+    def set_avatar(
+        self, account: tuple[str, str, str], data: bytearray, mime: str
+    ) -> str:
         version = secrets.token_hex(12)
         with self._database() as db:
             db.execute(
@@ -158,10 +162,12 @@ class MediaUsers:
         if not self.path.is_file():
             return {}
         with self._database() as db:
-            return dict(db.execute(
-                "SELECT account_id, version FROM grants WHERE provider = ? AND server_id = ?",
-                (provider, server_id),
-            ))
+            return dict(
+                db.execute(
+                    "SELECT account_id, version FROM grants WHERE provider = ? AND server_id = ?",
+                    (provider, server_id),
+                )
+            )
 
     def version(self, provider: str, server_id: str, account_id: str) -> str | None:
         if not self.path.is_file():

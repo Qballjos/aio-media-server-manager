@@ -4,11 +4,24 @@ import { t } from '../i18n/index.js'
 import { THEME_OPTIONS, getThemePreference } from '../theme.js'
 import { WALLPAPER_OPTIONS, getWallpaperPreference, getWallpaperImage } from '../background.js'
 import { THEMES } from '../themes.js'
-import { saveThemeToProfile, saveWallpaperToProfile, uploadWallpaperToProfile, removeWallpaperFromProfile, saveGlassToProfile } from '../visualsProfile.js'
+import {
+  saveThemeToProfile,
+  saveWallpaperToProfile,
+  uploadWallpaperToProfile,
+  removeWallpaperFromProfile,
+  saveGlassToProfile,
+} from '../visualsProfile.js'
 import { DEFAULT_ACCENT, applyBranding, squareIconPng } from '../branding.js'
 
 /** Settings → Language and appearance: theme, wallpaper, accent and branding state. The sign-in message is saved through branding too. */
-export function useSettingsVisuals({ form, saving, error, notice, apiRequest = defaultApiRequest, readJson = defaultReadJson }) {
+export function useSettingsVisuals({
+  form,
+  saving,
+  error,
+  notice,
+  apiRequest = defaultApiRequest,
+  readJson = defaultReadJson,
+}) {
   const branding = ref({
     title: 'AIO Media Server Manager',
     accent_color: DEFAULT_ACCENT,
@@ -27,7 +40,11 @@ export function useSettingsVisuals({ form, saving, error, notice, apiRequest = d
     saveThemeToProfile(pref)
       .then(() => {
         themePreference.value = getThemePreference()
-        notice.value = t('Theme set to {theme}.', { theme: t(THEME_OPTIONS.find(([value]) => value === themePreference.value)?.[1] || themePreference.value) })
+        notice.value = t('Theme set to {theme}.', {
+          theme: t(
+            THEME_OPTIONS.find(([value]) => value === themePreference.value)?.[1] || themePreference.value,
+          ),
+        })
       })
       .catch((err) => {
         error.value = err?.message || t('Could not save theme.')
@@ -40,7 +57,15 @@ export function useSettingsVisuals({ form, saving, error, notice, apiRequest = d
       .then(() => {
         wallpaperPreference.value = getWallpaperPreference()
         wallpaperImage.value = getWallpaperImage()
-        notice.value = wallpaperPreference.value === 'personal' ? t('Using your own image.') : t('Background set to {background}.', { background: t(WALLPAPER_OPTIONS.find(([value]) => value === wallpaperPreference.value)?.[1] || wallpaperPreference.value) })
+        notice.value =
+          wallpaperPreference.value === 'personal'
+            ? t('Using your own image.')
+            : t('Background set to {background}.', {
+                background: t(
+                  WALLPAPER_OPTIONS.find(([value]) => value === wallpaperPreference.value)?.[1] ||
+                    wallpaperPreference.value,
+                ),
+              })
       })
       .catch((err) => {
         error.value = err?.message || t('Could not save background.')
@@ -49,7 +74,9 @@ export function useSettingsVisuals({ form, saving, error, notice, apiRequest = d
 
   const themeBusy = ref('')
   const themesExpanded = ref(false)
-  const activeTheme = computed(() => THEMES.find((theme) => theme.wallpaper === wallpaperPreference.value)?.id || '')
+  const activeTheme = computed(
+    () => THEMES.find((theme) => theme.wallpaper === wallpaperPreference.value)?.id || '',
+  )
   async function applyTheme(theme) {
     error.value = ''
     themeBusy.value = theme.id
@@ -73,7 +100,9 @@ export function useSettingsVisuals({ form, saving, error, notice, apiRequest = d
   }
 
   const customArt = computed(() =>
-    wallpaperImage.value ? { background: `url("${wallpaperImage.value}") center / cover no-repeat` } : undefined,
+    wallpaperImage.value
+      ? { background: `url("${wallpaperImage.value}") center / cover no-repeat` }
+      : undefined,
   )
 
   async function onWallpaperFileChange(event) {
@@ -146,9 +175,7 @@ export function useSettingsVisuals({ form, saving, error, notice, apiRequest = d
         return
       }
       applyBrandingPayload(data)
-      notice.value = form.value.login_message.trim()
-        ? t('Login message saved.')
-        : t('Login message cleared.')
+      notice.value = form.value.login_message.trim() ? t('Login message saved.') : t('Login message cleared.')
     } catch (err) {
       error.value = err.message || t('Could not save login message.')
     } finally {
@@ -163,7 +190,10 @@ export function useSettingsVisuals({ form, saving, error, notice, apiRequest = d
     try {
       const res = await apiRequest('/api/branding', {
         method: 'PATCH',
-        body: JSON.stringify({ title: form.value.brand_title, header_logo_only: form.value.header_logo_only }),
+        body: JSON.stringify({
+          title: form.value.brand_title,
+          header_logo_only: form.value.header_logo_only,
+        }),
       })
       const data = await readJson(res)
       if (!res.ok) {
@@ -180,7 +210,7 @@ export function useSettingsVisuals({ form, saving, error, notice, apiRequest = d
   }
 
   async function saveAccentColor(next) {
-    const raw = String(next != null ? next : (form.value.accent_color || '')).trim()
+    const raw = String(next != null ? next : form.value.accent_color || '').trim()
     const reset = !raw || raw.toLowerCase() === 'default'
     let accent = DEFAULT_ACCENT
     if (!reset) {
@@ -267,8 +297,27 @@ export function useSettingsVisuals({ form, saving, error, notice, apiRequest = d
   }
 
   return {
-    branding, brandUploading, themePreference, wallpaperPreference, wallpaperImage, wallpaperBusy, themeBusy, themesExpanded,
-    activeTheme, customArt, chooseTheme, chooseWallpaper, applyTheme, onWallpaperFileChange, removeWallpaperImage,
-    applyBrandingPayload, saveLoginMessage, saveBrandTitle, saveAccentColor, resetAccentColor, uploadBrandSlot, resetBrandSlot,
+    branding,
+    brandUploading,
+    themePreference,
+    wallpaperPreference,
+    wallpaperImage,
+    wallpaperBusy,
+    themeBusy,
+    themesExpanded,
+    activeTheme,
+    customArt,
+    chooseTheme,
+    chooseWallpaper,
+    applyTheme,
+    onWallpaperFileChange,
+    removeWallpaperImage,
+    applyBrandingPayload,
+    saveLoginMessage,
+    saveBrandTitle,
+    saveAccentColor,
+    resetAccentColor,
+    uploadBrandSlot,
+    resetBrandSlot,
   }
 }

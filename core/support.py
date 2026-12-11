@@ -38,16 +38,23 @@ class SupportReports:
 
     @staticmethod
     def _scope(owner: Owner | None) -> tuple[str, tuple]:
-        return ("provider = ? AND server_id = ? AND account_id = ?", owner) if owner else ("1 = 1", ())
+        return (
+            ("provider = ? AND server_id = ? AND account_id = ?", owner)
+            if owner
+            else ("1 = 1", ())
+        )
 
     def list(self, owner: Owner | None) -> list[dict]:
         clause, params = self._scope(owner)
         with self._database() as db:
-            return [dict(row) for row in db.execute(
-                f"""SELECT id, provider, account_id, subject, status, created_at
+            return [
+                dict(row)
+                for row in db.execute(
+                    f"""SELECT id, provider, account_id, subject, status, created_at
                     FROM reports WHERE {clause} ORDER BY created_at DESC, rowid DESC""",
-                params,
-            )]
+                    params,
+                )
+            ]
 
     def create(self, owner: Owner, subject: str, message: str) -> str:
         report_id = uuid4().hex
@@ -88,10 +95,16 @@ class SupportReports:
         """The report's member and subject."""
         with self._database() as db:
             row = db.execute(
-                "SELECT provider, server_id, account_id, subject FROM reports WHERE id = ?", (report_id,)
+                "SELECT provider, server_id, account_id, subject FROM reports WHERE id = ?",
+                (report_id,),
             ).fetchone()
         return ((row[0], row[1], row[2]), row[3]) if row else None
 
     def update_status(self, report_id: str, status: str) -> bool:
         with self._database() as db:
-            return db.execute("UPDATE reports SET status = ? WHERE id = ?", (status, report_id)).rowcount == 1
+            return (
+                db.execute(
+                    "UPDATE reports SET status = ? WHERE id = ?", (status, report_id)
+                ).rowcount
+                == 1
+            )

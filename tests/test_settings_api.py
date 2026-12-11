@@ -38,7 +38,8 @@ def _client(tmp_path: Path, monkeypatch) -> tuple[TestClient, Settings]:
 def _auth_headers(client: TestClient) -> dict[str, str]:
     setup = client.post(
         "/api/auth/setup",
-        json={"setup_token": auth_manager.ensure_setup_token(), 
+        json={
+            "setup_token": auth_manager.ensure_setup_token(),
             "username": "admin",
             "email": "admin@example.com",
             "password": "StrongPassword123!",
@@ -101,7 +102,9 @@ def test_account_email_update(tmp_path: Path, monkeypatch):
     )
     assert res.status_code == 200
     assert res.json()["email"] == "ops@example.com"
-    me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {res.cookies['amm_access']}"})
+    me = client.get(
+        "/api/auth/me", headers={"Authorization": f"Bearer {res.cookies['amm_access']}"}
+    )
     assert me.json()["email"] == "ops@example.com"
 
 
@@ -121,14 +124,20 @@ def test_account_name_is_used_on_the_session(tmp_path: Path, monkeypatch):
     body = res.json()
     assert body["first_name"] == "Jozef"
     assert body["last_name"] == "Ball"
-    me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {res.cookies['amm_access']}"})
+    me = client.get(
+        "/api/auth/me", headers={"Authorization": f"Bearer {res.cookies['amm_access']}"}
+    )
     assert me.json()["first_name"] == "Jozef"
     assert me.json()["last_name"] == "Ball"
     status = client.get("/api/auth/status")
     assert status.json()["first_name"] == "Jozef"
     cleared = client.patch(
         "/api/auth/account",
-        json={"current_password": "StrongPassword123!", "first_name": "", "last_name": ""},
+        json={
+            "current_password": "StrongPassword123!",
+            "first_name": "",
+            "last_name": "",
+        },
         headers=headers,
     )
     assert cleared.status_code == 200
@@ -138,7 +147,9 @@ def test_account_name_is_used_on_the_session(tmp_path: Path, monkeypatch):
 
 def test_settings_rejects_anonymous(tmp_path: Path, monkeypatch):
     client, _cfg = _client(tmp_path, monkeypatch)
-    assert client.get("/api/settings").status_code == 403  # every /api route waits for the first admin
+    assert (
+        client.get("/api/settings").status_code == 403
+    )  # every /api route waits for the first admin
     _auth_headers(client)
     client.cookies.clear()
     assert client.get("/api/settings").status_code == 401
@@ -150,7 +161,11 @@ def test_settings_saves_pasted_vpn_config(tmp_path: Path, monkeypatch):
     profile = "[Interface]\nPrivateKey = dGVzdA==\nAddress = 10.8.0.2/32\n\n[Peer]\nPublicKey = dGVzdA==\n"
     res = client.patch(
         "/api/settings",
-        json={"vpn_protocol": "wireguard", "vpn_config_text": profile, "vpn_enabled": False},
+        json={
+            "vpn_protocol": "wireguard",
+            "vpn_config_text": profile,
+            "vpn_enabled": False,
+        },
         headers=headers,
     )
     assert res.status_code == 200
@@ -176,7 +191,9 @@ def test_settings_saves_pasted_vpn_config(tmp_path: Path, monkeypatch):
     assert outside.read_text() == "preserve"
     assert cfg.vpn_config_path == dest
     selected = client.patch(
-        "/api/settings", json={"vpn_config_path": str(outside)}, headers=headers,
+        "/api/settings",
+        json={"vpn_config_path": str(outside)},
+        headers=headers,
     )
     # The tunnel daemon reads the profile as root: only the managed VPN directory is selectable.
     assert selected.status_code == 422
@@ -192,12 +209,14 @@ def test_settings_vpn_switch_starts_and_stops(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(
         settings_api.vpn_manager,
         "start",
-        lambda: calls.append("start") or {"status": "started", "tunnel_up": True, "enabled": True},
+        lambda: calls.append("start")
+        or {"status": "started", "tunnel_up": True, "enabled": True},
     )
     monkeypatch.setattr(
         settings_api.vpn_manager,
         "stop",
-        lambda: calls.append("stop") or {"status": "stopped", "tunnel_up": False, "enabled": False},
+        lambda: calls.append("stop")
+        or {"status": "stopped", "tunnel_up": False, "enabled": False},
     )
     monkeypatch.setattr(
         "core.integrations.lifecycle.stop_tunneled_apps",
@@ -291,7 +310,8 @@ def test_vpn_api_restart_keeps_enabled(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(
         settings_api.vpn_manager,
         "start",
-        lambda: calls.append("start") or {"status": "started", "tunnel_up": True, "enabled": True},
+        lambda: calls.append("start")
+        or {"status": "started", "tunnel_up": True, "enabled": True},
     )
     monkeypatch.setattr(
         "core.integrations.lifecycle.stop_tunneled_apps",
@@ -311,7 +331,9 @@ def test_vpn_api_restart_keeps_enabled(tmp_path: Path, monkeypatch):
     assert body.get("started_apps") == ["prowlarr"]
 
 
-def test_settings_vpn_switch_keeps_enabled_when_start_fails(tmp_path: Path, monkeypatch):
+def test_settings_vpn_switch_keeps_enabled_when_start_fails(
+    tmp_path: Path, monkeypatch
+):
     from unittest.mock import AsyncMock
 
     client, cfg = _client(tmp_path, monkeypatch)
@@ -379,8 +401,12 @@ def test_settings_reports_applied_vpn_and_homepage_keys(tmp_path: Path, monkeypa
         "start",
         lambda: {"status": "started", "tunnel_up": True, "enabled": True},
     )
-    monkeypatch.setattr("core.integrations.lifecycle.stop_tunneled_apps", AsyncMock(return_value=[]))
-    monkeypatch.setattr("core.integrations.lifecycle.start_tunneled_apps", AsyncMock(return_value=[]))
+    monkeypatch.setattr(
+        "core.integrations.lifecycle.stop_tunneled_apps", AsyncMock(return_value=[])
+    )
+    monkeypatch.setattr(
+        "core.integrations.lifecycle.start_tunneled_apps", AsyncMock(return_value=[])
+    )
     on = client.patch("/api/settings", json={"vpn_enabled": True}, headers=headers)
     assert on.status_code == 200
     assert on.json()["vpn"]["enabled"] is True
@@ -392,39 +418,73 @@ def test_settings_reports_applied_vpn_and_homepage_keys(tmp_path: Path, monkeypa
 def test_profile_update_does_not_require_or_change_password(tmp_path, monkeypatch):
     client, _ = _client(tmp_path, monkeypatch)
     headers = _auth_headers(client)
-    res = client.patch('/api/auth/profile', headers=headers, json={
-        'username': 'admin', 'first_name': '  Jozef ', 'last_name': 'Ball',
-        'email': 'ops@example.com',
-    })
+    res = client.patch(
+        "/api/auth/profile",
+        headers=headers,
+        json={
+            "username": "admin",
+            "first_name": "  Jozef ",
+            "last_name": "Ball",
+            "email": "ops@example.com",
+        },
+    )
     assert res.status_code == 200
-    assert res.json()['first_name'] == 'Jozef'
-    assert auth_manager.verify_password('admin', 'StrongPassword123!')
-    assert auth_manager.email() == 'ops@example.com'
+    assert res.json()["first_name"] == "Jozef"
+    assert auth_manager.verify_password("admin", "StrongPassword123!")
+    assert auth_manager.email() == "ops@example.com"
 
 
 def test_profile_endpoint_cannot_change_password(tmp_path, monkeypatch):
     client, _ = _client(tmp_path, monkeypatch)
     headers = _auth_headers(client)
-    res = client.patch('/api/auth/profile', headers=headers, json={'new_password': 'ChangedPassword123!'})
+    res = client.patch(
+        "/api/auth/profile",
+        headers=headers,
+        json={"new_password": "ChangedPassword123!"},
+    )
     assert res.status_code == 422
-    assert auth_manager.verify_password('admin', 'StrongPassword123!')
+    assert auth_manager.verify_password("admin", "StrongPassword123!")
 
 
 def test_profile_requires_login(tmp_path, monkeypatch):
     client, _ = _client(tmp_path, monkeypatch)
     _auth_headers(client)
     client.cookies.clear()
-    assert client.patch('/api/auth/profile', json={'first_name': 'Other'}).status_code == 401
+    assert (
+        client.patch("/api/auth/profile", json={"first_name": "Other"}).status_code
+        == 401
+    )
 
 
 def test_password_change_still_requires_current_password(tmp_path, monkeypatch):
     client, _ = _client(tmp_path, monkeypatch)
     headers = _auth_headers(client)
-    assert client.patch('/api/auth/account', headers=headers, json={'new_password': 'ChangedPassword123!'}).status_code == 422
-    assert client.patch('/api/auth/account', headers=headers, json={'current_password': 'wrong', 'new_password': 'ChangedPassword123!'}).status_code == 401
-    res = client.patch('/api/auth/account', headers=headers, json={'current_password': 'StrongPassword123!', 'new_password': 'ChangedPassword123!'})
+    assert (
+        client.patch(
+            "/api/auth/account",
+            headers=headers,
+            json={"new_password": "ChangedPassword123!"},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.patch(
+            "/api/auth/account",
+            headers=headers,
+            json={"current_password": "wrong", "new_password": "ChangedPassword123!"},
+        ).status_code
+        == 401
+    )
+    res = client.patch(
+        "/api/auth/account",
+        headers=headers,
+        json={
+            "current_password": "StrongPassword123!",
+            "new_password": "ChangedPassword123!",
+        },
+    )
     assert res.status_code == 200
-    assert auth_manager.verify_password('admin', 'ChangedPassword123!')
+    assert auth_manager.verify_password("admin", "ChangedPassword123!")
 
 
 def test_power_save_defaults_off(tmp_path: Path, monkeypatch):
@@ -462,22 +522,30 @@ def test_power_save_patch_roundtrip(tmp_path: Path, monkeypatch):
 def test_power_save_rejects_bad_time(tmp_path: Path, monkeypatch):
     client, _ = _client(tmp_path, monkeypatch)
     headers = _auth_headers(client)
-    res = client.patch("/api/settings", json={"power_save_start": "25:99"}, headers=headers)
+    res = client.patch(
+        "/api/settings", json={"power_save_start": "25:99"}, headers=headers
+    )
     assert res.status_code == 422
 
 
 def test_power_save_rejects_bad_days(tmp_path: Path, monkeypatch):
     client, _ = _client(tmp_path, monkeypatch)
     headers = _auth_headers(client)
-    res = client.patch("/api/settings", json={"power_save_days": "1,9"}, headers=headers)
+    res = client.patch(
+        "/api/settings", json={"power_save_days": "1,9"}, headers=headers
+    )
     assert res.status_code == 422
 
 
 def test_power_save_invalid_env_falls_back_to_default(tmp_path: Path, monkeypatch):
     monkeypatch.setenv("AMM_POWER_SAVE_START", "25:99")
     monkeypatch.setenv("AMM_POWER_SAVE_DAYS", "1,9")
-    cfg = Settings(config_dir=tmp_path / "config", download_dir=tmp_path / "downloads",
-                   media_dir=tmp_path / "media", install_dir=tmp_path / "apps")
+    cfg = Settings(
+        config_dir=tmp_path / "config",
+        download_dir=tmp_path / "downloads",
+        media_dir=tmp_path / "media",
+        install_dir=tmp_path / "apps",
+    )
     assert cfg.power_save_start == "01:00"
     assert cfg.power_save_days == "0,1,2,3,4,5,6"
 
@@ -495,7 +563,9 @@ def test_disabling_power_save_restores_held_apps_at_once(tmp_path: Path, monkeyp
 
     monkeypatch.setattr(power_hold, "restore_all", restore_all)
     power_state.set_quiet(True)
-    res = client.patch("/api/settings", json={"power_save_enabled": False}, headers=headers)
+    res = client.patch(
+        "/api/settings", json={"power_save_enabled": False}, headers=headers
+    )
     assert res.status_code == 200
     assert restored == [True]
     assert power_state.is_quiet() is False

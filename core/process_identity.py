@@ -15,7 +15,9 @@ from core.settings import settings
 def _own_tree(path: Path, uid: int, gid: int) -> None:
     """Migrate app-owned state without following links into libraries or host paths."""
     if path.is_symlink():
-        raise RuntimeError(f"Cannot prepare application ownership through symlink: {path}")
+        raise RuntimeError(
+            f"Cannot prepare application ownership through symlink: {path}"
+        )
     path.mkdir(parents=True, exist_ok=True)
     for root, dirs, files in os.walk(path, followlinks=False):
         for target in (Path(root), *(Path(root) / name for name in dirs + files)):
@@ -36,7 +38,15 @@ def _own_tree(path: Path, uid: int, gid: int) -> None:
 
 # Manager-only configuration and credentials that child apps must not inherit.
 _SECRET_ENV_NAMES = frozenset({"GITHUB_TOKEN", "GH_TOKEN"})
-_SECRET_ENV_MARKERS = ("TOKEN", "PASSWORD", "PASSWD", "SECRET", "CREDENTIAL", "PRIVATE_KEY", "API_KEY")
+_SECRET_ENV_MARKERS = (
+    "TOKEN",
+    "PASSWORD",
+    "PASSWD",
+    "SECRET",
+    "CREDENTIAL",
+    "PRIVATE_KEY",
+    "API_KEY",
+)
 
 
 def _is_manager_only_env(name: str) -> bool:
@@ -53,7 +63,9 @@ def child_environment(overlay: Mapping[str, str] | None = None) -> dict[str, str
     NVIDIA_*/GPU variables and so on; the app's own env (*overlay*) is applied
     last, so adapter-provided keys such as PLEX_CLAIM survive.
     """
-    env = {key: value for key, value in os.environ.items() if not _is_manager_only_env(key)}
+    env = {
+        key: value for key, value in os.environ.items() if not _is_manager_only_env(key)
+    }
     if overlay:
         env.update(overlay)
     return env
@@ -67,7 +79,12 @@ def app_user_spawn_options() -> dict:
     """subprocess kwargs that run a helper as PUID/PGID when the manager is root."""
     if not _drops_to_app_user():
         return {}
-    return {"user": settings.puid, "group": settings.pgid, "extra_groups": [], "umask": 0o002}
+    return {
+        "user": settings.puid,
+        "group": settings.pgid,
+        "extra_groups": [],
+        "umask": 0o002,
+    }
 
 
 def own_for_app_user(*paths: Path) -> None:
@@ -119,7 +136,9 @@ def prepare_process_identity(name: str, env: dict[str, str]) -> dict:
     from applications.catalog import PLUGIN_CLASSES
     from core.vpn import VPN_TUNNELED_APPS, vpn_manager
 
-    plugin_class = next((cls for cls in PLUGIN_CLASSES if cls.manifest.name == name), None)
+    plugin_class = next(
+        (cls for cls in PLUGIN_CLASSES if cls.manifest.name == name), None
+    )
     if plugin_class is None:
         return {}  # nginx and other privileged appliance helpers are not catalog apps.
     if name in VPN_TUNNELED_APPS and vpn_manager.uses_uid_isolation():
@@ -130,7 +149,9 @@ def prepare_process_identity(name: str, env: dict[str, str]) -> dict:
     uid, gid = settings.puid, settings.pgid
     if os.geteuid() != 0:
         if (os.geteuid(), os.getegid()) != (uid, gid):
-            raise RuntimeError(f"Cannot launch {name} as PUID={uid}/PGID={gid} from this unprivileged manager")
+            raise RuntimeError(
+                f"Cannot launch {name} as PUID={uid}/PGID={gid} from this unprivileged manager"
+            )
         return {"umask": 0o002}
 
     plugin = plugin_class(
@@ -155,7 +176,13 @@ def prepare_process_identity(name: str, env: dict[str, str]) -> dict:
 
     # Keep GPU access without inheriting the manager's root supplementary groups.
     device_groups = {
-        device.stat().st_gid for device in Path("/dev/dri").glob("*")
+        device.stat().st_gid
+        for device in Path("/dev/dri").glob("*")
         if device.is_char_device() and device.stat().st_gid != 0
     }
-    return {"user": uid, "group": gid, "extra_groups": sorted(device_groups), "umask": 0o002}
+    return {
+        "user": uid,
+        "group": gid,
+        "extra_groups": sorted(device_groups),
+        "umask": 0o002,
+    }

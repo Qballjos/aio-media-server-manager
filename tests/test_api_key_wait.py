@@ -28,5 +28,8 @@ async def test_direct_lookup_runs_in_a_worker_thread(monkeypatch):
 async def test_polled_lookup_runs_in_a_worker_thread(monkeypatch):
     seen: list[str] = []
     monkeypatch.setattr(credentials, "get_application_api_key", _loop_spy(seen))
-    assert await credentials.wait_for_application_api_key("sonarr", timeout=5.0) == "k" * 32
+    assert (
+        await credentials.wait_for_application_api_key("sonarr", timeout=5.0)
+        == "k" * 32
+    )
     assert seen and "on-loop" not in seen

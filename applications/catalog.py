@@ -110,7 +110,11 @@ class ApplicationCatalog:
 
     def visible_plugins(self) -> list[BaseApplication]:
         """Catalog and wizard listings omit apps that have no build for this CPU."""
-        return [plugin for plugin in self._plugins.values() if plugin.supports_current_arch()]
+        return [
+            plugin
+            for plugin in self._plugins.values()
+            if plugin.supports_current_arch()
+        ]
 
     def is_visible(self, name: str) -> bool:
         try:
@@ -124,7 +128,9 @@ class ApplicationCatalog:
 
     def entries(self) -> list[dict]:
         arch = detect_system_arch().value
-        return [plugin.catalog_entry(host_arch=arch) for plugin in self.visible_plugins()]
+        return [
+            plugin.catalog_entry(host_arch=arch) for plugin in self.visible_plugins()
+        ]
 
     def counts(self, entries: list[dict] | None = None) -> dict[str, int]:
         rows = entries if entries is not None else self.entries()

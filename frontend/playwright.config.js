@@ -13,7 +13,15 @@ export default defineConfig({
   retries: 0,
   timeout: 60000,
   reporter: [['list'], ['html', { open: 'never' }]],
-  use: { actionTimeout: 10000, navigationTimeout: 15000, baseURL: `http://127.0.0.1:${port}`, locale: 'en-US', timezoneId: 'Europe/Amsterdam', trace: 'retain-on-failure', screenshot: 'only-on-failure' },
+  use: {
+    actionTimeout: 10000,
+    navigationTimeout: 15000,
+    baseURL: `http://127.0.0.1:${port}`,
+    locale: 'en-US',
+    timezoneId: 'Europe/Amsterdam',
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+  },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
     { name: 'mobile', grep: /@mobile/, use: { ...devices['Pixel 7'] } },

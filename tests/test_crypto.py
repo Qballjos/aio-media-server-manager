@@ -5,7 +5,6 @@ tests/test_crypto.py — Tests for encrypted secret storage and key management
 import os
 import stat
 from pathlib import Path
-import pytest
 from core.crypto import SecretStore, mask_secret
 
 

@@ -12,16 +12,36 @@ from core.integrations.arr_app import ConfigUnsupported
 
 JELLYFIN_PORT = 8096
 SONARR_EVENTS = {
-    "onDownload", "onUpgrade", "onRename", "onImportComplete", "onSeriesAdd",
-    "onSeriesDelete", "onEpisodeFileDelete", "onEpisodeFileDeleteForUpgrade",
+    "onDownload",
+    "onUpgrade",
+    "onRename",
+    "onImportComplete",
+    "onSeriesAdd",
+    "onSeriesDelete",
+    "onEpisodeFileDelete",
+    "onEpisodeFileDeleteForUpgrade",
 }
 
 
 def _schema(supported):
     row = {
-        "implementation": "MediaBrowser", "name": "", "id": 0,
-        "fields": [{"name": n, "value": None} for n in
-                   ("host", "port", "useSsl", "urlBase", "apiKey", "notify", "updateLibrary", "mapFrom", "mapTo")],
+        "implementation": "MediaBrowser",
+        "name": "",
+        "id": 0,
+        "fields": [
+            {"name": n, "value": None}
+            for n in (
+                "host",
+                "port",
+                "useSsl",
+                "urlBase",
+                "apiKey",
+                "notify",
+                "updateLibrary",
+                "mapFrom",
+                "mapTo",
+            )
+        ],
     }
     for event in supported:
         row[f"supportsO{event[1:]}"] = True
@@ -30,10 +50,23 @@ def _schema(supported):
     return row
 
 
-def _row(rid=1, host="127.0.0.1", port=JELLYFIN_PORT, update_library=True, events=SONARR_EVENTS, name="Emby / Jellyfin"):
+def _row(
+    rid=1,
+    host="127.0.0.1",
+    port=JELLYFIN_PORT,
+    update_library=True,
+    events=SONARR_EVENTS,
+    name="Emby / Jellyfin",
+):
     row = _schema(SONARR_EVENTS)
     row.update(id=rid, name=name)
-    values = {"host": host, "port": port, "apiKey": "********", "updateLibrary": update_library, "notify": False}
+    values = {
+        "host": host,
+        "port": port,
+        "apiKey": "********",
+        "updateLibrary": update_library,
+        "notify": False,
+    }
     for field in row["fields"]:
         if field["name"] in values:
             field["value"] = values[field["name"]]
@@ -45,9 +78,20 @@ def _row(rid=1, host="127.0.0.1", port=JELLYFIN_PORT, update_library=True, event
 class FakeServarr:
     """Just enough of /notification, /notification/schema and /notification/test."""
 
-    def __init__(self, monkeypatch, rows=(), supported=SONARR_EVENTS, test_ok=True, has_mediabrowser=True):
+    def __init__(
+        self,
+        monkeypatch,
+        rows=(),
+        supported=SONARR_EVENTS,
+        test_ok=True,
+        has_mediabrowser=True,
+    ):
         self.rows = [copy.deepcopy(r) for r in rows]
-        self.schema = [_schema(supported)] if has_mediabrowser else [{"implementation": "Kodi", "fields": []}]
+        self.schema = (
+            [_schema(supported)]
+            if has_mediabrowser
+            else [{"implementation": "Kodi", "fields": []}]
+        )
         self.test_ok = test_ok
         self.posted, self.put = [], []
         monkeypatch.setattr(arr_app.requests, "get", self.get)
@@ -86,7 +130,9 @@ class _Resp:
 
 @pytest.fixture(autouse=True)
 def _keys(monkeypatch):
-    monkeypatch.setattr(catalog, "get_application_api_key", lambda app, *a: f"{app}-key")
+    monkeypatch.setattr(
+        catalog, "get_application_api_key", lambda app, *a: f"{app}-key"
+    )
 
 
 def _rule(app="sonarr"):
@@ -95,7 +141,9 @@ def _rule(app="sonarr"):
 
 def _facts(app="sonarr"):
     apps = frozenset({app, "jellyfin"})
-    return Facts(installed=apps, running=apps, ports={app: 8989, "jellyfin": JELLYFIN_PORT})
+    return Facts(
+        installed=apps, running=apps, ports={app: 8989, "jellyfin": JELLYFIN_PORT}
+    )
 
 
 def _fields(row):
@@ -117,7 +165,9 @@ def test_grab_and_app_update_events_are_not_required(monkeypatch):
 
 
 def test_missing_delete_events_is_a_mismatch_and_apply_updates_the_row(monkeypatch):
-    fake = FakeServarr(monkeypatch, rows=[_row(events={"onDownload", "onUpgrade", "onRename"})])
+    fake = FakeServarr(
+        monkeypatch, rows=[_row(events={"onDownload", "onUpgrade", "onRename"})]
+    )
     rule = _rule()
     assert rule.read(_facts()) != rule.desired(_facts())
     rule.apply(_facts(), rule.desired(_facts()))
@@ -153,13 +203,20 @@ def test_no_connection_adds_one_with_library_events(monkeypatch):
     rule.apply(_facts(), rule.desired(_facts()))
     assert len(fake.posted) == 1
     sent = fake.posted[0]
-    expected = {"host": "127.0.0.1", "port": JELLYFIN_PORT, "apiKey": "jellyfin-key", "updateLibrary": True}
+    expected = {
+        "host": "127.0.0.1",
+        "port": JELLYFIN_PORT,
+        "apiKey": "jellyfin-key",
+        "updateLibrary": True,
+    }
     assert expected.items() <= _fields(sent).items()
     assert all(sent[e] for e in SONARR_EVENTS) and sent["onGrab"] is False
 
 
 def test_user_row_on_lan_address_is_reused_and_its_host_kept(monkeypatch):
-    fake = FakeServarr(monkeypatch, rows=[_row(host="192.168.2.82", events={"onDownload"})])
+    fake = FakeServarr(
+        monkeypatch, rows=[_row(host="192.168.2.82", events={"onDownload"})]
+    )
     rule = _rule()
     assert rule.read(_facts())["jellyfin_connection"] is True
     rule.apply(_facts(), rule.desired(_facts()))
@@ -184,12 +241,20 @@ def test_lidarr_without_mediabrowser_is_unsupported(monkeypatch):
 def test_fingerprint_changes_when_jellyfin_key_changes(monkeypatch):
     rule = _rule()
     before = rule.fingerprint(_facts())
-    monkeypatch.setattr(catalog, "get_application_api_key", lambda app, *a: "new-key" if app == "jellyfin" else "k")
+    monkeypatch.setattr(
+        catalog,
+        "get_application_api_key",
+        lambda app, *a: "new-key" if app == "jellyfin" else "k",
+    )
     assert rule.fingerprint(_facts()) != before
     assert "jellyfin-key" not in before and "new-key" not in rule.fingerprint(_facts())
 
 
 def test_rule_covers_sonarr_radarr_and_lidarr():
     ids = {r.id for r in build_rules()}
-    assert {"arr.connect.jellyfin.sonarr", "arr.connect.jellyfin.radarr", "arr.connect.jellyfin.lidarr"} <= ids
+    assert {
+        "arr.connect.jellyfin.sonarr",
+        "arr.connect.jellyfin.radarr",
+        "arr.connect.jellyfin.lidarr",
+    } <= ids
     assert _rule().version >= 2

@@ -11,40 +11,64 @@ const { vpnBusy, toggleVpn, saveVpn, controlVpn } = vpn
   <div class="glass-card settings-card">
     <div class="settings-card-head">
       <h3>{{ $t('VPN') }}</h3>
-      <p>{{ $t('qBittorrent, Prowlarr, Flaresolverr, and Shelfmark. Usenet always bypasses the tunnel.') }}</p>
+      <p>
+        {{ $t('qBittorrent, Prowlarr, Flaresolverr, and Shelfmark. Usenet always bypasses the tunnel.') }}
+      </p>
     </div>
-    <p class="share-meta">{{ vpnLive.enabled ? $t("VPN is on") : $t("VPN is off") }}{{ vpnLive.provider ? ` · ${vpnLive.provider}` : '' }}{{ vpnLive.protocol ? ` · ${vpnLive.protocol}` : '' }}</p>
+    <p class="share-meta">
+      {{ vpnLive.enabled ? $t('VPN is on') : $t('VPN is off')
+      }}{{ vpnLive.provider ? ` · ${vpnLive.provider}` : ''
+      }}{{ vpnLive.protocol ? ` · ${vpnLive.protocol}` : '' }}
+    </p>
     <div class="setting-status">
-      <span class="setting-chip" :class="vpnLive.enabled ? 'is-on' : 'is-off'">{{ vpnLive.enabled ? $t("Enabled") : $t('Off') }}</span>
-      <span class="setting-chip" :class="vpnLive.config_present ? 'is-on' : 'is-warn'">{{ vpnLive.config_present ? $t("Config saved") : $t("No config") }}</span>
-      <span class="setting-chip" :class="vpnLive.tunnel_up ? 'is-on' : (vpnLive.enabled ? 'is-bad' : 'is-off')">{{ vpnLive.tunnel_up ? $t("Tunnel up") : $t('Tunnel down') }}</span>
+      <span class="setting-chip" :class="vpnLive.enabled ? 'is-on' : 'is-off'">{{
+        vpnLive.enabled ? $t('Enabled') : $t('Off')
+      }}</span>
+      <span class="setting-chip" :class="vpnLive.config_present ? 'is-on' : 'is-warn'">{{
+        vpnLive.config_present ? $t('Config saved') : $t('No config')
+      }}</span>
+      <span
+        class="setting-chip"
+        :class="vpnLive.tunnel_up ? 'is-on' : vpnLive.enabled ? 'is-bad' : 'is-off'"
+        >{{ vpnLive.tunnel_up ? $t('Tunnel up') : $t('Tunnel down') }}</span
+      >
     </div>
     <p v-if="vpnLive.config_present" class="share-meta font-mono">{{ vpnLive.config_path }}</p>
-    <div class="share-row" style="margin: 0.75rem 0 1rem;">
+    <div class="share-row" style="margin: 0.75rem 0 1rem">
       <button
         type="button"
         class="ui-btn ui-btn-primary"
         :disabled="saving || vpnBusy || !vpnLive.config_present || !!vpnLive.tunnel_up"
         @click="controlVpn('start')"
-      >{{ vpnBusy ? $t("Working…") : $t('Start') }}</button>
+      >
+        {{ vpnBusy ? $t('Working…') : $t('Start') }}
+      </button>
       <button
         type="button"
         class="ui-btn ui-btn-ghost"
         :disabled="saving || vpnBusy || (!vpnLive.tunnel_up && !vpnLive.enabled)"
         @click="controlVpn('stop')"
-      >{{ $t('Stop') }}</button>
+      >
+        {{ $t('Stop') }}
+      </button>
       <button
         type="button"
         class="ui-btn ui-btn-ghost"
         :disabled="saving || vpnBusy || !vpnLive.config_present"
         @click="controlVpn('restart')"
-      >{{ $t('Restart') }}</button>
+      >
+        {{ $t('Restart') }}
+      </button>
     </div>
     <form class="form-stack" @submit.prevent="saveVpn">
       <div class="ui-switch-row">
         <div class="ui-switch-copy">
           <strong>{{ $t('Enable VPN') }}</strong>
-          <span>{{ $t('On: kill switch — qBittorrent, Prowlarr, Flaresolverr, and Shelfmark only run when the tunnel is up. Off: those apps can start on the house network. Use Start / Stop / Restart for the tunnel.') }}</span>
+          <span>{{
+            $t(
+              'On: kill switch — qBittorrent, Prowlarr, Flaresolverr, and Shelfmark only run when the tunnel is up. Off: those apps can start on the house network. Use Start / Stop / Restart for the tunnel.',
+            )
+          }}</span>
         </div>
         <button
           type="button"
@@ -57,10 +81,13 @@ const { vpnBusy, toggleVpn, saveVpn, controlVpn } = vpn
           <span class="ui-switch-thumb"></span>
         </button>
       </div>
-      <label class="ui-field">{{ $t('Provider') }}
+      <label class="ui-field"
+        >{{ $t('Provider') }}
         <UiSelect
           v-model="form.vpn_provider"
-          :options="(vpnLive.supported_providers || ['privadovpn', 'custom']).map((p) => ({ value: p, label: p }))"
+          :options="
+            (vpnLive.supported_providers || ['privadovpn', 'custom']).map((p) => ({ value: p, label: p }))
+          "
         />
       </label>
       <VpnConfigFields

@@ -13,7 +13,6 @@ from core.auth import auth_manager
 from core.settings import Settings
 from core import settings as settings_mod
 
-
 # Valid 1x1 PNG (real file bytes)
 _MIN_PNG = bytes.fromhex(
     "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
@@ -32,7 +31,9 @@ def _client(tmp_path: Path, monkeypatch) -> tuple[TestClient, Settings]:
     monkeypatch.setattr(auth_manager, "_settings", test_settings)
     monkeypatch.setattr(settings_api, "settings", test_settings)
     monkeypatch.setattr(settings_mod, "settings", test_settings)
-    monkeypatch.setattr(branding_api, "branding_mod", __import__("core.branding", fromlist=["*"]))
+    monkeypatch.setattr(
+        branding_api, "branding_mod", __import__("core.branding", fromlist=["*"])
+    )
     # Ensure branding module uses the test settings singleton
     import core.branding as branding_mod
 
@@ -44,7 +45,8 @@ def _client(tmp_path: Path, monkeypatch) -> tuple[TestClient, Settings]:
 def _auth_headers(client: TestClient) -> dict[str, str]:
     setup = client.post(
         "/api/auth/setup",
-        json={"setup_token": auth_manager.ensure_setup_token(), 
+        json={
+            "setup_token": auth_manager.ensure_setup_token(),
             "username": "admin",
             "email": "admin@example.com",
             "password": "StrongPassword123!",
@@ -75,16 +77,22 @@ def test_brand_title_and_image_upload(tmp_path: Path, monkeypatch):
     client, cfg = _client(tmp_path, monkeypatch)
     headers = _auth_headers(client)
 
-    patched = client.patch("/api/branding", json={"title": "Homelab Media"}, headers=headers)
+    patched = client.patch(
+        "/api/branding", json={"title": "Homelab Media"}, headers=headers
+    )
     assert patched.status_code == 200
     assert patched.json()["title"] == "Homelab Media"
 
-    accent = client.patch("/api/branding", json={"accent_color": "#3b82f6"}, headers=headers)
+    accent = client.patch(
+        "/api/branding", json={"accent_color": "#3b82f6"}, headers=headers
+    )
     assert accent.status_code == 200
     assert accent.json()["accent_color"] == "#3b82f6"
     assert accent.json()["accent_custom"] is True
 
-    reset_accent = client.patch("/api/branding", json={"accent_color": "default"}, headers=headers)
+    reset_accent = client.patch(
+        "/api/branding", json={"accent_color": "default"}, headers=headers
+    )
     assert reset_accent.status_code == 200
     assert reset_accent.json()["accent_color"] == "#0a6cff"
 
@@ -98,7 +106,9 @@ def test_brand_title_and_image_upload(tmp_path: Path, monkeypatch):
     public = client.get("/api/branding")
     assert public.json()["login_message"] == "Welcome home.\nThe kettle is on."
 
-    cleared_message = client.patch("/api/branding", json={"login_message": "   "}, headers=headers)
+    cleared_message = client.patch(
+        "/api/branding", json={"login_message": "   "}, headers=headers
+    )
     assert cleared_message.status_code == 200
     assert cleared_message.json()["login_message"] == ""
 
@@ -120,11 +130,15 @@ def test_brand_title_and_image_upload(tmp_path: Path, monkeypatch):
     assert settings_res.status_code == 200
     assert settings_res.json()["branding"]["title"] == "Homelab Media"
 
-    logo_only = client.patch("/api/branding", json={"header_logo_only": True}, headers=headers)
+    logo_only = client.patch(
+        "/api/branding", json={"header_logo_only": True}, headers=headers
+    )
     assert logo_only.status_code == 200
     assert logo_only.json()["title"] == "Homelab Media"
     assert client.get("/api/branding").json()["header_logo_only"] is True
-    restored = client.patch("/api/branding", json={"header_logo_only": False}, headers=headers)
+    restored = client.patch(
+        "/api/branding", json={"header_logo_only": False}, headers=headers
+    )
     assert restored.status_code == 200
     assert restored.json()["header_logo_only"] is False
 
@@ -168,11 +182,25 @@ def test_app_icons_and_manifest_follow_the_favicon(tmp_path: Path, monkeypatch):
     # The manifest is served from /api/branding/, so these must be absolute or the app opens on a 404.
     assert (body["id"], body["start_url"], body["scope"]) == ("/", "/", "/")
     assert body["short_name"] == "AIO Media"
-    assert [i["src"] for i in body["icons"]] == ["/apple-touch-icon.png", "/pwa-192.png", "/pwa-512.png"]
+    assert [i["src"] for i in body["icons"]] == [
+        "/apple-touch-icon.png",
+        "/pwa-192.png",
+        "/pwa-512.png",
+    ]
 
     # A custom favicon becomes the tab, home-screen and installed-app icon, and the title names the app.
-    assert client.put("/api/branding/favicon", content=_MIN_PNG, headers=headers).status_code == 200
-    assert client.patch("/api/branding", json={"title": "Ramon TV"}, headers=headers).status_code == 200
+    assert (
+        client.put(
+            "/api/branding/favicon", content=_MIN_PNG, headers=headers
+        ).status_code
+        == 200
+    )
+    assert (
+        client.patch(
+            "/api/branding", json={"title": "Ramon TV"}, headers=headers
+        ).status_code
+        == 200
+    )
     for kind in ("favicon", "favicon.png", "apple-touch-icon", "apple-touch-icon.png"):
         res = client.get(f"/api/branding/icon/{kind}")
         assert res.status_code == 200 and res.content == _MIN_PNG

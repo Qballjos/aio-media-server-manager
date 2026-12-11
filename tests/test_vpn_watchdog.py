@@ -15,16 +15,23 @@ def test_watchdog_waits_for_three_failures_and_restarts_after_recovery():
 
     async def run():
         with (
-            patch.object(lifecycle.vpn_manager, "tunneled_apps_allowed", lambda: tunnel["up"]),
+            patch.object(
+                lifecycle.vpn_manager, "tunneled_apps_allowed", lambda: tunnel["up"]
+            ),
             patch.object(lifecycle.vpn_manager, "refresh_local_forwards", lambda: None),
-            patch.object(lifecycle.vpn_manager, "reclaim_clearnet_tunneled_processes", lambda: []),
+            patch.object(
+                lifecycle.vpn_manager, "reclaim_clearnet_tunneled_processes", lambda: []
+            ),
             patch.object(lifecycle, "stop_tunneled_apps", stop),
             patch.object(lifecycle, "start_tunneled_apps", start),
         ):
             assert await lifecycle.enforce_vpn_isolation(grace=2) == []
             assert await lifecycle.enforce_vpn_isolation(grace=2) == []
             stop.assert_not_called()
-            assert await lifecycle.enforce_vpn_isolation(grace=2) == ["prowlarr", "qbittorrent"]
+            assert await lifecycle.enforce_vpn_isolation(grace=2) == [
+                "prowlarr",
+                "qbittorrent",
+            ]
             tunnel["up"] = True
             await lifecycle.enforce_vpn_isolation(grace=2)
             start.assert_awaited_once_with(["prowlarr", "qbittorrent"])
@@ -67,10 +74,14 @@ def test_boot_held_apps_wait_for_the_tunnel_and_the_vpn_is_retried(monkeypatch):
 
     async def run():
         with (
-            patch.object(lifecycle.vpn_manager, "tunneled_apps_allowed", lambda: tunnel["up"]),
+            patch.object(
+                lifecycle.vpn_manager, "tunneled_apps_allowed", lambda: tunnel["up"]
+            ),
             patch.object(lifecycle.vpn_manager, "start", fake_vpn_start),
             patch.object(lifecycle.vpn_manager, "refresh_local_forwards", lambda: None),
-            patch.object(lifecycle.vpn_manager, "reclaim_clearnet_tunneled_processes", lambda: []),
+            patch.object(
+                lifecycle.vpn_manager, "reclaim_clearnet_tunneled_processes", lambda: []
+            ),
             patch.object(lifecycle, "stop_tunneled_apps", AsyncMock(return_value=[])),
             patch.object(lifecycle, "start_tunneled_apps", start),
             patch.object(lifecycle, "schedule_full_wiring", wiring),
@@ -106,7 +117,9 @@ def test_manual_vpn_stop_cancels_the_retry(monkeypatch):
     async def run():
         with (
             patch.object(lifecycle.vpn_manager, "tunneled_apps_allowed", lambda: False),
-            patch.object(lifecycle.vpn_manager, "start", lambda: vpn_start.append(1) or {}),
+            patch.object(
+                lifecycle.vpn_manager, "start", lambda: vpn_start.append(1) or {}
+            ),
             patch.object(lifecycle, "stop_tunneled_apps", AsyncMock(return_value=[])),
         ):
             lifecycle.hold_for_tunnel(["qbittorrent"])
@@ -147,10 +160,14 @@ def test_a_tunnel_that_drops_while_running_is_restored(monkeypatch):
 
     async def run():
         with (
-            patch.object(lifecycle.vpn_manager, "tunneled_apps_allowed", lambda: tunnel["up"]),
+            patch.object(
+                lifecycle.vpn_manager, "tunneled_apps_allowed", lambda: tunnel["up"]
+            ),
             patch.object(lifecycle.vpn_manager, "start", fake_start),
             patch.object(lifecycle.vpn_manager, "refresh_local_forwards", lambda: None),
-            patch.object(lifecycle.vpn_manager, "reclaim_clearnet_tunneled_processes", lambda: []),
+            patch.object(
+                lifecycle.vpn_manager, "reclaim_clearnet_tunneled_processes", lambda: []
+            ),
             patch.object(lifecycle, "stop_tunneled_apps", stop),
             patch.object(lifecycle, "start_tunneled_apps", start),
         ):
@@ -176,7 +193,9 @@ def test_operator_stop_is_not_undone_by_the_watchdog(monkeypatch):
     async def run():
         with (
             patch.object(lifecycle.vpn_manager, "tunneled_apps_allowed", lambda: False),
-            patch.object(lifecycle.vpn_manager, "start", lambda: attempts.append(1) or {}),
+            patch.object(
+                lifecycle.vpn_manager, "start", lambda: attempts.append(1) or {}
+            ),
             patch.object(lifecycle, "stop_tunneled_apps", AsyncMock(return_value=[])),
         ):
             lifecycle.cancel_vpn_retry()

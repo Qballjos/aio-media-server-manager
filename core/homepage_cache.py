@@ -8,13 +8,18 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
-from core.homepage_agenda import _collect_play_index, _collect_radarr_calendar, _collect_sonarr_calendar, _link_calendar, calendar_fetch_span
+from core.homepage_agenda import (
+    _collect_play_index,
+    _collect_radarr_calendar,
+    _collect_sonarr_calendar,
+    _link_calendar,
+    calendar_fetch_span,
+)
 from core.homepage_launcher import _launcher_apps, _launcher_shell, _vpn_block
 from core.homepage_media import _collect_jellyfin_recent, _collect_plex_recent
 from core.homepage_queues import _collect_download_queues
 from core.homepage_seerr import _collect_seerr_requests, _collect_seerr_trending
 from core.homepage_shared import _note, _port, _when_sort_key, hp, logger
-
 
 _CACHE_TTL = 30.0
 _cache_guard = threading.Lock()
@@ -43,7 +48,13 @@ def _cache_ident(host: str, scheme: str = "http", include_calendar: bool = True)
     return f"{s}://{h}" if include_calendar else f"{s}://{h}#without-calendar"
 
 
-def homepage_snapshot(host: str, *, force: bool = False, scheme: str = "http", include_calendar: bool = True) -> dict[str, Any]:
+def homepage_snapshot(
+    host: str,
+    *,
+    force: bool = False,
+    scheme: str = "http",
+    include_calendar: bool = True,
+) -> dict[str, Any]:
     host = (host or "127.0.0.1").strip() or "127.0.0.1"
     scheme = (scheme or "http").split(":")[0].lower() or "http"
     ident = _cache_ident(host, scheme, include_calendar)
@@ -66,7 +77,9 @@ def homepage_snapshot(host: str, *, force: bool = False, scheme: str = "http", i
         return copy.deepcopy(shell)
 
 
-def _serve_cached(cached: tuple[dict[str, Any], float], host: str, scheme: str, include_calendar: bool) -> dict[str, Any]:
+def _serve_cached(
+    cached: tuple[dict[str, Any], float], host: str, scheme: str, include_calendar: bool
+) -> dict[str, Any]:
     """Answer from the cache at once. Old data starts a rebuild and is marked ``stale``,
     so the browser asks again shortly instead of at its next poll."""
     snap, age = cached
@@ -76,7 +89,9 @@ def _serve_cached(cached: tuple[dict[str, Any], float], host: str, scheme: str, 
     return _with_live_launcher(snap, host, scheme)
 
 
-def _with_live_launcher(snapshot: dict[str, Any], host: str, scheme: str) -> dict[str, Any]:
+def _with_live_launcher(
+    snapshot: dict[str, Any], host: str, scheme: str
+) -> dict[str, Any]:
     """Widgets may come from the cache, but tile states are cheap and must be live.
 
     Otherwise someone who opens Home after setup finished sees tiles frozen in
@@ -105,7 +120,9 @@ def _cached_copy(host: str) -> tuple[dict[str, Any], float] | None:
         return copy.deepcopy(entry.snapshot), age
 
 
-def _schedule_refresh(host: str, scheme: str = "http", include_calendar: bool = True) -> None:
+def _schedule_refresh(
+    host: str, scheme: str = "http", include_calendar: bool = True
+) -> None:
     ident = _cache_ident(host, scheme, include_calendar)
     with _cache_guard:
         entry = _snapshots.get(ident)
@@ -120,7 +137,9 @@ def _schedule_refresh(host: str, scheme: str = "http", include_calendar: bool = 
     ).start()
 
 
-def _refresh_snapshot(host: str, scheme: str = "http", include_calendar: bool = True) -> None:
+def _refresh_snapshot(
+    host: str, scheme: str = "http", include_calendar: bool = True
+) -> None:
     ident = _cache_ident(host, scheme, include_calendar)
     try:
         with _lock_for(ident):
@@ -136,10 +155,17 @@ def _refresh_snapshot(host: str, scheme: str = "http", include_calendar: bool = 
 _WIDGET_LISTS = ("calendar", "recent", "requests", "trending")
 
 
-def _keep_last_good(snapshot: dict[str, Any], previous: dict[str, Any] | None) -> list[str]:
+def _keep_last_good(
+    snapshot: dict[str, Any], previous: dict[str, Any] | None
+) -> list[str]:
     """A widget whose source failed (a timeout on a busy host) keeps its last good items
-    instead of turning into "Nothing recently added". Returns the widgets still waiting."""
-    failed = {note.get("widget") for note in snapshot.get("widgets") or [] if note.get("state") == "error"}
+    instead of turning into "Nothing recently added". Returns the widgets still waiting.
+    """
+    failed = {
+        note.get("widget")
+        for note in snapshot.get("widgets") or []
+        if note.get("state") == "error"
+    }
     waiting: list[str] = []
     for widget in _WIDGET_LISTS:
         if snapshot.get(widget) or widget not in failed:
@@ -151,7 +177,9 @@ def _keep_last_good(snapshot: dict[str, Any], previous: dict[str, Any] | None) -
     return waiting
 
 
-def _build_and_store(host: str, scheme: str = "http", include_calendar: bool = True) -> dict[str, Any]:
+def _build_and_store(
+    host: str, scheme: str = "http", include_calendar: bool = True
+) -> dict[str, Any]:
     ident = _cache_ident(host, scheme, include_calendar)
     snapshot = _build_homepage_snapshot(host, scheme, include_calendar=include_calendar)
     with _cache_guard:
@@ -165,7 +193,9 @@ def _build_and_store(host: str, scheme: str = "http", include_calendar: bool = T
     return copy.deepcopy(snapshot)
 
 
-def _build_homepage_snapshot(host: str, scheme: str = "http", *, include_calendar: bool = True) -> dict[str, Any]:
+def _build_homepage_snapshot(
+    host: str, scheme: str = "http", *, include_calendar: bool = True
+) -> dict[str, Any]:
     catalog = hp.ApplicationCatalog()
     running = hp._running_names()
     start, end = calendar_fetch_span()
@@ -188,18 +218,34 @@ def _build_homepage_snapshot(host: str, scheme: str = "http", *, include_calenda
 
     with ThreadPoolExecutor(max_workers=10) as pool:
         if include_calendar:
-            fut_sonarr = pool.submit(_collect_sonarr_calendar, catalog, running, start, end, sonarr_notes)
-            fut_radarr = pool.submit(_collect_radarr_calendar, catalog, running, start, end, radarr_notes)
-            fut_play = pool.submit(_collect_play_index, catalog, running, host, scheme, start, end)
+            fut_sonarr = pool.submit(
+                _collect_sonarr_calendar, catalog, running, start, end, sonarr_notes
+            )
+            fut_radarr = pool.submit(
+                _collect_radarr_calendar, catalog, running, start, end, radarr_notes
+            )
+            fut_play = pool.submit(
+                _collect_play_index, catalog, running, host, scheme, start, end
+            )
         fut_downloads = pool.submit(_collect_download_queues, catalog, running)
-        fut_jelly = pool.submit(_collect_jellyfin_recent, catalog, running, jelly_notes, host, scheme)
-        fut_plex = pool.submit(_collect_plex_recent, catalog, running, plex_notes, host, scheme)
-        fut_seerr = pool.submit(_collect_seerr_requests, catalog, running, seerr_notes, host, scheme)
-        fut_trending = pool.submit(_collect_seerr_trending, catalog, running, trending_notes, host, scheme)
+        fut_jelly = pool.submit(
+            _collect_jellyfin_recent, catalog, running, jelly_notes, host, scheme
+        )
+        fut_plex = pool.submit(
+            _collect_plex_recent, catalog, running, plex_notes, host, scheme
+        )
+        fut_seerr = pool.submit(
+            _collect_seerr_requests, catalog, running, seerr_notes, host, scheme
+        )
+        fut_trending = pool.submit(
+            _collect_seerr_trending, catalog, running, trending_notes, host, scheme
+        )
         if include_calendar:
             calendar.extend(fut_sonarr.result())
             calendar.extend(fut_radarr.result())
-            calendar = _link_calendar(calendar, catalog, host, scheme, fut_play.result())
+            calendar = _link_calendar(
+                calendar, catalog, host, scheme, fut_play.result()
+            )
         dl_items, dl_notes = fut_downloads.result()
         downloads.extend(dl_items)
         recent.extend(fut_jelly.result())
@@ -241,7 +287,9 @@ def _build_homepage_snapshot(host: str, scheme: str = "http", *, include_calenda
         "seerr": {
             "available": bool(seerr_running),
             "url": (
-                hp._web_url("seerr", _port(catalog, "seerr", 5055), host, scheme) if seerr else None
+                hp._web_url("seerr", _port(catalog, "seerr", 5055), host, scheme)
+                if seerr
+                else None
             ),
         },
         "widgets": notes,

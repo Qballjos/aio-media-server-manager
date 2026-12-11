@@ -14,7 +14,6 @@ from applications.manifest import AppCategory, AppManifest, AppTier, InstallMeth
 from core.install_jobs import set_job
 from core.installer import AppInstaller, InstallResult
 
-
 MANIFEST = AppManifest(
     name="seerr",
     display_name="Seerr",
@@ -66,18 +65,29 @@ def _install_progress(line: str) -> str | None:
 
 def _limit_build_memory(install_dir: Path) -> None:
     config_path = next(
-        (install_dir / name for name in ("next.config.ts", "next.config.mjs")
-         if (install_dir / name).is_file()),
+        (
+            install_dir / name
+            for name in ("next.config.ts", "next.config.mjs")
+            if (install_dir / name).is_file()
+        ),
         None,
     )
     if config_path is None:
-        raise RuntimeError("Cannot apply Seerr build memory target: no supported Next.js config found")
+        raise RuntimeError(
+            "Cannot apply Seerr build memory target: no supported Next.js config found"
+        )
     source = config_path.read_text(encoding="utf-8")
     marker = "export default nextConfig;"
     if source.count(marker) != 1:
-        raise RuntimeError(f"Cannot apply Seerr build memory target: unrecognized {config_path.name}")
-    schema = (install_dir / "node_modules/next/dist/server/config-schema.js").read_text(encoding="utf-8")
-    supports = lambda key: re.search(r"\b" + re.escape(key) + r"\s*:", schema) is not None
+        raise RuntimeError(
+            f"Cannot apply Seerr build memory target: unrecognized {config_path.name}"
+        )
+    schema = (install_dir / "node_modules/next/dist/server/config-schema.js").read_text(
+        encoding="utf-8"
+    )
+    supports = (
+        lambda key: re.search(r"\b" + re.escape(key) + r"\s*:", schema) is not None
+    )
     if supports("turbopackMemoryLimit"):
         memory_patch = """{
 const aioBuildMemoryLimit = nextConfig.experimental?.turbopackMemoryLimit;
@@ -101,20 +111,24 @@ nextConfig.experimental = {
 delete nextConfig.experimental.turbopackMemoryLimit;
 """
     else:
-        raise RuntimeError("Cannot apply Seerr build memory target: unsupported Next.js schema")
+        raise RuntimeError(
+            "Cannot apply Seerr build memory target: unsupported Next.js schema"
+        )
     if supports("cpus"):
         # Limit Next.js's build worker processes as well as Turbopack's threads.
         memory_patch += "nextConfig.experimental.cpus = 1;\n"
     lint_patch = (
         "nextConfig.eslint = { ...nextConfig.eslint, ignoreDuringBuilds: true };\n"
-        if supports("eslint") else "delete nextConfig.eslint;\n"
+        if supports("eslint")
+        else "delete nextConfig.eslint;\n"
     )
     patch = (
         "// AIO: use memory options supported by the installed Next.js.\n"
         + memory_patch
         + "// AIO: released tags passed upstream type checking.\n"
         + "nextConfig.typescript = { ...nextConfig.typescript, ignoreBuildErrors: true };\n"
-        + lint_patch + "\n"
+        + lint_patch
+        + "\n"
     )
     if patch not in source:
         from core.storage import write_text_nofollow
@@ -192,7 +206,7 @@ class SeerrApp(BaseApplication):
             [
                 "#!/bin/sh",
                 f'cd "{self.install_dir}"',
-                f'export NODE_ENV=production',
+                f"export NODE_ENV=production",
                 f'export PORT="{self.port}"',
                 f'export CONFIG_DIRECTORY="{self.config_dir}"',
                 f'exec "{node}" dist/index.js "$@"',
@@ -204,7 +218,10 @@ class SeerrApp(BaseApplication):
     def _verify_sqlite(self, node: str, pnpm: str, env: dict[str, str]) -> None:
         # A downloaded native binary can install successfully but require a newer glibc.
         # Exercise an in-memory database before building or publishing the runner.
-        probe = [node, "-e", """
+        probe = [
+            node,
+            "-e",
+            """
 const sqlite = require('sqlite3');
 const db = new sqlite.Database(':memory:');
 db.get('SELECT 1 AS ok', (error, row) => {
@@ -212,10 +229,15 @@ db.get('SELECT 1 AS ok', (error, row) => {
   if (row.ok !== 1) throw new Error('SQLite validation failed');
   db.close(error => { if (error) throw error; });
 });
-"""]
+""",
+        ]
         set_job(self.name, "installing", "Checking Seerr's SQLite runtime…")
         result = subprocess.run(
-            probe, cwd=self.install_dir, env=env, capture_output=True, text=True,
+            probe,
+            cwd=self.install_dir,
+            env=env,
+            capture_output=True,
+            text=True,
         )
         if result.returncode:
             set_job(self.name, "installing", "Building SQLite for this appliance…")
@@ -249,10 +271,14 @@ db.get('SELECT 1 AS ok', (error, row) => {
                     last_message = message
             returncode = process.wait()
         if returncode:
-            raise subprocess.CalledProcessError(returncode, command, output="".join(tail))
+            raise subprocess.CalledProcessError(
+                returncode, command, output="".join(tail)
+            )
 
     def build_start_command(self, executable: Path) -> list[str]:
         # Refresh AIO's patch for existing source installations after a manager update.
-        if (self.install_dir / "node_modules/next/dist/server/config-schema.js").is_file():
+        if (
+            self.install_dir / "node_modules/next/dist/server/config-schema.js"
+        ).is_file():
             _limit_build_memory(self.install_dir)
         return [str(executable)]

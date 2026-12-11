@@ -9,16 +9,27 @@ export const DISPLAY_SIZES = [
 ]
 const KEY = 'amm-display-size'
 export const displaySize = ref('standard')
-export const displayScale = computed(() => DISPLAY_SIZES.find(item => item.value === displaySize.value).scale)
+export const displayScale = computed(
+  () => DISPLAY_SIZES.find((item) => item.value === displaySize.value).scale,
+)
 
 export function setDisplaySize(value) {
-  displaySize.value = DISPLAY_SIZES.some(item => item.value === value) ? value : 'standard'
-  if (typeof document !== 'undefined') document.documentElement.style.setProperty('--display-scale', String(displayScale.value))
-  try { localStorage.setItem(KEY, displaySize.value) } catch (_) { /* Keep the selection for this session when storage is unavailable. */ }
+  displaySize.value = DISPLAY_SIZES.some((item) => item.value === value) ? value : 'standard'
+  if (typeof document !== 'undefined')
+    document.documentElement.style.setProperty('--display-scale', String(displayScale.value))
+  try {
+    localStorage.setItem(KEY, displaySize.value)
+  } catch (_) {
+    /* Keep the selection for this session when storage is unavailable. */
+  }
 }
 
 export function initDisplaySize() {
   let saved
-  try { saved = localStorage.getItem(KEY) } catch (_) { /* Use the default when storage is unavailable. */ }
+  try {
+    saved = localStorage.getItem(KEY)
+  } catch (_) {
+    /* Use the default when storage is unavailable. */
+  }
   setDisplaySize(saved)
 }

@@ -17,7 +17,9 @@ _DEFAULT_PORTS = {"sonarr": 8989, "radarr": 7878}
 
 
 class BazarrClient:
-    def __init__(self, host: str = "127.0.0.1", port: int = 6767, api_key: Optional[str] = None):
+    def __init__(
+        self, host: str = "127.0.0.1", port: int = 6767, api_key: Optional[str] = None
+    ):
         self.base_url = f"http://{host}:{port}/api"
         self.api_key = api_key
 
@@ -33,7 +35,9 @@ class BazarrClient:
         """Values keyed ``section.key``; a missing key means this Bazarr lacks the setting."""
         from core.integrations.arr_app import ConfigUnsupported
 
-        resp = requests.get(f"{self.base_url}/system/settings", headers=self._headers(), timeout=8.0)
+        resp = requests.get(
+            f"{self.base_url}/system/settings", headers=self._headers(), timeout=8.0
+        )
         resp.raise_for_status()
         data = resp.json()
         out: dict[str, Any] = {}
@@ -47,11 +51,16 @@ class BazarrClient:
     def write_settings(self, values: dict[str, Any]) -> None:
         """Save through Bazarr's own settings API, as its UI does."""
         form = {
-            f"settings-{name.replace('.', '-', 1)}": (str(v).lower() if isinstance(v, bool) else str(v))
+            f"settings-{name.replace('.', '-', 1)}": (
+                str(v).lower() if isinstance(v, bool) else str(v)
+            )
             for name, v in values.items()
         }
         resp = requests.post(
-            f"{self.base_url}/system/settings", headers=self._headers(form=True), data=form, timeout=10.0
+            f"{self.base_url}/system/settings",
+            headers=self._headers(form=True),
+            data=form,
+            timeout=10.0,
         )
         if resp.status_code not in (200, 204):
             raise RuntimeError(f"Bazarr settings update failed ({resp.status_code})")
@@ -59,7 +68,10 @@ class BazarrClient:
     def run_task(self, task_id: str) -> None:
         """Start one of Bazarr's scheduled jobs, as its Tasks page does."""
         resp = requests.post(
-            f"{self.base_url}/system/tasks", headers=self._headers(form=True), data={"taskid": task_id}, timeout=10.0
+            f"{self.base_url}/system/tasks",
+            headers=self._headers(form=True),
+            data={"taskid": task_id},
+            timeout=10.0,
         )
         if resp.status_code not in (200, 204):
             raise RuntimeError(f"Bazarr task {task_id} failed ({resp.status_code})")
@@ -141,14 +153,22 @@ class BazarrClient:
         restart_bazarr_if_running()
 
     def set_ui_auth(self, username: str, password: str, config_dir) -> bool:
-        from core.integrations.local_auth import bazarr_config_yaml, patch_bazarr_auth_yaml, restart_bazarr_if_running
+        from core.integrations.local_auth import (
+            bazarr_config_yaml,
+            patch_bazarr_auth_yaml,
+            restart_bazarr_if_running,
+        )
 
-        yaml_changed = patch_bazarr_auth_yaml(bazarr_config_yaml(Path(config_dir)), username, password)
+        yaml_changed = patch_bazarr_auth_yaml(
+            bazarr_config_yaml(Path(config_dir)), username, password
+        )
         payload = {"auth": {"type": "form", "username": username, "password": password}}
         endpoints = (f"{self.base_url}/system/settings", f"{self.base_url}/settings")
         for endpoint in endpoints:
             try:
-                resp = requests.post(endpoint, headers=self._headers(), json=payload, timeout=5.0)
+                resp = requests.post(
+                    endpoint, headers=self._headers(), json=payload, timeout=5.0
+                )
                 if resp.status_code in (200, 201, 204):
                     return True
             except Exception as exc:
@@ -184,7 +204,9 @@ def patch_bazarr_arr_yaml(
     flag = f"use_{kind}"
     flag_line = f"  {flag}: true"
     if re.search(rf"(?m)^  {re.escape(flag)}:\s*.*$", updated):
-        updated = re.sub(rf"(?m)^  {re.escape(flag)}:\s*.*$", flag_line, updated, count=1)
+        updated = re.sub(
+            rf"(?m)^  {re.escape(flag)}:\s*.*$", flag_line, updated, count=1
+        )
     else:
         updated = _insert_general_flag(updated, flag_line)
     if updated != text:
@@ -194,7 +216,9 @@ def patch_bazarr_arr_yaml(
 
 def _insert_general_flag(text: str, flag_line: str) -> str:
     lines = text.splitlines()
-    start = next((i for i, line in enumerate(lines) if re.match(r"^general:\s*$", line)), None)
+    start = next(
+        (i for i, line in enumerate(lines) if re.match(r"^general:\s*$", line)), None
+    )
     if start is None:
         extra = ["general:", flag_line]
         body = text if text.endswith("\n") or not text.strip() else text + "\n"
@@ -224,7 +248,9 @@ def _rewrite_bazarr_arr_block(
         "base_url": "/",
     }
     lines = text.splitlines()
-    start = next((i for i, line in enumerate(lines) if re.match(rf"^{kind}:\s*$", line)), None)
+    start = next(
+        (i for i, line in enumerate(lines) if re.match(rf"^{kind}:\s*$", line)), None
+    )
     if start is None:
         extra = [f"{kind}:"] + [f"  {key}: {value}" for key, value in values.items()]
         body = text if text.endswith("\n") or not text else text + "\n"

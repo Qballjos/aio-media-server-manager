@@ -22,10 +22,12 @@ function visit(node, callback) {
 
 async function sourceFiles(directory, extensions = /\.(js|vue)$/) {
   const files = await readdir(directory, { withFileTypes: true })
-  const nested = await Promise.all(files.map((file) => {
-    const url = new URL(file.name + (file.isDirectory() ? '/' : ''), directory)
-    return file.isDirectory() ? sourceFiles(url, extensions) : extensions.test(file.name) ? [url] : []
-  }))
+  const nested = await Promise.all(
+    files.map((file) => {
+      const url = new URL(file.name + (file.isDirectory() ? '/' : ''), directory)
+      return file.isDirectory() ? sourceFiles(url, extensions) : extensions.test(file.name) ? [url] : []
+    }),
+  )
   return nested.flat()
 }
 
@@ -66,7 +68,11 @@ test('all static translation calls have entries in every locale', async () => {
       const { descriptor } = parseVue(source)
       scripts = [descriptor.script?.content, descriptor.scriptSetup?.content].filter(Boolean)
       if (descriptor.template) {
-        const compiled = compileTemplate({ source: descriptor.template.content, filename: fileURLToPath(file), id: file.pathname })
+        const compiled = compileTemplate({
+          source: descriptor.template.content,
+          filename: fileURLToPath(file),
+          id: file.pathname,
+        })
         assert.deepEqual(compiled.errors, [], file.pathname)
         scripts.push(compiled.code)
       }
@@ -81,7 +87,12 @@ test('all static translation calls have entries in every locale', async () => {
       visit(ast, (node) => {
         if (node.type !== 'CallExpression') return
         const callee = node.callee
-        const name = callee.type === 'Identifier' ? callee.name : callee.type === 'MemberExpression' ? callee.property.name : ''
+        const name =
+          callee.type === 'Identifier'
+            ? callee.name
+            : callee.type === 'MemberExpression'
+              ? callee.property.name
+              : ''
         if (!['t', '$t'].includes(name)) return
         const argument = node.arguments[0]
         function checkArgument(value) {
@@ -112,7 +123,10 @@ test('shared dynamic navigation and widget labels have translations', () => {
   const keys = [
     ...Object.values(BREAKPOINTS).map((item) => item.label),
     ...Object.values(WIDGETS).flatMap((item) => [item.label, ...item.presets.map((preset) => preset[2])]),
-    ...SETTINGS_GROUPS.flatMap((group) => [group.label, ...group.items.flatMap((item) => [item.label, item.description])]),
+    ...SETTINGS_GROUPS.flatMap((group) => [
+      group.label,
+      ...group.items.flatMap((item) => [item.label, item.description]),
+    ]),
   ]
   for (const key of keys) assert.ok(Object.hasOwn(TABLE, key), `Missing dynamic translation: ${key}`)
 })
@@ -137,7 +151,10 @@ test('dynamic status and wizard label maps have translations', async () => {
       assert.equal(node.init.type, 'ObjectExpression', node.id.name)
       for (const property of node.init.properties) {
         assert.equal(property.value.type, 'StringLiteral', node.id.name)
-        assert.ok(Object.hasOwn(TABLE, property.value.value), `Missing ${node.id.name} translation: ${property.value.value}`)
+        assert.ok(
+          Object.hasOwn(TABLE, property.value.value),
+          `Missing ${node.id.name} translation: ${property.value.value}`,
+        )
       }
     })
     assert.deepEqual(found, names, `${filename}: update the translation audit if a label map moves`)

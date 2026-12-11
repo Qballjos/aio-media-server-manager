@@ -16,7 +16,9 @@ async def test_shutdown_stops_in_reverse_order_and_releases_main(monkeypatch):
     names = ["first", "second", "third"]
     supervisor._start_order = list(names)
     supervisor._entries = {
-        name: ProcessEntry(spec=ProcessSpec(name=name, cmd=[name]), state=ProcessState.RUNNING)
+        name: ProcessEntry(
+            spec=ProcessSpec(name=name, cmd=[name]), state=ProcessState.RUNNING
+        )
         for name in names
     }
     stopped: list[str] = []

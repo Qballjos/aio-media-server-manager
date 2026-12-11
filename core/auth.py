@@ -85,7 +85,9 @@ class RateLimiter:
 
     def allow(self, key: str) -> bool:
         now = time.time()
-        stamps = [ts for ts in self._hits.get(key, []) if now - ts < self.window_seconds]
+        stamps = [
+            ts for ts in self._hits.get(key, []) if now - ts < self.window_seconds
+        ]
         if len(stamps) >= self.max_attempts:
             self._hits[key] = stamps
             return False
@@ -95,7 +97,9 @@ class RateLimiter:
 
     def remaining(self, key: str) -> int:
         now = time.time()
-        stamps = [ts for ts in self._hits.get(key, []) if now - ts < self.window_seconds]
+        stamps = [
+            ts for ts in self._hits.get(key, []) if now - ts < self.window_seconds
+        ]
         return max(0, self.max_attempts - len(stamps))
 
 
@@ -104,7 +108,10 @@ def _notify_security(subject: str, body: str, level: str = "problem") -> None:
     import threading
 
     from core.notifications import notify
-    threading.Thread(target=notify, args=("security", subject, body, level), daemon=True).start()
+
+    threading.Thread(
+        target=notify, args=("security", subject, body, level), daemon=True
+    ).start()
 
 
 class AuthManager:
@@ -144,7 +151,9 @@ class AuthManager:
         except OSError:
             token = ""
         if not token:
-            token = os.environ.get(SETUP_TOKEN_ENV, "").strip() or secrets.token_urlsafe(24)
+            token = os.environ.get(
+                SETUP_TOKEN_ENV, ""
+            ).strip() or secrets.token_urlsafe(24)
             write_private_text(path, token)
         return token
 
@@ -156,7 +165,9 @@ class AuthManager:
                 detail="Too many setup attempts. Try again later.",
             )
         expected = self.ensure_setup_token()
-        if not expected or not secrets.compare_digest(supplied.strip().encode(), expected.encode()):
+        if not expected or not secrets.compare_digest(
+            supplied.strip().encode(), expected.encode()
+        ):
             self._setup_rate.allow(client)
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -192,7 +203,9 @@ class AuthManager:
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = None
         try:
-            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as stream:
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=path.parent, delete=False
+            ) as stream:
                 temporary = Path(stream.name)
                 json.dump(payload, stream, indent=2)
                 stream.flush()
@@ -224,7 +237,10 @@ class AuthManager:
                 detail="Admin account already exists.",
             )
         if self._auth_path.exists() or self._secret_path.exists():
-            raise HTTPException(status_code=409, detail="Existing authentication state requires operator recovery.")
+            raise HTTPException(
+                status_code=409,
+                detail="Existing authentication state requires operator recovery.",
+            )
         self._validate_password(password)
         hashed = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt())
         payload = {
@@ -245,9 +261,16 @@ class AuthManager:
         ok = False
         if stored_hash:
             # Always run bcrypt so an unknown username costs the same time as a wrong password.
-            match = secrets.compare_digest(username.encode("utf-8"), str(stored_user).encode("utf-8"))
+            match = secrets.compare_digest(
+                username.encode("utf-8"), str(stored_user).encode("utf-8")
+            )
             try:
-                ok = bcrypt.checkpw(password.encode("utf-8"), stored_hash.encode("utf-8")) and match
+                ok = (
+                    bcrypt.checkpw(
+                        password.encode("utf-8"), stored_hash.encode("utf-8")
+                    )
+                    and match
+                )
             except ValueError:
                 ok = False
         if not ok and stored_hash:
@@ -265,7 +288,9 @@ class AuthManager:
         now = time.time()
         if now - self._alerted.get(key, 0.0) < LOGIN_WINDOW_SECONDS:
             return
-        self._alerted = {k: ts for k, ts in self._alerted.items() if now - ts < LOGIN_WINDOW_SECONDS}
+        self._alerted = {
+            k: ts for k, ts in self._alerted.items() if now - ts < LOGIN_WINDOW_SECONDS
+        }
         self._alerted[key] = now
         _notify_security(subject, body)
 
@@ -278,20 +303,30 @@ class AuthManager:
 
     def begin_two_factor(self) -> tuple[str, str]:
         if self.two_factor_enabled():
-            raise HTTPException(status_code=409, detail="Two-factor authentication is already enabled.")
+            raise HTTPException(
+                status_code=409, detail="Two-factor authentication is already enabled."
+            )
         secret = two_factor.new_secret()
-        enrollment = self._factor_cipher().encrypt(f"{self._session_version()}:{secret}".encode())
+        enrollment = self._factor_cipher().encrypt(
+            f"{self._session_version()}:{secret}".encode()
+        )
         return secret, enrollment.decode("ascii")
 
     def enable_two_factor(self, enrollment: str, code: str) -> list[str]:
         data = self._read_auth()
         if "two_factor" in data:
-            raise HTTPException(status_code=409, detail="Two-factor authentication is already enabled.")
+            raise HTTPException(
+                status_code=409, detail="Two-factor authentication is already enabled."
+            )
         cipher = self._factor_cipher()
         try:
-            version, secret = cipher.decrypt(enrollment.encode(), ttl=600).decode().split(":", 1)
+            version, secret = (
+                cipher.decrypt(enrollment.encode(), ttl=600).decode().split(":", 1)
+            )
         except (InvalidToken, ValueError) as exc:
-            raise HTTPException(status_code=400, detail="Setup expired. Start again.") from exc
+            raise HTTPException(
+                status_code=400, detail="Setup expired. Start again."
+            ) from exc
         if version != self._session_version():
             raise HTTPException(status_code=400, detail="Setup expired. Start again.")
 
@@ -306,10 +341,16 @@ class AuthManager:
         }
         data["session_version"] = secrets.token_urlsafe(32)
         self._write_auth(data)
-        _notify_security("Two-factor authentication turned on", "Sign-in now requires an authenticator code.", "info")
+        _notify_security(
+            "Two-factor authentication turned on",
+            "Sign-in now requires an authenticator code.",
+            "info",
+        )
         return codes
 
-    def verify_two_factor(self, code: str, *, disable: bool = False, client: str = "unknown") -> bool:
+    def verify_two_factor(
+        self, code: str, *, disable: bool = False, client: str = "unknown"
+    ) -> bool:
         data = self._read_auth()
         if "two_factor" not in data:
             return not disable
@@ -321,17 +362,31 @@ class AuthManager:
                 "Two-factor verification locked",
                 "Too many verification codes were rejected. Codes are refused until the window passes.",
             )
-            raise HTTPException(status_code=429, detail="Too many verification attempts. Try again later.")
+            raise HTTPException(
+                status_code=429,
+                detail="Too many verification attempts. Try again later.",
+            )
 
         factor = data["two_factor"]
         code = code.strip()
         digest = two_factor.recovery_digest(code)
-        matched = next((item for item in factor["recovery"] if secrets.compare_digest(item, digest)), None)
+        matched = next(
+            (
+                item
+                for item in factor["recovery"]
+                if secrets.compare_digest(item, digest)
+            ),
+            None,
+        )
         if matched is not None:
             factor["recovery"].remove(matched)
         else:
             try:
-                secret = self._factor_cipher().decrypt(factor["secret"].encode()).decode("ascii")
+                secret = (
+                    self._factor_cipher()
+                    .decrypt(factor["secret"].encode())
+                    .decode("ascii")
+                )
             except InvalidToken:
                 return False
             counter = two_factor.match_counter(secret, code, factor["last_counter"])
@@ -345,15 +400,26 @@ class AuthManager:
         self._write_auth(data)
         self._factor_rate._hits.pop(client, None)
         if disable:
-            _notify_security("Two-factor authentication turned off", "Sign-in no longer requires an authenticator code.")
+            _notify_security(
+                "Two-factor authentication turned off",
+                "Sign-in no longer requires an authenticator code.",
+            )
         return True
 
     @staticmethod
     def _stored_passkeys(data: dict[str, Any]) -> list[dict[str, Any]]:
         """Return the passkey list, migrating the earlier single-passkey record."""
-        items = [item for item in data.get("passkeys") or [] if isinstance(item, dict) and item.get("id")]
+        items = [
+            item
+            for item in data.get("passkeys") or []
+            if isinstance(item, dict) and item.get("id")
+        ]
         legacy = data.get("passkey")
-        if isinstance(legacy, dict) and legacy.get("id") and all(item["id"] != legacy["id"] for item in items):
+        if (
+            isinstance(legacy, dict)
+            and legacy.get("id")
+            and all(item["id"] != legacy["id"] for item in items)
+        ):
             items.insert(0, {"name": "Passkey", "created": 0, **legacy})
         return items
 
@@ -371,10 +437,16 @@ class AuthManager:
     def add_passkey(self, credential: dict[str, Any]) -> bool:
         data = self._read_auth()
         items = self._stored_passkeys(data)
-        if len(items) >= MAX_PASSKEYS or any(item["id"] == credential["id"] for item in items):
+        if len(items) >= MAX_PASSKEYS or any(
+            item["id"] == credential["id"] for item in items
+        ):
             return False
         self._save_passkeys(data, [*items, {**credential, "created": int(time.time())}])
-        _notify_security("New passkey registered", "A passkey was added for the administrator account.", "info")
+        _notify_security(
+            "New passkey registered",
+            "A passkey was added for the administrator account.",
+            "info",
+        )
         return True
 
     def remove_passkey(self, credential_id: str) -> bool:
@@ -405,18 +477,30 @@ class AuthManager:
         return MediaUsers(self._settings.config_dir)
 
     def issue_member_token(
-        self, provider: str, server_id: str, account_id: str, *, library_token: str = "",
+        self,
+        provider: str,
+        server_id: str,
+        account_id: str,
+        *,
+        library_token: str = "",
     ) -> str:
         """Issue a session after the caller verifies the media account."""
         version = self.media_users.version(provider, server_id, account_id)
         if not version:
-            raise HTTPException(status_code=403, detail="Media account has no AIO access.")
+            raise HTTPException(
+                status_code=403, detail="Media account has no AIO access."
+            )
         return self._issue_token(
-            account_id, member=True, grant=[provider, server_id, version], library_token=library_token,
+            account_id,
+            member=True,
+            grant=[provider, server_id, version],
+            library_token=library_token,
         )
 
     def _library_cipher(self) -> Fernet:
-        key = hashlib.sha256(b"amm:media-library:" + self.jwt_secret().encode()).digest()
+        key = hashlib.sha256(
+            b"amm:media-library:" + self.jwt_secret().encode()
+        ).digest()
         return Fernet(base64.urlsafe_b64encode(key))
 
     def member_library_token(self, request: Request) -> str:
@@ -425,12 +509,21 @@ class AuthManager:
         session = self._settings.config_dir / ".sessions" / session_id
         try:
             encrypted = session.read_bytes()
-            return self._library_cipher().decrypt(encrypted, ttl=JWT_TTL_SECONDS).decode()
+            return (
+                self._library_cipher().decrypt(encrypted, ttl=JWT_TTL_SECONDS).decode()
+            )
         except (FileNotFoundError, InvalidToken, UnicodeError) as exc:
-            raise HTTPException(409, "Sign in again to access your media library.") from exc
+            raise HTTPException(
+                409, "Sign in again to access your media library."
+            ) from exc
 
     def _issue_token(
-        self, username: str, *, member: bool, grant: list[str] | None = None, library_token: str = "",
+        self,
+        username: str,
+        *,
+        member: bool,
+        grant: list[str] | None = None,
+        library_token: str = "",
     ) -> str:
         now = int(time.time())
         session_id = secrets.token_hex(32)
@@ -444,7 +537,9 @@ class AuthManager:
                 pass
         session = sessions / session_id
         if library_token:
-            encrypted = self._library_cipher().encrypt(library_token.encode()).decode("ascii")
+            encrypted = (
+                self._library_cipher().encrypt(library_token.encode()).decode("ascii")
+            )
             write_private_text(session, encrypted)
         else:
             session.touch(mode=0o600)
@@ -466,16 +561,26 @@ class AuthManager:
                 raise jwt.InvalidTokenError("No configured session secret")
             payload = jwt.decode(token, self.jwt_secret(), algorithms=[JWT_ALGORITHM])
             session_id = payload.get("jti", "")
-            if not isinstance(session_id, str) or not re.fullmatch(r"[0-9a-f]{64}", session_id):
+            if not isinstance(session_id, str) or not re.fullmatch(
+                r"[0-9a-f]{64}", session_id
+            ):
                 raise jwt.InvalidTokenError("Missing session")
-            if payload.get("ver") != self._session_version() or not (self._settings.config_dir / ".sessions" / session_id).is_file():
+            if (
+                payload.get("ver") != self._session_version()
+                or not (self._settings.config_dir / ".sessions" / session_id).is_file()
+            ):
                 raise jwt.InvalidTokenError("Session revoked")
             expected_role = "member" if member else "admin"
             if payload.get("role", "admin") != expected_role:
-                raise HTTPException(status_code=403, detail="This session cannot access this resource.")
+                raise HTTPException(
+                    status_code=403, detail="This session cannot access this resource."
+                )
             if member:
                 provider, server_id, version = payload["grant"]
-                if self.media_users.version(provider, server_id, payload["sub"]) != version:
+                if (
+                    self.media_users.version(provider, server_id, payload["sub"])
+                    != version
+                ):
                     raise jwt.InvalidTokenError("Media account access revoked")
             return payload
         except jwt.PyJWTError as exc:
@@ -487,20 +592,35 @@ class AuthManager:
     def _session_version(self) -> str:
         data = self._read_auth()
         # Bind sessions to credentials as well as the epoch, including older auth files.
-        return hashlib.sha256(json.dumps(
-            [data.get(key, "") for key in ("username", "password_hash", "session_version")]
-        ).encode()).hexdigest()
+        return hashlib.sha256(
+            json.dumps(
+                [
+                    data.get(key, "")
+                    for key in ("username", "password_hash", "session_version")
+                ]
+            ).encode()
+        ).hexdigest()
 
     def revoke_request_session(self, request: Request, *, member: bool = False) -> None:
         self._authenticate_request(request, member=member)
         header = request.headers.get("Authorization", "")
-        token = header[7:].strip() if header.startswith("Bearer ") else request.cookies.get(COOKIE_ACCESS, "")
+        token = (
+            header[7:].strip()
+            if header.startswith("Bearer ")
+            else request.cookies.get(COOKIE_ACCESS, "")
+        )
         payload = self.decode_token(token, member=member)
-        (self._settings.config_dir / ".sessions" / payload["jti"]).unlink(missing_ok=True)
+        (self._settings.config_dir / ".sessions" / payload["jti"]).unlink(
+            missing_ok=True
+        )
 
     def update_profile(
-        self, current_username: str, *, username: str | None = None,
-        email: str | None = None, first_name: str | None = None,
+        self,
+        current_username: str,
+        *,
+        username: str | None = None,
+        email: str | None = None,
+        first_name: str | None = None,
         last_name: str | None = None,
     ) -> dict[str, Any]:
         """Update non-password fields for an authenticated administrator."""
@@ -516,7 +636,10 @@ class AuthManager:
         if last_name is not None:
             data["last_name"] = normalize_person_name(last_name)
         self._write_auth(data)
-        return {key: str(data.get(key) or "") for key in ("username", "email", "first_name", "last_name")}
+        return {
+            key: str(data.get(key) or "")
+            for key in ("username", "email", "first_name", "last_name")
+        }
 
     def update_account(
         self,
@@ -580,8 +703,16 @@ class AuthManager:
         return csrf
 
     def clear_session_cookies(self, response: Response) -> None:
-        response.delete_cookie(COOKIE_ACCESS, path="/", secure=self._settings.secure_cookies, httponly=True, samesite="lax")
-        response.delete_cookie(COOKIE_CSRF, path="/", secure=self._settings.secure_cookies, samesite="lax")
+        response.delete_cookie(
+            COOKIE_ACCESS,
+            path="/",
+            secure=self._settings.secure_cookies,
+            httponly=True,
+            samesite="lax",
+        )
+        response.delete_cookie(
+            COOKIE_CSRF, path="/", secure=self._settings.secure_cookies, samesite="lax"
+        )
 
     def check_login_rate(self, request: Request) -> None:
         key = request.client.host if request.client else "unknown"

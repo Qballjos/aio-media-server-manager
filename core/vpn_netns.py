@@ -58,7 +58,19 @@ class VpnNetnsMixin:
         self._ip(["link", "set", _VETH_NS, "netns", TORRENT_NETNS])
         self._ip(["addr", "add", f"{_NS_HOST_IP}/24", "dev", _VETH_HOST])
         self._ip(["link", "set", _VETH_HOST, "up"])
-        self._ip(["netns", "exec", TORRENT_NETNS, "ip", "addr", "add", f"{_NS_PEER_IP}/24", "dev", _VETH_NS])
+        self._ip(
+            [
+                "netns",
+                "exec",
+                TORRENT_NETNS,
+                "ip",
+                "addr",
+                "add",
+                f"{_NS_PEER_IP}/24",
+                "dev",
+                _VETH_NS,
+            ]
+        )
         self._ip(["netns", "exec", TORRENT_NETNS, "ip", "link", "set", _VETH_NS, "up"])
         self._ip(["netns", "exec", TORRENT_NETNS, "ip", "link", "set", "lo", "up"])
         subprocess.run(
@@ -161,7 +173,10 @@ class VpnNetnsMixin:
 
     def _apply_host_veth_guard(self) -> None:
         """Compatibility wrapper: WireGuard uses bridge forward guard after wg is up."""
-        if self.settings.vpn_protocol == "wireguard" and self._main_tunnel_interface_names():
+        if (
+            self.settings.vpn_protocol == "wireguard"
+            and self._main_tunnel_interface_names()
+        ):
             self._apply_bridge_forward_guard()
             return
         # OpenVPN / legacy underlay path for handshake endpoints.
@@ -182,7 +197,9 @@ class VpnNetnsMixin:
         for dest in dests:
             accept = ["FORWARD", "-i", _VETH_HOST, "-d", dest, "-j", "ACCEPT"]
             if self._host_iptables(["-C", *accept]).returncode != 0:
-                self._host_iptables(["-I", "FORWARD", "1", "-i", _VETH_HOST, "-d", dest, "-j", "ACCEPT"])
+                self._host_iptables(
+                    ["-I", "FORWARD", "1", "-i", _VETH_HOST, "-d", dest, "-j", "ACCEPT"]
+                )
             nat = [
                 "-t",
                 "nat",
@@ -216,7 +233,19 @@ class VpnNetnsMixin:
                         dest,
                         (result.stderr or "")[:200],
                     )
-            self._ip(["netns", "exec", TORRENT_NETNS, "ip", "route", "replace", dest, "via", _NS_HOST_IP])
+            self._ip(
+                [
+                    "netns",
+                    "exec",
+                    TORRENT_NETNS,
+                    "ip",
+                    "route",
+                    "replace",
+                    dest,
+                    "via",
+                    _NS_HOST_IP,
+                ]
+            )
         self._purge_stale_dns_underlay()
         drop = ["FORWARD", "-i", _VETH_HOST, "-j", "DROP"]
         if self._host_iptables(["-C", *drop]).returncode != 0:
@@ -225,13 +254,33 @@ class VpnNetnsMixin:
     def _apply_netns_kill_switch(self) -> None:
         """Drop any non-bridge WAN from tunneled apps."""
         if iptables_binary("iptables") is None:
-            logger.warning("iptables not found; cannot install the torrent VPN kill switch.")
+            logger.warning(
+                "iptables not found; cannot install the torrent VPN kill switch."
+            )
             return
         self._ns_iptables(["-N", _KS_CHAIN])
         self._ns_iptables(["-F", _KS_CHAIN])
         rules = [
-            ["-A", _KS_CHAIN, "-m", "conntrack", "--ctstate", "ESTABLISHED,RELATED", "-j", "RETURN"],
-            ["-A", _KS_CHAIN, "-m", "state", "--state", "ESTABLISHED,RELATED", "-j", "RETURN"],
+            [
+                "-A",
+                _KS_CHAIN,
+                "-m",
+                "conntrack",
+                "--ctstate",
+                "ESTABLISHED,RELATED",
+                "-j",
+                "RETURN",
+            ],
+            [
+                "-A",
+                _KS_CHAIN,
+                "-m",
+                "state",
+                "--state",
+                "ESTABLISHED,RELATED",
+                "-j",
+                "RETURN",
+            ],
             ["-A", _KS_CHAIN, "-o", "lo", "-j", "RETURN"],
             # Bridge to main netns (WebUI peers, Sonarr/Radarr, and policy-routed WAN).
             ["-A", _KS_CHAIN, "-d", "10.200.200.0/24", "-j", "RETURN"],
@@ -244,7 +293,9 @@ class VpnNetnsMixin:
         for spec in rules:
             result = self._ns_iptables(spec)
             if result.returncode != 0 and ("conntrack" in spec or "state" in spec):
-                logger.debug("Kill switch reply rule skipped: %s", (result.stderr or "")[:180])
+                logger.debug(
+                    "Kill switch reply rule skipped: %s", (result.stderr or "")[:180]
+                )
         if self._ns_iptables(["-C", "OUTPUT", "-j", _KS_CHAIN]).returncode != 0:
             self._ns_iptables(["-I", "OUTPUT", "1", "-j", _KS_CHAIN])
         self._ns_iptables(["-P", "FORWARD", "DROP"])
@@ -284,7 +335,9 @@ class VpnNetnsMixin:
 
     def _teardown_netns(self) -> None:
         for dest in self._bootstrap_ips():
-            self._host_iptables(["-D", "FORWARD", "-i", _VETH_HOST, "-d", dest, "-j", "ACCEPT"])
+            self._host_iptables(
+                ["-D", "FORWARD", "-i", _VETH_HOST, "-d", dest, "-j", "ACCEPT"]
+            )
             self._host_iptables(
                 [
                     "-t",
@@ -314,9 +367,13 @@ class VpnNetnsMixin:
         ports = self._webui_ports()
         ready = vpn_webui_proxy.ensure(ports.values(), dest_host=_NS_PEER_IP)
         if ready:
-            logger.info("VPN WebUI proxies ready on ports %s", ", ".join(str(p) for p in ready))
+            logger.info(
+                "VPN WebUI proxies ready on ports %s", ", ".join(str(p) for p in ready)
+            )
         else:
-            logger.warning("VPN WebUI proxies failed to bind; falling back to iptables DNAT.")
+            logger.warning(
+                "VPN WebUI proxies failed to bind; falling back to iptables DNAT."
+            )
             self._forward_local_ports_dnat(ports)
 
         subprocess.run(
@@ -339,7 +396,9 @@ class VpnNetnsMixin:
         if self._host_iptables(["-C", *inbound]).returncode != 0:
             result = self._host_iptables(["-I", "FORWARD", "1", *inbound[1:]])
             if result.returncode != 0:
-                logger.warning("VPN WebUI forward rule failed: %s", (result.stderr or "")[:200])
+                logger.warning(
+                    "VPN WebUI forward rule failed: %s", (result.stderr or "")[:200]
+                )
         established = [
             "FORWARD",
             "-i",
@@ -367,7 +426,16 @@ class VpnNetnsMixin:
         )
         for port in ports.values():
             dest = f"{_NS_PEER_IP}:{port}"
-            dnat = ["-p", "tcp", "--dport", str(port), "-j", "DNAT", "--to-destination", dest]
+            dnat = [
+                "-p",
+                "tcp",
+                "--dport",
+                str(port),
+                "-j",
+                "DNAT",
+                "--to-destination",
+                dest,
+            ]
             self._ensure_nat_insert("PREROUTING", dnat)
             self._ensure_nat_insert("OUTPUT", ["-d", "127.0.0.1", *dnat])
             self._ensure_nat_insert("OUTPUT", ["-o", "lo", *dnat])

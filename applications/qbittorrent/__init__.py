@@ -6,8 +6,15 @@ from typing import Sequence
 
 from applications.base import BaseApplication
 from applications.manifest import AppCategory, AppManifest, AppTier, InstallMethod
-from applications.qbittorrent.webui import ensure_vpn_network_interface, ensure_webui_localhost_access
-from core.installer.arch import PlatformArch, detect_system_arch, host_arch_filename_token
+from applications.qbittorrent.webui import (
+    ensure_vpn_network_interface,
+    ensure_webui_localhost_access,
+)
+from core.installer.arch import (
+    PlatformArch,
+    detect_system_arch,
+    host_arch_filename_token,
+)
 from core.vpn import vpn_manager
 
 logger = logging.getLogger(__name__)
@@ -69,7 +76,10 @@ class QBittorrentApp(BaseApplication):
                 username, password = "", ""
         except Exception:
             username, password = "", ""
-        from applications.qbittorrent.vuetorrent import alternative_ui_root, ensure_vuetorrent
+        from applications.qbittorrent.vuetorrent import (
+            alternative_ui_root,
+            ensure_vuetorrent,
+        )
 
         try:
             ensure_vuetorrent(self.config_dir)
@@ -86,7 +96,11 @@ class QBittorrentApp(BaseApplication):
             alternative_ui_root=alternative_ui_root(self.config_dir),
         )
         # Prefer the WireGuard/tun device so trackers/peers never bind the LAN NIC.
-        iface = vpn_manager.tunnel_interface_name() if vpn_manager.settings.vpn_enabled else None
+        iface = (
+            vpn_manager.tunnel_interface_name()
+            if vpn_manager.settings.vpn_enabled
+            else None
+        )
         ensure_vpn_network_interface(self.config_dir, iface)
         cmd = [
             str(executable),

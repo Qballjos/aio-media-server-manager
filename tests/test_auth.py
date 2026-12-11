@@ -153,7 +153,9 @@ def test_bearer_skips_csrf_when_session_cookie_also_present(auth_mgr: AuthManage
     assert auth_mgr.authenticate_request(request) == "admin"
 
 
-@pytest.mark.parametrize(("timestamp", "code"), [(59, "287082"), (1111111109, "081804")])
+@pytest.mark.parametrize(
+    ("timestamp", "code"), [(59, "287082"), (1111111109, "081804")]
+)
 def test_totp_rfc6238_sha1_vectors(timestamp: int, code: str):
     # Appendix B sample key, with the published result reduced to six digits.
     secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
@@ -195,7 +197,9 @@ def test_admin_session_is_rejected_by_member_authentication(auth_mgr: AuthManage
 def test_member_library_credential_stays_in_the_server_session(auth_mgr):
     auth_mgr.media_users.grant("jellyfin", "server-a", "42")
     credential = "provider-library-credential"
-    token = auth_mgr.issue_member_token("jellyfin", "server-a", "42", library_token=credential)
+    token = auth_mgr.issue_member_token(
+        "jellyfin", "server-a", "42", library_token=credential
+    )
     payload = auth_mgr.decode_token(token, member=True)
     assert credential not in str(payload)
     directory = auth_mgr.media_users.path.parent / ".sessions"

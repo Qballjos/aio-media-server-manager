@@ -4,7 +4,11 @@ from pathlib import Path
 
 from applications.jellyfin import JellyfinApp
 from core.cloudflare_api import _service_url, planned_routes
-from core.jellyfin_cf_origin import CF_ORIGIN_PORT, JellyfinCfOrigin, jellyfin_tunnel_service_url
+from core.jellyfin_cf_origin import (
+    CF_ORIGIN_PORT,
+    JellyfinCfOrigin,
+    jellyfin_tunnel_service_url,
+)
 
 
 def test_jellyfin_tunnel_service_uses_cf_origin_port():
@@ -69,7 +73,9 @@ def test_jellyfin_ensures_known_proxies(tmp_path: Path, monkeypatch):
 
     monkeypatch.setattr(settings, "cache_dir", tmp_path / "cache")
     monkeypatch.setattr(settings, "config_dir", tmp_path / "config")
-    app = JellyfinApp(base_config_dir=tmp_path / "config", base_install_dir=tmp_path / "apps")
+    app = JellyfinApp(
+        base_config_dir=tmp_path / "config", base_install_dir=tmp_path / "apps"
+    )
     app._ensure_known_proxies()
     text = (app.config_dir / "network.xml").read_text(encoding="utf-8")
     assert "<string>127.0.0.1</string>" in text
@@ -78,12 +84,15 @@ def test_jellyfin_ensures_known_proxies(tmp_path: Path, monkeypatch):
     assert "<string>127.0.0.0/8</string>" in text
 
     path = app.config_dir / "network.xml"
-    path.write_text(text.replace(
-        "<KnownProxies>",
-        "<KnownProxies>\n"
-        "    <string> ::ffff:127.0.0.1 </string>\n"
-        "    <string>192.0.2.1</string>",
-    ), encoding="utf-8")
+    path.write_text(
+        text.replace(
+            "<KnownProxies>",
+            "<KnownProxies>\n"
+            "    <string> ::ffff:127.0.0.1 </string>\n"
+            "    <string>192.0.2.1</string>",
+        ),
+        encoding="utf-8",
+    )
     app._ensure_known_proxies()
     migrated = path.read_text(encoding="utf-8")
     assert "::ffff:127.0.0.1" not in migrated

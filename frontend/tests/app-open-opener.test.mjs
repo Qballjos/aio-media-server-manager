@@ -4,7 +4,7 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 
 const source = readFileSync(new URL('../src/appOpen.js', import.meta.url), 'utf8')
-  .replace(/^import .*\n/gm, '')
+  .replace(/^import\s[^']*'[^']*'\n/gm, '')
   .replace('export async function', 'async function')
 
 function open(name, data) {
@@ -16,8 +16,14 @@ function open(name, data) {
     addEventListener() {},
     removeEventListener() {},
   }
-  const env = { window, URL, setTimeout: () => 1, clearTimeout() {}, useToasts: () => ({ showToast() {} }),
-    apiJson: async () => ({ res: { ok: true }, data }) }
+  const env = {
+    window,
+    URL,
+    setTimeout: () => 1,
+    clearTimeout() {},
+    useToasts: () => ({ showToast() {} }),
+    apiJson: async () => ({ res: { ok: true }, data }),
+  }
   const { openApp } = runInNewContext(`${source}\n;({openApp})`, env)
   return { tab, dashboard, run: () => openApp({ preventDefault() {} }, name, 'http://fallback:8989') }
 }
@@ -38,7 +44,9 @@ test('the fallback link also opens with no opener', async () => {
 
 test('sign-in helpers keep the opener for their handshake', async () => {
   const { tab, dashboard, run } = open('cleanuparr', {
-    url: 'http://localhost:11011/aio-login.html', handoff: 'cleanuparr-session', tokens: { accessToken: 'a', refreshToken: 'r' },
+    url: 'http://localhost:11011/aio-login.html',
+    handoff: 'cleanuparr-session',
+    tokens: { accessToken: 'a', refreshToken: 'r' },
   })
   await run()
   assert.equal(tab.opener, dashboard)

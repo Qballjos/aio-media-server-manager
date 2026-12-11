@@ -1,4 +1,5 @@
 """Release numbering must remain unique without version-bump commits."""
+
 from scripts.release_version import next_release_version
 
 

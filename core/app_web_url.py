@@ -91,7 +91,9 @@ def app_web_ui_url(
 ) -> str:
     host = (hostname or "127.0.0.1").strip().lower()
     proto = (scheme or "http").split(":")[0].lower()
-    configured = (base_domain if base_domain is not None else settings.public_app_base_domain) or ""
+    configured = (
+        base_domain if base_domain is not None else settings.public_app_base_domain
+    ) or ""
     configured = configured.strip().strip(".").lower()
 
     # LAN http://ip access must keep :port links even when Public app domain is set.
@@ -138,7 +140,9 @@ def catalog_app_browser_url(
     if not name:
         return lan
 
-    configured = (base_domain if base_domain is not None else settings.public_app_base_domain) or ""
+    configured = (
+        base_domain if base_domain is not None else settings.public_app_base_domain
+    ) or ""
     configured = configured.strip().strip(".").lower()
     sub = subdomain_for(name)
     if configured and sub:

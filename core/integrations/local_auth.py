@@ -54,7 +54,9 @@ def set_servarr_forms_auth(
             cfg["username"] = username
             cfg["password"] = password
             cfg["passwordConfirmation"] = password
-            put = requests.put(f"{base_url}/config/host", headers=headers, json=cfg, timeout=8.0)
+            put = requests.put(
+                f"{base_url}/config/host", headers=headers, json=cfg, timeout=8.0
+            )
             ok = put.status_code in (200, 201, 202)
             if ok and name and previous_method != "forms":
                 # Servarr reads the authentication method once at startup; until a
@@ -80,7 +82,9 @@ def apply_shared_local_logins(
     steps: list[dict[str, Any]] = []
 
     def progress(name: str) -> None:
-        set_wiring_progress(f"Setting the AIO login in {_DISPLAY_NAMES.get(name, name.title())}")
+        set_wiring_progress(
+            f"Setting the AIO login in {_DISPLAY_NAMES.get(name, name.title())}"
+        )
 
     if installed("qbittorrent"):
         from core.integrations.qbittorrent import apply_qbittorrent_webui_login
@@ -96,15 +100,31 @@ def apply_shared_local_logins(
         from core.integrations.sabnzbd import SABnzbdClient
 
         progress("sabnzbd")
-        client = SABnzbdClient(port=port_for("sabnzbd", 8085), api_key=api_key_for("sabnzbd"))
-        steps.append(_step("sabnzbd", "set_shared_login", client.set_login(username, password), username))
+        client = SABnzbdClient(
+            port=port_for("sabnzbd", 8085), api_key=api_key_for("sabnzbd")
+        )
+        steps.append(
+            _step(
+                "sabnzbd",
+                "set_shared_login",
+                client.set_login(username, password),
+                username,
+            )
+        )
 
     if installed("nzbget"):
         from core.integrations.nzbget import NZBGetClient
 
         progress("nzbget")
         client = NZBGetClient(port=port_for("nzbget", 6789))
-        steps.append(_step("nzbget", "set_shared_login", client.set_login(username, password), username))
+        steps.append(
+            _step(
+                "nzbget",
+                "set_shared_login",
+                client.set_login(username, password),
+                username,
+            )
+        )
 
     for name, prefix, fallback in (
         ("sonarr", "/api/v3", 8989),
@@ -116,14 +136,18 @@ def apply_shared_local_logins(
             continue
         progress(name)
         base = f"http://127.0.0.1:{port_for(name, fallback)}{prefix}"
-        ok = set_servarr_forms_auth(base, api_key_for(name), username, password, name=name)
+        ok = set_servarr_forms_auth(
+            base, api_key_for(name), username, password, name=name
+        )
         steps.append(_step(name, "set_shared_login", ok, username))
 
     if installed("bazarr"):
         from core.integrations.bazarr import BazarrClient
 
         progress("bazarr")
-        client = BazarrClient(port=port_for("bazarr", 6767), api_key=api_key_for("bazarr"))
+        client = BazarrClient(
+            port=port_for("bazarr", 6767), api_key=api_key_for("bazarr")
+        )
         ok = client.set_ui_auth(username, password, config_dir_for("bazarr"))
         steps.append(_step("bazarr", "set_shared_login", ok, username))
 
@@ -136,7 +160,14 @@ def apply_shared_local_logins(
             api_key=api_key_for("jellyfin"),
             config_dir=config_dir_for("jellyfin"),
         )
-        steps.append(_step("jellyfin", "set_shared_login", client.ensure_local_admin(username, password), username))
+        steps.append(
+            _step(
+                "jellyfin",
+                "set_shared_login",
+                client.ensure_local_admin(username, password),
+                username,
+            )
+        )
 
     if installed("neutarr"):
         progress("neutarr")
@@ -159,7 +190,9 @@ def apply_shared_local_logins(
 
         progress("cleanuparr")
         try:
-            CleanuparrClient(port=port_for("cleanuparr", 11011)).ensure_admin(username, password)
+            CleanuparrClient(port=port_for("cleanuparr", 11011)).ensure_admin(
+                username, password
+            )
             steps.append(_step("cleanuparr", "set_shared_login", True, username))
         except CleanuparrError as exc:
             steps.append(_step("cleanuparr", "set_shared_login", False, str(exc)))
@@ -167,7 +200,9 @@ def apply_shared_local_logins(
     return steps
 
 
-def set_neutarr_login(config_dir: Path, username: str, password: str, *, port: int = 9705) -> bool:
+def set_neutarr_login(
+    config_dir: Path, username: str, password: str, *, port: int = 9705
+) -> bool:
     """Require NeutArr's login and create its first account with the manager login."""
     root = Path(config_dir)
     root.mkdir(parents=True, exist_ok=True)
@@ -198,7 +233,9 @@ def require_neutarr_login(config_dir: Path) -> None:
     logger.info("Turned off NeutArr's local-address login bypass")
 
 
-def _create_neutarr_first_user(config_dir: Path, username: str, password: str, port: int) -> bool:
+def _create_neutarr_first_user(
+    config_dir: Path, username: str, password: str, port: int
+) -> bool:
     """Complete NeutArr's first-run setup; the token file only exists while no user does."""
     token = read_neutarr_setup_token(config_dir)
     if not token:
@@ -283,7 +320,9 @@ def _rewrite_bazarr_auth_block(text: str, username: str, hashed: str) -> str:
     pass_line = f"  password: {hashed}"
     type_line = "  type: form"
     lines = text.splitlines()
-    start = next((i for i, line in enumerate(lines) if re.match(r"^auth:\s*$", line)), None)
+    start = next(
+        (i for i, line in enumerate(lines) if re.match(r"^auth:\s*$", line)), None
+    )
     if start is None:
         extra = ["auth:", type_line, user_line, pass_line]
         if not text.strip():

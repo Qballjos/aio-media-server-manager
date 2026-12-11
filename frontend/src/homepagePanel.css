@@ -58,7 +58,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .home-skel::after {
-    content: '';
+    content: "";
     position: absolute;
     inset: 0 auto 0 -45%;
     width: 45%;
@@ -114,7 +114,9 @@
   padding: 0.5rem 0.65rem;
   border-radius: 2rem;
   background: var(--control-bg);
-  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    var(--glass-shadow);
 }
 .home-dock.is-floating {
   --dock-icon-face: color-mix(in srgb, var(--bg-base) 22%, white);
@@ -134,7 +136,7 @@
   background: transparent;
   box-shadow: none;
 }
-:global([data-theme='dark'] .home-dock.is-floating) {
+:global([data-theme="dark"] .home-dock.is-floating) {
   --dock-icon-face: #151517;
   --dock-icon-rim: rgb(255 255 255 / 0.13);
   --dock-base-fill: rgb(var(--glass-tint) / min(0.86, calc(var(--glass-alpha) + 0.08)));
@@ -207,7 +209,7 @@
 }
 /* Status dot on the tile's corner: green running, grey stopped, amber busy, red unhealthy. */
 .home-app-tile::after {
-  content: '';
+  content: "";
   position: absolute;
   right: 4px;
   bottom: 4px;
@@ -647,13 +649,13 @@ button.home-tile-link {
   border-radius: 4px;
   background: var(--bg-input);
 }
-.home-debug-state[data-state='ok'] {
+.home-debug-state[data-state="ok"] {
   color: var(--color-success, #3dd68c);
 }
-.home-debug-state[data-state='error'] {
+.home-debug-state[data-state="error"] {
   color: var(--color-danger, #ff6b6b);
 }
-.home-debug-state[data-state='empty'] {
+.home-debug-state[data-state="empty"] {
   color: var(--color-warning, #e6b84d);
 }
 /* Status widgets, after GlassHome: a title with a one-line status, big light figures, quiet pills and charts. */
@@ -670,7 +672,7 @@ button.home-tile-link {
   color: var(--text-muted);
 }
 .gh-status::before {
-  content: '';
+  content: "";
   flex: 0 0 auto;
   width: 0.5rem;
   height: 0.5rem;
@@ -808,7 +810,13 @@ button.home-tile-link {
 }
 .np-slide > .np-shade {
   /* The lower half carries small text (user, play mode), so it darkens sooner than the artwork's top. */
-  background: linear-gradient(180deg, rgb(0 0 0 / 0.35) 0%, rgb(0 0 0 / 0) 30%, rgb(0 0 0 / 0.4) 52%, rgb(0 0 0 / 0.85) 100%);
+  background: linear-gradient(
+    180deg,
+    rgb(0 0 0 / 0.35) 0%,
+    rgb(0 0 0 / 0) 30%,
+    rgb(0 0 0 / 0.4) 52%,
+    rgb(0 0 0 / 0.85) 100%
+  );
 }
 .np-top {
   flex: 0 0 auto;
@@ -925,7 +933,7 @@ button.home-tile-link {
   --series-down: #3987e5;
   --series-up: #d55181;
 }
-:global([data-theme='light'] .home-card-server) {
+:global([data-theme="light"] .home-card-server) {
   --series-down: #2a78d6;
   --series-up: #e87ba4;
 }
@@ -1047,7 +1055,7 @@ button.home-tile-link {
   gap: 0.15rem;
 }
 .at-timeline::before {
-  content: '';
+  content: "";
   position: absolute;
   left: 0.3rem;
   top: 0.9rem;
@@ -1138,8 +1146,15 @@ button.home-request-tile {
   color: var(--text-main);
   padding: 1.25rem;
 }
-.home-review-dialog h2 { margin-block-start: 0; overflow-wrap: anywhere; }
-.home-review-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.home-review-dialog h2 {
+  margin-block-start: 0;
+  overflow-wrap: anywhere;
+}
+.home-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
 
 .home-approval-list {
   display: grid;

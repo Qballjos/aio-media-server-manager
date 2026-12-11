@@ -132,7 +132,9 @@ class VpnRoutingMixin:
             detail = "" if result is None else (result.stderr or "")
             return f"Could not install the VPN default route: {detail[:180]}"
         if pinned:
-            self._log_once("uid-src", "VPN uid %s egress uses tunnel address %s", VPN_APP_UID, src)
+            self._log_once(
+                "uid-src", "VPN uid %s egress uses tunnel address %s", VPN_APP_UID, src
+            )
         # Localhost / link-local always from main table for the VPN UID.
         self._ip(
             [
@@ -189,9 +191,13 @@ class VpnRoutingMixin:
                 ]
             )
             if rule.returncode != 0 and "File exists" not in (rule.stderr or ""):
-                return f"Could not install UID routing rule: {(rule.stderr or '')[:180]}"
+                return (
+                    f"Could not install UID routing rule: {(rule.stderr or '')[:180]}"
+                )
         # Ensure VPN UID can still reach loopback services (Arr on 127.0.0.1).
-        self._ip(["route", "replace", "127.0.0.0/8", "dev", "lo", "table", str(_VPN_TABLE)])
+        self._ip(
+            ["route", "replace", "127.0.0.0/8", "dev", "lo", "table", str(_VPN_TABLE)]
+        )
         # IPv4 policy routing does not cover IPv6 — blackhole IPv6 for the VPN UID
         # so Happy Eyeballs / DHT cannot leak the house address.
         self._apply_uid_ipv6_blackhole()
@@ -233,8 +239,14 @@ class VpnRoutingMixin:
         mark_new = self._uid_reply_mark_rule(iface)
         self._uid_reply_mark_applied = mark_new
         restore = [
-            "OUTPUT", "-m", "conntrack", "--ctstate", "ESTABLISHED,RELATED",
-            "-j", "CONNMARK", "--restore-mark",
+            "OUTPUT",
+            "-m",
+            "conntrack",
+            "--ctstate",
+            "ESTABLISHED,RELATED",
+            "-j",
+            "CONNMARK",
+            "--restore-mark",
         ]
         for helper in (self._host_iptables, self._host_ip6tables):
             for rule in (mark_new, restore):
@@ -243,17 +255,40 @@ class VpnRoutingMixin:
         for family in ((), ("-6",)):
             self._ip(
                 [
-                    *family, "rule", "add", "fwmark", _UID_REPLY_MARK, "lookup", "main",
-                    "priority", str(_UID_REPLY_RULE_PRIORITY),
+                    *family,
+                    "rule",
+                    "add",
+                    "fwmark",
+                    _UID_REPLY_MARK,
+                    "lookup",
+                    "main",
+                    "priority",
+                    str(_UID_REPLY_RULE_PRIORITY),
                 ]
             )
 
     def _uid_reply_mark_rule(self, iface: str) -> list[str]:
-        ports = ",".join(str(port) for port in sorted(set(self._webui_ports().values())))
+        ports = ",".join(
+            str(port) for port in sorted(set(self._webui_ports().values()))
+        )
         return [
-            "PREROUTING", "-i", iface, "-p", "tcp", "-m", "multiport", "--dports", ports,
-            "-m", "conntrack", "--ctstate", "NEW",
-            "-j", "CONNMARK", "--set-mark", _UID_REPLY_MARK,
+            "PREROUTING",
+            "-i",
+            iface,
+            "-p",
+            "tcp",
+            "-m",
+            "multiport",
+            "--dports",
+            ports,
+            "-m",
+            "conntrack",
+            "--ctstate",
+            "NEW",
+            "-j",
+            "CONNMARK",
+            "--set-mark",
+            _UID_REPLY_MARK,
         ]
 
     def _clear_uid_reply_routing(self) -> None:
@@ -261,16 +296,32 @@ class VpnRoutingMixin:
         for family in ((), ("-6",)):
             self._ip(
                 [
-                    *family, "rule", "del", "fwmark", _UID_REPLY_MARK, "lookup", "main",
-                    "priority", str(_UID_REPLY_RULE_PRIORITY),
+                    *family,
+                    "rule",
+                    "del",
+                    "fwmark",
+                    _UID_REPLY_MARK,
+                    "lookup",
+                    "main",
+                    "priority",
+                    str(_UID_REPLY_RULE_PRIORITY),
                 ]
             )
         if not iface:
             return
         # The unfiltered rule is what older builds installed.
         legacy = [
-            "PREROUTING", "-i", iface, "-m", "conntrack", "--ctstate", "NEW",
-            "-j", "CONNMARK", "--set-mark", _UID_REPLY_MARK,
+            "PREROUTING",
+            "-i",
+            iface,
+            "-m",
+            "conntrack",
+            "--ctstate",
+            "NEW",
+            "-j",
+            "CONNMARK",
+            "--set-mark",
+            _UID_REPLY_MARK,
         ]
         mark_rules = [legacy, self._uid_reply_mark_rule(iface)]
         applied = getattr(self, "_uid_reply_mark_applied", None)
@@ -280,8 +331,21 @@ class VpnRoutingMixin:
         for helper in (self._host_iptables, self._host_ip6tables):
             for rule in mark_rules:
                 helper(["-t", "mangle", "-D", *rule])
-            helper(["-t", "mangle", "-D", "OUTPUT", "-m", "conntrack", "--ctstate", "ESTABLISHED,RELATED",
-                    "-j", "CONNMARK", "--restore-mark"])
+            helper(
+                [
+                    "-t",
+                    "mangle",
+                    "-D",
+                    "OUTPUT",
+                    "-m",
+                    "conntrack",
+                    "--ctstate",
+                    "ESTABLISHED,RELATED",
+                    "-j",
+                    "CONNMARK",
+                    "--restore-mark",
+                ]
+            )
 
     def _apply_uid_ipv6_blackhole(self) -> None:
         """Block all IPv6 from the VPN UID (IPv4 tunnel only)."""
@@ -312,7 +376,9 @@ class VpnRoutingMixin:
         if result.returncode == 0 or "File exists" in (result.stderr or ""):
             return
         # Fallback: blackhole default in table 200 + uid lookup.
-        self._ip(["-6", "route", "replace", "blackhole", "default", "table", str(_VPN_TABLE)])
+        self._ip(
+            ["-6", "route", "replace", "blackhole", "default", "table", str(_VPN_TABLE)]
+        )
         fallback = self._ip(
             [
                 "-6",
@@ -337,7 +403,11 @@ class VpnRoutingMixin:
         """Reject clear-net OUTPUT from the VPN UID (defense in depth beyond policy routing)."""
         endpoints = []
         try:
-            raw = self._active_wg_conf.read_text(encoding="utf-8") if self._active_wg_conf else ""
+            raw = (
+                self._active_wg_conf.read_text(encoding="utf-8")
+                if self._active_wg_conf
+                else ""
+            )
         except OSError:
             raw = ""
         for line in raw.splitlines():
@@ -358,11 +428,35 @@ class VpnRoutingMixin:
                 helper(["-A", _UID_KS_CHAIN, "-o", wg_iface, "-j", "RETURN"])
             # Answers to published WebUI ports (Docker, LAN clients) go back out
             # the house interface; the apps' own connections never carry the mark.
-            helper(["-A", _UID_KS_CHAIN, "-m", "connmark", "--mark", _UID_REPLY_MARK, "-j", "RETURN"])
+            helper(
+                [
+                    "-A",
+                    _UID_KS_CHAIN,
+                    "-m",
+                    "connmark",
+                    "--mark",
+                    _UID_REPLY_MARK,
+                    "-j",
+                    "RETURN",
+                ]
+            )
             # Kernel WireGuard's outer UDP packets retain the inner socket's UID.
             if family == 4:
                 for host, port in endpoints:
-                    result = helper(["-A", _UID_KS_CHAIN, "-p", "udp", "-d", host, "--dport", port, "-j", "RETURN"])
+                    result = helper(
+                        [
+                            "-A",
+                            _UID_KS_CHAIN,
+                            "-p",
+                            "udp",
+                            "-d",
+                            host,
+                            "--dport",
+                            port,
+                            "-j",
+                            "RETURN",
+                        ]
+                    )
                     if result.returncode != 0:
                         self._warn_once(
                             "uid-ks-endpoint",
@@ -370,12 +464,27 @@ class VpnRoutingMixin:
                             (result.stderr or "")[:160],
                         )
             reject = helper(
-                ["-A", _UID_KS_CHAIN, "-j", "REJECT", "--reject-with", "icmp-net-unreachable"]
+                [
+                    "-A",
+                    _UID_KS_CHAIN,
+                    "-j",
+                    "REJECT",
+                    "--reject-with",
+                    "icmp-net-unreachable",
+                ]
             )
             if reject.returncode != 0:
                 # ip6tables may want icmp6-adm-prohibited
                 helper(["-A", _UID_KS_CHAIN, "-j", "REJECT"])
-            jump = ["OUTPUT", "-m", "owner", "--uid-owner", str(VPN_APP_UID), "-j", _UID_KS_CHAIN]
+            jump = [
+                "OUTPUT",
+                "-m",
+                "owner",
+                "--uid-owner",
+                str(VPN_APP_UID),
+                "-j",
+                _UID_KS_CHAIN,
+            ]
             if helper(["-C", *jump]).returncode != 0:
                 result = helper(["-I", "OUTPUT", "1", *jump[1:]])
                 if result.returncode != 0:
@@ -406,11 +515,27 @@ class VpnRoutingMixin:
                 parts = line.split()
                 if parts[:2] in (["blackhole", "default"], ["blackhole", "0.0.0.0/0"]):
                     return True
-        jump = ["OUTPUT", "-m", "owner", "--uid-owner", str(VPN_APP_UID), "-j", _UID_KS_CHAIN]
+        jump = [
+            "OUTPUT",
+            "-m",
+            "owner",
+            "--uid-owner",
+            str(VPN_APP_UID),
+            "-j",
+            _UID_KS_CHAIN,
+        ]
         return self._host_iptables(["-C", *jump]).returncode == 0
 
     def _clear_uid_output_kill_switch(self) -> None:
-        jump = ["OUTPUT", "-m", "owner", "--uid-owner", str(VPN_APP_UID), "-j", _UID_KS_CHAIN]
+        jump = [
+            "OUTPUT",
+            "-m",
+            "owner",
+            "--uid-owner",
+            str(VPN_APP_UID),
+            "-j",
+            _UID_KS_CHAIN,
+        ]
         for helper in (self._host_iptables, self._host_ip6tables):
             helper(["-D", *jump])
             helper(["-F", _UID_KS_CHAIN])
@@ -427,15 +552,36 @@ class VpnRoutingMixin:
         helper = self._host_iptables
         helper(["-t", "nat", "-N", _UID_DNS_CHAIN])
         helper(["-t", "nat", "-F", _UID_DNS_CHAIN])
-        helper(["-t", "nat", "-A", _UID_DNS_CHAIN, "-d", f"{_VPN_DNS_CACHE}/32", "-j", "RETURN"])
+        helper(
+            [
+                "-t",
+                "nat",
+                "-A",
+                _UID_DNS_CHAIN,
+                "-d",
+                f"{_VPN_DNS_CACHE}/32",
+                "-j",
+                "RETURN",
+            ]
+        )
         for proto in ("udp", "tcp"):
             for destination in _LOCAL_DNS_DESTINATIONS:
                 result = helper(
                     [
-                        "-t", "nat", "-A", _UID_DNS_CHAIN,
-                        "-d", destination,
-                        "-p", proto, "--dport", "53",
-                        "-j", "DNAT", "--to-destination", f"{_VPN_UID_DNS}:53",
+                        "-t",
+                        "nat",
+                        "-A",
+                        _UID_DNS_CHAIN,
+                        "-d",
+                        destination,
+                        "-p",
+                        proto,
+                        "--dport",
+                        "53",
+                        "-j",
+                        "DNAT",
+                        "--to-destination",
+                        f"{_VPN_UID_DNS}:53",
                     ]
                 )
                 if result.returncode != 0:
@@ -446,7 +592,15 @@ class VpnRoutingMixin:
                         (result.stderr or "")[:160],
                     )
                     return
-        jump = ["OUTPUT", "-m", "owner", "--uid-owner", str(VPN_APP_UID), "-j", _UID_DNS_CHAIN]
+        jump = [
+            "OUTPUT",
+            "-m",
+            "owner",
+            "--uid-owner",
+            str(VPN_APP_UID),
+            "-j",
+            _UID_DNS_CHAIN,
+        ]
         if helper(["-t", "nat", "-C", *jump]).returncode != 0:
             result = helper(["-t", "nat", "-I", "OUTPUT", "1", *jump[1:]])
             if result.returncode != 0:
@@ -457,11 +611,23 @@ class VpnRoutingMixin:
                     (result.stderr or "")[:160],
                 )
                 return
-        logger.info("VPN uid %s DNS redirected to %s; other apps keep the container resolver.", VPN_APP_UID, _VPN_UID_DNS)
+        logger.info(
+            "VPN uid %s DNS redirected to %s; other apps keep the container resolver.",
+            VPN_APP_UID,
+            _VPN_UID_DNS,
+        )
 
     def _clear_uid_dns_redirect(self) -> None:
         helper = self._host_iptables
-        jump = ["OUTPUT", "-m", "owner", "--uid-owner", str(VPN_APP_UID), "-j", _UID_DNS_CHAIN]
+        jump = [
+            "OUTPUT",
+            "-m",
+            "owner",
+            "--uid-owner",
+            str(VPN_APP_UID),
+            "-j",
+            _UID_DNS_CHAIN,
+        ]
         helper(["-t", "nat", "-D", *jump])
         helper(["-t", "nat", "-F", _UID_DNS_CHAIN])
         helper(["-t", "nat", "-X", _UID_DNS_CHAIN])
@@ -541,7 +707,9 @@ class VpnRoutingMixin:
         if iptables is None:
             return subprocess.CompletedProcess(args, 1, "", "iptables not found")
         try:
-            return subprocess.run([iptables, *args], capture_output=True, text=True, timeout=5)
+            return subprocess.run(
+                [iptables, *args], capture_output=True, text=True, timeout=5
+            )
         except (OSError, subprocess.TimeoutExpired) as exc:
             return subprocess.CompletedProcess(args, 1, "", str(exc))
 
@@ -550,7 +718,9 @@ class VpnRoutingMixin:
         if ip6tables is None:
             return subprocess.CompletedProcess(args, 1, "", "ip6tables not found")
         try:
-            return subprocess.run([ip6tables, *args], capture_output=True, text=True, timeout=5)
+            return subprocess.run(
+                [ip6tables, *args], capture_output=True, text=True, timeout=5
+            )
         except (OSError, subprocess.TimeoutExpired) as exc:
             return subprocess.CompletedProcess(args, 1, "", str(exc))
 
@@ -565,7 +735,9 @@ class VpnRoutingMixin:
         hosts: list[str] = []
         try:
             if self.config_path.is_file():
-                hosts = parse_vpn_underlay_hosts(self.config_path.read_text(encoding="utf-8", errors="replace"))
+                hosts = parse_vpn_underlay_hosts(
+                    self.config_path.read_text(encoding="utf-8", errors="replace")
+                )
         except OSError:
             hosts = []
         ips: list[str] = []
@@ -643,7 +815,9 @@ class VpnRoutingMixin:
         raw = self.config_path.read_text(encoding="utf-8", errors="replace")
         rewritten = ensure_wireguard_persistent_keepalive(
             ensure_wireguard_table_off(
-                sanitize_wireguard_runtime(rewrite_wireguard_endpoints(raw, self._endpoint_ip_map()))
+                sanitize_wireguard_runtime(
+                    rewrite_wireguard_endpoints(raw, self._endpoint_ip_map())
+                )
             )
         )
         # relay_port kept for API compatibility with older call sites; unused in UID mode.
@@ -655,7 +829,10 @@ class VpnRoutingMixin:
             runtime_dir = Path(self.settings.config_dir) / "vpn" / ".run"
             runtime_dir.mkdir(parents=True, exist_ok=True)
         dest = runtime_dir / "wg0.conf"
-        dest.write_text(rewritten if rewritten.endswith("\n") else rewritten + "\n", encoding="utf-8")
+        dest.write_text(
+            rewritten if rewritten.endswith("\n") else rewritten + "\n",
+            encoding="utf-8",
+        )
         try:
             dest.chmod(0o600)
         except OSError:
@@ -846,7 +1023,9 @@ class VpnRoutingMixin:
                     ]
                 )
         for out_dev in ("wg+", "tun+"):
-            self._host_iptables(["-D", "FORWARD", "-i", _VETH_HOST, "-o", out_dev, "-j", "ACCEPT"])
+            self._host_iptables(
+                ["-D", "FORWARD", "-i", _VETH_HOST, "-o", out_dev, "-j", "ACCEPT"]
+            )
             self._host_iptables(
                 [
                     "-D",
@@ -868,7 +1047,9 @@ class VpnRoutingMixin:
     def _purge_stale_dns_underlay(self) -> None:
         """Remove underlay routes/NAT for public DNS left by older VPN setups."""
         for dest in _FALLBACK_DNS:
-            self._host_iptables(["-D", "FORWARD", "-i", _VETH_HOST, "-d", dest, "-j", "ACCEPT"])
+            self._host_iptables(
+                ["-D", "FORWARD", "-i", _VETH_HOST, "-d", dest, "-j", "ACCEPT"]
+            )
             self._host_iptables(
                 [
                     "-t",
@@ -890,16 +1071,45 @@ class VpnRoutingMixin:
         """Table=off does not install 0.0.0.0/0; add default via wg/tun inside amm-torrent."""
         names = self._tunnel_interface_names()
         if not names:
-            logger.warning("VPN interface came up but no wg/tun device was found in %s.", TORRENT_NETNS)
+            logger.warning(
+                "VPN interface came up but no wg/tun device was found in %s.",
+                TORRENT_NETNS,
+            )
             return
         for name in names:
             v4 = self._ip(
-                ["netns", "exec", TORRENT_NETNS, "ip", "-4", "route", "replace", "default", "dev", name]
+                [
+                    "netns",
+                    "exec",
+                    TORRENT_NETNS,
+                    "ip",
+                    "-4",
+                    "route",
+                    "replace",
+                    "default",
+                    "dev",
+                    name,
+                ]
             )
             if v4.returncode != 0:
-                logger.warning("Could not add IPv4 default via %s: %s", name, (v4.stderr or "")[:200])
+                logger.warning(
+                    "Could not add IPv4 default via %s: %s",
+                    name,
+                    (v4.stderr or "")[:200],
+                )
             self._ip(
-                ["netns", "exec", TORRENT_NETNS, "ip", "-6", "route", "replace", "default", "dev", name]
+                [
+                    "netns",
+                    "exec",
+                    TORRENT_NETNS,
+                    "ip",
+                    "-6",
+                    "route",
+                    "replace",
+                    "default",
+                    "dev",
+                    name,
+                ]
             )
 
     @staticmethod
@@ -930,6 +1140,8 @@ class VpnRoutingMixin:
         if ip is None:
             return subprocess.CompletedProcess(args, 1, "", "ip not found")
         try:
-            return subprocess.run([ip, *args], capture_output=True, text=True, timeout=10)
+            return subprocess.run(
+                [ip, *args], capture_output=True, text=True, timeout=10
+            )
         except (OSError, subprocess.TimeoutExpired) as exc:
             return subprocess.CompletedProcess(args, 1, "", str(exc))

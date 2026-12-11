@@ -8,7 +8,9 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { blobsCss, paletteFor, wallpaperState } from './background.js'
 import { glass } from './glass.js'
 
-const theme = ref(typeof document !== 'undefined' ? document.documentElement.getAttribute('data-theme') || 'dark' : 'dark')
+const theme = ref(
+  typeof document !== 'undefined' ? document.documentElement.getAttribute('data-theme') || 'dark' : 'dark',
+)
 const mx = ref(0)
 const my = ref(0)
 const sy = ref(0)
@@ -16,7 +18,9 @@ let observer = null
 let frame = 0
 let reduceMotion = false
 
-const palette = computed(() => paletteFor(wallpaperState.value.preset, theme.value, wallpaperState.value.image))
+const palette = computed(() =>
+  paletteFor(wallpaperState.value.preset, theme.value, wallpaperState.value.image),
+)
 
 function shift(fx, fy, fs) {
   const d = glass.value.depth
@@ -29,7 +33,16 @@ const layers = computed(() => {
   const p = palette.value
   const out = []
   if (p.image) {
-    out.push({ id: 'image', style: { backgroundImage: `url("${p.image}")`, backgroundSize: 'cover', backgroundPosition: 'center', filter: p.blur && glass.value.wallpaperBlur ? `blur(${glass.value.wallpaperBlur}px)` : 'none', transform: shift(8, 6, 0.05) } })
+    out.push({
+      id: 'image',
+      style: {
+        backgroundImage: `url("${p.image}")`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        filter: p.blur && glass.value.wallpaperBlur ? `blur(${glass.value.wallpaperBlur}px)` : 'none',
+        transform: shift(8, 6, 0.05),
+      },
+    })
     out.push({ id: 'tint', style: { background: p.tint, transform: 'none' } })
     return out
   }

@@ -18,12 +18,30 @@ from core.auth import auth_manager
 from core.file_io import write_private_text
 from core.integrations.member_calendar import member_calendar
 from core.integrations.streaming import streaming_availability
-from core.integrations.member_library import member_inventory, poster_for_member, recent_for_member, resume_for_member
-from core.homepage import _seerr_search, homepage_title, homepage_trending, seerr_catalog_details
+from core.integrations.member_library import (
+    member_inventory,
+    poster_for_member,
+    recent_for_member,
+    resume_for_member,
+)
+from core.homepage import (
+    _seerr_search,
+    homepage_title,
+    homepage_trending,
+    seerr_catalog_details,
+)
 
 router = APIRouter(prefix="/api/media-discovery", tags=["Media discovery"])
 TrendingFilter = Literal["all", "movie", "tv"]
-_CATALOG_FIELDS = ("mediaType", "mediaId", "title", "year", "detail", "poster", "overview")
+_CATALOG_FIELDS = (
+    "mediaType",
+    "mediaId",
+    "title",
+    "year",
+    "detail",
+    "poster",
+    "overview",
+)
 
 
 class TrendingPreference(BaseModel):
@@ -59,12 +77,18 @@ def _member_availability(request: Request, titles: dict[tuple[str, int], str]):
 
 
 def _mark_availability(
-    request: Request, rows: list[dict], *, own_requests: bool = False,
+    request: Request,
+    rows: list[dict],
+    *,
+    own_requests: bool = False,
     trending_requests: dict[tuple[str, int], set[int]] | None = None,
 ) -> None:
     titles = {
-        (row["mediaType"], row["mediaId"]): row["title"] for row in rows
-        if row.get("mediaType") in ("movie", "tv") and type(row.get("mediaId")) is int and row.get("title")
+        (row["mediaType"], row["mediaId"]): row["title"]
+        for row in rows
+        if row.get("mediaType") in ("movie", "tv")
+        and type(row.get("mediaId")) is int
+        and row.get("title")
     }
     available = _member_availability(request, titles)
     series = []
@@ -77,7 +101,11 @@ def _mark_availability(
                 row["available"] = True
             elif own_requests:
                 requested = set(row["seasons"])
-                complete = {season for season in requested if _season_complete(counts.get(season), seasons.get(season, set()))}
+                complete = {
+                    season
+                    for season in requested
+                    if _season_complete(counts.get(season), seasons.get(season, set()))
+                }
                 row["availableSeasons"] = sorted(complete)
                 if requested and requested <= complete:
                     row["available"] = True
@@ -96,7 +124,9 @@ def _mark_availability(
             list(pool.map(lambda entry: _mark_trending_series(*entry), series))
 
 
-def _mark_trending_series(row: dict, episodes: dict[int, set[int]], requested: set[int]) -> None:
+def _mark_trending_series(
+    row: dict, episodes: dict[int, set[int]], requested: set[int]
+) -> None:
     try:
         with _seerr_client() as client:
             counts = client.request_season_counts(row["mediaId"])
@@ -108,7 +138,11 @@ def _mark_trending_series(row: dict, episodes: dict[int, set[int]], requested: s
     if counts:
         row.pop("availableSeasons", None)
         complete = sorted(
-            season for season in episodes if season in counts and counts[season] and season not in missing
+            season
+            for season in episodes
+            if season in counts
+            and counts[season]
+            and season not in missing
             and (season > 0 or not (counts.keys() - {0}))
         )
         if complete:
@@ -125,15 +159,25 @@ def _mark_trending_series(row: dict, episodes: dict[int, set[int]], requested: s
 
 
 def _season_complete(count: int | None, episodes: set[int]) -> bool:
-    return type(count) is int and count > 0 and sum(1 for episode in episodes if 0 < episode <= count) >= count
+    return (
+        type(count) is int
+        and count > 0
+        and sum(1 for episode in episodes if 0 < episode <= count) >= count
+    )
 
 
-def _remaining_seasons(counts: dict[int, int | None], episodes: dict[int, set[int]], requested: set[int]) -> list[int]:
+def _remaining_seasons(
+    counts: dict[int, int | None], episodes: dict[int, set[int]], requested: set[int]
+) -> list[int]:
     # Specials are optional when a show has regular seasons.
-    expected = {season: count for season, count in counts.items() if season > 0} or counts
+    expected = {
+        season: count for season, count in counts.items() if season > 0
+    } or counts
     return [
-        season for season, count in sorted(expected.items())
-        if season not in requested and not _season_complete(count, episodes.get(season, set()))
+        season
+        for season, count in sorted(expected.items())
+        if season not in requested
+        and not _season_complete(count, episodes.get(season, set()))
     ]
 
 
@@ -160,7 +204,9 @@ def set_trending_filter(body: TrendingPreference, request: Request):
 
 
 @router.get("/search")
-def search_catalog(request: Request, response: Response, q: Annotated[str, Query(max_length=160)]):
+def search_catalog(
+    request: Request, response: Response, q: Annotated[str, Query(max_length=160)]
+):
     auth_manager.authenticate_member_request(request)
     response.headers["Cache-Control"] = "no-store"
     term = q.strip()
@@ -173,7 +219,9 @@ def search_catalog(request: Request, response: Response, q: Annotated[str, Query
     requested = {}
     if items:
         with _seerr_client() as seerr:
-            requested = seerr.trending_request_coverage({(item["mediaType"], item["mediaId"]) for item in items})
+            requested = seerr.trending_request_coverage(
+                {(item["mediaType"], item["mediaId"]) for item in items}
+            )
     _mark_availability(request, items, trending_requests=requested)
     for item in items:
         if item.pop("hideFromTrending", False) and not item.get("available"):
@@ -182,7 +230,9 @@ def search_catalog(request: Request, response: Response, q: Annotated[str, Query
 
 
 @router.get("/trending")
-def trending_catalog(request: Request, response: Response, page: Annotated[int, Query(ge=1, le=100)] = 1):
+def trending_catalog(
+    request: Request, response: Response, page: Annotated[int, Query(ge=1, le=100)] = 1
+):
     auth_manager.authenticate_member_request(request)
     response.headers["Cache-Control"] = "no-store"
     selected = _read_filter()
@@ -190,7 +240,9 @@ def trending_catalog(request: Request, response: Response, page: Annotated[int, 
     if result.get("error"):
         raise HTTPException(502, "Trending is temporarily unavailable.")
     rows = result["items"]
-    items = _catalog_items([row for row in rows if selected in ("all", row["mediaType"])])
+    items = _catalog_items(
+        [row for row in rows if selected in ("all", row["mediaType"])]
+    )
     requested = {}
     if items:
         titles = {(item["mediaType"], item["mediaId"]) for item in items}
@@ -201,13 +253,19 @@ def trending_catalog(request: Request, response: Response, page: Annotated[int, 
             raise HTTPException(502, "Trending is temporarily unavailable.") from exc
     _mark_availability(request, items, trending_requests=requested)
     return {
-        "items": [item for item in items if not item.get("available") and not item.get("hideFromTrending")],
+        "items": [
+            item
+            for item in items
+            if not item.get("available") and not item.get("hideFromTrending")
+        ],
         "has_more": bool(rows) and page < 100,
     }
 
 
 @router.get("/requests")
-def member_requests(request: Request, response: Response, page: Annotated[int, Query(ge=1)] = 1):
+def member_requests(
+    request: Request, response: Response, page: Annotated[int, Query(ge=1)] = 1
+):
     auth_manager.authenticate_member_request(request)
     take = 20
     skip = (page - 1) * take
@@ -223,7 +281,12 @@ def member_requests(request: Request, response: Response, page: Annotated[int, Q
         media = row.get("media") or {}
         kind = row.get("type") or media.get("mediaType")
         media_id = media.get("tmdbId")
-        if owner.get("id") == user_id and kind in ("movie", "tv") and type(media_id) is int and media_id > 0:
+        if (
+            owner.get("id") == user_id
+            and kind in ("movie", "tv")
+            and type(media_id) is int
+            and media_id > 0
+        ):
             requests.append((row, kind, media_id))
 
     headers = {"X-Api-Key": api_key or ""}
@@ -240,17 +303,25 @@ def member_requests(request: Request, response: Response, page: Annotated[int, Q
             "mediaId": media_id,
             "createdAt": row.get("createdAt"),
             "_seasonCounts": details.get("seasonCounts", {}),
-            "seasons": sorted({
-                season["seasonNumber"] for season in (row.get("seasons") or [])
-                if isinstance(season, dict) and type(season.get("seasonNumber")) is int and season["seasonNumber"] >= 0
-            }),
+            "seasons": sorted(
+                {
+                    season["seasonNumber"]
+                    for season in (row.get("seasons") or [])
+                    if isinstance(season, dict)
+                    and type(season.get("seasonNumber")) is int
+                    and season["seasonNumber"] >= 0
+                }
+            ),
         }
 
     with ThreadPoolExecutor(max_workers=6) as pool:
         items = list(pool.map(card, requests))
     _mark_availability(request, items, own_requests=True)
     response.headers["Cache-Control"] = "no-store"
-    return {"items": items, "has_more": skip + len(rows) < payload["pageInfo"]["results"]}
+    return {
+        "items": items,
+        "has_more": skip + len(rows) < payload["pageInfo"]["results"],
+    }
 
 
 @router.get("/quota")
@@ -270,7 +341,9 @@ def member_quota(request: Request, response: Response):
             result[kind] = None
             continue
         remaining, days = row.get("remaining"), row.get("days")
-        if any(type(value) is not int or value < 0 for value in (limit, remaining, days)):
+        if any(
+            type(value) is not int or value < 0 for value in (limit, remaining, days)
+        ):
             raise HTTPException(502, "Seerr returned invalid request limits.")
         result[kind] = {"limit": limit, "remaining": remaining, "days": days}
     response.headers["Cache-Control"] = "no-store"
@@ -282,7 +355,9 @@ class MemberRequestBody(BaseModel):
 
     mediaType: Literal["movie", "tv"]
     mediaId: int = Field(gt=0, strict=True)
-    seasons: list[Annotated[int, Field(ge=0, strict=True)]] = Field(default_factory=list, max_length=100)
+    seasons: list[Annotated[int, Field(ge=0, strict=True)]] = Field(
+        default_factory=list, max_length=100
+    )
 
     @model_validator(mode="after")
     def validate_seasons(self):
@@ -292,7 +367,9 @@ class MemberRequestBody(BaseModel):
 
 
 @router.get("/tv/{media_id}/seasons")
-def get_request_seasons(request: Request, response: Response, media_id: Annotated[int, Path(gt=0)]):
+def get_request_seasons(
+    request: Request, response: Response, media_id: Annotated[int, Path(gt=0)]
+):
     auth_manager.authenticate_member_request(request)
     with _seerr_client() as client:
         seasons = _fresh_requestable_seasons(client, request, media_id)
@@ -313,13 +390,18 @@ def submit_member_request(body: MemberRequestBody, request: Request):
             if not set(body.seasons).issubset(available):
                 return JSONResponse(
                     status_code=409,
-                    content={"detail": "Some seasons can no longer be requested.", "seasons": available},
+                    content={
+                        "detail": "Some seasons can no longer be requested.",
+                        "seasons": available,
+                    },
                 )
         else:
             key = ("movie", body.mediaId)
             if key in client.trending_request_coverage({key}):
                 raise HTTPException(409, "This film has already been requested.")
-            title = seerr_catalog_details(client.base_url, {"X-Api-Key": client.api_key or ""}, *key).get("title")
+            title = seerr_catalog_details(
+                client.base_url, {"X-Api-Key": client.api_key or ""}, *key
+            ).get("title")
             if title and key in _member_availability(request, {key: title}):
                 raise HTTPException(409, "This film is already available.")
         request_id = client.submit_member_request(user_id, payload)
@@ -355,7 +437,9 @@ def member_profile(request: Request, response: Response):
 
 
 @router.patch("/profile")
-def update_member_profile(body: MemberProfilePatch, request: Request, response: Response):
+def update_member_profile(
+    body: MemberProfilePatch, request: Request, response: Response
+):
     auth_manager.authenticate_member_request(request)
     name = body.display_name.strip()
     auth_manager.media_users.set_display_name(request.state.media_account, name)
@@ -374,7 +458,14 @@ def get_member_avatar(request: Request):
     if image is None:
         raise HTTPException(404, "No profile image set.")
     data, mime = image
-    return Response(data, media_type=mime, headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
+    return Response(
+        data,
+        media_type=mime,
+        headers={
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.put("/profile/avatar")
@@ -383,13 +474,18 @@ async def put_member_avatar(request: Request, response: Response):
     data = bytearray()
     async for chunk in request.stream():
         if len(data) + len(chunk) > profile_mod.MAX_BYTES:
-            raise HTTPException(422, f"Image must be at most {profile_mod.MAX_BYTES // (1024 * 1024)} MB.")
+            raise HTTPException(
+                422,
+                f"Image must be at most {profile_mod.MAX_BYTES // (1024 * 1024)} MB.",
+            )
         data.extend(chunk)
     try:
         _, mime = profile_mod.validate_avatar(data)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
-    version = await run_in_threadpool(auth_manager.media_users.set_avatar, request.state.media_account, data, mime)
+    version = await run_in_threadpool(
+        auth_manager.media_users.set_avatar, request.state.media_account, data, mime
+    )
     response.headers["Cache-Control"] = "private, no-store"
     return {"avatar_url": _member_avatar_url(version)}
 
@@ -412,7 +508,9 @@ def _add_member_play_links(request, provider, server_id, items):
         elif provider == "plex":
             server = quote(server_id, safe="")
             key = quote(f"/library/metadata/{item['id']}", safe="")
-            item["playUrl"] = f"{base}/web/index.html#!/server/{server}/details?key={key}"
+            item["playUrl"] = (
+                f"{base}/web/index.html#!/server/{server}/details?key={key}"
+            )
         item["playProvider"] = provider
 
 
@@ -427,7 +525,9 @@ def member_resume(request: Request, response: Response):
 
 
 @router.get("/recent")
-def member_recent(request: Request, response: Response, page: Annotated[int, Query(ge=1, le=100)] = 1):
+def member_recent(
+    request: Request, response: Response, page: Annotated[int, Query(ge=1, le=100)] = 1
+):
     token = auth_manager.member_library_token(request)
     provider, server_id, account_id = request.state.media_account
     items, has_more = recent_for_member(provider, server_id, account_id, token, page)
@@ -440,12 +540,22 @@ def member_recent(request: Request, response: Response, page: Annotated[int, Que
 def member_recent_art(request: Request, item_id: Annotated[str, Path(max_length=36)]):
     token = auth_manager.member_library_token(request)
     body, media_type = poster_for_member(*request.state.media_account, token, item_id)
-    return Response(body, media_type=media_type, headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
+    return Response(
+        body,
+        media_type=media_type,
+        headers={
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.get("/calendar")
 def get_member_calendar(
-    request: Request, response: Response, start: date, days: Annotated[int, Query(ge=1, le=42)] = 7,
+    request: Request,
+    response: Response,
+    start: date,
+    days: Annotated[int, Query(ge=1, le=42)] = 7,
     own_requests: bool = False,
 ):
     token = auth_manager.member_library_token(request)
@@ -454,7 +564,9 @@ def get_member_calendar(
         with _seerr_client() as client:
             user_id = client.member_user_id(*request.state.media_account)
             coverage = client.calendar_request_coverage(user_id)
-        items = member_calendar(*request.state.media_account, token, start, end, coverage=coverage)
+        items = member_calendar(
+            *request.state.media_account, token, start, end, coverage=coverage
+        )
     else:
         items = member_calendar(*request.state.media_account, token, start, end)
     response.headers["Cache-Control"] = "private, no-store"
@@ -462,12 +574,27 @@ def get_member_calendar(
 
 
 @router.get("/titles/{kind}/{media_id}")
-def member_title(request: Request, response: Response, kind: Literal["movie", "tv"], media_id: Annotated[int, Path(gt=0)]):
+def member_title(
+    request: Request,
+    response: Response,
+    kind: Literal["movie", "tv"],
+    media_id: Annotated[int, Path(gt=0)],
+):
     auth_manager.authenticate_member_request(request)
     details = homepage_title("127.0.0.1", "http", kind, media_id)
     if not details.get("ok"):
         raise HTTPException(502, "Could not load this title from Seerr.")
-    fields = ("title", "poster", "overview", "year", "voteAverage", "imdb", "rtCritics", "rtAudience", "trailer")
+    fields = (
+        "title",
+        "poster",
+        "overview",
+        "year",
+        "voteAverage",
+        "imdb",
+        "rtCritics",
+        "rtAudience",
+        "trailer",
+    )
     response.headers["Cache-Control"] = "no-store"
     preference = auth_manager.media_users.streaming(request.state.media_account)
     return {

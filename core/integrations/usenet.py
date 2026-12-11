@@ -112,7 +112,10 @@ def push_usenet_server(previous_host: str = "") -> dict[str, bool]:
         if name == "sabnzbd":
             from core.integrations.sabnzbd import SABnzbdClient
 
-            client = SABnzbdClient(port=plugin.port, api_key=get_application_api_key("sabnzbd", plugin.config_dir))
+            client = SABnzbdClient(
+                port=plugin.port,
+                api_key=get_application_api_key("sabnzbd", plugin.config_dir),
+            )
             if previous_host and previous_host.lower() != server["host"].lower():
                 # A new provider replaces the old one instead of running next to it.
                 client.remove_news_server(previous_host)

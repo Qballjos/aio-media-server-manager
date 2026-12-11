@@ -5,10 +5,18 @@ import { t } from '../i18n/index.js'
 const REQUESTS_WINDOW_SIZE = 20
 
 /** Requests rail, filters and the approve/decline review dialog for the Home Requests and Approvals widgets. */
-export function useHomeRequests({ snapshot, loadSnapshot, mediaTypeMatches, withPublicUrls, apiRequest = defaultApiRequest }) {
+export function useHomeRequests({
+  snapshot,
+  loadSnapshot,
+  mediaTypeMatches,
+  withPublicUrls,
+  apiRequest = defaultApiRequest,
+}) {
   const requestsFilter = ref('all')
   const requestAvailability = ref('all')
-  const pendingRequests = computed(() => snapshot.value.requests.filter(item => item.requestStatus === 1 && item.requestId))
+  const pendingRequests = computed(() =>
+    snapshot.value.requests.filter((item) => item.requestStatus === 1 && item.requestId),
+  )
   const reviewDialog = ref(null)
   const pendingReview = ref(null)
   const reviewBusy = ref(false)
@@ -32,7 +40,7 @@ export function useHomeRequests({ snapshot, loadSnapshot, mediaTypeMatches, with
       const res = await apiRequest(`/api/homepage/requests/${item.requestId}/${action}`, { method: 'POST' })
       if (!res.ok) throw new Error()
       const requestStatus = action === 'approve' ? 2 : 3
-      snapshot.value.requests = snapshot.value.requests.map(row =>
+      snapshot.value.requests = snapshot.value.requests.map((row) =>
         row.requestId === item.requestId ? { ...row, requestStatus } : row,
       )
       reviewNotice.value = t(action === 'approve' ? 'Request approved.' : 'Request declined.')
@@ -49,13 +57,16 @@ export function useHomeRequests({ snapshot, loadSnapshot, mediaTypeMatches, with
   const requestsRail = ref(null)
   const requestItems = computed(() =>
     (snapshot.value.requests || [])
-      .filter((item) => mediaTypeMatches(item, requestsFilter.value)
-        && (requestAvailability.value === 'all' || (item.requestStatus === 2 && item.status !== 'available')))
+      .filter(
+        (item) =>
+          mediaTypeMatches(item, requestsFilter.value) &&
+          (requestAvailability.value === 'all' || (item.requestStatus === 2 && item.status !== 'available')),
+      )
       .map((item) => withPublicUrls(item, 'seerr')),
   )
-  const requestsWindowItems = computed(() => requestItems.value.slice(
-    requestsWindowStart.value, requestsWindowStart.value + REQUESTS_WINDOW_SIZE,
-  ))
+  const requestsWindowItems = computed(() =>
+    requestItems.value.slice(requestsWindowStart.value, requestsWindowStart.value + REQUESTS_WINDOW_SIZE),
+  )
   let shiftingRequests = false
   async function scrollRequests() {
     const rail = requestsRail.value
@@ -67,8 +78,11 @@ export function useHomeRequests({ snapshot, loadSnapshot, mediaTypeMatches, with
     if (rail.scrollLeft <= 1 && start > 0) {
       shift = -Math.min(10, start)
     } else if (rail.scrollWidth - rail.scrollLeft - rail.clientWidth <= pitch) {
-      shift = Math.min(10, Math.floor(rail.scrollLeft / pitch),
-        Math.max(0, requestItems.value.length - REQUESTS_WINDOW_SIZE - start))
+      shift = Math.min(
+        10,
+        Math.floor(rail.scrollLeft / pitch),
+        Math.max(0, requestItems.value.length - REQUESTS_WINDOW_SIZE - start),
+      )
     }
     if (!shift) return
     shiftingRequests = true
@@ -84,9 +98,15 @@ export function useHomeRequests({ snapshot, loadSnapshot, mediaTypeMatches, with
     await nextTick()
     if (requestsRail.value) requestsRail.value.scrollLeft = 0
   })
-  watch(() => requestItems.value.length, count => {
-    requestsWindowStart.value = Math.min(requestsWindowStart.value, Math.max(0, count - REQUESTS_WINDOW_SIZE))
-  })
+  watch(
+    () => requestItems.value.length,
+    (count) => {
+      requestsWindowStart.value = Math.min(
+        requestsWindowStart.value,
+        Math.max(0, count - REQUESTS_WINDOW_SIZE),
+      )
+    },
+  )
 
   return {
     requestsFilter,

@@ -92,7 +92,9 @@ def webhook_authorized(header: str | None) -> bool:
     secret = (secret_store.get_secret(WEBHOOK_SECRET) or "").strip()
     if not secret or not header:
         return False
-    return hmac.compare_digest(header.strip().encode("utf-8"), f"Bearer {secret}".encode("utf-8"))
+    return hmac.compare_digest(
+        header.strip().encode("utf-8"), f"Bearer {secret}".encode("utf-8")
+    )
 
 
 def ensure_seerr_webhook() -> str:
@@ -125,12 +127,27 @@ def handle_seerr_webhook(payload: dict[str, Any]) -> None:
         if owner is None:
             return
         subject = str(payload.get("subject") or "").strip()[:200] or "Your request"
-        media_type, tmdb = str(payload.get("media_type") or ""), str(payload.get("tmdb_id") or "")
-        url = f"/#/home?media={media_type}:{tmdb}" if media_type in _MEDIA_TYPES and tmdb.isdigit() else "/#/home"
+        media_type, tmdb = str(payload.get("media_type") or ""), str(
+            payload.get("tmdb_id") or ""
+        )
+        url = (
+            f"/#/home?media={media_type}:{tmdb}"
+            if media_type in _MEDIA_TYPES and tmdb.isdigit()
+            else "/#/home"
+        )
         title, body = {
-            "request_available": (f"{subject} is available", "Your request is ready to watch."),
-            "request_approved": (f"{subject} was approved", "Your request was approved and is on its way."),
-            "request_declined": (f"{subject} was declined", "Your request was declined."),
+            "request_available": (
+                f"{subject} is available",
+                "Your request is ready to watch.",
+            ),
+            "request_approved": (
+                f"{subject} was approved",
+                "Your request was approved and is on its way.",
+            ),
+            "request_declined": (
+                f"{subject} was declined",
+                "Your request was declined.",
+            ),
         }[event]
         notify_member(owner, event, title, body, url)
     except Exception as exc:
@@ -149,7 +166,10 @@ def _prefs(owner: Owner) -> dict[str, Any]:
         "events": {key: bool(events.get(key, True)) for key in EVENTS},
         "webpush": bool(raw.get("webpush", True)),
         "email": bool(raw.get("email", False)),
-        "ntfy": {"enabled": bool(ntfy.get("enabled")), "topic": topic if _NTFY_TOPIC.match(topic) else ""},
+        "ntfy": {
+            "enabled": bool(ntfy.get("enabled")),
+            "topic": topic if _NTFY_TOPIC.match(topic) else "",
+        },
     }
 
 
@@ -180,8 +200,13 @@ def state(owner: Owner, email: str | None = None) -> dict[str, Any]:
     if allowed.get("webpush"):
         channels["webpush"] = {"available": True, "enabled": prefs["webpush"]}
     if allowed.get("email"):
-        address = (member_email(owner) if email is None else email) if email_ready() else ""
-        channels["email"] = {"available": bool(address), "enabled": prefs["email"] and bool(address)}
+        address = (
+            (member_email(owner) if email is None else email) if email_ready() else ""
+        )
+        channels["email"] = {
+            "available": bool(address),
+            "enabled": prefs["email"] and bool(address),
+        }
         if address:
             channels["email"]["address"] = mask_email(address)
     if allowed.get("ntfy"):
@@ -193,7 +218,10 @@ def state(owner: Owner, email: str | None = None) -> dict[str, Any]:
         "prefs": prefs["events"],
         "push": {
             "public_key": web_push.public_key() if allowed.get("webpush") else "",
-            "devices": [{"id": d["id"], "label": d["label"], "created": d["created"]} for d in devices],
+            "devices": [
+                {"id": d["id"], "label": d["label"], "created": d["created"]}
+                for d in devices
+            ],
         },
     }
 
@@ -211,15 +239,23 @@ def update(owner: Owner, body: dict[str, Any]) -> dict[str, Any]:
     if body.get("email") is not None:
         enabled = bool(body["email"].get("enabled"))
         if enabled:
-            address = member_email(owner) if allowed.get("email") and email_ready() else ""
+            address = (
+                member_email(owner) if allowed.get("email") and email_ready() else ""
+            )
             if not address:
                 raise ValueError("E-mail is not available for your account.")
         prefs["email"] = enabled
     if body.get("ntfy") is not None:
         ntfy = body["ntfy"]
-        topic = str(ntfy.get("topic") if ntfy.get("topic") is not None else prefs["ntfy"]["topic"]).strip()
+        topic = str(
+            ntfy.get("topic")
+            if ntfy.get("topic") is not None
+            else prefs["ntfy"]["topic"]
+        ).strip()
         if topic and not _NTFY_TOPIC.match(topic):
-            raise ValueError("An ntfy topic uses letters, numbers, - and _ only (up to 64).")
+            raise ValueError(
+                "An ntfy topic uses letters, numbers, - and _ only (up to 64)."
+            )
         enabled = bool(ntfy.get("enabled"))
         if enabled and not allowed.get("ntfy"):
             raise ValueError("ntfy is not available.")
@@ -248,28 +284,44 @@ def _absolute(url: str) -> str:
     try:
         from core.public_hostnames import MANAGER_KEY, load_hostnames
 
-        host = str((load_hostnames().get(MANAGER_KEY) or {}).get("last_published") or "").strip()
+        host = str(
+            (load_hostnames().get(MANAGER_KEY) or {}).get("last_published") or ""
+        ).strip()
     except Exception:
         return ""
     return f"https://{host}{url}" if host and url else ""
 
 
-def _send(owner: Owner, channel: str, event: str, title: str, body: str, url: str, email: str = "") -> None:
+def _send(
+    owner: Owner,
+    channel: str,
+    event: str,
+    title: str,
+    body: str,
+    url: str,
+    email: str = "",
+) -> None:
     link = _absolute(url)
     text = f"{body}\n\n{link}" if link else body
     if channel == "webpush":
-        web_push.send_all(title, body, "info", owner=owner, url=url or None, tag=f"amm-{event}")
+        web_push.send_all(
+            title, body, "info", owner=owner, url=url or None, tag=f"amm-{event}"
+        )
     elif channel == "email":
         cfg = _admin_email()
         address = email or member_email(owner)
         if not email_ready(cfg) or not address:
             raise ValueError("E-mail is not available for your account.")
-        notifications.send_email(title, text, {"email": {**cfg, "recipients": [address]}})
+        notifications.send_email(
+            title, text, {"email": {**cfg, "recipients": [address]}}
+        )
     elif channel == "ntfy":
         topic = _prefs(owner)["ntfy"]["topic"]
         if not topic:
             raise ValueError("Add an ntfy topic first.")
-        notifications.send_ntfy({"server": ntfy_server(), "topic": topic}, title, text, "info", event)
+        notifications.send_ntfy(
+            {"server": ntfy_server(), "topic": topic}, title, text, "info", event
+        )
     else:
         raise ValueError("Unknown channel.")
 
@@ -278,7 +330,9 @@ def _granted(owner: Owner) -> bool:
     return _media_users().version(*owner) is not None
 
 
-def notify_member(owner: Owner, event: str, title: str, body: str, url: str = "") -> list[str]:
+def notify_member(
+    owner: Owner, event: str, title: str, body: str, url: str = ""
+) -> list[str]:
     """Send ``event`` to the member's enabled, allowed channels. Never raises; returns the failures."""
     failures: list[str] = []
     try:
@@ -289,7 +343,12 @@ def notify_member(owner: Owner, event: str, title: str, body: str, url: str = ""
             return []
         allowed = allowed_channels()
         wanted = [
-            name for name, on in (("webpush", prefs["webpush"]), ("email", prefs["email"]), ("ntfy", prefs["ntfy"]["enabled"]))
+            name
+            for name, on in (
+                ("webpush", prefs["webpush"]),
+                ("email", prefs["email"]),
+                ("ntfy", prefs["ntfy"]["enabled"]),
+            )
             if on and allowed.get(name)
         ]
         for channel in wanted:
@@ -299,10 +358,20 @@ def notify_member(owner: Owner, event: str, title: str, body: str, url: str = ""
                 if channel == "webpush" and "No devices" in str(exc):
                     continue
                 failures.append(channel)
-                logger.warning("Member notification '%s' via %s not sent: %s", event, channel, type(exc).__name__)
+                logger.warning(
+                    "Member notification '%s' via %s not sent: %s",
+                    event,
+                    channel,
+                    type(exc).__name__,
+                )
             except Exception as exc:
                 failures.append(channel)
-                logger.warning("Member notification '%s' via %s not sent: %s", event, channel, type(exc).__name__)
+                logger.warning(
+                    "Member notification '%s' via %s not sent: %s",
+                    event,
+                    channel,
+                    type(exc).__name__,
+                )
     except Exception as exc:  # callers rely on this never raising
         logger.warning("Member notification '%s' failed: %s", event, type(exc).__name__)
         return ["all"]
@@ -314,7 +383,14 @@ def send_test(owner: Owner, channel: str) -> None:
     if channel not in CHANNELS or not allowed_channels().get(channel):
         raise ValueError("That channel is not available.")
     try:
-        _send(owner, channel, "test", "Test notification", "Notifications for your account arrive here.", "/#/home")
+        _send(
+            owner,
+            channel,
+            "test",
+            "Test notification",
+            "Notifications for your account arrive here.",
+            "/#/home",
+        )
     except RuntimeError as exc:
         if channel == "webpush" and "No devices" not in str(exc):
             # The member picks the push endpoint: never echo statuses or network errors back to them.

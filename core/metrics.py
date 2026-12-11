@@ -120,7 +120,9 @@ def _process_metrics() -> list[dict[str, Any]]:
         return rows
     for item in processes:
         pid = item.get("pid")
-        cpu, rss, mem_pct, child_count, pids = _tree_usage(int(pid)) if pid else (None, None, None, 0, set())
+        cpu, rss, mem_pct, child_count, pids = (
+            _tree_usage(int(pid)) if pid else (None, None, None, 0, set())
+        )
         used_pids.update(pids)
         rows.append(
             {
@@ -136,7 +138,13 @@ def _process_metrics() -> list[dict[str, Any]]:
     for cached in list(_proc_cache):
         if cached not in used_pids:
             _proc_cache.pop(cached, None)
-    rows.sort(key=lambda item: (-(item["cpu_percent"] or 0), -(item["memory_rss"] or 0), item["name"]))
+    rows.sort(
+        key=lambda item: (
+            -(item["cpu_percent"] or 0),
+            -(item["memory_rss"] or 0),
+            item["name"],
+        )
+    )
     return rows
 
 
@@ -153,7 +161,9 @@ def _cached_proc(pid: int) -> psutil.Process | None:
         return None
 
 
-def _tree_usage(pid: int) -> tuple[float | None, int | None, float | None, int, set[int]]:
+def _tree_usage(
+    pid: int,
+) -> tuple[float | None, int | None, float | None, int, set[int]]:
     """CPU and RSS for the supervised PID plus its descendants."""
     if _cached_proc(pid) is None:
         return None, None, None, 0, set()

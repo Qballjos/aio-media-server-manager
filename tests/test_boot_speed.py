@@ -33,7 +33,9 @@ def test_chown_tree_skips_entries_that_are_already_right(tmp_path, monkeypatch):
     writes = []
     monkeypatch.setattr(os, "chown", lambda *a, **k: writes.append(("chown", a[0])))
     real_chmod = os.chmod
-    monkeypatch.setattr(os, "chmod", lambda p, m, **k: (writes.append(("chmod", p)), real_chmod(p, m)))
+    monkeypatch.setattr(
+        os, "chmod", lambda p, m, **k: (writes.append(("chmod", p)), real_chmod(p, m))
+    )
     mgr._chown_tree(tree, uid=uid, gid=gid, mode=0o775)
     # Only the top-level directory is touched; nothing below it changed.
     assert [str(path) for _, path in writes] == [str(tree), str(tree)]
@@ -47,7 +49,9 @@ def test_prepare_tunneled_app_reuses_a_fresh_result(tmp_path, monkeypatch):
     monkeypatch.setattr(mgr, "_vpn_uid_can_write", lambda path, gid: True)
     monkeypatch.setattr(mgr, "_strip_posix_acls", lambda path: None)
     walks = []
-    monkeypatch.setattr(mgr, "_chown_tree", lambda path, **kw: walks.append(Path(path)) or True)
+    monkeypatch.setattr(
+        mgr, "_chown_tree", lambda path, **kw: walks.append(Path(path)) or True
+    )
 
     mgr.prepare_tunneled_app("qbittorrent")
     mgr.prepare_tunneled_app("qbittorrent")
@@ -76,7 +80,9 @@ def test_dashboard_answers_while_apps_are_still_booting(monkeypatch):
 
     monkeypatch.setattr(settings, "vpn_enabled", False)
     monkeypatch.setattr(settings, "cloudflare_tunnel_enabled", False)
-    monkeypatch.setattr("applications.catalog.ApplicationCatalog.all_plugins", lambda self: [])
+    monkeypatch.setattr(
+        "applications.catalog.ApplicationCatalog.all_plugins", lambda self: []
+    )
     monkeypatch.setattr("core.integrations.lifecycle.vpn_isolation_loop", slow_boot)
     monkeypatch.setattr("core.update_schedule.scheduler_loop", slow_boot)
     monkeypatch.setattr("core.downloads_pause.resume_when_due_loop", slow_boot)

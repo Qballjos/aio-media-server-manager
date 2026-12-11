@@ -42,7 +42,9 @@ def _collect_sabnzbd_queue(
     running: set[str],
     notes: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    if not hp._source_ready(catalog, running, "sabnzbd", "downloads", notes, need_key=True):
+    if not hp._source_ready(
+        catalog, running, "sabnzbd", "downloads", notes, need_key=True
+    ):
         return []
     plugin = catalog.get("sabnzbd")
     key = hp.get_application_api_key("sabnzbd", plugin.config_dir) or ""
@@ -52,7 +54,9 @@ def _collect_sabnzbd_queue(
     )
     queue = data.get("queue") if isinstance(data, dict) else None
     slots = queue.get("slots") if isinstance(queue, dict) else None
-    overall = _speed_bps(queue.get("kbpersec") if isinstance(queue, dict) else None, unit="kb")
+    overall = _speed_bps(
+        queue.get("kbpersec") if isinstance(queue, dict) else None, unit="kb"
+    )
     items: list[dict[str, Any]] = []
     if isinstance(slots, list):
         for row in slots:
@@ -123,7 +127,9 @@ def _collect_nzbget_queue(
                     "download_id": str(row.get("NZBID") or ""),
                     "title": row.get("NZBName") or "Download",
                     "status": status,
-                    "progress": max(0, min(100, int(round(100 * (1.0 - remaining / total))))),
+                    "progress": max(
+                        0, min(100, int(round(100 * (1.0 - remaining / total))))
+                    ),
                     "speed_bps": speed,
                     "eta": "",
                 }
@@ -143,17 +149,31 @@ def _collect_qbittorrent_queue(
     plugin = catalog.get("qbittorrent")
     client = hp.QBittorrentClient(port=plugin.port)
     if not (client.app_accessible() or client.login()):
-        return _finish_source(notes, "downloads", "qbittorrent", [], "WebUI login failed", "queue is empty")
+        return _finish_source(
+            notes,
+            "downloads",
+            "qbittorrent",
+            [],
+            "WebUI login failed",
+            "queue is empty",
+        )
     try:
         resp = client.session.get(f"{client.base_url}/torrents/info", timeout=_TIMEOUT)
         if resp.status_code != 200:
             return _finish_source(
-                notes, "downloads", "qbittorrent", [], f"HTTP {resp.status_code}", "queue is empty"
+                notes,
+                "downloads",
+                "qbittorrent",
+                [],
+                f"HTTP {resp.status_code}",
+                "queue is empty",
             )
         rows = resp.json()
     except Exception as exc:
         logger.debug("qBittorrent torrents failed: %s", exc)
-        return _finish_source(notes, "downloads", "qbittorrent", [], str(exc)[:180], "queue is empty")
+        return _finish_source(
+            notes, "downloads", "qbittorrent", [], str(exc)[:180], "queue is empty"
+        )
     items: list[dict[str, Any]] = []
     if isinstance(rows, list):
         for row in rows:
@@ -174,7 +194,9 @@ def _collect_qbittorrent_queue(
                 }
             )
     error = None if isinstance(rows, list) else "unexpected torrents payload"
-    return _finish_source(notes, "downloads", "qbittorrent", items, error, "no active torrents")
+    return _finish_source(
+        notes, "downloads", "qbittorrent", items, error, "no active torrents"
+    )
 
 
 _QBIT_STATUS = {

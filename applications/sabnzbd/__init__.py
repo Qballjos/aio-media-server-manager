@@ -63,7 +63,9 @@ class SabnzbdApp(BaseApplication):
 
             ensure_sabnzbd_public_access(self.config_dir, port=self.port)
         except Exception as exc:
-            logger.debug("SABnzbd public access sync failed (%s: %s)", type(exc).__name__, exc)
+            logger.debug(
+                "SABnzbd public access sync failed (%s: %s)", type(exc).__name__, exc
+            )
         self._ensure_runtime()
         self._write_runner()
         self._own_config()
@@ -75,7 +77,11 @@ class SabnzbdApp(BaseApplication):
             return {}
         current = os.environ.get("LD_LIBRARY_PATH", "")
         if str(lib) in current.split(":"):
-            return {"LD_LIBRARY_PATH": current} if current else {"LD_LIBRARY_PATH": str(lib)}
+            return (
+                {"LD_LIBRARY_PATH": current}
+                if current
+                else {"LD_LIBRARY_PATH": str(lib)}
+            )
         return {"LD_LIBRARY_PATH": f"{lib}:{current}" if current else str(lib)}
 
     def _venv_python(self) -> Path:
@@ -118,7 +124,9 @@ class SabnzbdApp(BaseApplication):
 
     def _ensure_runtime(self) -> Path:
         venv_python = self._venv_python()
-        if self._venv_matches_child(venv_python) and self._runtime_imports_ok(venv_python):
+        if self._venv_matches_child(venv_python) and self._runtime_imports_ok(
+            venv_python
+        ):
             return venv_python
         venv_dir = self.install_dir / "venv"
         if venv_dir.exists():
@@ -206,7 +214,9 @@ class SabnzbdApp(BaseApplication):
 
             ensure_sabnzbd_public_access(self.config_dir, port=self.port)
         except Exception as exc:
-            logger.debug("SABnzbd public access sync failed (%s: %s)", type(exc).__name__, exc)
+            logger.debug(
+                "SABnzbd public access sync failed (%s: %s)", type(exc).__name__, exc
+            )
         self._own_config()
 
     def _own_config(self) -> None:
@@ -234,7 +244,11 @@ class SabnzbdApp(BaseApplication):
             str(self.config_dir / "sabnzbd.ini"),
         ]
         if executable.suffix.lower() == ".py":
-            interpreter = str(self._venv_python()) if self._venv_python().is_file() else child_python()
+            interpreter = (
+                str(self._venv_python())
+                if self._venv_python().is_file()
+                else child_python()
+            )
             return [interpreter, str(executable), *extra]
         return launch_argv(executable, extra)
 

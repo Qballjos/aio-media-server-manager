@@ -59,13 +59,21 @@ async def revoke_debug_share(request: Request) -> dict[str, Any]:
     return {"status": "revoked"}
 
 
-@router.get("/debug/{token}", summary="Public debug report (token required)", include_in_schema=False, response_model=None)
+@router.get(
+    "/debug/{token}",
+    summary="Public debug report (token required)",
+    include_in_schema=False,
+    response_model=None,
+)
 async def public_debug_report(
     token: str,
     format: str | None = Query(default=None),
 ):
     if not diagnostics.validate_token(token):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unknown or expired debug link.")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Unknown or expired debug link.",
+        )
     report = diagnostics.build_report()
     headers = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
     if (format or "").lower() == "json":

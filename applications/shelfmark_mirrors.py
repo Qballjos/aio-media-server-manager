@@ -21,7 +21,12 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-from applications.install_helpers import create_venv, run_app_tool, venv_bin, write_runner
+from applications.install_helpers import (
+    create_venv,
+    run_app_tool,
+    venv_bin,
+    write_runner,
+)
 from core.file_io import write_private_text
 from core.storage import read_text_nofollow
 
@@ -145,7 +150,9 @@ def coerce_url_list(value: Any) -> list[str]:
     return [part.strip() for part in text.split(",") if part.strip()]
 
 
-def sanitize_mirror_list(value: Any, *, allow_special: tuple[str, ...] = ()) -> list[str]:
+def sanitize_mirror_list(
+    value: Any, *, allow_special: tuple[str, ...] = ()
+) -> list[str]:
     """Drop mirror entries that would crash ``urlparse`` / Shelfmark migrate."""
     cleaned: list[str] = []
     for item in coerce_url_list(value):
@@ -242,7 +249,9 @@ def _managed_audiobook_library_candidates(*, port: int = 6060) -> set[str]:
     return {c.rstrip("/") for c in candidates if c}
 
 
-def sync_shelfmark_audiobook_library_url(config_dir: Path, *, port: int | None = None) -> bool:
+def sync_shelfmark_audiobook_library_url(
+    config_dir: Path, *, port: int | None = None
+) -> bool:
     """Keep AUDIOBOOK_LIBRARY_URL pointed at Grimmory (public when exposed).
 
     Only rewrites empty values or URLs AIO previously managed (localhost Grimmory
@@ -273,7 +282,11 @@ def sync_shelfmark_audiobook_library_url(config_dir: Path, *, port: int | None =
     else:
         data = {}
 
-    current = "" if data.get("AUDIOBOOK_LIBRARY_URL") is None else str(data.get("AUDIOBOOK_LIBRARY_URL")).strip()
+    current = (
+        ""
+        if data.get("AUDIOBOOK_LIBRARY_URL") is None
+        else str(data.get("AUDIOBOOK_LIBRARY_URL")).strip()
+    )
     managed = _managed_audiobook_library_candidates(port=grimmory_port)
     if current and current.rstrip("/") not in managed:
         return False
@@ -295,7 +308,9 @@ def _app_port(name: str, default: int) -> int:
         if cat.has(name):
             return int(cat.get(name).port or default)
     except Exception as exc:
-        logger.debug("Could not read catalog port for %s (%s: %s)", name, type(exc).__name__, exc)
+        logger.debug(
+            "Could not read catalog port for %s (%s: %s)", name, type(exc).__name__, exc
+        )
     return int(default)
 
 
@@ -326,7 +341,9 @@ def _fill_shelfmark_settings(path: Path, defaults: dict[str, Any]) -> None:
         return
     missing = {key: value for key, value in defaults.items() if key not in data}
     if missing:
-        write_private_text(path, json.dumps(data | missing, indent=2, sort_keys=True) + "\n")
+        write_private_text(
+            path, json.dumps(data | missing, indent=2, sort_keys=True) + "\n"
+        )
 
 
 DEFAULT_SOURCE_MIRRORS: dict[str, list[str]] = {
@@ -347,21 +364,32 @@ def _seed_shelfmark_defaults(config_dir: Path) -> None:
         return
 
     plugins = config_dir / "plugins"
-    _fill_shelfmark_settings(settings_path, {"SEARCH_MODE": "universal", "METADATA_PROVIDER": "openlibrary"})
-    _fill_shelfmark_settings(plugins / "downloads.json", {
-        "HARDLINK_TORRENTS": legacy.get("HARDLINK_TORRENTS", False),
-        "HARDLINK_TORRENTS_AUDIOBOOK": legacy.get("HARDLINK_TORRENTS_AUDIOBOOK", False),
-    })
-    _fill_shelfmark_settings(plugins / "download_sources.json", {
-        "DIRECT_DOWNLOAD_ENABLED": legacy.get("DIRECT_DOWNLOAD_ENABLED", True),
-    })
+    _fill_shelfmark_settings(
+        settings_path, {"SEARCH_MODE": "universal", "METADATA_PROVIDER": "openlibrary"}
+    )
+    _fill_shelfmark_settings(
+        plugins / "downloads.json",
+        {
+            "HARDLINK_TORRENTS": legacy.get("HARDLINK_TORRENTS", False),
+            "HARDLINK_TORRENTS_AUDIOBOOK": legacy.get(
+                "HARDLINK_TORRENTS_AUDIOBOOK", False
+            ),
+        },
+    )
+    _fill_shelfmark_settings(
+        plugins / "download_sources.json",
+        {
+            "DIRECT_DOWNLOAD_ENABLED": legacy.get("DIRECT_DOWNLOAD_ENABLED", True),
+        },
+    )
 
     mirrors = _read_shelfmark_settings(plugins / "mirrors.json")
     if mirrors is not None:
         defaults = {"AA_BASE_URL": legacy.get("AA_BASE_URL", "auto")}
         if "AA_ADDITIONAL_URLS" not in mirrors:
             defaults["AA_MIRROR_URLS"] = legacy.get(
-                "AA_MIRROR_URLS", legacy.get("AA_ADDITIONAL_URLS", ["https://annas-archive.gl"])
+                "AA_MIRROR_URLS",
+                legacy.get("AA_ADDITIONAL_URLS", ["https://annas-archive.gl"]),
             )
         # The docs ship no mirror lists. Each source, including the slow ones (WeLib, Z-Library,
         # OceanofPDF), is silent without one. These are filled only when missing.
@@ -369,36 +397,50 @@ def _seed_shelfmark_defaults(config_dir: Path) -> None:
         _fill_shelfmark_settings(plugins / "mirrors.json", defaults)
 
     if _app_installed("flaresolverr"):
-        _fill_shelfmark_settings(plugins / "cloudflare_bypass.json", {
-            "USING_EXTERNAL_BYPASSER": True,
-            "EXT_BYPASSER_URL": f"http://127.0.0.1:{_app_port('flaresolverr', 8191)}",
-            "EXT_BYPASSER_PATH": "/v1",
-        })
+        _fill_shelfmark_settings(
+            plugins / "cloudflare_bypass.json",
+            {
+                "USING_EXTERNAL_BYPASSER": True,
+                "EXT_BYPASSER_URL": f"http://127.0.0.1:{_app_port('flaresolverr', 8191)}",
+                "EXT_BYPASSER_PATH": "/v1",
+            },
+        )
 
     if _app_installed("grimmory"):
         from core.app_web_url import grimmory_browser_url
         from core.vpn import TORRENT_BRIDGE_HOST, vpn_manager
 
         grimmory_port = _app_port("grimmory", 6060)
-        host = TORRENT_BRIDGE_HOST if vpn_manager.uses_netns_isolation() else "127.0.0.1"
+        host = (
+            TORRENT_BRIDGE_HOST if vpn_manager.uses_netns_isolation() else "127.0.0.1"
+        )
         # Library link for the nav button, and the Grimmory API address for its output mode.
-        _fill_shelfmark_settings(settings_path, {
-            "CALIBRE_WEB_URL": grimmory_browser_url(port=grimmory_port).rstrip("/"),
-            "BOOKLORE_HOST": f"http://{host}:{grimmory_port}",
-        })
+        _fill_shelfmark_settings(
+            settings_path,
+            {
+                "CALIBRE_WEB_URL": grimmory_browser_url(port=grimmory_port).rstrip("/"),
+                "BOOKLORE_HOST": f"http://{host}:{grimmory_port}",
+            },
+        )
 
     if _app_installed("prowlarr"):
         prowlarr_path = plugins / "prowlarr_config.json"
         prowlarr = _read_shelfmark_settings(prowlarr_path)
         local_url = f"http://127.0.0.1:{_app_port('prowlarr', 9696)}"
-        if prowlarr is not None and prowlarr.get("PROWLARR_URL", local_url) == local_url:
+        if (
+            prowlarr is not None
+            and prowlarr.get("PROWLARR_URL", local_url) == local_url
+        ):
             key = get_application_api_key("prowlarr", config_dir.parent / "prowlarr")
             if key:
-                _fill_shelfmark_settings(prowlarr_path, {
-                    "PROWLARR_ENABLED": True,
-                    "PROWLARR_URL": local_url,
-                    "PROWLARR_API_KEY": key,
-                })
+                _fill_shelfmark_settings(
+                    prowlarr_path,
+                    {
+                        "PROWLARR_ENABLED": True,
+                        "PROWLARR_URL": local_url,
+                        "PROWLARR_API_KEY": key,
+                    },
+                )
 
 
 def shelfmark_download_client_env() -> dict[str, str]:
@@ -697,7 +739,9 @@ def sync_shelfmark_connections(config_dir: Path) -> None:
 
 def _shelfmark_password_hash(password: str, salt: str) -> str:
     """Werkzeug's PBKDF2 format, which Shelfmark verifies against."""
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), _PBKDF2_ROUNDS).hex()
+    digest = hashlib.pbkdf2_hmac(
+        "sha256", password.encode(), salt.encode(), _PBKDF2_ROUNDS
+    ).hex()
     return f"pbkdf2:sha256:{_PBKDF2_ROUNDS}${salt}${digest}"
 
 
@@ -720,7 +764,9 @@ def require_shelfmark_login(config_dir: Path) -> None:
     creds = shared_admin_credentials()
     if creds is None:
         if method == "none":
-            logger.warning("Shelfmark has no login: sign in to AIO once, then restart Shelfmark")
+            logger.warning(
+                "Shelfmark has no login: sign in to AIO once, then restart Shelfmark"
+            )
         return
     username, password = creds
     if method == "builtin":
@@ -728,25 +774,33 @@ def require_shelfmark_login(config_dir: Path) -> None:
             return
         stored = str(data.get("BUILTIN_PASSWORD_HASH") or "")
         parts = stored.split("$")
-        if len(parts) == 3 and secrets.compare_digest(stored, _shelfmark_password_hash(password, parts[1])):
+        if len(parts) == 3 and secrets.compare_digest(
+            stored, _shelfmark_password_hash(password, parts[1])
+        ):
             return
     data.update(
         {
             "AUTH_METHOD": "builtin",
             "BUILTIN_USERNAME": username,
-            "BUILTIN_PASSWORD_HASH": _shelfmark_password_hash(password, secrets.token_hex(16)),
+            "BUILTIN_PASSWORD_HASH": _shelfmark_password_hash(
+                password, secrets.token_hex(16)
+            ),
         }
     )
     write_private_text(path, json.dumps(data, indent=2, sort_keys=True) + "\n")
     logger.info("Set Shelfmark's login to the AIO account")
 
 
-def prepare_shelfmark_runtime(config_dir: Path, install_dir: Path, *, port: int) -> None:
+def prepare_shelfmark_runtime(
+    config_dir: Path, install_dir: Path, *, port: int
+) -> None:
     """Sanitize settings and ensure the hardened launcher exists (install + each start)."""
     require_shelfmark_login(config_dir)
     sanitize_shelfmark_settings(config_dir)
     _seed_shelfmark_defaults(config_dir)
     sync_shelfmark_audiobook_library_url(config_dir)
     sync_shelfmark_download_clients(config_dir)
-    if (Path(install_dir) / "shelfmark").is_dir() or (Path(install_dir) / "venv").is_dir():
+    if (Path(install_dir) / "shelfmark").is_dir() or (
+        Path(install_dir) / "venv"
+    ).is_dir():
         write_shelfmark_runner(install_dir, port=port)

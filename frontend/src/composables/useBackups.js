@@ -35,7 +35,9 @@ export function useBackups({ snapshot, error, notice, reload }) {
     if (job.status === 'error') return t('{kind} failed: {error}', { kind: t(job.kind), error: job.error })
     if (job.kind === 'backup') {
       const warn = (result.warnings || []).length
-      return warn ? t('Created {name} with {count} warning(s).', { name: result.name, count: warn }) : t('Created {name}.', { name: result.name })
+      return warn
+        ? t('Created {name} with {count} warning(s).', { name: result.name, count: warn })
+        : t('Created {name}.', { name: result.name })
     }
     if (job.kind === 'verify') {
       return result.ok
@@ -43,10 +45,18 @@ export function useBackups({ snapshot, error, notice, reload }) {
         : t('{name} failed verification: {error}', { name: result.name, error: result.error })
     }
     if (job.kind === 'restore') {
-      const parts = [t('Restored {count} files ({sections}).', { count: result.files, sections: (result.sections || []).map(section => t(section)).join(', ') })]
-      if (result.safety_backup) parts.push(t('Previous state saved as {name}.', { name: result.safety_backup }))
-      if ((result.restarted || []).length) parts.push(t('Restarted {apps}.', { apps: result.restarted.join(', ') }))
-      if ((result.restart_failed || []).length) parts.push(t('Could not restart {apps}.', { apps: result.restart_failed.join(', ') }))
+      const parts = [
+        t('Restored {count} files ({sections}).', {
+          count: result.files,
+          sections: (result.sections || []).map((section) => t(section)).join(', '),
+        }),
+      ]
+      if (result.safety_backup)
+        parts.push(t('Previous state saved as {name}.', { name: result.safety_backup }))
+      if ((result.restarted || []).length)
+        parts.push(t('Restarted {apps}.', { apps: result.restarted.join(', ') }))
+      if ((result.restart_failed || []).length)
+        parts.push(t('Could not restart {apps}.', { apps: result.restart_failed.join(', ') }))
       return parts.join(' ')
     }
     return t('Done.')
@@ -128,8 +138,18 @@ export function useBackups({ snapshot, error, notice, reload }) {
   async function confirmRestore() {
     const target = restoreTarget.value
     if (!target) return
-    const scope = target.selected.includes('all') ? t('everything') : target.selected.map(section => t(section)).join(', ')
-    if (!window.confirm(t('Restore {scope} from {name}? Affected apps are stopped, the current state is saved first, then apps restart.', { scope, name: target.name }))) return
+    const scope = target.selected.includes('all')
+      ? t('everything')
+      : target.selected.map((section) => t(section)).join(', ')
+    if (
+      !window.confirm(
+        t(
+          'Restore {scope} from {name}? Affected apps are stopped, the current state is saved first, then apps restart.',
+          { scope, name: target.name },
+        ),
+      )
+    )
+      return
     restoreTarget.value = null
     await startBackupJob(`/api/backups/${encodeURIComponent(target.name)}/restore`, {
       sections: target.selected.includes('all') ? null : target.selected,
@@ -177,7 +197,9 @@ export function useBackups({ snapshot, error, notice, reload }) {
         error.value = apiError(data, t('Upload failed.'))
         return
       }
-      notice.value = t('Uploaded {name}. Verify it, then restore when ready.', { name: data.backup?.name || file.name })
+      notice.value = t('Uploaded {name}. Verify it, then restore when ready.', {
+        name: data.backup?.name || file.name,
+      })
       await loadAll()
     } catch (err) {
       error.value = err.message
@@ -193,14 +215,15 @@ export function useBackups({ snapshot, error, notice, reload }) {
   }
 
   function backupKindLabel(item) {
-    return {
-      manual: t('Manual'),
-      scheduled: t('Scheduled'),
-      'pre-restore': t('Before restore'),
-      uploaded: t('Uploaded'),
-    }[item.kind] || item.kind
+    return (
+      {
+        manual: t('Manual'),
+        scheduled: t('Scheduled'),
+        'pre-restore': t('Before restore'),
+        uploaded: t('Uploaded'),
+      }[item.kind] || item.kind
+    )
   }
-
 
   function applyPayload(bak) {
     backups.value = bak.backups || []
@@ -209,5 +232,26 @@ export function useBackups({ snapshot, error, notice, reload }) {
     else if (!stopJobPollFn) backupJob.value = bak.job
   }
   onUnmounted(stopJobPoll)
-  return { backups, backupInfo, backupJob, restoreTarget, uploading, backupJobRunning, backupOnConfigVolume, backupJobPercent, stopJobPoll, watchJob, createBackup, verifyBackup, openRestore, toggleRestoreSection, confirmRestore, downloadBackup, uploadBackup, deleteBackup, backupKindLabel, applyPayload }
+  return {
+    backups,
+    backupInfo,
+    backupJob,
+    restoreTarget,
+    uploading,
+    backupJobRunning,
+    backupOnConfigVolume,
+    backupJobPercent,
+    stopJobPoll,
+    watchJob,
+    createBackup,
+    verifyBackup,
+    openRestore,
+    toggleRestoreSection,
+    confirmRestore,
+    downloadBackup,
+    uploadBackup,
+    deleteBackup,
+    backupKindLabel,
+    applyPayload,
+  }
 }

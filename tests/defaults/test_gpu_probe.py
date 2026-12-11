@@ -41,13 +41,19 @@ def test_intel_uhd630_is_gen9_integrated(tmp_path):
 
 
 def test_uhd630_plus_arc_prefers_arc_when_proven(tmp_path):
-    _tree(tmp_path, {
-        "renderD128": ("0x8086", "0x3e92", "0000:00:02.0"),
-        "renderD129": ("0x8086", "0x56a6", "0000:03:00.0"),
-    })
+    _tree(
+        tmp_path,
+        {
+            "renderD128": ("0x8086", "0x3e92", "0000:00:02.0"),
+            "renderD129": ("0x8086", "0x56a6", "0000:03:00.0"),
+        },
+    )
     gpus = _discover(tmp_path)
     assert sorted(g.cls for g in gpus) == ["arc", "intel-gen9"]
-    proven = [gpu_probe.prove(g, lambda cmd, t: True, make_clip=lambda: Path("clip")) for g in gpus]
+    proven = [
+        gpu_probe.prove(g, lambda cmd, t: True, make_clip=lambda: Path("clip"))
+        for g in gpus
+    ]
     assert gpu_probe.choose(proven).cls == "arc"
     assert gpu_probe.choose(proven).verified["av1_encode"] is True
     # A failed Arc encode falls back to the integrated GPU.
@@ -62,10 +68,17 @@ def test_uhd630_plus_arc_prefers_arc_when_proven(tmp_path):
 
 
 def test_amd_nvidia_rockchip(tmp_path):
-    _tree(tmp_path, {"renderD128": ("0x1002", "0x73bf", "0000:0a:00.0")}, nvidia=True, mpp=True)
+    _tree(
+        tmp_path,
+        {"renderD128": ("0x1002", "0x73bf", "0000:0a:00.0")},
+        nvidia=True,
+        mpp=True,
+    )
     gpus = _discover(tmp_path, arch="arm64", run_text=lambda cmd: "RTX 3060, 550.1\n")
     assert sorted(g.cls for g in gpus) == ["amd-vcn", "nvidia", "rkmpp"]
-    assert [g.cls for g in _discover(tmp_path, arch="amd64", run_text=lambda c: "")] == ["amd-vcn"]
+    assert [
+        g.cls for g in _discover(tmp_path, arch="amd64", run_text=lambda c: "")
+    ] == ["amd-vcn"]
 
 
 def test_group_mismatch_means_not_usable(tmp_path):
@@ -85,13 +98,25 @@ def test_fingerprint_changes_with_hardware(tmp_path):
 
 
 def _facts(gpus, **kw):
-    return Facts(installed=frozenset({"jellyfin", "plex"}), running=frozenset({"jellyfin", "plex"}),
-                 ports={"jellyfin": 1, "plex": 2}, gpus=tuple(gpus), **kw)
+    return Facts(
+        installed=frozenset({"jellyfin", "plex"}),
+        running=frozenset({"jellyfin", "plex"}),
+        ports={"jellyfin": 1, "plex": 2},
+        gpus=tuple(gpus),
+        **kw,
+    )
 
 
-ARC = gpu_probe.Gpu("intel", "0x56a6", "/dev/dri/renderD129", "arc",
-                    {"h264_encode": True, "hevc10_decode": True, "av1_encode": True})
-UHD = gpu_probe.Gpu("intel", "0x3e92", "/dev/dri/renderD128", "intel-gen9", {"h264_encode": True})
+ARC = gpu_probe.Gpu(
+    "intel",
+    "0x56a6",
+    "/dev/dri/renderD129",
+    "arc",
+    {"h264_encode": True, "hevc10_decode": True, "av1_encode": True},
+)
+UHD = gpu_probe.Gpu(
+    "intel", "0x3e92", "/dev/dri/renderD128", "intel-gen9", {"h264_encode": True}
+)
 
 
 def test_jellyfin_options_use_only_verified_capabilities():
@@ -99,7 +124,10 @@ def test_jellyfin_options_use_only_verified_capabilities():
     assert arc["HardwareAccelerationType"] == "qsv" and arc["AllowAv1Encoding"] is True
     assert arc["QsvDevice"] == "/dev/dri/renderD129"
     uhd = _jellyfin_hwaccel_options(UHD)
-    assert uhd["EnableDecodingColorDepth10Hevc"] is False and uhd["AllowHevcEncoding"] is False
+    assert (
+        uhd["EnableDecodingColorDepth10Hevc"] is False
+        and uhd["AllowHevcEncoding"] is False
+    )
     assert uhd["EnableThrottling"] is True
 
 
@@ -110,7 +138,10 @@ def test_hwaccel_rules_need_a_proven_device_and_plex_pass():
     assert jf.requires(_facts([UHD]))
     assert not plex.requires(_facts([UHD], plex_pass=None))  # unknown: wait
     assert plex.requires(_facts([UHD], plex_pass=True))
-    assert plex.desired(_facts([UHD], plex_pass=True))["HardwareDevicePath"] == "/dev/dri/renderD128"
+    assert (
+        plex.desired(_facts([UHD], plex_pass=True))["HardwareDevicePath"]
+        == "/dev/dri/renderD128"
+    )
 
 
 def test_plex_rule_skips_without_plex_pass():
@@ -127,6 +158,7 @@ def test_gpu_change_makes_rule_due_again():
 
     jf = next(r for r in build_rules() if r.id == "jellyfin.hwaccel")
     import tempfile
+
     ledger = Ledger(Path(tempfile.mkdtemp()) / "s.json")
     fp1 = jf.fingerprint(_facts([UHD]))
     ledger.record(jf.id, version=1, fingerprint=fp1, outcome="applied")

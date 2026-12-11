@@ -8,7 +8,9 @@ from fastapi import HTTPException
 _PRODUCT = "AIO Media Server Manager"
 
 
-def _request(method: str, host: str, path: str, client_id: str, *, token: str = "", **kwargs):
+def _request(
+    method: str, host: str, path: str, client_id: str, *, token: str = "", **kwargs
+):
     headers = {
         "Accept": "application/json",
         "X-Plex-Client-Identifier": client_id,
@@ -18,8 +20,12 @@ def _request(method: str, host: str, path: str, client_id: str, *, token: str = 
         headers["X-Plex-Token"] = token
     try:
         response = requests.request(
-            method, f"https://{host}/api/v2{path}", headers=headers,
-            allow_redirects=False, timeout=8, **kwargs,
+            method,
+            f"https://{host}/api/v2{path}",
+            headers=headers,
+            allow_redirects=False,
+            timeout=8,
+            **kwargs,
         )
         if response.status_code == 404 and path.startswith("/pins/"):
             raise HTTPException(404, "Plex sign-in attempt expired.")
@@ -38,11 +44,15 @@ def begin_plex_sign_in(client_id: str) -> tuple[str, str]:
     code = pin.get("code") if isinstance(pin, dict) else None
     if type(pin_id) is not int or pin_id <= 0 or not isinstance(code, str) or not code:
         raise HTTPException(502, "Plex returned an invalid sign-in PIN.")
-    query = urlencode({"clientID": client_id, "code": code, "context[device][product]": _PRODUCT})
+    query = urlencode(
+        {"clientID": client_id, "code": code, "context[device][product]": _PRODUCT}
+    )
     return f"https://app.plex.tv/auth#?{query}", str(pin_id)
 
 
-def finish_plex_sign_in(client_id: str, pin_id: str, server_id: str) -> tuple[str, str] | None:
+def finish_plex_sign_in(
+    client_id: str, pin_id: str, server_id: str
+) -> tuple[str, str] | None:
     pin = _request("GET", "plex.tv", f"/pins/{pin_id}", client_id)
     if not isinstance(pin, dict) or "authToken" not in pin:
         raise HTTPException(502, "Plex returned an invalid sign-in state.")

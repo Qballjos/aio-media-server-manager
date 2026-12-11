@@ -13,13 +13,7 @@ import { MEMBER_SETTINGS_PAGES } from './settingsNavigation.js'
 import { homeEditing } from './homeLayout.js'
 import { startGuardedInterval } from './pageVisible.js'
 import { watchForNewVersion } from './appVersion.js'
-import {
-  apiRequest,
-  applySession,
-  clearSession,
-  readJson,
-  setUnauthorizedHandler,
-} from './api.js'
+import { apiRequest, applySession, clearSession, readJson, setUnauthorizedHandler } from './api.js'
 import { useToasts } from './useToasts.js'
 import { canPromptInstall, promptInstall, subscribePwaInstall } from './pwaInstall.js'
 import { brandTitle, brandHeaderUrl, brandHeaderLogoOnly, brandLogoUrl, loadBranding } from './branding.js'
@@ -167,7 +161,9 @@ function onAuthStatus(data) {
   authStatus.value = data
   applySession(data)
   if (data?.authenticated) {
-    migrateLocalVisualsIfNeeded(data).then(() => rememberLocale(data)).catch(() => {})
+    migrateLocalVisualsIfNeeded(data)
+      .then(() => rememberLocale(data))
+      .catch(() => {})
   }
 }
 
@@ -306,7 +302,7 @@ async function onWizardDone() {
   wizardCompleted.value = true
   unlockTheme()
   await router.replace({ name: 'home' })
-  showToast(t("Setup finished. Catalog installs may continue in the background."), 'success')
+  showToast(t('Setup finished. Catalog installs may continue in the background.'), 'success')
   await refreshDashboard()
 }
 
@@ -378,13 +374,13 @@ async function runAutomatedWiring() {
     const res = await apiRequest('/api/integrations/run', { method: 'POST' })
     if (res.ok) {
       const data = await readJson(res)
-      showToast(t("Auto-Wire finished ({count} tasks)", { count: data.steps?.length || 0 }), 'success')
+      showToast(t('Auto-Wire finished ({count} tasks)', { count: data.steps?.length || 0 }), 'success')
       await refreshDashboard()
     } else {
-      showToast(t("Auto-Wire failed"), 'error')
+      showToast(t('Auto-Wire failed'), 'error')
     }
   } catch (err) {
-    showToast(t("Auto-Wire error: {error}", { error: String(err) }), 'error')
+    showToast(t('Auto-Wire error: {error}', { error: String(err) }), 'error')
   } finally {
     wiringRunning.value = false
   }
@@ -393,7 +389,7 @@ async function runAutomatedWiring() {
 watch([isMember, () => route.fullPath], ([member]) => {
   if (!member) return
   if (route.name === 'catalog') router.replace({ name: 'home' })
-  if (route.name === 'settings' && !MEMBER_SETTINGS_PAGES.some(page => page.id === route.params.section)) {
+  if (route.name === 'settings' && !MEMBER_SETTINGS_PAGES.some((page) => page.id === route.params.section)) {
     router.replace({ name: 'settings', params: { section: 'account' } })
   }
 })
@@ -413,7 +409,7 @@ function refreshPwaInstall() {
 
 async function installPwa() {
   const ok = await promptInstall()
-  if (ok) showToast(t("App installed on this device."), 'success')
+  if (ok) showToast(t('App installed on this device.'), 'success')
 }
 
 let stopPwa = null
@@ -429,7 +425,10 @@ function closeAccountMenu(event) {
   const menu = document.querySelector('.nav-account[open]')
   if (menu && !menu.contains(event?.target)) menu.removeAttribute('open')
 }
-watch(() => route.fullPath, () => closeAccountMenu())
+watch(
+  () => route.fullPath,
+  () => closeAccountMenu(),
+)
 
 onMounted(() => {
   document.addEventListener('click', closeAccountMenu)
@@ -438,7 +437,9 @@ onMounted(() => {
   stopPwa = subscribePwaInstall(refreshPwaInstall)
   stopLivePoll = startGuardedInterval(pollLiveStatus, 10000)
   stopSlowPoll = startGuardedInterval(pollSlowStatus, 45000)
-  stopVersionWatch = watchForNewVersion(() => { newVersionReady.value = true })
+  stopVersionWatch = watchForNewVersion(() => {
+    newVersionReady.value = true
+  })
 })
 
 onUnmounted(() => {
@@ -468,7 +469,11 @@ onUnmounted(() => {
         </template>
       </div>
 
-      <nav v-if="authStatus.authenticated && (isMember || wizardCompleted)" class="nav-tabs glass-pill" :aria-label="$t('Pages')">
+      <nav
+        v-if="authStatus.authenticated && (isMember || wizardCompleted)"
+        class="nav-tabs glass-pill"
+        :aria-label="$t('Pages')"
+      >
         <RouterLink
           :to="{ name: 'home', query: route.name === 'home' ? route.query : {} }"
           class="metric-pill metric-pill-action"
@@ -487,9 +492,11 @@ onUnmounted(() => {
           {{ $t('Catalog') }}
         </RouterLink>
         <RouterLink
-          :to="route.name === 'settings'
-            ? { name: 'settings', params: { section: route.params.section } }
-            : { name: 'settings', params: { section: 'account' } }"
+          :to="
+            route.name === 'settings'
+              ? { name: 'settings', params: { section: route.params.section } }
+              : { name: 'settings', params: { section: 'account' } }
+          "
           class="metric-pill metric-pill-action"
           :class="{ 'is-active': currentView === 'settings' }"
           :title="$t('Appliance settings')"
@@ -507,14 +514,38 @@ onUnmounted(() => {
             :aria-label="homeEditing ? $t('Done arranging Home') : $t('Edit the Home layout')"
             @click="homeEditing = !homeEditing"
           >
-            <svg v-if="!homeEditing" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="9" rx="2" /><rect x="13" y="3" width="8" height="5" rx="2" /><rect x="13" y="12" width="8" height="9" rx="2" /><rect x="3" y="16" width="8" height="5" rx="2" /></svg>
-            <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+            <svg
+              v-if="!homeEditing"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="3" y="3" width="8" height="9" rx="2" />
+              <rect x="13" y="3" width="8" height="5" rx="2" />
+              <rect x="13" y="12" width="8" height="9" rx="2" />
+              <rect x="3" y="16" width="8" height="5" rx="2" />
+            </svg>
+            <svg
+              v-else
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M5 12.5l4.5 4.5L19 7.5" />
+            </svg>
           </button>
         </template>
       </nav>
 
       <div class="nav-tools">
-
         <div class="nav-metrics" :class="{ 'nav-metrics-authenticated': authStatus.authenticated }">
           <RouterLink
             v-if="showUpdatesPill"
@@ -534,12 +565,29 @@ onUnmounted(() => {
             :aria-busy="wiringRunning"
           >
             <span v-if="wiringRunning" class="spinner spinner-sm"></span>
-            <span v-else>⚡ <span class="hide-compact">{{ $t('Auto-Wire') }}</span></span>
+            <span v-else
+              >⚡ <span class="hide-compact">{{ $t('Auto-Wire') }}</span></span
+            >
           </button>
         </div>
 
-        <details v-if="authStatus.authenticated" class="nav-account" @keydown.esc="$event.currentTarget.removeAttribute('open'); $event.currentTarget.querySelector('summary')?.focus()">
-          <summary class="glass-pill" :aria-label="[$t('{name} account', { name: authStatus.username }), ...(!isMember && wizardCompleted ? statusChips.map(chip => chip.title) : [])].join('. ')">
+        <details
+          v-if="authStatus.authenticated"
+          class="nav-account"
+          @keydown.esc="
+            ($event.currentTarget.removeAttribute('open'),
+            $event.currentTarget.querySelector('summary')?.focus())
+          "
+        >
+          <summary
+            class="glass-pill"
+            :aria-label="
+              [
+                $t('{name} account', { name: authStatus.username }),
+                ...(!isMember && wizardCompleted ? statusChips.map((chip) => chip.title) : []),
+              ].join('. ')
+            "
+          >
             <span v-if="!isMember && wizardCompleted && accountStatus" class="nav-account-status">
               <span class="status-chip" :data-tone="accountStatus.tone" :title="accountStatus.title">
                 <span class="status-dot" aria-hidden="true"></span>
@@ -549,7 +597,16 @@ onUnmounted(() => {
               <img v-if="authStatus.avatar_url" :src="authStatus.avatar_url" alt="" class="user-avatar-img" />
               <template v-else>{{ authStatus.username?.[0]?.toUpperCase() || 'A' }}</template>
             </span>
-            <svg class="nav-account-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <svg
+              class="nav-account-chevron"
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"
+            >
               <path d="m6 9 6 6 6-6" />
             </svg>
           </summary>
@@ -559,7 +616,8 @@ onUnmounted(() => {
               :to="{ name: 'settings', params: { section: 'account' } }"
               class="metric-pill metric-pill-action"
               @click="$event.currentTarget.closest('details').removeAttribute('open')"
-            >{{ authStatus.username }} · {{ $t('Account') }}</RouterLink>
+              >{{ authStatus.username }} · {{ $t('Account') }}</RouterLink
+            >
             <template v-if="!isMember && wizardCompleted">
               <RouterLink
                 v-for="chip in statusChips"
@@ -575,7 +633,11 @@ onUnmounted(() => {
                 <span>{{ chip.label }}</span>
               </RouterLink>
             </template>
-            <div v-if="!isMember && transcodingAvailable" class="metric-pill nav-account-info" :title="$t('Hardware transcoding available')">
+            <div
+              v-if="!isMember && transcodingAvailable"
+              class="metric-pill nav-account-info"
+              :title="$t('Hardware transcoding available')"
+            >
               <span class="status-dot" aria-hidden="true"></span>
               <span>{{ $t('GPU · hardware transcoding') }}</span>
             </div>
@@ -584,7 +646,8 @@ onUnmounted(() => {
               :to="{ name: 'settings', params: { section: 'updates' } }"
               class="metric-pill is-updates nav-account-phone-only"
               @click="$event.currentTarget.closest('details').removeAttribute('open')"
-            >{{ updatesPillLabel }}</RouterLink>
+              >{{ updatesPillLabel }}</RouterLink
+            >
             <button
               v-if="!isMember && currentView === 'catalog'"
               @click="runAutomatedWiring"
@@ -596,28 +659,35 @@ onUnmounted(() => {
               <span v-else>⚡</span>
               {{ $t('Auto-Wire') }}
             </button>
-            <button v-if="showPwaInstall" type="button" class="metric-pill metric-pill-action" @click="installPwa">{{ $t('Install app') }}</button>
-            <button type="button" @click="handleLogout" class="metric-pill metric-pill-action">{{ $t('Log out') }}</button>
+            <button
+              v-if="showPwaInstall"
+              type="button"
+              class="metric-pill metric-pill-action"
+              @click="installPwa"
+            >
+              {{ $t('Install app') }}
+            </button>
+            <button type="button" @click="handleLogout" class="metric-pill metric-pill-action">
+              {{ $t('Log out') }}
+            </button>
           </div>
         </details>
       </div>
     </header>
 
     <main class="content-wrapper">
-      <AuthScreens
-        v-if="!authStatus.authenticated"
-        @status="onAuthStatus"
-        @session="onAuthSession"
+      <AuthScreens v-if="!authStatus.authenticated" @status="onAuthStatus" @session="onAuthSession" />
+      <MediaAccountView
+        v-else-if="isMember"
+        :settings="currentView === 'settings'"
+        :account-id="authStatus.account_id"
+        :section="String(route.params.section || 'account')"
+        @session="onSettingsSession"
       />
-      <MediaAccountView v-else-if="isMember" :settings="currentView === 'settings'" :account-id="authStatus.account_id"
-                        :section="String(route.params.section || 'account')" @session="onSettingsSession" />
       <section v-else-if="!wizardStatusLoaded" class="auth-card-wrapper animate-fade">
         <AppLoader :label="$t('Loading setup')" />
       </section>
-      <WizardPanel
-        v-else-if="!wizardCompleted"
-        @done="onWizardDone"
-      />
+      <WizardPanel v-else-if="!wizardCompleted" @done="onWizardDone" />
       <div v-else class="dashboard-layout animate-fade">
         <SettingsPanel
           v-if="currentView === 'settings'"
@@ -671,7 +741,9 @@ onUnmounted(() => {
     <div class="toast-container" aria-live="polite">
       <div v-if="newVersionReady" class="toast-pill toast-update glass-popover animate-slide-in">
         <span>{{ $t('A new version is available.') }}</span>
-        <button type="button" class="ui-btn ui-btn-primary" @click="reloadForNewVersion">{{ $t('Reload') }}</button>
+        <button type="button" class="ui-btn ui-btn-primary" @click="reloadForNewVersion">
+          {{ $t('Reload') }}
+        </button>
       </div>
       <div
         v-for="t in toasts"

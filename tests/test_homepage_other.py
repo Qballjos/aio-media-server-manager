@@ -33,19 +33,39 @@ def test_qbittorrent_keeps_finished_ones_and_leaves_out_video():
     rows = [
         {"name": "Show.S01E01.1080p", "category": "", "progress": 0.5, "hash": "a"},
         {"name": "Movie", "category": "radarr", "progress": 1.0, "hash": "b"},
-        {"name": "debian.iso", "category": "", "progress": 1.0, "completion_on": 200, "size": 10, "hash": "c"},
-        {"name": "Album FLAC", "category": "", "progress": 0.25, "state": "stalledDL", "added_on": 100, "hash": "d"},
+        {
+            "name": "debian.iso",
+            "category": "",
+            "progress": 1.0,
+            "completion_on": 200,
+            "size": 10,
+            "hash": "c",
+        },
+        {
+            "name": "Album FLAC",
+            "category": "",
+            "progress": 0.25,
+            "state": "stalledDL",
+            "added_on": 100,
+            "hash": "d",
+        },
     ]
     client = SimpleNamespace(
         base_url="http://qbit/api/v2",
         app_accessible=lambda: True,
-        session=SimpleNamespace(get=lambda url, timeout: SimpleNamespace(status_code=200, json=lambda: rows)),
+        session=SimpleNamespace(
+            get=lambda url, timeout: SimpleNamespace(status_code=200, json=lambda: rows)
+        ),
     )
     plugin = SimpleNamespace(port=8080, is_installed=lambda: True)
-    catalog = SimpleNamespace(has=lambda name: name == "qbittorrent", get=lambda name: plugin)
-    with patch("core.homepage_other.QBittorrentClient", return_value=client), patch(
-        "core.homepage_other.ApplicationCatalog", return_value=catalog
-    ), patch("core.homepage_other._running_names", return_value={"qbittorrent"}):
+    catalog = SimpleNamespace(
+        has=lambda name: name == "qbittorrent", get=lambda name: plugin
+    )
+    with (
+        patch("core.homepage_other.QBittorrentClient", return_value=client),
+        patch("core.homepage_other.ApplicationCatalog", return_value=catalog),
+        patch("core.homepage_other._running_names", return_value={"qbittorrent"}),
+    ):
         items = homepage_other.homepage_other_downloads()["items"]
     assert [(i["title"], i["kind"], i["done"], i["status"]) for i in items] == [
         ("Album FLAC", "music", False, "Stalled"),

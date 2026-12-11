@@ -1,102 +1,110 @@
-## 1. Project Overview & Goal
+# CLAUDE.md
 
-**AIO Media Server Manager** is a self-hosted media appliance. A single Docker container or native Linux service installs, supervises, and connects selected media applications, download clients, and library folders through one dashboard.
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-The target use case is operating a self-hosted media stack on Linux `amd64` or `arm64`, including NAS deployments such as Unraid. macOS and Windows serve as development and Docker hosts.
+## What this is
 
-The current activity is handing the project over to Claude Code. The current product milestone and its acceptance criteria were not supplied.
+AIO Media Server Manager is a self-hosted media appliance: **one** Docker container (or one native Linux service) that installs, supervises and wires together a catalog of media apps (Sonarr, Radarr, qBittorrent, Jellyfin, Plex, …) behind a single dashboard. Managed apps are child processes, never per-app containers. Backend is Python/FastAPI; frontend is Vue 3 + Vite.
 
-Git state at last inspection: branch `codex/debian13` (tracking `origin/codex/debian13`), HEAD `ee80888`. Other local branches: `main`, `beta`, `ai`, `codex/plex-reused-pid`.
+Read `AGENTS.md` (workflow defaults) and `CONTRIBUTING.md` (architecture rules, runtime pins, release policy) before implementing. Also `docs/testing.md` when choosing checks, `DESIGN.md` before UI work, `docs/release-readiness.md` before claiming platform support.
 
-## 2. Tech Stack & Environment
+## Commands
 
-| Area | Established stack and constraints |
-| --- | --- |
-| Backend | Python, FastAPI, and Poetry. Backend tests use pytest and pytest-asyncio. Python linting uses Ruff. |
-| Frontend | Vue 3, Vite, Vue Router, and vue-i18n. Frontend commands use npm. Browser journeys use Playwright, with focused WebKit scripts also documented. |
-| Deployment | Single Docker container or native Linux service. Target architectures are Linux `amd64` and `arm64`, with Unraid compatibility. macOS and Windows support development and Docker workflows. Native catalog installs run on Linux. |
-| Runtime versions | Verified in `Dockerfile`: manager on Python 3.14 (`python:3.14-slim-trixie`, Debian 13), separate Python 3.13 child runtime (`AMM_CHILD_PYTHON`), Node 22 (frontend build and Seerr), JRE 25, Go 1.26 (WireGuard build). `pyproject.toml` declares `>=3.11,<4.0`. Rationale for pins is in `CONTRIBUTING.md`; consult it before changing versions. |
-| Database and persistence | No central database was confirmed. State lives under `AMM_CONFIG_DIR` (default `/config`) as JSON files and an encrypted secret store, with settings handled in `core/settings.py`. See `LOCAL_NOTES.md` for details. |
+From the repository root:
 
-## 3. Architecture & Key Files
+```bash
+# Install
+poetry install
+npm --prefix frontend ci
 
-Paths are relative to the repository root.
+# Backend tests. Point the data dirs at temp paths (as CI does); the defaults are /config, /downloads, /media.
+export AMM_CONFIG_DIR=$(mktemp -d) AMM_DOWNLOAD_DIR=$(mktemp -d) AMM_MEDIA_DIR=$(mktemp -d)
+poetry run pytest -q
+poetry run pytest -q tests/test_auth.py                 # one file
+poetry run pytest -q tests/test_auth.py -k "<name>"     # one test
 
-| Path | Responsibility |
-| --- | --- |
-| `AGENTS.md` | Project workflow defaults, architecture guardrails, and verification commands. |
-| `CONTRIBUTING.md` | Authoritative architecture rules, runtime pins, deployment compatibility, and release policy. Read before implementation. |
-| `main.py` | Entry point. Runs uvicorn (`api.app:app`, default port 8080) in a background thread alongside the asyncio supervisor. |
-| `api/app.py`, `api/routers/` | FastAPI app and route handlers, one module per area (auth, settings, applications, backups, vpn, cloudflare, and so on). |
-| `core/` | Shared lifecycle, installation, and storage logic. |
-| `applications/` | Application-specific adapters. Keep app-specific behavior in the corresponding adapter. |
-| `frontend/` | Vue dashboard, routing, and localization. |
-| `frontend/src/style.css` | Shared UI controls and styles to reuse. |
-| `DESIGN.md` | Design conventions to read before UI work. |
-| `docs/testing.md` | Verification procedures and browser journey guidance. |
-| `docs/release-readiness.md` | Platform readiness guidance. |
-| `.env.example`, Compose files, and NAS templates | Deployment configuration to check together with relevant documentation when changing environment variables, ports, or Settings. |
-| `scripts/test-env.sh` | Real-appliance test environment with `up`, `logs`, and `down` subcommands. |
-| `scripts/e2e_server.py` | Browser-test server script included in the documented Ruff command. |
+poetry run ruff check core api applications tests scripts/e2e_server.py
 
-The dashboard is the operator interface. The backend separates HTTP routing, shared appliance logic, and application-specific behavior. Managed applications run as processes within the appliance. Specific request paths, process supervision internals, and persistence flows were not established in the handoff.
+# Frontend. preview and test:e2e need a Python with the backend deps; set this unless ./.venv exists.
+export E2E_PYTHON="$(poetry env info --executable)"
+npm --prefix frontend test                              # node:test, tests/*.test.mjs
+(cd frontend && node --test tests/home-grid.test.mjs)   # one file
+npm --prefix frontend run build
+npm --prefix frontend run dev                           # :5173, proxies /api and /health to :8080
+npm --prefix frontend run preview                       # populated demo on :4173 (demo / LocalPreview123!)
 
-## 4. Current State & Completed Work
+# Browser journeys (build first; one-time: cd frontend && npx --no-install playwright install chromium)
+npm --prefix frontend run test:e2e -- --project=desktop --grep "first installation"
+npm --prefix frontend run test:webkit                   # synthetic layout and poster checks
 
-The supplied project instructions describe an existing FastAPI backend, Vue dashboard, application adapter structure, and backend, frontend, browser, and appliance verification workflows. They do not establish which user-facing flows currently pass.
+# Real appliance in Docker, data in .docker-test/
+./scripts/test-env.sh up | logs | ps | down
+```
 
-AI work lives only on the local `ai` branch (MCP plus external Claude, ChatGPT and Gemini APIs) and must not land on `beta` or `codex/debian13`. The uncommitted work on `codex/debian13` covers Home widget glass styling (CSS, `AppearancePreview.vue`, `DESIGN.md`, plus a Playwright journey) and a test-suite trim (deduplicated backend tests, and Pixel 7 journeys limited to `@mobile` tags). `CLAUDE.md` itself is untracked.
+Ruff only selects `E9,F63,F7,F82` (syntax errors, undefined names), so a clean run says little. CI runs pytest on Python 3.11, 3.12 and 3.14: code must stay 3.11-compatible although the image runs 3.14.
 
-## 5. Known Bugs, Blockers & Technical Debt
+Run only the checks and browser journeys the change affects. Playwright journeys run the real routers against synthetic app adapters (`scripts/e2e_server.py`), so they are not evidence that a real child app or NAS works. Catalog installs only work on Linux.
 
-- The handoff identified no specific product defect, incomplete feature, failing check, or active release blocker. Current defect and backlog status are unknown.
-- The installed Unslop version requires React and Tailwind. This project uses Vue, so Impeccable is the active UI workflow. Reassess compatibility if a suitable Unslop version becomes available or the user explicitly requests it.
+## Architecture
 
-## 6. Architectural Decisions & Constraints
+### Layers
 
-- Preserve the single-appliance architecture. Supervise managed applications as processes. Per-app Docker containers, Debrid functionality, and cloud remotes are out of scope.
-- Keep HTTP routes in `api/routers/`, shared behavior in `core/`, and application-specific behavior in `applications/`.
-- Preserve media libraries during uninstall, backup, and restore. Keep credentials out of logs, API responses, screenshots, and documentation examples.
-- Check `.env.example`, Compose files, NAS templates, and relevant documentation together for environment variable, port, and Settings changes. Preserve Linux and Unraid compatibility and retain intentional runtime pins.
-- Preserve the Vue 3 and Vite architecture, existing themes, responsive behavior, and translation conventions. Reuse shared controls and follow `DESIGN.md`. Use Impeccable in Operate mode for UI work and verify relevant desktop and mobile behavior. Use `vue-patterns` for applicable Vue changes. Adding Pinia or Nuxt requires a project need independent of skill examples.
-- Use the smallest clear change that covers affected callers, fixtures, and documentation. Add focused regression coverage when it protects meaningful behavior. Keep durable project defaults in `AGENTS.md` and record lasting decisions in the relevant authoritative document.
-- Apply task-specific workflows where relevant. Use `security-review` for changes to trust boundaries, `docker-patterns` for container and installation changes, `python-testing` for meaningful pytest work, and `e2e-testing` for Playwright coverage or browser regressions. The supplied workflow calls for Context7 on dependency-specific questions when available, with official sources as fallback. Resolve the library ID first, match installed versions where possible, and exclude secrets and proprietary source code from queries.
-- A push to `main` that changes image contents triggers a stable release; documentation-only pushes only republish the website. Use `beta` for requested nightly work. Promotion to `main` requires an explicit request for a stable release. Local edits carry no publication authorization.
-- All changes and new code go on `beta` (or a branch cut from `origin/beta`), never on `main`. Only test and build on a `beta`-based checkout. The live appliance runs the beta image.
+- `api/routers/` – HTTP only, one module per area.
+- `core/` – shared logic: supervisor, installer, auth, VPN, backups, updater, Home widgets.
+- `core/integrations/` – API clients for the child apps, plus the wiring engine (`engine.py`) and lifecycle orchestration (`lifecycle.py`).
+- `applications/` – one plugin per catalog app: an `AppManifest` plus install and launch behavior on top of `BaseApplication` (`ArrApplication` for Servarr apps). The catalog is `PLUGIN_CLASSES` in `applications/catalog.py`; adding to it needs an explicit product decision. App-specific install and launch behavior belongs here.
 
-## 7. Immediate Next Steps
+### Startup
 
-1. [ ] Read `AGENTS.md` and `CONTRIBUTING.md` (both exist and are tracked). Read `docs/testing.md` before choosing checks, `DESIGN.md` before UI work, and `docs/release-readiness.md` before assessing platform readiness.
-2. [ ] Confirm what the uncommitted AI Assistant and frontend changes are meant to be, and whether they belong on `codex/debian13`. Locate the documented dependency installation commands. Vite dev (`npm --prefix frontend run dev`, port 5173) proxies to the manager on 8080.
-3. [ ] Obtain the current milestone, first assigned issue, and acceptance criteria. This handoff contains no assigned implementation task.
-4. [ ] Once the first task is defined, inspect its callers, tests, and configuration. Run the focused checks relevant to that task and report the results with any platform limits.
+`main.py` validates storage and runs uvicorn in a thread. The real boot is the lifespan in `api/app.py`: it prints the first-run setup token, then starts apps in the background so the dashboard answers immediately. Order: VPN → FlareSolverr/qBittorrent/SABnzbd → Prowlarr → everything else → full wiring, with the Cloudflare tunnel last. The same function starts the long-running loops (power save, VPN isolation, update scheduler, paused-download resume, notifications).
 
-## 8. Verification & Commands
+### App lifecycle
 
-Run the documented commands from the repository root with dependencies already installed. Exact dependency installation and development server commands were not supplied.
+`ProcessSupervisor.get()` (singleton) owns every child process: restart backoff, crash-loop detection, reclaiming leftover processes. After an install, `finalize_application_install` runs: start → wait healthy → read API key → apply the shared admin login (Servarr) → `run_full_wiring`. Install progress is in-memory (`core/install_jobs.py`). Updates (`core/updater.py`) snapshot, reinstall, health check and roll back on failure. `core/defaults/` applies best-practice settings to installed apps and records them in a ledger (`docs/design/best-practice-defaults.md`).
 
-| Purpose | Command |
-| --- | --- |
-| Backend tests | `poetry run pytest -q` |
-| Python lint | `poetry run ruff check core api applications tests scripts/e2e_server.py` |
-| Frontend unit tests | `npm --prefix frontend test` |
-| Frontend build | `npm --prefix frontend run build` |
-| Focused browser journey | `npm --prefix frontend run test:e2e -- --grep "<flow>"` |
-| Start real-appliance test environment | `./scripts/test-env.sh up` |
-| Read appliance test logs | `./scripts/test-env.sh logs` |
-| Stop appliance test environment | `./scripts/test-env.sh down` |
+Apps in `VPN_TUNNELED_APPS` (qBittorrent, Prowlarr, FlareSolverr, Shelfmark) must not start without a working tunnel and kill switch while the VPN is enabled; call `vpn_manager.assert_can_start_tunneled_app` on any new start path. Usenet clients stay off the VPN. `core/vpn.py` is the public entry point for the `vpn_*` modules.
 
-Target affected backend tests first. Run affected browser journeys when interactions, routing, authentication, or browser rendering change. See `docs/testing.md` for the focused WebKit scripts. GitHub Actions runs only a Chromium smoke journey ("first installation", desktop project) on pushes and pull requests to `beta` via `.github/workflows/browser-smoke.yml`; other journeys stay local, and a full browser suite is not required for every beta push.
+### Auth
 
-Report checks actually executed. Distinguish synthetic browser adapters from real child-app or NAS acceptance. Hardware verification requires testing on the relevant hardware.
+There is no global auth middleware or router dependency. `SetupGateMiddleware` closes `/api` only until the first admin exists; after that **each handler must authenticate itself** with `auth_manager.authenticate_request` (admin) or `authenticate_member_request` (media-user accounts). `authenticate_request` also accepts TV and Homey bearer tokens, limited to path allowlists in `core/tv_devices.py` and `core/homey_connections.py`. Browser sessions are an HttpOnly cookie plus an `X-CSRF-Token` header on mutating requests. The OpenAPI docs are off unless `AMM_API_DOCS=1`. There is no CORS, and the CSP in `api/app.py` must be extended for any new external resource.
 
-## Missing Context
+A new router has to be registered in `create_app()`, and also in `scripts/e2e_server.py` if a browser journey needs it. In tests, use the `signed_in` or `admin_session` fixtures from `tests/conftest.py`.
 
-- Current product milestone, first assigned issue, priority, and acceptance criteria.
-- Current branch and commit, working tree status, and any in-progress changes relevant to the handoff.
-- Verified working features and supported application catalog, including which adapters and operator flows have passed acceptance.
-- Current defects, incomplete work, technical debt, failing checks, and platform-specific blockers.
-- Exact runtime versions, key dependency versions, dependency installation commands, development server commands, local URLs, and required environment setup.
-- Database or persistence technology, storage locations, API and startup entry points, and process supervision and recovery details.
-- Latest local, CI, browser, and real-appliance test results, including which target platforms have been exercised.
-- Any additional architectural alternatives previously tried or rejected and the reasons for those decisions.
+### State
+
+No database. Everything is files under `AMM_CONFIG_DIR`. `core/settings.py` exposes a `settings` singleton: `AMM_*` env vars plus UI-editable keys persisted to `amm_config.json`. A new persisted setting touches `_PERSISTED_KEYS`, `_PERSISTED_ENV` and `as_serialisable_dict`; keys in `_FILE_WINS_KEYS` let the saved file override the env var, others the reverse.
+
+Credentials go in the encrypted `secret_store` (`core/crypto.py`). For files holding credentials use `write_private_text` (`core/file_io.py`); for files in child-app-writable directories use `read_text_nofollow` / `write_text_nofollow` (`core/storage.py`) to avoid following symlinks.
+
+### Frontend
+
+- No Pinia. Components sit flat in `frontend/src/`, with `composables/` and `settings/`.
+- The router (hash history) renders empty components; `App.vue` picks the panel from `route.name`, and also switches between sign-in, member view, wizard and dashboard.
+- All API calls go through `src/api.js` (handles CSRF and 401s).
+- i18n: the English string **is** the key. Add `[nl, de, fr]` for it in `src/i18n/locales/table.js`; `vite-plugin-locales.js` builds one lazy chunk per language. Format dates with `regionLocale()`, not the UI language.
+- Shared controls (`.ui-input`, `.ui-btn*`, `.ui-switch`) live in `src/style.css`; dropdowns use `UiSelect.vue`. Don't restyle them in scoped SFC styles.
+
+## Constraints
+
+- No Debrid functionality or cloud remotes.
+- Uninstall, backup and restore must never delete media libraries.
+- Never log or return secrets (the one-time setup token in the startup log is the deliberate exception).
+- Runtime pins (Node 22, Python 3.14 manager / 3.13 child apps, JRE 25, cloudflared) are intentional; see `CONTRIBUTING.md` before touching them. Outdated child app versions are not a bug.
+- Changes to env vars, ports or Settings must update `.env.example`, the Compose files, `deploy/synology/`, `deploy/unraid.xml` and the docs together.
+- No `ffmpeg` Debian package (jellyfin-ffmpeg provides it), and no Chromium/Xvfb on arm64.
+
+### NAS compatibility
+
+Check changes to networking, processes, privileges, paths, packages or Docker against all three (details in `.cursor/rules/nas-compatibility.mdc`):
+
+- **Unraid**: PUID/PGID often `99:100`, paths under `/mnt/user`.
+- **Synology DSM**: no kernel WireGuard (uses `wireguard-go`); iptables often lacks `addrtype`, `comment` and `owner` matches.
+- **TrueNAS SCALE** (not CORE): apps uid often `568`; downloads and media on one dataset for hardlinks.
+
+If an optional kernel feature is missing, log a warning and keep the tunnel up. If a change can't work on one platform, say so.
+
+## Branches and releases
+
+- All work goes on `beta` or a branch cut from `origin/beta`, never `main`. Test and build only on a `beta`-based checkout; the live appliance runs the beta image.
+- Pushing to `beta` publishes `:nightly`. Pushing image-affecting changes to `main` publishes a **stable release**; do that only on an explicit request.
+- AI assistant features (MCP, external LLM APIs) must not land on `beta`.

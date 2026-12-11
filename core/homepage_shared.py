@@ -36,7 +36,11 @@ _SICK_STATES = frozenset({"crash_loop", "failed", "rollback_failed"})
 def _running_names() -> set[str]:
     try:
         supervisor = ProcessSupervisor.get()
-        return {item["name"] for item in supervisor.list_processes() if item.get("state") == "running"}
+        return {
+            item["name"]
+            for item in supervisor.list_processes()
+            if item.get("state") == "running"
+        }
     except Exception:
         return set()
 
@@ -135,7 +139,12 @@ def _when_sort_key(item: dict[str, Any]) -> float:
         return 0.0
 
 
-def _get_json(url: str, *, headers: Optional[dict[str, str]] = None, params: Optional[dict[str, Any]] = None) -> Any:
+def _get_json(
+    url: str,
+    *,
+    headers: Optional[dict[str, str]] = None,
+    params: Optional[dict[str, Any]] = None,
+) -> Any:
     data, _error = hp._fetch_json(url, headers=headers, params=params)
     return data
 
@@ -148,7 +157,9 @@ def _fetch_json(
     timeout: float | None = None,
 ) -> tuple[Any, str | None]:
     try:
-        resp = requests.get(url, headers=headers or {}, params=params, timeout=timeout or _TIMEOUT)
+        resp = requests.get(
+            url, headers=headers or {}, params=params, timeout=timeout or _TIMEOUT
+        )
         if resp.status_code == 200:
             return resp.json(), None
         return None, f"HTTP {resp.status_code}"

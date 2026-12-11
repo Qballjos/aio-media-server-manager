@@ -69,7 +69,11 @@ def test_login_failure_leaves_client_signed_out():
 def test_enable_all_libraries_puts_each_library():
     client = _client()
     client.http.post.return_value = _resp(
-        200, [{"id": "a", "name": "Movies", "enabled": False}, {"id": "b", "name": "TV", "enabled": True}]
+        200,
+        [
+            {"id": "a", "name": "Movies", "enabled": False},
+            {"id": "b", "name": "TV", "enabled": True},
+        ],
     )
     client.http.put.return_value = _resp(200)
     assert client.enable_all_libraries("jellyfin") is True
@@ -80,7 +84,10 @@ def test_enable_all_libraries_puts_each_library():
         client.base_url + "/settings/jellyfin/library/a",
         client.base_url + "/settings/jellyfin/library/b",
     ]
-    assert all(call.kwargs["json"] == {"enabled": True} for call in client.http.put.call_args_list)
+    assert all(
+        call.kwargs["json"] == {"enabled": True}
+        for call in client.http.put.call_args_list
+    )
 
 
 def test_initialize_marks_seerr_setup_complete():
@@ -97,7 +104,9 @@ def test_connect_sonarr_and_radarr_send_required_fields():
     assert client.connect_sonarr(api_key="k") is True
     assert client.http.post.call_args.kwargs["json"]["enableSeasonFolders"] is True
     assert client.connect_radarr(api_key="k") is True
-    assert client.http.post.call_args.kwargs["json"]["minimumAvailability"] == "released"
+    assert (
+        client.http.post.call_args.kwargs["json"]["minimumAvailability"] == "released"
+    )
 
 
 def test_api_key_header_dropped_once_signed_in():

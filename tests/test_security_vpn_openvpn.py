@@ -9,7 +9,12 @@ import pytest
 
 import core.vpn as vpn_mod
 from core.settings import Settings
-from core.vpn import VpnManager, sanitize_openvpn_profile, save_vpn_config_text, select_vpn_config_path
+from core.vpn import (
+    VpnManager,
+    sanitize_openvpn_profile,
+    save_vpn_config_text,
+    select_vpn_config_path,
+)
 
 HOSTILE = """client
 dev tun
@@ -51,8 +56,19 @@ def _settings(tmp_path: Path) -> Settings:
 
 def test_sanitizer_drops_script_plugin_and_file_directives():
     cleaned, dropped = sanitize_openvpn_profile(HOSTILE)
-    for name in ("script-security", "up", "down", "route-up", "plugin", "management",
-                 "management-client-auth", "iproute", "log-append", "config", "tls-verify"):
+    for name in (
+        "script-security",
+        "up",
+        "down",
+        "route-up",
+        "plugin",
+        "management",
+        "management-client-auth",
+        "iproute",
+        "log-append",
+        "config",
+        "tls-verify",
+    ):
         assert name in dropped
     lines = [line.strip() for line in cleaned.splitlines()]
     assert not any("evil" in line for line in lines)
@@ -90,7 +106,9 @@ def test_select_vpn_config_path_stays_in_vpn_directory(tmp_path: Path):
             select_vpn_config_path(cfg, bad)
 
 
-def test_openvpn_launch_uses_sanitized_copy_and_script_security_1(tmp_path: Path, monkeypatch):
+def test_openvpn_launch_uses_sanitized_copy_and_script_security_1(
+    tmp_path: Path, monkeypatch
+):
     cfg = _settings(tmp_path)
     profile = cfg.config_dir / "vpn" / "client.ovpn"
     # A profile written by an older build that never filtered directives.
@@ -120,7 +138,9 @@ def test_openvpn_launch_uses_sanitized_copy_and_script_security_1(tmp_path: Path
     assert runtime.stat().st_mode & 0o777 == 0o600
 
 
-def test_settings_api_restricts_path_and_reports_stripped_directives(tmp_path: Path, monkeypatch, setup_complete):
+def test_settings_api_restricts_path_and_reports_stripped_directives(
+    tmp_path: Path, monkeypatch, setup_complete
+):
     from api.routers import settings as settings_api
     from tests.test_settings_api import _client
 
@@ -128,7 +148,11 @@ def test_settings_api_restricts_path_and_reports_stripped_directives(tmp_path: P
     monkeypatch.setattr(settings_api, "_ensure_authenticated", lambda request: None)
     res = client.patch(
         "/api/settings",
-        json={"vpn_protocol": "openvpn", "vpn_config_text": HOSTILE, "vpn_config_path": "client.ovpn"},
+        json={
+            "vpn_protocol": "openvpn",
+            "vpn_config_text": HOSTILE,
+            "vpn_config_path": "client.ovpn",
+        },
     )
     assert res.status_code == 200
     stored = cfg.config_dir / "vpn" / "client.ovpn"
@@ -140,5 +164,7 @@ def test_settings_api_restricts_path_and_reports_stripped_directives(tmp_path: P
     assert rejected.status_code == 422
     assert cfg.vpn_config_path == stored.resolve()
     # Re-sending the current path (what the Settings form does) stays accepted.
-    same = client.patch("/api/settings", json={"vpn_config_path": str(cfg.vpn_config_path)})
+    same = client.patch(
+        "/api/settings", json={"vpn_config_path": str(cfg.vpn_config_path)}
+    )
     assert same.status_code == 200

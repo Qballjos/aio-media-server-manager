@@ -10,8 +10,12 @@ from core.auth import auth_manager
 from core.support import Owner, SupportReports
 
 router = APIRouter(prefix="/api/support", tags=["Support"])
-Subject = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
-Message = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+Subject = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)
+]
+Message = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)
+]
 
 
 class Reply(BaseModel):
@@ -54,7 +58,12 @@ def list_reports(request: Request, response: Response):
     owner = _owner(request)
     rows = _store().list(owner)
     response.headers["Cache-Control"] = "no-store"
-    return {"reports": rows, "new_count": sum(row["status"] == "new" for row in rows) if owner is None else 0}
+    return {
+        "reports": rows,
+        "new_count": (
+            sum(row["status"] == "new" for row in rows) if owner is None else 0
+        ),
+    }
 
 
 @router.post("", status_code=201)
@@ -75,7 +84,9 @@ def get_report(report_id: str, request: Request, response: Response):
 
 
 @router.post("/{report_id}/replies", status_code=201)
-def reply_to_report(report_id: str, payload: Reply, request: Request, background: BackgroundTasks):
+def reply_to_report(
+    report_id: str, payload: Reply, request: Request, background: BackgroundTasks
+):
     owner = _owner(request)
     store = _store()
     if not store.reply(report_id, owner, payload.message):
@@ -84,8 +95,11 @@ def reply_to_report(report_id: str, payload: Reply, request: Request, background
         member = store.owner(report_id)
         if member:
             background.add_task(
-                member_notifications.notify_member, member[0], "support_reply",
-                "New reply to your support report", f"{member[1]}: {payload.message[:300]}",
+                member_notifications.notify_member,
+                member[0],
+                "support_reply",
+                "New reply to your support report",
+                f"{member[1]}: {payload.message[:300]}",
                 f"/#/settings/support?report={report_id}",
             )
     return store.detail(report_id, owner)

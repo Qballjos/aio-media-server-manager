@@ -39,7 +39,10 @@ def in_window(now: datetime, start: str, end: str, days: str) -> bool:
 def activity_reason() -> str | None:
     if pause_reason():
         return "maintenance"
-    if any(int(item.get("speed_bps") or 0) > 0 for item in homepage_downloads()["downloads"]):
+    if any(
+        int(item.get("speed_bps") or 0) > 0
+        for item in homepage_downloads()["downloads"]
+    ):
         return "download"
     if now_playing("127.0.0.1"):
         return "playback"
@@ -66,7 +69,10 @@ class PowerSave:
     async def _tick(self, now: datetime | None = None) -> None:
         local = local_now(settings.timezone, now=now)
         self._in_window = settings.power_save_enabled and in_window(
-            local, settings.power_save_start, settings.power_save_end, settings.power_save_days
+            local,
+            settings.power_save_start,
+            settings.power_save_end,
+            settings.power_save_days,
         )
         power_state.set_window(self._in_window)
         self._blocked_reason = None
@@ -101,7 +107,9 @@ class PowerSave:
         if self._idle_since is None:
             self._idle_since = local
         # Elapsed time, not wall-clock difference: a DST fall-back would otherwise go negative.
-        self._idle_minutes = int((local.timestamp() - self._idle_since.timestamp()) // 60)
+        self._idle_minutes = int(
+            (local.timestamp() - self._idle_since.timestamp()) // 60
+        )
         if self._idle_minutes < IDLE_MINUTES:
             await self._restore_leftovers()
             return

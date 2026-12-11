@@ -23,7 +23,9 @@ def test_access_gate_includes_seerr_and_skips_media_servers():
 
 def test_policy_include_emails_or_locked_cloudflare_only():
     google = [{"id": "g", "type": "google", "restrict_to_account_members": False}]
-    assert policy_include(google, ["me@example.com"]) == [{"email": {"email": "me@example.com"}}]
+    assert policy_include(google, ["me@example.com"]) == [
+        {"email": {"email": "me@example.com"}}
+    ]
     with pytest.raises(CloudflareApiError):
         policy_include(google, [])
     locked = [{"id": "cf", "type": "cloudflare", "restrict_to_account_members": True}]
@@ -84,13 +86,24 @@ async def test_apply_access_creates_arr_and_seerr_only(tmp_path: Path, monkeypat
         raise AssertionError((method, path))
 
     monkeypatch.setattr("core.cloudflare_access._cf_request", fake_cf)
-    monkeypatch.setattr("core.cloudflare_access.decode_tunnel_token", lambda: {"account_id": "acc"})
-    monkeypatch.setattr("core.cloudflare_access.planned_routes", lambda **kwargs: _routes())
+    monkeypatch.setattr(
+        "core.cloudflare_access.decode_tunnel_token", lambda: {"account_id": "acc"}
+    )
+    monkeypatch.setattr(
+        "core.cloudflare_access.planned_routes", lambda **kwargs: _routes()
+    )
 
     result = await apply_access(emails="me@example.com")
     assert {row["name"] for row in result["applied"]} == {"sonarr", "seerr"}
-    posts = [body for method, path, body in calls if method == "POST" and path.endswith("/access/apps")]
-    assert {body["domain"] for body in posts} == {"tv.example.com", "requests.example.com"}
+    posts = [
+        body
+        for method, path, body in calls
+        if method == "POST" and path.endswith("/access/apps")
+    ]
+    assert {body["domain"] for body in posts} == {
+        "tv.example.com",
+        "requests.example.com",
+    }
     seerr = next(body for body in posts if body["domain"] == "requests.example.com")
     assert seerr["session_duration"] == "24h"
     assert seerr["type"] == "self_hosted"
@@ -109,8 +122,16 @@ async def test_apply_access_removes_only_apps_aio_created(tmp_path: Path, monkey
             "emails": ["me@example.com"],
             "policy_id": "pol1",
             "apps": {
-                "sonarr": {"id": "app-sonarr", "hostname": "tv.example.com", "created": True},
-                "seerr": {"id": "hand-made", "hostname": "requests.example.com", "created": False},
+                "sonarr": {
+                    "id": "app-sonarr",
+                    "hostname": "tv.example.com",
+                    "created": True,
+                },
+                "seerr": {
+                    "id": "hand-made",
+                    "hostname": "requests.example.com",
+                    "created": False,
+                },
             },
         }
     )
@@ -121,9 +142,21 @@ async def test_apply_access_removes_only_apps_aio_created(tmp_path: Path, monkey
             deleted.append(path)
             return {}
         if method == "GET" and path.endswith("/identity_providers"):
-            return [{"id": "cf", "name": "Cloudflare", "type": "cloudflare", "config": {"restrict_to_account_members": True}}]
+            return [
+                {
+                    "id": "cf",
+                    "name": "Cloudflare",
+                    "type": "cloudflare",
+                    "config": {"restrict_to_account_members": True},
+                }
+            ]
         if method == "GET" and path.endswith("/access/policies/pol1"):
-            return {"id": "pol1", "name": "AIO Access", "decision": "allow", "include": []}
+            return {
+                "id": "pol1",
+                "name": "AIO Access",
+                "decision": "allow",
+                "include": [],
+            }
         if method == "PUT" and path.endswith("/access/policies/pol1"):
             return {"id": "pol1"}
         if method == "GET" and path.endswith("/access/apps"):
@@ -134,8 +167,12 @@ async def test_apply_access_removes_only_apps_aio_created(tmp_path: Path, monkey
     for row in routes:
         row["enabled"] = False
     monkeypatch.setattr("core.cloudflare_access._cf_request", fake_cf)
-    monkeypatch.setattr("core.cloudflare_access.decode_tunnel_token", lambda: {"account_id": "acc"})
-    monkeypatch.setattr("core.cloudflare_access.planned_routes", lambda **kwargs: routes)
+    monkeypatch.setattr(
+        "core.cloudflare_access.decode_tunnel_token", lambda: {"account_id": "acc"}
+    )
+    monkeypatch.setattr(
+        "core.cloudflare_access.planned_routes", lambda **kwargs: routes
+    )
 
     result = await apply_access(emails=None)
     assert deleted == ["/accounts/acc/access/apps/app-sonarr"]

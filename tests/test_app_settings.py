@@ -19,7 +19,9 @@ def test_validate_port_bounds():
         validate_port(8080, reserved={8080})
 
 
-def test_patch_application_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, signed_in):
+def test_patch_application_settings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, signed_in
+):
     cfg = Settings(
         config_dir=tmp_path / "config",
         download_dir=tmp_path / "downloads",
@@ -59,7 +61,9 @@ def test_patch_application_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     assert resp.status_code == 409
 
 
-def test_neutarr_settings_include_setup_token(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, signed_in):
+def test_neutarr_settings_include_setup_token(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, signed_in
+):
     cfg = Settings(
         config_dir=tmp_path / "config",
         download_dir=tmp_path / "downloads",
@@ -91,7 +95,9 @@ def test_neutarr_settings_include_setup_token(tmp_path: Path, monkeypatch: pytes
     assert "setup_token" not in other.json()
 
 
-def test_patch_qbittorrent_vuetorrent_switch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, signed_in):
+def test_patch_qbittorrent_vuetorrent_switch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, signed_in
+):
     cfg = Settings(
         config_dir=tmp_path / "config",
         download_dir=tmp_path / "downloads",
@@ -115,11 +121,17 @@ def test_patch_qbittorrent_vuetorrent_switch(tmp_path: Path, monkeypatch: pytest
         root = vuetorrent_dir(config_dir)
         public = root / "public"
         public.mkdir(parents=True, exist_ok=True)
-        (public / "index.html").write_text(f"<html>vt{len(installs)}</html>", encoding="utf-8")
-        (root / "version.txt").write_text(f"v2.test.{len(installs)}\n", encoding="utf-8")
+        (public / "index.html").write_text(
+            f"<html>vt{len(installs)}</html>", encoding="utf-8"
+        )
+        (root / "version.txt").write_text(
+            f"v2.test.{len(installs)}\n", encoding="utf-8"
+        )
         return {"version": f"v2.test.{len(installs)}"}
 
-    monkeypatch.setattr("applications.qbittorrent.vuetorrent.install_vuetorrent", fake_install)
+    monkeypatch.setattr(
+        "applications.qbittorrent.vuetorrent.install_vuetorrent", fake_install
+    )
 
     client = TestClient(create_app())
     client.headers.update(signed_in(client))
