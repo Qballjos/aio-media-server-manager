@@ -644,6 +644,8 @@ export const TABLE = {
     'Impossible avec {name}',
   ],
   'Included in HolyArrs': ['Zit in HolyArrs', 'In HolyArrs enthalten', 'Inclus dans HolyArrs'],
+  'Open HolyArrs': ['HolyArrs openen', 'HolyArrs öffnen', 'Ouvrir HolyArrs'],
+  'Your library, requests and calendar': ['Je bibliotheek, aanvragen en kalender', 'Deine Bibliothek, Anfragen und Kalender', 'Votre bibliothèque, vos demandes et le calendrier'],
   'Movies, shows, music, subtitles and requests in one app, instead of the *Arr stack.': [
     'Films, series, muziek, ondertitels en aanvragen in één app, in plaats van de *Arr-apps.',
     'Filme, Serien, Musik, Untertitel und Anfragen in einer App, anstelle der *Arr-Apps.',

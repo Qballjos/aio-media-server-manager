@@ -9,6 +9,7 @@ import IntegrationCheck from './IntegrationCheck.vue'
 import RecommendedSettings from './settings/RecommendedSettings.vue'
 import BackupSettings from './settings/BackupSettings.vue'
 import { useBackups } from './composables/useBackups.js'
+import { useHolyarrs } from './composables/useHolyarrs.js'
 import { useSettingsAccount } from './composables/useSettingsAccount.js'
 import { useSettingsRemote } from './composables/useSettingsRemote.js'
 import { useSettingsUpdates } from './composables/useSettingsUpdates.js'
@@ -58,6 +59,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['session', 'updates', 'vpn'])
 const route = useRoute()
+const holyarrs = useHolyarrs()
 const section = computed(() => resolveSettingsSection(route.params.section))
 const currentPage = computed(() => SETTINGS_PAGES.find((page) => page.id === section.value))
 const loading = ref(false)
@@ -675,7 +677,7 @@ onBeforeUnmount(() => {
             </div>
           </form>
         </div>
-        <div class="glass-card settings-card">
+        <div v-if="!holyarrs" class="glass-card settings-card">
           <div class="settings-card-head">
             <h3>{{ $t('Seerr API key') }}</h3>
             <p>

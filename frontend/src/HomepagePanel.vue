@@ -178,8 +178,18 @@ let installPoll = null
 const hasCalendarSource = computed(() =>
   (snapshot.value.apps || []).some((app) => app.name === 'sonarr' || app.name === 'radarr'),
 )
+// HolyArrs does its own requests, calendar and discovery, so those widgets have nothing to read.
+const holyApp = computed(() => (snapshot.value.apps || []).find((app) => app.name === 'holyarrs'))
+const replacedWidgets = computed(() => {
+  if (!holyApp.value) return []
+  const gone = ['calendar', 'requests', 'trending', 'approvals']
+  // Search is left with Prowlarr only.
+  if (!snapshot.value.apps.some((app) => app.name === 'prowlarr')) gone.push('searchbar')
+  return gone
+})
 const hasWidgets = computed(
   () =>
+    holyApp.value ||
     snapshot.value.calendar.length ||
     snapshot.value.downloads.length ||
     otherDownloads.value.length ||
@@ -329,10 +339,9 @@ const widgetHasContent = computed(() => {
 })
 // Empty widgets leave Home outside edit mode, and the rows they had to themselves close up.
 const shownLayout = computed(() => {
-  if (editing.value) return gridLayout.value
-  return collapseEmptyRows(
-    gridLayout.value.filter((item) => widgetDebug.value || widgetHasContent.value[item.id]),
-  )
+  const layout = gridLayout.value.filter((item) => !replacedWidgets.value.includes(item.id))
+  if (editing.value) return layout
+  return collapseEmptyRows(layout.filter((item) => widgetDebug.value || widgetHasContent.value[item.id]))
 })
 
 function onGridChange(layout) {
@@ -344,7 +353,11 @@ const sheet = ref(null)
 const sheetItem = computed(() =>
   sheet.value?.mode === 'widget' ? gridLayout.value.find((item) => item.id === sheet.value.id) || null : null,
 )
-const missingIds = computed(() => GRID_IDS.filter((id) => !gridLayout.value.some((item) => item.id === id)))
+const missingIds = computed(() =>
+  GRID_IDS.filter(
+    (id) => !replacedWidgets.value.includes(id) && !gridLayout.value.some((item) => item.id === id),
+  ),
+)
 const elsewhere = computed(() => {
   const out = {}
   for (const id of missingIds.value) {
@@ -755,6 +768,13 @@ const {
   requestTitle,
   confirmRequest,
 } = useHomeSearch({ snapshot, shownLayout, activeBp, trendingMore, loadSnapshot, apiRequest, readJson })
+watch(
+  holyApp,
+  (app) => {
+    if (app) searchProvider.value = 'prowlarr'
+  },
+  { immediate: true },
+)
 
 /** Move focus into a Home dialog when it opens and back to what opened it when it closes. */
 function focusDialog(source, selector) {
@@ -988,6 +1008,22 @@ onUnmounted(() => {
         :class="{ 'is-preview': previewing }"
         :style="previewing ? { maxWidth: `${BREAKPOINTS[activeBp].preview}px` } : null"
       >
+        <a
+          v-if="holyApp && !editing"
+          class="home-holyarrs glass-card"
+          :href="holyApp.url"
+          target="_blank"
+          rel="noopener noreferrer"
+          @click="openApp($event, 'holyarrs', holyApp.url)"
+        >
+          <img :src="appIconSrc('holyarrs')" alt="" class="home-holyarrs-icon" />
+          <span class="home-holyarrs-copy">
+            <strong>HolyArrs</strong>
+            <span class="home-muted">{{ $t('Your library, requests and calendar') }}</span>
+          </span>
+          <span class="ui-btn ui-btn-primary">{{ $t('Open HolyArrs') }}</span>
+        </a>
+
         <HomeGrid
           :layout="shownLayout"
           :bp="activeBp"
@@ -1008,6 +1044,7 @@ onUnmounted(() => {
               <form class="home-search-pill glass-pill" role="search" @submit.prevent="runSearch">
                 <label class="home-sr" for="home-search-provider">{{ $t('Search in') }}</label>
                 <UiSelect
+                  v-if="!holyApp"
                   id="home-search-provider"
                   v-model="searchProvider"
                   class="home-search-provider"
