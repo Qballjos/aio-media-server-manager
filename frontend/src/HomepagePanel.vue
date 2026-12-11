@@ -12,6 +12,7 @@ import {
   BREAKPOINTS,
   GRID_IDS,
   WIDGETS,
+  holyHome,
   collapseEmptyRows,
   dockHidden,
   firstFree,
@@ -180,9 +181,10 @@ const hasCalendarSource = computed(() =>
 )
 // HolyArrs does its own requests, calendar and discovery, so those widgets have nothing to read.
 const holyApp = computed(() => (snapshot.value.apps || []).find((app) => app.name === 'holyarrs'))
+watch(holyApp, (app) => (holyHome.value = !!app), { immediate: true })
 const replacedWidgets = computed(() => {
   if (!holyApp.value) return []
-  const gone = ['calendar', 'requests', 'trending', 'approvals']
+  const gone = ['recent', 'calendar', 'requests', 'trending', 'approvals']
   // Search is left with Prowlarr only.
   if (!snapshot.value.apps.some((app) => app.name === 'prowlarr')) gone.push('searchbar')
   return gone
@@ -329,12 +331,12 @@ const widgetHasContent = computed(() => {
     trending: !!(s.trending.length || (s.seerr.available && isPending('trending'))),
     calendar: hasCalendarSource.value,
     approvals: pendingRequests.value.length > 0,
-    downloads: !!(s.downloads.length || downloadPause.value.paused),
+    downloads: !!(s.downloads.length || downloadPause.value.paused || holyApp.value),
     playing: hasMediaServer.value,
     storage: true,
     server: true,
     attention: true,
-    other: otherDownloads.value.length > 0,
+    other: !!(otherDownloads.value.length || holyApp.value),
   }
 })
 // Empty widgets leave Home outside edit mode, and the rows they had to themselves close up.

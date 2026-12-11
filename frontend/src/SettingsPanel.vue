@@ -3,13 +3,13 @@ import { regionLocale } from './regionLocale.js'
 import { useI18n } from 'vue-i18n'
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { resolveSettingsSection, SETTINGS_PAGES } from './settingsNavigation.js'
+import { resolveSettingsSection, SETTINGS_GROUPS, SETTINGS_PAGES } from './settingsNavigation.js'
 import SettingsSidebar from './SettingsSidebar.vue'
 import IntegrationCheck from './IntegrationCheck.vue'
 import RecommendedSettings from './settings/RecommendedSettings.vue'
 import BackupSettings from './settings/BackupSettings.vue'
 import { useBackups } from './composables/useBackups.js'
-import { useHolyarrs } from './composables/useHolyarrs.js'
+import { useInstalledApps } from './composables/useInstalledApps.js'
 import { useSettingsAccount } from './composables/useSettingsAccount.js'
 import { useSettingsRemote } from './composables/useSettingsRemote.js'
 import { useSettingsUpdates } from './composables/useSettingsUpdates.js'
@@ -59,7 +59,14 @@ const props = defineProps({
 })
 const emit = defineEmits(['session', 'updates', 'vpn'])
 const route = useRoute()
-const holyarrs = useHolyarrs()
+const installed = useInstalledApps()
+// Media accounts come from Seerr, so the Users page goes when Seerr does.
+const navigation = computed(() =>
+  SETTINGS_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => item.id !== 'users' || installed('seerr')),
+  })),
+)
 const section = computed(() => resolveSettingsSection(route.params.section))
 const currentPage = computed(() => SETTINGS_PAGES.find((page) => page.id === section.value))
 const loading = ref(false)
@@ -524,7 +531,7 @@ onBeforeUnmount(() => {
 <template>
   <PreflightReview ref="preflightReview" />
   <section class="settings-page animate-fade" :aria-label="$t('Settings')">
-    <SettingsSidebar :section="section" />
+    <SettingsSidebar :section="section" :navigation="navigation" />
     <div class="settings-content material-content">
       <header class="settings-header">
         <h2 class="section-title">{{ $t(currentPage.label) }}</h2>
@@ -563,7 +570,7 @@ onBeforeUnmount(() => {
 
       <SupportSettings v-else-if="section === 'support'" administrator />
 
-      <MediaUsersSettings v-else-if="section === 'users'" />
+      <MediaUsersSettings v-else-if="section === 'users' && installed('seerr')" />
 
       <NotificationSettings v-else-if="section === 'notifications'" />
 
@@ -624,7 +631,7 @@ onBeforeUnmount(() => {
         <RecommendedSettings />
         <TvConnections />
         <HomeyConnections />
-        <div class="glass-card settings-card">
+        <div v-if="installed('jellyfin')" class="glass-card settings-card">
           <div class="settings-card-head">
             <h3>{{ $t('Jellyfin API key') }}</h3>
             <p>
@@ -677,7 +684,7 @@ onBeforeUnmount(() => {
             </div>
           </form>
         </div>
-        <div v-if="!holyarrs" class="glass-card settings-card">
+        <div v-if="installed('seerr')" class="glass-card settings-card">
           <div class="settings-card-head">
             <h3>{{ $t('Seerr API key') }}</h3>
             <p>

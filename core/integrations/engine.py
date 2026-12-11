@@ -13,7 +13,7 @@ from typing import Any, Callable
 from pathlib import Path
 
 from applications.catalog import ApplicationCatalog
-from core.crypto import mask_secret
+from core.crypto import mask_secret, secret_store
 from core.install_jobs import set_wiring_progress
 from core.integrations.arr_app import ArrAppClient
 from core.integrations.bazarr import BazarrClient
@@ -282,6 +282,26 @@ class IntegrationEngine:
             f"seed_settings={','.join(newly_seeded) or '-'}"
         )
         return _step("prowlarr", "starter_indexers", ok, detail)
+
+    def _claim_plex(self, client: PlexClient) -> list[dict[str, Any]]:
+        """Use the claim code from the setup wizard, once."""
+        code = secret_store.get_secret("plex_claim")
+        if not code:
+            return []
+        steps = []
+        if not client.token:
+            result = client.claim(code)
+            if result is None:
+                return []
+            detail = (
+                "linked to your Plex account"
+                if result
+                else "code refused or expired; sign in from the Plex web page"
+            )
+            steps.append(_step("plex", "claim_server", result, detail))
+        # Codes work once and expire after four minutes.
+        secret_store.delete_secret("plex_claim")
+        return steps
 
     def _wire_holyarrs(self, layout, *, sab_key: str | None) -> list[dict[str, Any]]:
         from core.integrations.holyarrs import HolyarrsClient, wire_holyarrs
@@ -837,6 +857,7 @@ class IntegrationEngine:
             set_wiring_progress("Configuring Plex media libraries")
             plex_config = self._catalog.get("plex").config_dir
             plex_client = PlexClient(port=plex_port, config_dir=plex_config)
+            steps.extend(self._claim_plex(plex_client))
             plex_ok = plex_client.set_transcoder_temp_directory(
                 str(layout.transcode_plex)
             )
