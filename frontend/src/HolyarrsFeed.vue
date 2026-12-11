@@ -83,10 +83,10 @@ const headline = computed(() =>
 </script>
 
 <template>
-  <article class="hf" :class="`hf-${kind}`">
+  <article class="home-card glass-card hf" :class="`hf-${kind}`">
     <!-- New -->
     <template v-if="kind === 'new'">
-      <header class="hf-head">
+      <header class="home-rail-head hf-head">
         <h3>{{ $t('New in HolyArrs') }}</h3>
         <a :href="link('/library')" target="_blank" rel="noopener noreferrer" @click="emit('open', $event, link('/library'))">{{ $t('Library') }}</a>
       </header>
@@ -127,7 +127,7 @@ const headline = computed(() =>
 
     <!-- Coming up -->
     <template v-else-if="kind === 'soon'">
-      <header class="hf-head">
+      <header class="home-rail-head hf-head">
         <h3>{{ $t('Coming up') }}</h3>
         <a :href="link('/calendar')" target="_blank" rel="noopener noreferrer" @click="emit('open', $event, link('/calendar'))">{{ $t('Calendar') }}</a>
       </header>
@@ -152,7 +152,7 @@ const headline = computed(() =>
 
     <!-- Requests -->
     <template v-else>
-      <header class="hf-head">
+      <header class="home-rail-head hf-head">
         <h3 class="hf-say">{{ headline }}</h3>
         <a :href="link('/requests')" target="_blank" rel="noopener noreferrer" @click="emit('open', $event, link('/requests'))">{{ $t('Open requests') }}</a>
       </header>
@@ -177,28 +177,20 @@ const headline = computed(() =>
 <style scoped>
 /* HolyArrs's own tokens: Light by default, dark when Home is dark. */
 .hf {
-  --bg: #ffffff;
-  --s2: #f2f2f4;
-  --s3: #e9e9ec;
-  --line: rgb(0 0 0 / 8%);
-  --text: #1d1d1f;
-  --muted: #6e6e73;
-  --accent-text: #cf2c23;
-  --accent-fill: #d42d24;
-  --have: #1f9d48;
-  --dl: #4f46e5;
+  --muted: var(--text-muted);
+  --text: var(--text-main);
+  --line: color-mix(in srgb, var(--text-main) 12%, transparent);
+  --s3: color-mix(in srgb, var(--text-main) 16%, transparent);
+  --accent-text: var(--color-primary);
+  --have: var(--color-success-fg);
+  --dl: var(--color-info-fg, var(--color-primary));
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 12px;
   height: 100%;
   overflow: auto;
-  padding: 16px 18px;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 16px;
   color: var(--text);
-  letter-spacing: -0.006em;
 }
 .hf a,
 .hf a.hf-art {
@@ -422,11 +414,11 @@ const headline = computed(() =>
   font-weight: 600;
 }
 .hf-pill-blue {
-  background: rgb(79 70 229 / 14%);
+  background: color-mix(in srgb, var(--dl) 18%, transparent);
   color: var(--dl);
 }
 .hf-pill-green {
-  background: rgb(31 157 72 / 14%);
+  background: color-mix(in srgb, var(--have) 18%, transparent);
   color: var(--have);
 }
 @media (max-width: 719px) {
@@ -436,15 +428,3 @@ const headline = computed(() =>
 }
 </style>
 
-<style>
-/* Unscoped on purpose: the theme attribute sits on <html>. */
-[data-theme='dark'] .hf {
-  --bg: #161618;
-  --s2: #1e1e21;
-  --s3: #2a2a2e;
-  --line: rgb(255 255 255 / 9%);
-  --text: #f5f5f7;
-  --muted: #a1a1a6;
-  --accent-text: #ff453a;
-}
-</style>
