@@ -325,3 +325,36 @@ def test_plex_reused_pid_without_ptrace_uses_cmdline(
     cleanup_stale_plex_pid(tmp_path)
 
     assert pid_file.exists() == preserved
+
+
+@pytest.mark.parametrize(
+    "outcome, expected, kept",
+    [(200, ["success"], False), (401, ["warning"], False), (None, [], True)],
+)
+def test_wiring_uses_the_claim_code_once(
+    monkeypatch, tmp_path, outcome, expected, kept
+):
+    import requests
+
+    from core.crypto import secret_store
+    from core.integrations.engine import IntegrationEngine
+    from core.integrations.plex import PlexClient
+
+    sent = []
+
+    def post(url, params=None, **kwargs):
+        sent.append((url, params))
+        if outcome is None:
+            raise requests.ConnectionError("not up yet")
+        return MagicMock(status_code=outcome)
+
+    monkeypatch.setattr(requests, "post", post)
+    secret_store.save_secret("plex_claim", "claim-abc")
+    client = PlexClient(config_dir=tmp_path)
+
+    steps = IntegrationEngine._claim_plex(MagicMock(), client)
+
+    assert sent == [("http://127.0.0.1:32400/myplex/claim", {"token": "claim-abc"})]
+    assert [step["status"] for step in steps] == expected
+    assert bool(secret_store.get_secret("plex_claim")) is kept
+    secret_store.delete_secret("plex_claim")
