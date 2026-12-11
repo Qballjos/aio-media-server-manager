@@ -5,11 +5,15 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from typing import Any
+from urllib.parse import quote
+
+import requests
 
 from applications.catalog import ApplicationCatalog
 from core.homepage_agenda import _details_url, _preferred_player
 from core.homepage_shared import _app_web, hp
 from core.integrations.jellyfin import jellyfin_auth_headers
+from core.integrations.plex import PlexClient
 from core.integrations.holyarrs import HolyarrsClient, HolyarrsError
 
 _TIMEOUT = 10
@@ -81,6 +85,37 @@ def _ask(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _plex_link(row: dict[str, Any], web: str, catalog: ApplicationCatalog) -> str:
+    """The title's page in Plex's web app; '' when Plex does not have it."""
+    plugin = catalog.get("plex")
+    client = PlexClient(port=plugin.port, config_dir=plugin.config_dir)
+    name = (row.get("name") or "").casefold()
+    year = row.get("year")
+    try:
+        found = requests.get(
+            f"{client.base_url}/hubs/search",
+            headers=client._headers(),
+            params={"query": row.get("name") or "", "limit": "10"},
+            timeout=4,
+        ).json()
+        ident = requests.get(
+            f"{client.base_url}/identity", headers=client._headers(), timeout=4
+        ).json()
+    except Exception:
+        return ""
+    machine = (ident.get("MediaContainer") or {}).get("machineIdentifier") or ""
+    hubs = (found.get("MediaContainer") or {}).get("Hub") or []
+    for hub in hubs if isinstance(hubs, list) else []:
+        for item in hub.get("Metadata") or []:
+            if item.get("type") not in ("movie", "show"):
+                continue
+            same_year = not (year and item.get("year")) or year == item.get("year")
+            if (item.get("title") or "").casefold() == name and same_year and machine:
+                key = quote(f"/library/metadata/{item.get('ratingKey')}", safe="")
+                return f"{web.rstrip('/')}/web/index.html#!/server/{machine}/details?key={key}"
+    return ""
+
+
 def _play_link(row: dict[str, Any], host: str, scheme: str) -> tuple[str, str]:
     """Where a ready title opens: its page in Jellyfin, else Jellyfin or Plex itself. ('', '') without a media server."""
     catalog = ApplicationCatalog()
@@ -116,6 +151,8 @@ def _play_link(row: dict[str, Any], host: str, scheme: str) -> tuple[str, str]:
                 not tmdb and (item.get("Name") or "").casefold() == name and same_year
             ):
                 return _details_url("jellyfin", web, str(item.get("Id") or "")) or web, player
+    if player == "plex":
+        return _plex_link(row, web, catalog) or web, player
     return web, player
 
 

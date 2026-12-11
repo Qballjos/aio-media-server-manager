@@ -109,3 +109,42 @@ def test_ready_title_opens_in_jellyfin_by_tmdb(monkeypatch):
     assert hh._play_link({"name": "Dune", "year": 2021}, "nas", "http")[0].endswith("id=right")
     # Not found in the library: open the media server itself.
     assert hh._play_link({"name": "Dune", "tmdb_id": 9}, "nas", "http") == ("http://nas:8096", "jellyfin")
+
+
+def test_ready_title_opens_in_plex_by_name_and_year(monkeypatch):
+    class _Px:
+        port = 32400
+        config_dir = "x"
+
+    class _Cat:
+        def get(self, name):
+            return _Px()
+
+    class _Resp:
+        def __init__(self, data):
+            self.data = data
+
+        def json(self):
+            return self.data
+
+    def fake_get(url, **kw):
+        if url.endswith("/identity"):
+            return _Resp({"MediaContainer": {"machineIdentifier": "abc"}})
+        return _Resp({"MediaContainer": {"Hub": [{"Metadata": [
+            {"type": "movie", "title": "Dune", "year": 1984, "ratingKey": "1"},
+            {"type": "movie", "title": "Dune", "year": 2021, "ratingKey": "2"}]}]}})
+
+    monkeypatch.setattr(hh, "ApplicationCatalog", _Cat)
+    monkeypatch.setattr(hh, "_preferred_player", lambda c, r: "plex")
+    monkeypatch.setattr(hh, "_app_web", lambda c, n, h, s: "http://nas:32400")
+    monkeypatch.setattr(hh.hp, "_running_names", lambda: {"plex"})
+    monkeypatch.setattr(hh.requests, "get", fake_get)
+    monkeypatch.setattr(hh.PlexClient, "__init__", lambda self, **k: setattr(self, "base_url", "http://p") or None)
+    monkeypatch.setattr(hh.PlexClient, "_headers", lambda self: {})
+
+    url, app = hh._play_link({"name": "Dune", "year": 2021}, "nas", "http")
+
+    assert app == "plex"
+    assert url == "http://nas:32400/web/index.html#!/server/abc/details?key=%2Flibrary%2Fmetadata%2F2"
+    # Not in Plex: open Plex itself.
+    assert hh._play_link({"name": "Other"}, "nas", "http") == ("http://nas:32400", "plex")
