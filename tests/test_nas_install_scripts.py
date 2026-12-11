@@ -348,6 +348,7 @@ def test_synology_migration_drops_privileged_and_keeps_settings(tmp_path):
     assert text.count('      - "c 10:200 rwm"') == 1
     assert text.count("apparmor:unconfined") == 1
     assert '      - "8080:8080"' in text and 'PUID: "1026"' in text
+    assert text.count('"6262:6262"') == 1
     assert list(project.glob("docker-compose.yml.bak-*"))
 
     # Running it again changes nothing.
@@ -411,6 +412,7 @@ def test_unraid_migration_drops_privileged_and_keeps_settings(tmp_path):
     assert "--memory=8g" in params
     targets = [c.get("Target") for c in root.findall("Config")]
     assert targets.count("/dev/net/tun") == 1 and "/dev/dri" in targets
+    assert targets.count("6262") == 1
     assert list(tmp_path.glob("my-aio-media-manager.xml.bak-*"))
 
     once = template.read_text()

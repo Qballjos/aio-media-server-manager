@@ -5,7 +5,8 @@
 # current image only needs NET_ADMIN + SYS_ADMIN, ip_forward and /dev/net/tun
 # for the optional VPN. This script edits your saved user template (a
 # timestamped backup is kept next to it), keeps every other setting (paths,
-# ports, GPU, your own extra parameters) and recreates the container.
+# ports, GPU, your own extra parameters), adds the HolyArrs port (6262) if it is
+# missing and recreates the container.
 #
 # Run as root on Unraid (terminal or User Scripts):
 #   sh migrate.sh
@@ -75,6 +76,11 @@ function rebuild(params,    n, parts, i, out, tok) {
     line = substr(line, 1, RSTART - 1) "<ExtraParams>" rebuild(inner) "</ExtraParams>" substr(line, RSTART + RLENGTH)
   }
   if (line ~ /Target="\/dev\/net\/tun"/) has_tun = 1
+  if (line ~ /Target="6262"/) has_holyarrs = 1
+  if (line ~ /<\/Container>/ && !has_holyarrs) {
+    print "  <Config Name=\"HolyArrs\" Target=\"6262\" Default=\"6262\" Mode=\"tcp\" Description=\"HolyArrs WebUI\" Type=\"Port\" Display=\"advanced\" Required=\"false\" Mask=\"false\">6262</Config>"
+    has_holyarrs = 1
+  }
   if (line ~ /<\/Container>/ && !has_tun) {
     print "  <Config Name=\"TUN device\" Target=\"/dev/net/tun\" Default=\"/dev/net/tun\" Mode=\"rw\" Description=\"Needed by the optional VPN (wireguard-go/OpenVPN).\" Type=\"Device\" Display=\"advanced\" Required=\"false\" Mask=\"false\">/dev/net/tun</Config>"
     has_tun = 1
