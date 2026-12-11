@@ -421,7 +421,7 @@ class IntegrationEngine:
         shared = shared_admin_credentials()
         if shared and self._installed("recyclarr"):
             try:
-                made = api.make_recyclarr_keys(*shared)
+                made = api.make_recyclarr_keys(*shared, replace_unknown=True)
                 if made:
                     steps.append(
                         _step("holyarrs", "connect_recyclarr", True, ", ".join(made))

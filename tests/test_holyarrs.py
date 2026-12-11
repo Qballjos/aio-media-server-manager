@@ -562,6 +562,21 @@ def test_recyclarr_leaves_a_key_someone_else_made(monkeypatch):
     assert upstream.calls[-1] == ("POST", "auth/logout")
 
 
+def test_fresh_setup_replaces_a_key_it_does_not_know(monkeypatch):
+    from core.integrations import holyarrs
+
+    stored = {}
+    monkeypatch.setattr(holyarrs.secret_store, "get_secret", stored.get)
+    monkeypatch.setattr(holyarrs.secret_store, "save_secret", stored.__setitem__)
+    upstream = _KeyUpstream(keyed=("sonarr",))
+    client = HolyarrsClient(api_key="hak_test", http=upstream)
+
+    made = client.make_recyclarr_keys("boss", "pw", replace_unknown=True)
+
+    assert made == ["sonarr", "radarr"]
+    assert stored["holyarrs_sonarr_key"] == "new-sonarr"
+
+
 class _ArrUpstream:
     """The Sonarr/Radarr API, as the old app and HolyArrs both answer it."""
 
