@@ -15,11 +15,33 @@ const props = defineProps({
 })
 const emit = defineEmits(['range', 'retry'])
 const {
-  dayKey, calendarRange, nextCalendarRange, formatEventTime, weekdayLabels, calView, calFilter,
-  selectedDayKey, setCalView, selectCalDay, moveCalDay, eventKind, calendarTarget, calendarLinkTitle,
-  openCalendarItem, calendarRangeLabel, calendarDays, calendarWeeks, calendarList,
-  calOnToday, shiftCalendar, goToday,
-} = useHomeCalendar({ snapshot: toRef(props, 'snapshot'), calendarWide: toRef(props, 'wide'), calendarPhone: toRef(props, 'phone') })
+  dayKey,
+  calendarRange,
+  nextCalendarRange,
+  formatEventTime,
+  weekdayLabels,
+  calView,
+  calFilter,
+  selectedDayKey,
+  setCalView,
+  selectCalDay,
+  moveCalDay,
+  eventKind,
+  calendarTarget,
+  calendarLinkTitle,
+  openCalendarItem,
+  calendarRangeLabel,
+  calendarDays,
+  calendarWeeks,
+  calendarList,
+  calOnToday,
+  shiftCalendar,
+  goToday,
+} = useHomeCalendar({
+  snapshot: toRef(props, 'snapshot'),
+  calendarWide: toRef(props, 'wide'),
+  calendarPhone: toRef(props, 'phone'),
+})
 
 const requestFilter = ref('all')
 const surface = ref(null)
@@ -105,9 +127,13 @@ async function turnCalendar(direction) {
   scrollFrame = requestAnimationFrame(scroll)
 }
 
-watch([() => range.value.start, () => range.value.days, calView, requestFilter], () => {
-  emit('range', range.value, nextCalendarRange(), requestFilter.value === 'own', nextCalendarRange(-1))
-}, { immediate: true })
+watch(
+  [() => range.value.start, () => range.value.days, calView, requestFilter],
+  () => {
+    emit('range', range.value, nextCalendarRange(), requestFilter.value === 'own', nextCalendarRange(-1))
+  },
+  { immediate: true },
+)
 watch([calView, requestFilter], stopMotion)
 onBeforeUnmount(stopMotion)
 
@@ -175,9 +201,11 @@ function cancelSwipe() {
     { duration: 140, easing: 'ease-out' },
   )
   pageMotion = returning
-  returning.finished.then(() => {
-    if (pageMotion === returning) stopMotion()
-  }).catch(() => {})
+  returning.finished
+    .then(() => {
+      if (pageMotion === returning) stopMotion()
+    })
+    .catch(() => {})
 }
 
 function finishSwipe(event) {
@@ -200,18 +228,36 @@ function suppressSwipeClick(event) {
   }
 }
 
-const DAY_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'])
+const DAY_KEYS = new Set([
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+])
 
 /** Roving tabindex: the selected day, else today, else the first day of the visible period. */
 const tabbableDayKey = computed(() => {
   const days = calendarDays.value
-  const pick = days.find((day) => day.key === selectedDayKey.value)
-    || days.find((day) => day.isToday)
-    || days.find((day) => day.inMonth)
+  const pick =
+    days.find((day) => day.key === selectedDayKey.value) ||
+    days.find((day) => day.isToday) ||
+    days.find((day) => day.inMonth)
   return pick?.key
 })
 
-const dayNameFormat = computed(() => new Intl.DateTimeFormat(regionLocale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))
+const dayNameFormat = computed(
+  () =>
+    new Intl.DateTimeFormat(regionLocale(), {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }),
+)
 function dayLabel(day) {
   const [y, m, d] = day.key.split('-').map(Number)
   return dayNameFormat.value.format(new Date(y, m - 1, d))
@@ -227,7 +273,9 @@ async function moveDayFocus(event, day) {
   const button = page.value?.querySelector(`[data-day-key="${key}"]`)
   if (!button) return
   button.focus({ preventScroll: true })
-  button.closest('.cal-day')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' })
+  button
+    .closest('.cal-day')
+    ?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' })
 }
 
 function chipDay(dt) {
@@ -251,7 +299,9 @@ function mediaLabel(item) {
     <div class="cal-head">
       <h3>{{ calendarRangeLabel }}</h3>
       <div class="cal-tools">
-        <button v-if="!calOnToday" type="button" class="ui-btn ui-btn-ghost" @click="returnToToday">{{ $t('Today') }}</button>
+        <button v-if="!calOnToday" type="button" class="ui-btn ui-btn-ghost" @click="returnToToday">
+          {{ $t('Today') }}
+        </button>
         <UiSelect
           v-if="member"
           v-model="requestFilter"
@@ -290,21 +340,41 @@ function mediaLabel(item) {
         />
       </div>
     </div>
-    <div ref="surface" class="home-card-body cal-surface" role="group" tabindex="0" :aria-label="$t('Swipe or use arrow keys to change dates')"
-         @wheel="scrollCalendar" @touchstart.passive="startSwipe" @touchmove.passive="moveSwipe" @touchend.passive="finishSwipe"
-         @touchcancel="cancelSwipe" @click.capture="suppressSwipeClick"
-         @keydown.left.self.prevent="turnCalendar(-1)" @keydown.right.self.prevent="turnCalendar(1)">
+    <div
+      ref="surface"
+      class="home-card-body cal-surface"
+      role="group"
+      tabindex="0"
+      :aria-label="$t('Swipe or use arrow keys to change dates')"
+      @wheel="scrollCalendar"
+      @touchstart.passive="startSwipe"
+      @touchmove.passive="moveSwipe"
+      @touchend.passive="finishSwipe"
+      @touchcancel="cancelSwipe"
+      @click.capture="suppressSwipeClick"
+      @keydown.left.self.prevent="turnCalendar(-1)"
+      @keydown.right.self.prevent="turnCalendar(1)"
+    >
       <div ref="track" class="cal-track">
         <div ref="page" class="cal-page">
           <div v-if="error">
             <p class="home-muted" role="alert">{{ $t('Could not load your calendar.') }}</p>
-            <button type="button" class="ui-btn ui-btn-ghost" @click="emit('retry')">{{ $t('Retry') }}</button>
+            <button type="button" class="ui-btn ui-btn-ghost" @click="emit('retry')">
+              {{ $t('Retry') }}
+            </button>
           </div>
           <p v-else-if="pending" class="home-muted" role="status">{{ $t('Loading calendar…') }}</p>
           <div v-else-if="calView === 'list'" class="cal-list">
             <p v-if="!calendarList.length" class="home-muted">{{ $t('Nothing in this range.') }}</p>
             <ul v-else>
-              <li v-for="(row, idx) in calendarList" :key="idx" class="cal-row" :data-kind="eventKind(row.item)" :data-source="row.item.source" :class="{ 'is-have': row.item.has_file, 'is-today': isToday(row.dt) }">
+              <li
+                v-for="(row, idx) in calendarList"
+                :key="idx"
+                class="cal-row"
+                :data-kind="eventKind(row.item)"
+                :data-source="row.item.source"
+                :class="{ 'is-have': row.item.has_file, 'is-today': isToday(row.dt) }"
+              >
                 <component
                   :is="calendarTarget(row.item) ? 'a' : 'div'"
                   class="cal-row-link"
@@ -314,24 +384,44 @@ function mediaLabel(item) {
                   :title="calendarLinkTitle(row.item)"
                   @click="openCalendarItem($event, row.item)"
                 >
-                  <span class="cal-chip" aria-hidden="true"><span>{{ chipDay(row.dt) }}</span><strong>{{ row.dt.getDate() }}</strong></span>
+                  <span class="cal-chip" aria-hidden="true"
+                    ><span>{{ chipDay(row.dt) }}</span
+                    ><strong>{{ row.dt.getDate() }}</strong></span
+                  >
                   <span class="cal-row-body">
                     <span class="cal-row-title">
                       <strong>{{ row.item.title }}</strong>
-                      <span v-if="mediaLabel(row.item)" class="cal-media-type">{{ $t(mediaLabel(row.item)) }}</span>
+                      <span v-if="mediaLabel(row.item)" class="cal-media-type">{{
+                        $t(mediaLabel(row.item))
+                      }}</span>
                       <CalendarMilestones :milestones="row.item.milestones" />
                     </span>
-                    <span class="cal-row-meta">{{ [row.item.detail, member ? $t(row.item.has_file ? 'Available' : 'Upcoming') : formatEventTime(row.item.when)].filter(Boolean).join(' · ') }}</span>
+                    <span class="cal-row-meta">{{
+                      [
+                        row.item.detail,
+                        member
+                          ? $t(row.item.has_file ? 'Available' : 'Upcoming')
+                          : formatEventTime(row.item.when),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')
+                    }}</span>
                   </span>
                 </component>
               </li>
             </ul>
           </div>
-          <div v-else class="cal"
-               :class="'cal-mode-' + calView"
-               role="group" :aria-label="$t('Upcoming releases calendar')">
+          <div
+            v-else
+            class="cal"
+            :class="'cal-mode-' + calView"
+            role="group"
+            :aria-label="$t('Upcoming releases calendar')"
+          >
             <div v-if="calView === 'week'" class="cal-weekdays">
-              <span v-for="day in calendarDays" :key="day.key">{{ day.weekday }} {{ day.date }}-{{ day.month }}</span>
+              <span v-for="day in calendarDays" :key="day.key"
+                >{{ day.weekday }} {{ day.date }}-{{ day.month }}</span
+              >
             </div>
             <div v-else-if="calView === 'month'" class="cal-weekdays">
               <span v-for="label in weekdayLabels" :key="label">{{ label }}</span>
@@ -365,7 +455,9 @@ function mediaLabel(item) {
                     :aria-pressed="day.key === selectedDayKey ? 'true' : 'false'"
                     :aria-current="day.isToday ? 'date' : undefined"
                     @keydown="moveDayFocus($event, day)"
-                  >{{ calView === 'week' ? day.weekday + ' ' + day.date : day.date }}</button>
+                  >
+                    {{ calView === 'week' ? day.weekday + ' ' + day.date : day.date }}
+                  </button>
                   <ul v-if="day.events.length" class="cal-events">
                     <li v-for="(item, idx) in day.events" :key="idx">
                       <component
@@ -381,8 +473,12 @@ function mediaLabel(item) {
                         @click="openCalendarItem($event, item)"
                       >
                         <span class="cal-event-top">
-                          <span class="cal-event-time">{{ member ? $t(item.has_file ? 'Available' : 'Upcoming') : formatEventTime(item.when) }}</span>
-                          <span v-if="mediaLabel(item)" class="cal-media-type">{{ $t(mediaLabel(item)) }}</span>
+                          <span class="cal-event-time">{{
+                            member ? $t(item.has_file ? 'Available' : 'Upcoming') : formatEventTime(item.when)
+                          }}</span>
+                          <span v-if="mediaLabel(item)" class="cal-media-type">{{
+                            $t(mediaLabel(item))
+                          }}</span>
                         </span>
                         <span v-if="item.milestones?.length" class="cal-event-title">
                           <strong>{{ item.title }}</strong>

@@ -28,7 +28,10 @@ const confirmation = ref(null)
 async function send(action, body) {
   const options = body ? { method: 'POST', body: JSON.stringify(body) } : {}
   const { res, data } = await apiJson(path + action, options)
-  if (!res.ok) throw new Error(typeof data.detail === 'string' ? t(data.detail) : t('Could not update two-factor authentication.'))
+  if (!res.ok)
+    throw new Error(
+      typeof data.detail === 'string' ? t(data.detail) : t('Could not update two-factor authentication.'),
+    )
   return data
 }
 
@@ -107,47 +110,103 @@ onMounted(load)
     <div class="settings-card-head">
       <h3>{{ $t('Two-factor authentication') }}</h3>
       <p v-if="enabled !== null" role="status">
-        {{ enabled || recovery.length ? $t('Two-factor authentication is enabled.') : $t('Protect your manager login with an authenticator app.') }}
+        {{
+          enabled || recovery.length
+            ? $t('Two-factor authentication is enabled.')
+            : $t('Protect your manager login with an authenticator app.')
+        }}
       </p>
     </div>
 
     <p v-if="error" class="alert-banner alert-error" role="alert">{{ error }}</p>
 
-    <button v-if="enabled === null && !recovery.length" type="button" class="ui-btn ui-btn-ghost" :disabled="busy" @click="load">
+    <button
+      v-if="enabled === null && !recovery.length"
+      type="button"
+      class="ui-btn ui-btn-ghost"
+      :disabled="busy"
+      @click="load"
+    >
       {{ busy ? $t('Loading…') : $t('Try again') }}
     </button>
 
     <div v-else-if="recovery.length" class="form-stack">
-      <label class="ui-field">{{ $t('Recovery codes') }}
-        <textarea class="ui-input" rows="10" readonly :value="recovery.join('\n')" aria-describedby="recovery-help"></textarea>
+      <label class="ui-field"
+        >{{ $t('Recovery codes') }}
+        <textarea
+          class="ui-input"
+          rows="10"
+          readonly
+          :value="recovery.join('\n')"
+          aria-describedby="recovery-help"
+        ></textarea>
       </label>
-      <p id="recovery-help">{{ $t('Store these codes safely. Each code works once and is shown only now.') }}</p>
-      <button type="button" class="ui-btn ui-btn-primary" @click="acknowledgeRecovery">{{ $t('I saved my recovery codes') }}</button>
+      <p id="recovery-help">
+        {{ $t('Store these codes safely. Each code works once and is shown only now.') }}
+      </p>
+      <button type="button" class="ui-btn ui-btn-primary" @click="acknowledgeRecovery">
+        {{ $t('I saved my recovery codes') }}
+      </button>
     </div>
 
     <form v-else-if="enrollment" class="form-stack" @submit.prevent="enable">
       <p>{{ $t('Scan this QR code with your authenticator app or enter the setup key manually.') }}</p>
       <img v-if="qr" :src="qr" :alt="$t('Authenticator setup QR code')" width="180" height="180" />
-      <label class="ui-field">{{ $t('Setup key') }}
+      <label class="ui-field"
+        >{{ $t('Setup key') }}
         <input class="ui-input" :value="enrollment.secret" readonly autocomplete="off" spellcheck="false" />
       </label>
-      <label class="ui-field">{{ $t('Authenticator code') }}
-        <input ref="confirmation" v-model="code" class="ui-input" inputmode="numeric" autocomplete="one-time-code"
-               pattern="[0-9]{6}" maxlength="6" required />
+      <label class="ui-field"
+        >{{ $t('Authenticator code') }}
+        <input
+          ref="confirmation"
+          v-model="code"
+          class="ui-input"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          pattern="[0-9]{6}"
+          maxlength="6"
+          required
+        />
       </label>
-      <button class="ui-btn ui-btn-primary" type="submit" :disabled="busy">{{ busy ? $t('Saving…') : $t('Enable two-factor authentication') }}</button>
-      <button class="ui-btn ui-btn-ghost" type="button" :disabled="busy" @click="clearSetup(); error = ''">{{ $t('Cancel') }}</button>
+      <button class="ui-btn ui-btn-primary" type="submit" :disabled="busy">
+        {{ busy ? $t('Saving…') : $t('Enable two-factor authentication') }}
+      </button>
+      <button
+        class="ui-btn ui-btn-ghost"
+        type="button"
+        :disabled="busy"
+        @click="(clearSetup(), (error = ''))"
+      >
+        {{ $t('Cancel') }}
+      </button>
     </form>
 
     <form v-else class="form-stack" @submit.prevent="enabled ? disable() : start()">
-      <label class="ui-field">{{ $t('Current password') }}
+      <label class="ui-field"
+        >{{ $t('Current password') }}
         <input v-model="password" type="password" class="ui-input" autocomplete="current-password" required />
       </label>
-      <label v-if="enabled" class="ui-field">{{ $t('Authenticator or recovery code') }}
-        <input v-model="code" class="ui-input" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" maxlength="128" required />
+      <label v-if="enabled" class="ui-field"
+        >{{ $t('Authenticator or recovery code') }}
+        <input
+          v-model="code"
+          class="ui-input"
+          autocomplete="one-time-code"
+          autocapitalize="off"
+          spellcheck="false"
+          maxlength="128"
+          required
+        />
       </label>
       <button class="ui-btn ui-btn-primary" type="submit" :disabled="busy">
-        {{ busy ? $t('Saving…') : enabled ? $t('Disable two-factor authentication') : $t('Set up authenticator') }}
+        {{
+          busy
+            ? $t('Saving…')
+            : enabled
+              ? $t('Disable two-factor authentication')
+              : $t('Set up authenticator')
+        }}
       </button>
     </form>
   </section>

@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resolveRegionLocale } from '../src/regionLocale.js'
 
-const time = (locale) => new Date(2026, 11, 2, 17, 5).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+const time = (locale) =>
+  new Date(2026, 11, 2, 17, 5).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
 
 test('dates follow the browser region, not the dashboard language', () => {
   assert.equal(resolveRegionLocale({ locale: 'nl-NL', timeZone: 'Europe/Amsterdam' }), 'nl-NL')

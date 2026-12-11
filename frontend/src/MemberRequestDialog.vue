@@ -46,11 +46,14 @@ async function submit() {
     if (!res.ok) {
       if (res.status === 409 && Array.isArray(data.seasons)) {
         seasons.value = data.seasons
-        selected.value = selected.value.filter(season => seasons.value.includes(season))
+        selected.value = selected.value.filter((season) => seasons.value.includes(season))
         error.value = 'Some seasons can no longer be requested.'
       } else if (res.status === 403) {
         error.value = 'Request permission or limit reached.'
-      } else if (res.status === 409 && ['This film has already been requested.', 'This film is already available.'].includes(data.detail)) {
+      } else if (
+        res.status === 409 &&
+        ['This film has already been requested.', 'This film is already available.'].includes(data.detail)
+      ) {
         error.value = data.detail
       } else {
         error.value = 'This title could not be requested.'
@@ -74,13 +77,20 @@ defineExpose({ open })
 </script>
 
 <template>
-  <dialog ref="dialog" class="glass-dialog request-dialog" :aria-label="$t('Request media')" @close="close"
-          @cancel="submitting && $event.preventDefault()">
+  <dialog
+    ref="dialog"
+    class="glass-dialog request-dialog"
+    :aria-label="$t('Request media')"
+    @close="close"
+    @cancel="submitting && $event.preventDefault()"
+  >
     <form v-if="title" @submit.prevent="submit">
       <h2>{{ title.title }}</h2>
       <p v-if="loading" role="status">{{ $t('Loading seasons…') }}</p>
       <fieldset v-else-if="title.mediaType === 'tv' && seasons.length">
-        <legend>{{ $t(title.requestableSeasons?.length ? 'Select remaining seasons' : 'Select seasons') }}</legend>
+        <legend>
+          {{ $t(title.requestableSeasons?.length ? 'Select remaining seasons' : 'Select seasons') }}
+        </legend>
         <label v-for="season in seasons" :key="season">
           <input v-model="selected" type="checkbox" :value="season" :disabled="submitting" />
           {{ season === 0 ? $t('Specials') : $t('Season {number}', { number: season }) }}
@@ -89,20 +99,46 @@ defineExpose({ open })
       <p v-else-if="title.mediaType === 'tv' && !error">{{ $t('No seasons left to request.') }}</p>
       <p v-if="error" role="alert" class="ui-alert ui-alert-error">{{ $t(error) }}</p>
       <footer>
-        <button type="submit" class="ui-btn ui-btn-primary"
-                :disabled="loading || submitting || (title.mediaType === 'tv' && !selected.length)">
+        <button
+          type="submit"
+          class="ui-btn ui-btn-primary"
+          :disabled="loading || submitting || (title.mediaType === 'tv' && !selected.length)"
+        >
           {{ $t('Send request') }}
         </button>
-        <button type="button" class="ui-btn ui-btn-ghost" :disabled="submitting" @click="dialog.close()">{{ $t('Cancel') }}</button>
+        <button type="button" class="ui-btn ui-btn-ghost" :disabled="submitting" @click="dialog.close()">
+          {{ $t('Cancel') }}
+        </button>
       </footer>
     </form>
   </dialog>
 </template>
 
 <style scoped>
-.request-dialog { inline-size: min(28rem, calc(100% - 2rem)); max-block-size: calc(100dvh - 2rem); padding: 1.25rem; color: var(--text-main); }
-.request-dialog h2 { margin-block-start: 0; overflow-wrap: anywhere; }
-.request-dialog fieldset { border: 1px solid var(--border-subtle); min-inline-size: 0; }
-.request-dialog label { display: flex; align-items: center; gap: .5rem; min-block-size: 2.75rem; }
-.request-dialog footer { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-start: 1rem; }
+.request-dialog {
+  inline-size: min(28rem, calc(100% - 2rem));
+  max-block-size: calc(100dvh - 2rem);
+  padding: 1.25rem;
+  color: var(--text-main);
+}
+.request-dialog h2 {
+  margin-block-start: 0;
+  overflow-wrap: anywhere;
+}
+.request-dialog fieldset {
+  border: 1px solid var(--border-subtle);
+  min-inline-size: 0;
+}
+.request-dialog label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 2.75rem;
+}
+.request-dialog footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-start: 1rem;
+}
 </style>

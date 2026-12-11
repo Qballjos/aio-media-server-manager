@@ -21,7 +21,15 @@ const statusLoading = ref(true)
 const statusError = ref(false)
 let timer = null
 
-const selectedDays = computed(() => new Set(String(form.value.power_save_days || '').split(',').filter(Boolean).map(Number)))
+const selectedDays = computed(
+  () =>
+    new Set(
+      String(form.value.power_save_days || '')
+        .split(',')
+        .filter(Boolean)
+        .map(Number),
+    ),
+)
 const timesDiffer = computed(() => form.value.power_save_start !== form.value.power_save_end)
 const canSave = computed(() => !saving.value && selectedDays.value.size > 0 && timesDiffer.value)
 
@@ -37,7 +45,9 @@ const statusLine = computed(() => {
   return t('Waiting for {minutes} of {total} idle minutes.', { minutes: s.idle_minutes, total: IDLE_MINUTES })
 })
 
-const heldRows = computed(() => Object.entries(status.value?.held || {}).map(([name, state]) => ({ name, state })))
+const heldRows = computed(() =>
+  Object.entries(status.value?.held || {}).map(([name, state]) => ({ name, state })),
+)
 
 function stateText(state) {
   if (state === 'held') return t('Held')
@@ -95,11 +105,19 @@ onBeforeUnmount(() => {
   <div class="glass-card settings-card">
     <div class="settings-card-head">
       <h3>{{ $t('Schedule') }}</h3>
-      <p>{{ $t('During quiet hours, the manager holds scheduled background tasks in some apps to save power. Apps keep running. The tasks resume when the window ends or when activity starts.') }}</p>
+      <p>
+        {{
+          $t(
+            'During quiet hours, the manager holds scheduled background tasks in some apps to save power. Apps keep running. The tasks resume when the window ends or when activity starts.',
+          )
+        }}
+      </p>
     </div>
 
     <p v-if="statusLoading" class="share-meta" role="status">{{ $t('Checking the current state…') }}</p>
-    <p v-else-if="statusError" class="share-meta" role="status">{{ $t('Could not load the power save status.') }}</p>
+    <p v-else-if="statusError" class="share-meta" role="status">
+      {{ $t('Could not load the power save status.') }}
+    </p>
     <div v-else class="power-save-status" role="status" aria-live="polite">
       <strong>{{ statusLine }}</strong>
       <ul v-if="heldRows.length" class="power-save-held" :aria-label="$t('Apps')">
@@ -114,7 +132,9 @@ onBeforeUnmount(() => {
       <div class="ui-switch-row">
         <div class="ui-switch-copy">
           <strong id="power-save-enabled-label">{{ $t('Quiet hours') }}</strong>
-          <span>{{ $t('Off by default. Starts only when no download, playback or maintenance is running.') }}</span>
+          <span>{{
+            $t('Off by default. Starts only when no download, playback or maintenance is running.')
+          }}</span>
         </div>
         <button
           type="button"
@@ -129,14 +149,18 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="power-save-times">
-        <label class="ui-field">{{ $t('Start') }}
+        <label class="ui-field"
+          >{{ $t('Start') }}
           <input v-model="form.power_save_start" type="time" class="ui-input font-mono" />
         </label>
-        <label class="ui-field">{{ $t('End') }}
+        <label class="ui-field"
+          >{{ $t('End') }}
           <input v-model="form.power_save_end" type="time" class="ui-input font-mono" />
         </label>
       </div>
-      <p v-if="!timesDiffer" class="ui-field-hint" role="alert">{{ $t('Start and end time must be different.') }}</p>
+      <p v-if="!timesDiffer" class="ui-field-hint" role="alert">
+        {{ $t('Start and end time must be different.') }}
+      </p>
 
       <div class="ui-field">
         <span id="power-save-days-label">{{ $t('Days') }}</span>
@@ -150,7 +174,9 @@ onBeforeUnmount(() => {
             :aria-pressed="selectedDays.has(day.value) ? 'true' : 'false'"
             :disabled="selectedDays.has(day.value) && selectedDays.size === 1"
             @click="toggleDay(day.value)"
-          ><span class="power-save-check" aria-hidden="true">✓</span>{{ $t(day.label) }}</button>
+          >
+            <span class="power-save-check" aria-hidden="true">✓</span>{{ $t(day.label) }}
+          </button>
         </div>
         <span class="ui-field-hint">{{ $t('At least one day stays selected.') }}</span>
       </div>
@@ -163,14 +189,48 @@ onBeforeUnmount(() => {
 <style scoped src="../settingsPanel.css"></style>
 <style scoped src="./settingsForms.css"></style>
 <style scoped>
-.power-save-status { display: grid; gap: .6rem; margin: 0 0 1rem; }
-.power-save-held { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
-.power-save-held li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
-.power-save-times { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .9rem; }
-.power-save-days { display: flex; flex-wrap: wrap; gap: .5rem; }
-.power-save-day { min-height: 44px; gap: .35rem; }
-.power-save-day:not(.is-active) { color: var(--text-muted); background: transparent; }
-.power-save-day:not(.is-active) .power-save-check { visibility: hidden; }
+.power-save-status {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0 0 1rem;
+}
+.power-save-held {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.power-save-held li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.power-save-times {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.9rem;
+}
+.power-save-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.power-save-day {
+  min-height: 44px;
+  gap: 0.35rem;
+}
+.power-save-day:not(.is-active) {
+  color: var(--text-muted);
+  background: transparent;
+}
+.power-save-day:not(.is-active) .power-save-check {
+  visibility: hidden;
+}
 /* The last selected day is disabled so it cannot be cleared; it must still read as selected. */
-.power-save-day.is-active:disabled { opacity: 1; }
+.power-save-day.is-active:disabled {
+  opacity: 1;
+}
 </style>

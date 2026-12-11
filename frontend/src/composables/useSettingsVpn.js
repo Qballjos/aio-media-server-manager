@@ -3,7 +3,17 @@ import { apiError, apiRequest as defaultApiRequest, readJson as defaultReadJson 
 import { t } from '../i18n/index.js'
 
 /** Settings → VPN: the enable switch, saving the config and start/stop/restart of the tunnel. */
-export function useSettingsVpn({ form, vpnLive, saving, error, notice, patchSettings, emit, apiRequest = defaultApiRequest, readJson = defaultReadJson }) {
+export function useSettingsVpn({
+  form,
+  vpnLive,
+  saving,
+  error,
+  notice,
+  patchSettings,
+  emit,
+  apiRequest = defaultApiRequest,
+  readJson = defaultReadJson,
+}) {
   const vpnBusy = ref(false)
 
   async function toggleVpn() {
@@ -21,7 +31,7 @@ export function useSettingsVpn({ form, vpnLive, saving, error, notice, patchSett
     const payload = {
       vpn_provider: form.value.vpn_provider,
       vpn_protocol: form.value.vpn_protocol,
-      vpn_config_path: form.value.vpn_config_path
+      vpn_config_path: form.value.vpn_config_path,
     }
     if (form.value.vpn_config_text) payload.vpn_config_text = form.value.vpn_config_text
     if (form.value.vpn_username) payload.vpn_username = form.value.vpn_username
@@ -44,7 +54,16 @@ export function useSettingsVpn({ form, vpnLive, saving, error, notice, patchSett
       const res = await apiRequest(`/api/vpn/${action}`, { method: 'POST' })
       const data = await readJson(res)
       if (!res.ok) {
-        error.value = apiError(data, t(action === 'start' ? 'Could not start VPN.' : action === 'restart' ? 'Could not restart VPN.' : 'Could not stop VPN.'))
+        error.value = apiError(
+          data,
+          t(
+            action === 'start'
+              ? 'Could not start VPN.'
+              : action === 'restart'
+                ? 'Could not restart VPN.'
+                : 'Could not stop VPN.',
+          ),
+        )
         return
       }
       vpnLive.value = data
@@ -54,7 +73,9 @@ export function useSettingsVpn({ form, vpnLive, saving, error, notice, patchSett
       if (action === 'start' || action === 'restart') {
         if (data.tunnel_up) {
           notice.value = apps
-            ? (action === 'restart' ? t('VPN restarted. Started {apps} on the tunnel.', { apps }) : t('VPN started. Started {apps} on the tunnel.', { apps }))
+            ? action === 'restart'
+              ? t('VPN restarted. Started {apps} on the tunnel.', { apps })
+              : t('VPN started. Started {apps} on the tunnel.', { apps })
             : t(action === 'restart' ? 'VPN restarted.' : 'VPN started.')
         } else {
           error.value = data.detail || data.last_error || t('VPN tunnel did not come up.')
@@ -67,7 +88,15 @@ export function useSettingsVpn({ form, vpnLive, saving, error, notice, patchSett
           : t('VPN stopped.')
       }
     } catch (err) {
-      error.value = err.message || t(action === 'start' ? 'Could not start VPN.' : action === 'restart' ? 'Could not restart VPN.' : 'Could not stop VPN.')
+      error.value =
+        err.message ||
+        t(
+          action === 'start'
+            ? 'Could not start VPN.'
+            : action === 'restart'
+              ? 'Could not restart VPN.'
+              : 'Could not stop VPN.',
+        )
     } finally {
       vpnBusy.value = false
     }

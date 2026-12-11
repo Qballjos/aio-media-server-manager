@@ -1,4 +1,8 @@
-import { browserSupportsWebAuthnAutofill, startAuthentication, startRegistration } from '@simplewebauthn/browser'
+import {
+  browserSupportsWebAuthnAutofill,
+  startAuthentication,
+  startRegistration,
+} from '@simplewebauthn/browser'
 import { apiError, apiJson } from './api.js'
 import { t } from './i18n/index.js'
 
@@ -9,10 +13,15 @@ export function canUsePasskeys() {
 }
 
 export async function requestPasskey(action, body) {
-  const { res, data } = await apiJson('/api/auth/passkeys' + action, body === undefined ? {} : {
-    method: 'POST',
-    body: JSON.stringify(body),
-  })
+  const { res, data } = await apiJson(
+    '/api/auth/passkeys' + action,
+    body === undefined
+      ? {}
+      : {
+          method: 'POST',
+          body: JSON.stringify(body),
+        },
+  )
   if (!res.ok) throw new Error(t(apiError(data, 'Could not verify the passkey.')))
   return data
 }
@@ -21,9 +30,10 @@ export async function usePasskey(action, body = {}) {
   const optionsJSON = await requestPasskey(`/${action}/options`, body)
   let credential
   try {
-    credential = action === 'register'
-      ? await startRegistration({ optionsJSON })
-      : await startAuthentication({ optionsJSON })
+    credential =
+      action === 'register'
+        ? await startRegistration({ optionsJSON })
+        : await startAuthentication({ optionsJSON })
   } catch {
     throw new Error(t('Passkey prompt cancelled or unavailable.'))
   }
@@ -36,7 +46,7 @@ export async function usePasskey(action, body = {}) {
 // Offers the passkey in the username field's autofill. Resolves to null when the
 // browser lacks support or the ceremony is cancelled (for example by the passkey button).
 export async function autofillPasskey() {
-  if (!await browserSupportsWebAuthnAutofill()) return null
+  if (!(await browserSupportsWebAuthnAutofill())) return null
   const optionsJSON = await requestPasskey('/login/options', { conditional: true })
   let credential
   try {

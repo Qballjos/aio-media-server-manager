@@ -6,8 +6,14 @@ export const MEDIA_POLL_INTERVAL_MS = 2000
  * Only one request runs at a time: the next one is scheduled after the previous settles.
  */
 export function pollMediaSignIn({
-  check, expiresAt, onDone, onExpired, onError,
-  interval = MEDIA_POLL_INTERVAL_MS, now = Date.now, timers = globalThis,
+  check,
+  expiresAt,
+  onDone,
+  onExpired,
+  onError,
+  interval = MEDIA_POLL_INTERVAL_MS,
+  now = Date.now,
+  timers = globalThis,
 }) {
   let active = true
   let timer = null
@@ -51,7 +57,12 @@ export function pollMediaSignIn({
   }
 
   schedule()
-  return { stop, get active() { return active } }
+  return {
+    stop,
+    get active() {
+      return active
+    },
+  }
 }
 
 export function formatCountdown(seconds) {

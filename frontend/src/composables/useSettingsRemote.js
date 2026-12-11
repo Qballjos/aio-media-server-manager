@@ -3,7 +3,14 @@ import { apiError, apiRequest as defaultApiRequest, readJson as defaultReadJson 
 import { t } from '../i18n/index.js'
 
 /** Settings → External access: Cloudflare tunnel status, public subdomains and Cloudflare Access. */
-export function useSettingsRemote({ form, error, notice, patchSettings, apiRequest = defaultApiRequest, readJson = defaultReadJson }) {
+export function useSettingsRemote({
+  form,
+  error,
+  notice,
+  patchSettings,
+  apiRequest = defaultApiRequest,
+  readJson = defaultReadJson,
+}) {
   const tunnelLive = ref({})
   const hostnameRoutes = ref([])
   const apiTokenConfigured = ref(false)
@@ -73,7 +80,7 @@ export function useSettingsRemote({ form, error, notice, patchSettings, apiReque
       cloudflared_auto_update: form.value.cloudflared_auto_update,
       cloudflare_tunnel_token: form.value.cloudflare_tunnel_token || undefined,
       trusted_proxies: form.value.trusted_proxies,
-      public_app_base_domain: form.value.public_app_base_domain
+      public_app_base_domain: form.value.public_app_base_domain,
     })
     if (!ok) return
     await pollTunnelUntilSettled()
@@ -90,7 +97,9 @@ export function useSettingsRemote({ form, error, notice, patchSettings, apiReque
     const hostnames = {}
     for (const row of hostnameRoutes.value || []) {
       hostnames[row.name] = {
-        subdomain: String(row.subdomain || row.default_subdomain || row.name).trim().toLowerCase(),
+        subdomain: String(row.subdomain || row.default_subdomain || row.name)
+          .trim()
+          .toLowerCase(),
         enabled: !!row.enabled,
       }
     }
@@ -351,8 +360,22 @@ export function useSettingsRemote({ form, error, notice, patchSettings, apiReque
   }
 
   return {
-    tunnelLive, hostnameRoutes, apiTokenConfigured, hostnameBusy, accessEmails, accessIdps, accessIdpError, hostnameMeta,
-    publicTunnelChip, refreshTunnelStatus, refreshHostnames, saveCloudflare, saveHostnames, clearCloudflareApiToken,
-    publishHostnames, addCloudflareAccess, previewHostnameUrl,
+    tunnelLive,
+    hostnameRoutes,
+    apiTokenConfigured,
+    hostnameBusy,
+    accessEmails,
+    accessIdps,
+    accessIdpError,
+    hostnameMeta,
+    publicTunnelChip,
+    refreshTunnelStatus,
+    refreshHostnames,
+    saveCloudflare,
+    saveHostnames,
+    clearCloudflareApiToken,
+    publishHostnames,
+    addCloudflareAccess,
+    previewHostnameUrl,
   }
 }

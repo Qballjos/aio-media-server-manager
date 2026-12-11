@@ -5,15 +5,18 @@ defineProps({ title: String, hasItems: Boolean, autoLoad: Boolean })
 const emit = defineEmits(['load-more'])
 const end = ref(null)
 
-watch(end, (marker, _, onCleanup) => {
-  if (!marker || typeof IntersectionObserver === 'undefined') return
-  const observer = new IntersectionObserver(([entry]) => {
-    if (entry.isIntersecting && end.value === marker) emit('load-more')
-  })
-  observer.observe(marker)
-  onCleanup(() => observer.disconnect())
-}, { flush: 'post' })
-
+watch(
+  end,
+  (marker, _, onCleanup) => {
+    if (!marker || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && end.value === marker) emit('load-more')
+    })
+    observer.observe(marker)
+    onCleanup(() => observer.disconnect())
+  },
+  { flush: 'post' },
+)
 </script>
 
 <template>
@@ -21,7 +24,13 @@ watch(end, (marker, _, onCleanup) => {
     <div class="home-rail-head">
       <h3>{{ title }}</h3>
     </div>
-    <div v-if="hasItems || autoLoad" class="home-rail" role="group" :aria-label="title" :tabindex="hasItems ? 0 : undefined">
+    <div
+      v-if="hasItems || autoLoad"
+      class="home-rail"
+      role="group"
+      :aria-label="title"
+      :tabindex="hasItems ? 0 : undefined"
+    >
       <slot />
       <span v-if="autoLoad" ref="end" class="rail-end" aria-hidden="true"></span>
     </div>

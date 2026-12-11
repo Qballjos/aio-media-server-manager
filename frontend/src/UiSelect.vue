@@ -30,9 +30,7 @@ const activeIndex = ref(-1)
 const menuStyle = ref({})
 const listId = `ui-select-${Math.random().toString(36).slice(2, 9)}`
 
-const current = computed(
-  () => props.options.find((opt) => opt.value === props.modelValue) || null,
-)
+const current = computed(() => props.options.find((opt) => opt.value === props.modelValue) || null)
 const currentLabel = computed(() => current.value?.label || props.placeholder)
 const visible = computed(() => {
   const rows = props.options.map((opt, index) => ({ opt, index }))
@@ -81,7 +79,7 @@ function onPlace(event) {
 
 function highlightCurrent() {
   const idx = visible.value.findIndex((row) => row.opt.value === props.modelValue)
-  activeIndex.value = idx >= 0 ? idx : (visible.value.length ? 0 : -1)
+  activeIndex.value = idx >= 0 ? idx : visible.value.length ? 0 : -1
 }
 
 async function setOpen(next) {
@@ -135,7 +133,9 @@ let typedTimer = 0
 
 function typeAhead(char) {
   window.clearTimeout(typedTimer)
-  typedTimer = window.setTimeout(() => { typed = '' }, 500)
+  typedTimer = window.setTimeout(() => {
+    typed = ''
+  }, 500)
   typed += char.toLowerCase()
   const rows = visible.value
   const count = rows.length
@@ -146,7 +146,12 @@ function typeAhead(char) {
   for (let step = 0; step < count; step += 1) {
     const index = (start + step) % count
     const { opt } = rows[index]
-    if (!opt.disabled && String(opt.label ?? opt.value).toLowerCase().startsWith(needle)) {
+    if (
+      !opt.disabled &&
+      String(opt.label ?? opt.value)
+        .toLowerCase()
+        .startsWith(needle)
+    ) {
       setActive(index)
       return
     }
@@ -244,11 +249,7 @@ watch(query, () => {
 </script>
 
 <template>
-  <div
-    ref="root"
-    class="ui-select"
-    :class="[`is-${variant}`, { 'is-open': open, 'is-disabled': disabled }]"
-  >
+  <div ref="root" class="ui-select" :class="[`is-${variant}`, { 'is-open': open, 'is-disabled': disabled }]">
     <!-- APG select-only combobox: focus stays here and aria-activedescendant tracks the highlighted option. -->
     <button
       :id="id || undefined"
@@ -267,16 +268,26 @@ watch(query, () => {
     >
       <span class="ui-select-value" :title="currentLabel">{{ currentLabel }}</span>
       <!-- Optional option.short: a narrow parent can show it instead of truncating the full label. -->
-      <span v-if="current?.short" class="ui-select-value ui-select-value-short" aria-hidden="true">{{ current.short }}</span>
-      <svg class="ui-select-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      <span v-if="current?.short" class="ui-select-value ui-select-value-short" aria-hidden="true">{{
+        current.short
+      }}</span>
+      <svg
+        class="ui-select-chevron"
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.4"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M6 9l6 6 6-6" />
+      </svg>
     </button>
     <Teleport to="body">
-      <div
-        v-if="open"
-        ref="menu"
-        class="ui-select-menu glass-popover"
-        :style="menuStyle"
-      >
+      <div v-if="open" ref="menu" class="ui-select-menu glass-popover" :style="menuStyle">
         <div v-if="searchable" class="ui-select-search-bar">
           <input
             ref="searchInput"
@@ -369,7 +380,10 @@ watch(query, () => {
   letter-spacing: -0.01em;
   text-align: left;
   cursor: pointer;
-  transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
+  transition:
+    background 0.2s,
+    border-color 0.2s,
+    box-shadow 0.2s;
 }
 
 .ui-select.is-inline {

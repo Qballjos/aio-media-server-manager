@@ -4,10 +4,13 @@ import { ACCENT_PRESETS, DEFAULT_ACCENT, applyAccentColor, deriveAccent } from '
 
 function contrast(first, second) {
   const luminance = (hex) => {
-    const [red, green, blue] = hex.slice(1).match(/../g).map((channel) => {
-      const srgb = parseInt(channel, 16) / 255
-      return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4
-    })
+    const [red, green, blue] = hex
+      .slice(1)
+      .match(/../g)
+      .map((channel) => {
+        const srgb = parseInt(channel, 16) / 255
+        return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4
+      })
     return 0.2126 * red + 0.7152 * green + 0.0722 * blue
   }
   const a = luminance(first)
@@ -25,8 +28,16 @@ test('preset and custom accents keep button text and panel actions readable', ()
   for (const color of colors) {
     const accent = deriveAccent(color)
     assert.equal(accent.primary, color, 'the configured accent is preserved')
-    for (const [role, background] of [['button', '#ffffff'], ['buttonHover', '#ffffff'], ['textLight', '#e2e8f0'], ['textDark', '#475569']]) {
-      assert.ok(contrast(accent[role], background) >= 4.5, `${color}: ${role} (${accent[role]}) needs 4.5:1 contrast`)
+    for (const [role, background] of [
+      ['button', '#ffffff'],
+      ['buttonHover', '#ffffff'],
+      ['textLight', '#e2e8f0'],
+      ['textDark', '#475569'],
+    ]) {
+      assert.ok(
+        contrast(accent[role], background) >= 4.5,
+        `${color}: ${role} (${accent[role]}) needs 4.5:1 contrast`,
+      )
     }
   }
 })
@@ -34,7 +45,8 @@ test('preset and custom accents keep button text and panel actions readable', ()
 test('readable accents stay unchanged and invalid colors retain the default', () => {
   assert.equal(deriveAccent('#123456').button, '#123456')
   assert.equal(deriveAccent('  ABCDEF ').primary, '#abcdef')
-  for (const invalid of [null, '', '#123', 'not-a-color']) assert.equal(deriveAccent(invalid).primary, DEFAULT_ACCENT)
+  for (const invalid of [null, '', '#123', 'not-a-color'])
+    assert.equal(deriveAccent(invalid).primary, DEFAULT_ACCENT)
 })
 
 test('applying an accent exposes readable tokens while caching the original color', (t) => {
@@ -42,7 +54,9 @@ test('applying an accent exposes readable tokens while caching the original colo
   const originalStorage = globalThis.localStorage
   const properties = new Map()
   const cache = new Map()
-  globalThis.document = { documentElement: { style: { setProperty: (name, value) => properties.set(name, value) } } }
+  globalThis.document = {
+    documentElement: { style: { setProperty: (name, value) => properties.set(name, value) } },
+  }
   globalThis.localStorage = { setItem: (name, value) => cache.set(name, value) }
   t.after(() => {
     if (originalDocument === undefined) delete globalThis.document

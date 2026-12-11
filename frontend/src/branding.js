@@ -39,7 +39,9 @@ const ICON_TYPE_BY_EXT = {
 }
 
 function typeForIcon(href) {
-  const path = String(href || '').split('?')[0].toLowerCase()
+  const path = String(href || '')
+    .split('?')[0]
+    .toLowerCase()
   const ext = Object.keys(ICON_TYPE_BY_EXT).find((item) => path.endsWith(item))
   return ICON_TYPE_BY_EXT[ext] || 'image/png'
 }
@@ -81,7 +83,13 @@ function hexToRgb(hex) {
 }
 
 function toHex(r, g, b) {
-  return `#${[r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('')}`
+  return `#${[r, g, b]
+    .map((v) =>
+      Math.max(0, Math.min(255, Math.round(v)))
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`
 }
 
 function mixChannel(from, to, amount) {
@@ -107,7 +115,8 @@ function readableAccent(hex, background, target) {
   for (let step = 0; step <= 100; step += 1) {
     const candidate = mixAccent(hex, target, step / 100)
     const value = luminance(candidate)
-    if ((Math.max(value, backgroundLuminance) + 0.05) / (Math.min(value, backgroundLuminance) + 0.05) >= 4.5) return candidate
+    if ((Math.max(value, backgroundLuminance) + 0.05) / (Math.min(value, backgroundLuminance) + 0.05) >= 4.5)
+      return candidate
   }
   return target === 0 ? '#000000' : '#ffffff'
 }
@@ -236,7 +245,10 @@ export function squareIconPng(file, size = 512) {
       const h = img.height * scale
       ctx.imageSmoothingQuality = 'high'
       ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h)
-      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Could not process the icon.'))), 'image/png')
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error('Could not process the icon.'))),
+        'image/png',
+      )
     }
     img.onerror = () => {
       URL.revokeObjectURL(url)

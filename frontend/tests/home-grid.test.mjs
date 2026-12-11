@@ -91,14 +91,24 @@ test('normalizeLayout sanitises bad data', () => {
     ],
     'desktop',
   )
-  assert.deepEqual(out.map((item) => item.id).sort(), ['calendar', 'downloads', 'greeting', 'recent', 'searchbar'])
+  assert.deepEqual(out.map((item) => item.id).sort(), [
+    'calendar',
+    'downloads',
+    'greeting',
+    'recent',
+    'searchbar',
+  ])
   assert.deepEqual(byId(out).greeting, { id: 'greeting', x: 0, y: 0, w: 12, h: 1 })
   assert.ok(byId(out).recent.h >= 3, 'recent keeps its minimum height')
   assertNoOverlap(out)
 })
 
 test('fromLegacy keeps order, widths and hidden cards', () => {
-  const out = fromLegacy({ order: ['downloads', 'apps', 'search', 'calendar', 'recent'], sizes: { calendar: 12 }, hidden: ['trending', 'apps'] })
+  const out = fromLegacy({
+    order: ['downloads', 'apps', 'search', 'calendar', 'recent'],
+    sizes: { calendar: 12 },
+    hidden: ['trending', 'apps'],
+  })
   const items = byId(out)
   assert.equal(items.apps, undefined)
   assert.equal(items.trending, undefined)
@@ -107,24 +117,47 @@ test('fromLegacy keeps order, widths and hidden cards', () => {
   assert.deepEqual([items.searchbar.x, items.searchbar.y, items.searchbar.w], [0, items.greeting.y + 1, 12])
   assert.equal(items.calendar.w, 12)
   assert.ok(items.requests, 'a card missing from the old order is added')
-  assert.deepEqual(readingOrder(out).slice(0, 5), ['downloads', 'greeting', 'searchbar', 'calendar', 'recent'])
+  assert.deepEqual(readingOrder(out).slice(0, 5), [
+    'downloads',
+    'greeting',
+    'searchbar',
+    'calendar',
+    'recent',
+  ])
   assertNoOverlap(out)
 })
 
 test('fromLegacy with empty input gives the default arrangement', () => {
   const out = fromLegacy({})
-  assert.deepEqual(out.map((item) => item.id).sort(), ['calendar', 'downloads', 'greeting', 'recent', 'requests', 'searchbar', 'trending'])
+  assert.deepEqual(out.map((item) => item.id).sort(), [
+    'calendar',
+    'downloads',
+    'greeting',
+    'recent',
+    'requests',
+    'searchbar',
+    'trending',
+  ])
   assert.deepEqual(byId(out).greeting, { id: 'greeting', x: 0, y: 0, w: 12, h: 1 })
   assert.deepEqual(byId(out).searchbar, { id: 'searchbar', x: 0, y: 1, w: 12, h: 1 })
   assertNoOverlap(out)
 })
 
 test('the old greeting-and-search widget becomes a greeting above a search bar, in the same place', () => {
-  assert.deepEqual(normalizeLayout([{ id: 'search', x: 0, y: 0, w: 12, h: 2 }, { id: 'recent', x: 0, y: 2, w: 12, h: 3 }], 'desktop'), [
-    { id: 'greeting', x: 0, y: 0, w: 12, h: 1 },
-    { id: 'searchbar', x: 0, y: 1, w: 12, h: 1 },
-    { id: 'recent', x: 0, y: 2, w: 12, h: 3 },
-  ])
+  assert.deepEqual(
+    normalizeLayout(
+      [
+        { id: 'search', x: 0, y: 0, w: 12, h: 2 },
+        { id: 'recent', x: 0, y: 2, w: 12, h: 3 },
+      ],
+      'desktop',
+    ),
+    [
+      { id: 'greeting', x: 0, y: 0, w: 12, h: 1 },
+      { id: 'searchbar', x: 0, y: 1, w: 12, h: 1 },
+      { id: 'recent', x: 0, y: 2, w: 12, h: 3 },
+    ],
+  )
   // On one row the greeting keeps the left half.
   assert.deepEqual(normalizeLayout([{ id: 'search', x: 0, y: 0, w: 12, h: 1 }], 'desktop'), [
     { id: 'greeting', x: 0, y: 0, w: 6, h: 1 },
@@ -157,9 +190,14 @@ test('the newer widgets wait in Add widget instead of joining an existing Home',
   for (const id of ['playing', 'storage', 'server', 'attention', 'other']) {
     assert.ok(GRID_IDS.includes(id), `${id} is a widget`)
     assert.ok(!LEGACY_IDS.includes(id), `${id} is not part of the old Home`)
-    assert.equal(fromLegacy({ order: ['search', id] }).some((item) => item.id === id), false)
+    assert.equal(
+      fromLegacy({ order: ['search', id] }).some((item) => item.id === id),
+      false,
+    )
   }
-  assert.deepEqual(normalizeLayout([{ id: 'playing', x: 0, y: 0, w: 6, h: 3 }], 'desktop'), [{ id: 'playing', x: 0, y: 0, w: 6, h: 3 }])
+  assert.deepEqual(normalizeLayout([{ id: 'playing', x: 0, y: 0, w: 6, h: 3 }], 'desktop'), [
+    { id: 'playing', x: 0, y: 0, w: 6, h: 3 },
+  ])
 })
 
 test('every widget starts at a size it allows, on every screen size', () => {
@@ -172,19 +210,29 @@ test('every widget starts at a size it allows, on every screen size', () => {
 })
 
 test('media layout migration updates old defaults without changing custom sizes', () => {
-  const out = byId(normalizeMediaLayout([
-    { id: 'recent', x: 0, y: 0, w: 12, h: 3 },
-    { id: 'requests', x: 0, y: 3, w: 6, h: 3 },
-    { id: 'trending', x: 6, y: 3, w: 6, h: 4 },
-    { id: 'calendar', x: 0, y: 8, w: 12, h: 4 },
-  ], 'desktop'))
+  const out = byId(
+    normalizeMediaLayout(
+      [
+        { id: 'recent', x: 0, y: 0, w: 12, h: 3 },
+        { id: 'requests', x: 0, y: 3, w: 6, h: 3 },
+        { id: 'trending', x: 6, y: 3, w: 6, h: 4 },
+        { id: 'calendar', x: 0, y: 8, w: 12, h: 4 },
+      ],
+      'desktop',
+    ),
+  )
   for (const id of ['recent', 'requests', 'trending']) assert.deepEqual([out[id].w, out[id].h], [6, 3])
 
-  const custom = byId(normalizeMediaLayout([
-    { id: 'recent', x: 0, y: 0, w: 8, h: 3 },
-    { id: 'requests', x: 0, y: 3, w: 6, h: 3 },
-    { id: 'trending', x: 6, y: 3, w: 6, h: 4 },
-  ], 'desktop'))
+  const custom = byId(
+    normalizeMediaLayout(
+      [
+        { id: 'recent', x: 0, y: 0, w: 8, h: 3 },
+        { id: 'requests', x: 0, y: 3, w: 6, h: 3 },
+        { id: 'trending', x: 6, y: 3, w: 6, h: 4 },
+      ],
+      'desktop',
+    ),
+  )
   assert.deepEqual([custom.recent.w, custom.recent.h], [8, 3])
   assert.deepEqual([custom.requests.w, custom.requests.h], [6, 3])
   assert.deepEqual([custom.trending.w, custom.trending.h], [6, 3])

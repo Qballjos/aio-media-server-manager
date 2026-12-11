@@ -81,10 +81,19 @@ onUnmounted(() => {
 
 <template>
   <Teleport to="body">
-    <div v-if="pull || busy" class="pull-refresh" :style="{ transform: `translate(-50%, ${pull}px)`, opacity: Math.min(1, pull / TRIGGER) }"
-         :role="busy ? 'status' : undefined" :aria-label="busy ? $t('Refreshing Home') : undefined">
-      <span class="spinner pull-refresh-spinner" :class="{ 'is-pulling': !busy }"
-            :style="busy ? undefined : { transform: `rotate(${pull * 4}deg)` }" aria-hidden="true"></span>
+    <div
+      v-if="pull || busy"
+      class="pull-refresh"
+      :style="{ transform: `translate(-50%, ${pull}px)`, opacity: Math.min(1, pull / TRIGGER) }"
+      :role="busy ? 'status' : undefined"
+      :aria-label="busy ? $t('Refreshing Home') : undefined"
+    >
+      <span
+        class="spinner pull-refresh-spinner"
+        :class="{ 'is-pulling': !busy }"
+        :style="busy ? undefined : { transform: `rotate(${pull * 4}deg)` }"
+        aria-hidden="true"
+      ></span>
     </div>
   </Teleport>
 </template>

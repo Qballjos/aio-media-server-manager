@@ -1,0 +1,7 @@
+dist
+public
+playwright-report
+test-results
+package-lock.json
+# One entry per line, so translators can scan it.
+src/i18n/locales/table.js

@@ -3,7 +3,12 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 const emptyView = { name: 'EmptyView', render: () => null }
 
 import { SETTINGS_SECTIONS, resolveSettingsSection } from './settingsNavigation.js'
-export { SETTINGS_SECTIONS, SETTINGS_ALIASES, SETTINGS_NAV, resolveSettingsSection } from './settingsNavigation.js'
+export {
+  SETTINGS_SECTIONS,
+  SETTINGS_ALIASES,
+  SETTINGS_NAV,
+  resolveSettingsSection,
+} from './settingsNavigation.js'
 
 const SETTINGS_SET = new Set(SETTINGS_SECTIONS)
 

@@ -27,7 +27,12 @@ defineProps({
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: conic-gradient(from 0deg, transparent 0 40%, rgba(var(--color-primary-rgb), 0.15) 55%, var(--color-primary) 100%);
+  background: conic-gradient(
+    from 0deg,
+    transparent 0 40%,
+    rgba(var(--color-primary-rgb), 0.15) 55%,
+    var(--color-primary) 100%
+  );
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
   mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
   filter: drop-shadow(0 0 6px rgba(var(--color-primary-rgb), 0.55));
@@ -41,7 +46,9 @@ defineProps({
   border-radius: 50%;
   background: var(--pill-bg);
   border: 1px solid var(--border-subtle);
-  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    var(--glass-shadow);
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   animation: app-loader-breathe 2.2s ease-in-out infinite;

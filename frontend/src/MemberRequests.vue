@@ -32,8 +32,8 @@ async function load() {
   try {
     const { res, data } = await apiJson(`/api/media-discovery/requests?page=${nextPage}`)
     if (!res.ok) throw new Error()
-    const seen = new Set(items.value.map(item => item.id))
-    items.value.push(...data.items.filter(item => !seen.has(item.id)))
+    const seen = new Set(items.value.map((item) => item.id))
+    items.value.push(...data.items.filter((item) => !seen.has(item.id)))
     page = nextPage
     hasMore.value = data.has_more
   } catch (_) {
@@ -47,13 +47,25 @@ onMounted(() => load())
 </script>
 
 <template>
-  <MemberPosterRail :title="$t('My requests')" :has-items="!!items.length"
-                    :auto-load="hasMore && !busy && !error" @load-more="load()">
-    <MemberPosterTile v-for="item in items" :key="item.id"
-                      :title="item.title || $t('Request #{id}', { id: item.id })" :poster="item.poster" :media-type="item.mediaType"
-                      :meta="$t(statusLabel(item))" :tone="statusLabel(item) === 'Available' ? 'is-available' : 'is-requested'"
-                      :action-label="$t('Open request details for {title}', { title: item.title || $t('Request #{id}', { id: item.id }) })"
-                      @open="details.open(item, statusLabel(item))" />
+  <MemberPosterRail
+    :title="$t('My requests')"
+    :has-items="!!items.length"
+    :auto-load="hasMore && !busy && !error"
+    @load-more="load()"
+  >
+    <MemberPosterTile
+      v-for="item in items"
+      :key="item.id"
+      :title="item.title || $t('Request #{id}', { id: item.id })"
+      :poster="item.poster"
+      :media-type="item.mediaType"
+      :meta="$t(statusLabel(item))"
+      :tone="statusLabel(item) === 'Available' ? 'is-available' : 'is-requested'"
+      :action-label="
+        $t('Open request details for {title}', { title: item.title || $t('Request #{id}', { id: item.id }) })
+      "
+      @open="details.open(item, statusLabel(item))"
+    />
     <template #status>
       <p v-if="busy" class="home-muted" role="status">{{ $t('Loading requests…') }}</p>
       <template v-else-if="error">

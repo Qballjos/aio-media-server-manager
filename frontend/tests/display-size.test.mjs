@@ -5,7 +5,10 @@ import { displaySize, setDisplaySize, initDisplaySize } from '../src/displaySize
 test('display size restores supported browser preferences and safely resets invalid values', () => {
   const values = new Map([['amm-display-size', 'compact']])
   const css = new Map()
-  globalThis.localStorage = { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value) }
+  globalThis.localStorage = {
+    getItem: (key) => values.get(key),
+    setItem: (key, value) => values.set(key, value),
+  }
   globalThis.document = { documentElement: { style: { setProperty: (key, value) => css.set(key, value) } } }
   initDisplaySize()
   assert.equal(displaySize.value, 'compact')
@@ -16,7 +19,14 @@ test('display size restores supported browser preferences and safely resets inva
   setDisplaySize('invalid')
   assert.equal(displaySize.value, 'standard')
   assert.equal(css.get('--display-scale'), '1')
-  globalThis.localStorage = { getItem() { throw new Error('blocked') }, setItem() { throw new Error('blocked') } }
+  globalThis.localStorage = {
+    getItem() {
+      throw new Error('blocked')
+    },
+    setItem() {
+      throw new Error('blocked')
+    },
+  }
   assert.doesNotThrow(initDisplaySize)
   assert.doesNotThrow(() => setDisplaySize('small'))
   assert.equal(displaySize.value, 'small')

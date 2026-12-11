@@ -7,7 +7,9 @@ import * as catalogQuery from '../src/catalogQuery.js'
 
 function catalog() {
   const source = readFileSync(new URL('../src/CatalogView.vue', import.meta.url), 'utf8')
-  const script = source.match(/<script setup>([\s\S]*?)<\/script>/)[1].replace(/^import .*\n/gm, '')
+  const script = source
+    .match(/<script setup>([\s\S]*?)<\/script>/)[1]
+    .replace(/^import\s[^']*'[^']*'\n/gm, '')
   const route = reactive({ name: 'catalog', query: {} })
   const emitted = []
   const rows = [
@@ -15,35 +17,56 @@ function catalog() {
     { name: 'sonarr', display_name: 'Sonarr', category: 'automation', installed: true, popularity: 10 },
     { name: 'plex', display_name: 'Plex', category: 'media', installed: false, popularity: 5 },
   ]
-  const panel = runInNewContext(`${script}\n;({ selectCatalogSection, visibleServices, catalogSearchInput, showDiscovery, featuredService, moveFeatured, featuredPaused, advanceFeatured, onAppRowClick, openCardMenu })`, {
-    ...catalogQuery, computed, ref,
-    defineProps: () => ({ catalogApps: rows, updateStatus: {}, applications: [{ name: 'jellyfin', installed: true, state: 'running' }] }),
-    defineEmits: () => (...args) => emitted.push(args),
-    useRoute: () => route,
-    useRouter: () => ({ replace: ({ query }) => { route.query = query } }),
-    useToasts: () => ({}), useUpdateRun: () => ({ run: {}, start: async () => ({ ok: true }), close: () => {} }),
-    appIconSrc: name => `/app-icons/${name}.svg`, appWebUrl: () => '', t: text => text,
-    watch: () => {}, onMounted: () => {}, onUnmounted: () => {},
-  })
+  const panel = runInNewContext(
+    `${script}\n;({ selectCatalogSection, visibleServices, catalogSearchInput, showDiscovery, featuredService, moveFeatured, featuredPaused, advanceFeatured, onAppRowClick, openCardMenu })`,
+    {
+      ...catalogQuery,
+      computed,
+      ref,
+      defineProps: () => ({
+        catalogApps: rows,
+        updateStatus: {},
+        applications: [{ name: 'jellyfin', installed: true, state: 'running' }],
+      }),
+      defineEmits:
+        () =>
+        (...args) =>
+          emitted.push(args),
+      useRoute: () => route,
+      useRouter: () => ({
+        replace: ({ query }) => {
+          route.query = query
+        },
+      }),
+      useToasts: () => ({}),
+      useUpdateRun: () => ({ run: {}, start: async () => ({ ok: true }), close: () => {} }),
+      appIconSrc: (name) => `/app-icons/${name}.svg`,
+      appWebUrl: () => '',
+      t: (text) => text,
+      watch: () => {},
+      onMounted: () => {},
+      onUnmounted: () => {},
+    },
+  )
   return { panel, route, emitted }
 }
 
 test('store sections retain URL filters and separate installed, available and active apps', () => {
   const { panel, route } = catalog()
   assert.equal(panel.showDiscovery.value, false)
-  assert.equal(panel.visibleServices.value.map(s => s.name).join(','), 'jellyfin,sonarr')
+  assert.equal(panel.visibleServices.value.map((s) => s.name).join(','), 'jellyfin,sonarr')
   panel.selectCatalogSection('installed')
   assert.equal(route.query.status, 'installed')
-  assert.equal(panel.visibleServices.value.map(s => s.name).join(','), 'jellyfin,sonarr')
+  assert.equal(panel.visibleServices.value.map((s) => s.name).join(','), 'jellyfin,sonarr')
   assert.equal(panel.showDiscovery.value, false)
   panel.selectCatalogSection('available')
-  assert.equal(panel.visibleServices.value.map(s => s.name).join(','), 'plex')
+  assert.equal(panel.visibleServices.value.map((s) => s.name).join(','), 'plex')
   panel.selectCatalogSection('active')
-  assert.equal(panel.visibleServices.value.map(s => s.name).join(','), 'jellyfin')
+  assert.equal(panel.visibleServices.value.map((s) => s.name).join(','), 'jellyfin')
   panel.selectCatalogSection('', 'media')
   assert.equal(route.query.status, undefined)
   assert.equal(route.query.cat, 'media')
-  assert.equal(panel.visibleServices.value.map(s => s.name).join(','), 'jellyfin,plex')
+  assert.equal(panel.visibleServices.value.map((s) => s.name).join(','), 'jellyfin,plex')
   panel.selectCatalogSection()
   assert.equal(route.query.view, 'discover')
   assert.equal(panel.showDiscovery.value, true)
@@ -54,7 +77,7 @@ test('search narrows the selected section and hides featured content', () => {
   const { panel } = catalog()
   panel.catalogSearchInput.value = 'plex'
   assert.equal(panel.showDiscovery.value, false)
-  assert.equal(panel.visibleServices.value.map(s => s.name).join(','), 'plex')
+  assert.equal(panel.visibleServices.value.map((s) => s.name).join(','), 'plex')
   panel.selectCatalogSection('installed')
   assert.equal(panel.visibleServices.value.length, 0)
 })

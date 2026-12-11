@@ -15,7 +15,8 @@ export async function copyText(text) {
   const input = document.createElement('textarea')
   input.value = value
   input.setAttribute('readonly', '')
-  input.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;border:0;padding:0;margin:0'
+  input.style.cssText =
+    'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;border:0;padding:0;margin:0'
   document.body.appendChild(input)
   input.focus()
   input.select()

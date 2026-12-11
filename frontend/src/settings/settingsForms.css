@@ -1,5 +1,7 @@
-
-.settings-content :deep(.form-stack > button[type="submit"]) { align-self:flex-start; min-width:min(9rem,100%); }
+.settings-content :deep(.form-stack > button[type="submit"]) {
+  align-self: flex-start;
+  min-width: min(9rem, 100%);
+}
 .notif-actions {
   display: flex;
   flex-wrap: wrap;

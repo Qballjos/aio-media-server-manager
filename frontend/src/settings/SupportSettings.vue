@@ -61,7 +61,10 @@ function openReport(report) {
 
 function submitReport() {
   return run(async () => {
-    current.value = await request('', 'POST', { subject: subject.value.trim(), message: message.value.trim() })
+    current.value = await request('', 'POST', {
+      subject: subject.value.trim(),
+      message: message.value.trim(),
+    })
     subject.value = ''
     message.value = ''
     await refresh()
@@ -104,17 +107,28 @@ watch(() => route.query.report, openLinkedReport)
     <header class="support-actions">
       <h3>{{ administrator ? $t('Support inbox') : $t('My reports') }}</h3>
       <span v-if="administrator && loaded">{{ $t('New reports: {count}', { count: newCount }) }}</span>
-      <button type="button" class="ui-btn ui-btn-ghost" :disabled="busy" @click="run(refresh)">{{ $t('Refresh') }}</button>
+      <button type="button" class="ui-btn ui-btn-ghost" :disabled="busy" @click="run(refresh)">
+        {{ $t('Refresh') }}
+      </button>
     </header>
     <p v-if="!loaded && busy" role="status">{{ $t('Loading support reports…') }}</p>
     <p v-if="error" class="ui-alert ui-alert-error" role="alert">{{ error }}</p>
     <p v-if="loaded && !reports.length">{{ $t('No support reports yet.') }}</p>
     <ul v-if="reports.length" class="support-list">
       <li v-for="report in reports" :key="report.id">
-        <button type="button" class="ui-btn ui-btn-ghost" :disabled="busy"
-                :aria-pressed="current?.id === report.id" @click="openReport(report)">{{ report.subject }}</button>
+        <button
+          type="button"
+          class="ui-btn ui-btn-ghost"
+          :disabled="busy"
+          :aria-pressed="current?.id === report.id"
+          @click="openReport(report)"
+        >
+          {{ report.subject }}
+        </button>
         <span>{{ $t(statuses[report.status]) }} · {{ date(report.created_at) }}</span>
-        <span v-if="administrator">{{ report.provider === 'plex' ? 'Plex' : 'Jellyfin' }} · {{ report.account_id }}</span>
+        <span v-if="administrator"
+          >{{ report.provider === 'plex' ? 'Plex' : 'Jellyfin' }} · {{ report.account_id }}</span
+        >
       </li>
     </ul>
 
@@ -123,8 +137,16 @@ watch(() => route.query.report, openLinkedReport)
       <p class="support-message">{{ current.message }}</p>
       <p>{{ $t(statuses[current.status]) }}</p>
       <div v-if="administrator" class="support-actions" :aria-label="$t('Report status')" role="group">
-        <button v-for="(label, status) in statuses" :key="status" type="button" class="ui-btn ui-btn-ghost"
-                :disabled="busy || current.status === status" @click="setStatus(status)">{{ $t(label) }}</button>
+        <button
+          v-for="(label, status) in statuses"
+          :key="status"
+          type="button"
+          class="ui-btn ui-btn-ghost"
+          :disabled="busy || current.status === status"
+          @click="setStatus(status)"
+        >
+          {{ $t(label) }}
+        </button>
       </div>
       <ol v-if="current.replies.length" class="support-list">
         <li v-for="entry in current.replies" :key="entry.id">
@@ -134,39 +156,92 @@ watch(() => route.query.report, openLinkedReport)
         </li>
       </ol>
       <form class="support-form" @submit.prevent="submitReply">
-        <label class="ui-field">{{ $t('Reply') }}
+        <label class="ui-field"
+          >{{ $t('Reply') }}
           <textarea v-model="reply" class="ui-input" rows="3" maxlength="4000" required />
         </label>
-        <button type="submit" class="ui-btn ui-btn-primary" :disabled="busy || !reply.trim()">{{ $t('Send reply') }}</button>
+        <button type="submit" class="ui-btn ui-btn-primary" :disabled="busy || !reply.trim()">
+          {{ $t('Send reply') }}
+        </button>
       </form>
     </article>
 
     <form v-if="!administrator" class="support-form support-thread" @submit.prevent="submitReport">
       <h4>{{ $t('Report a problem') }}</h4>
-      <label class="ui-field">{{ $t('Subject') }}
+      <label class="ui-field"
+        >{{ $t('Subject') }}
         <input v-model="subject" class="ui-input" maxlength="160" required />
       </label>
-      <label class="ui-field">{{ $t('Description') }}
+      <label class="ui-field"
+        >{{ $t('Description') }}
         <textarea v-model="message" class="ui-input" rows="4" maxlength="4000" required />
       </label>
-      <button type="submit" class="ui-btn ui-btn-primary"
-              :disabled="busy || !subject.trim() || !message.trim()">{{ $t('Send report') }}</button>
+      <button
+        type="submit"
+        class="ui-btn ui-btn-primary"
+        :disabled="busy || !subject.trim() || !message.trim()"
+      >
+        {{ $t('Send report') }}
+      </button>
     </form>
   </section>
 </template>
 
 <style scoped>
-.support-settings { min-inline-size: 0; overflow-wrap: anywhere; }
-.support-settings.glass-card { padding: 1rem; }
-.support-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .75rem; }
-.support-actions h3 { flex: 1; margin: 0; }
-.support-list { list-style: none; padding: 0; }
-.support-list li { display: flex; align-items: baseline; flex-wrap: wrap; gap: .375rem .75rem; padding-block: .5rem; border-block-start: 1px solid var(--border-subtle); }
-.support-list button { max-inline-size: 100%; white-space: normal; }
-.support-thread { margin-block-start: 1rem; padding-block-start: 1rem; border-block-start: 1px solid var(--border-subtle); }
-.support-message { white-space: pre-wrap; flex-basis: 100%; }
-.support-form { display: grid; justify-items: start; gap: .75rem; }
-.support-form label { width: 100%; }
-.support-form textarea { resize: vertical; }
-.support-form h4 { margin: 0; }
+.support-settings {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.support-settings.glass-card {
+  padding: 1rem;
+}
+.support-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+}
+.support-actions h3 {
+  flex: 1;
+  margin: 0;
+}
+.support-list {
+  list-style: none;
+  padding: 0;
+}
+.support-list li {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.75rem;
+  padding-block: 0.5rem;
+  border-block-start: 1px solid var(--border-subtle);
+}
+.support-list button {
+  max-inline-size: 100%;
+  white-space: normal;
+}
+.support-thread {
+  margin-block-start: 1rem;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--border-subtle);
+}
+.support-message {
+  white-space: pre-wrap;
+  flex-basis: 100%;
+}
+.support-form {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+}
+.support-form label {
+  width: 100%;
+}
+.support-form textarea {
+  resize: vertical;
+}
+.support-form h4 {
+  margin: 0;
+}
 </style>

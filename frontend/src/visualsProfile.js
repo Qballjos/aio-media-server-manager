@@ -13,10 +13,7 @@ import {
 import { setLocale } from './i18n/index.js'
 import { getThemePreference, setThemePreference } from './theme.js'
 import { applyGlass, glassProfileBody } from './glass.js'
-import {
-  cacheHomepageWidgetDebug,
-  readHomepageWidgetDebug,
-} from './homepageDebug.js'
+import { cacheHomepageWidgetDebug, readHomepageWidgetDebug } from './homepageDebug.js'
 
 export { applyVisualsFromProfile, shouldMigrateLocalVisuals }
 

@@ -72,14 +72,8 @@ export function derivePublicAppBaseDomain(hostname) {
  * @param {string} [opts.subdomain] custom subdomain from Settings
  */
 export function appWebUrl({ appName, port, hostname, protocol, baseDomain, subdomain } = {}) {
-  const host =
-    hostname ||
-    (typeof window !== 'undefined' ? window.location.hostname : '') ||
-    'localhost'
-  const proto =
-    protocol ||
-    (typeof window !== 'undefined' ? window.location.protocol : 'http:') ||
-    'http:'
+  const host = hostname || (typeof window !== 'undefined' ? window.location.hostname : '') || 'localhost'
+  const proto = protocol || (typeof window !== 'undefined' ? window.location.protocol : 'http:') || 'http:'
   const portNum = Number(port) || 0
   const configured = String(baseDomain || '')
     .trim()

@@ -54,12 +54,12 @@ const SettingsUsenet = defineAsyncComponent(() => import('./settings/SettingsUse
 
 const props = defineProps({
   systemInfo: { type: Object, default: null },
-  hostArch: { type: String, default: '' }
+  hostArch: { type: String, default: '' },
 })
 const emit = defineEmits(['session', 'updates', 'vpn'])
 const route = useRoute()
 const section = computed(() => resolveSettingsSection(route.params.section))
-const currentPage = computed(() => SETTINGS_PAGES.find(page => page.id === section.value))
+const currentPage = computed(() => SETTINGS_PAGES.find((page) => page.id === section.value))
 const loading = ref(false)
 const saving = ref(false)
 const error = ref('')
@@ -115,13 +115,34 @@ const backupController = useBackups({ snapshot, error, notice, reload: loadAll }
 const vpnLive = ref({})
 // Section state lives here, not in the section components, so it survives switching sections.
 const visuals = useSettingsVisuals({ form, saving, error, notice, apiRequest, readJson })
-const { themePreference, wallpaperPreference, wallpaperImage, applyBrandingPayload, saveLoginMessage } = visuals
+const { themePreference, wallpaperPreference, wallpaperImage, applyBrandingPayload, saveLoginMessage } =
+  visuals
 const remote = useSettingsRemote({ form, error, notice, patchSettings, apiRequest, readJson })
 const { tunnelLive, refreshTunnelStatus, refreshHostnames } = remote
 const account = useSettingsAccount({ form, saving, error, notice, emit, apiRequest, readJson })
 const { applyProfileAvatar } = account
-const updatesSettings = useSettingsUpdates({ snapshot, saving, error, notice, loadAll, emit, preflightReview, apiRequest, readJson })
-const vpnSettings = useSettingsVpn({ form, vpnLive, saving, error, notice, patchSettings, emit, apiRequest, readJson })
+const updatesSettings = useSettingsUpdates({
+  snapshot,
+  saving,
+  error,
+  notice,
+  loadAll,
+  emit,
+  preflightReview,
+  apiRequest,
+  readJson,
+})
+const vpnSettings = useSettingsVpn({
+  form,
+  vpnLive,
+  saving,
+  error,
+  notice,
+  patchSettings,
+  emit,
+  apiRequest,
+  readJson,
+})
 const usenetSettings = useSettingsUsenet({ saving, error, notice, apiRequest, readJson })
 const { loadUsenet } = usenetSettings
 const githubConfigured = ref(false)
@@ -164,7 +185,9 @@ async function toggleHomepageWidgetDebug() {
   }
 }
 
-const jellyfinKey = computed(() => snapshot.value.homepage_keys?.jellyfin || { configured: jellyfinConfigured.value })
+const jellyfinKey = computed(
+  () => snapshot.value.homepage_keys?.jellyfin || { configured: jellyfinConfigured.value },
+)
 const seerrKey = computed(() => snapshot.value.homepage_keys?.seerr || { configured: seerrConfigured.value })
 
 function credentialChip(status) {
@@ -283,7 +306,7 @@ async function loadAll() {
       apiRequest('/api/auth/me'),
       apiRequest('/api/settings'),
       apiRequest('/api/backups'),
-      apiRequest('/api/diagnostics')
+      apiRequest('/api/diagnostics'),
     ])
     if (meRes.ok) {
       const me = await readJson(meRes)
@@ -322,7 +345,7 @@ async function patchSettings(payload) {
   try {
     const res = await apiRequest('/api/settings', {
       method: 'PATCH',
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
     })
     const data = await readJson(res)
     if (!res.ok) {
@@ -375,7 +398,7 @@ async function createShare() {
       url: data.url,
       token: data.token,
       expires_at: data.expires_at,
-      ttl_hours: data.ttl_hours
+      ttl_hours: data.ttl_hours,
     }
     await loadStatus()
   } catch (err) {
@@ -417,7 +440,9 @@ async function copyUrl() {
     await copyText(share.value.url)
     copied.value = true
     notice.value = t('Support share URL copied.')
-    setTimeout(() => { copied.value = false }, 2500)
+    setTimeout(() => {
+      copied.value = false
+    }, 2500)
   } catch (err) {
     // Last resort: select the readonly field so the user can Cmd/Ctrl+C.
     const field = document.getElementById('debug-share-url')
@@ -445,9 +470,25 @@ function formatWhen(ts) {
 }
 
 provide('settings', {
-  form, snapshot, saving, error, notice, patchSettings, formatBytes, formatWhen, timezoneOptions,
-  versionText, buildSha, githubConfigured, vpnLive,
-  visuals, remote, account, updates: updatesSettings, vpn: vpnSettings, usenet: usenetSettings,
+  form,
+  snapshot,
+  saving,
+  error,
+  notice,
+  patchSettings,
+  formatBytes,
+  formatWhen,
+  timezoneOptions,
+  versionText,
+  buildSha,
+  githubConfigured,
+  vpnLive,
+  visuals,
+  remote,
+  account,
+  updates: updatesSettings,
+  vpn: vpnSettings,
+  usenet: usenetSettings,
 })
 
 watch(section, (s, prev) => {
@@ -492,246 +533,351 @@ onBeforeUnmount(() => {
         <p v-if="notice" class="share-meta" role="status">{{ notice }}</p>
       </div>
 
-    <SettingsVisuals v-if="section === 'visuals'" />
+      <SettingsVisuals v-if="section === 'visuals'" />
 
-    <SettingsAccount v-else-if="section === 'account'" />
+      <SettingsAccount v-else-if="section === 'account'" />
 
-    <SettingsSystem v-else-if="section === 'system'" :system-info="systemInfo" :host-arch="hostArch" />
+      <SettingsSystem v-else-if="section === 'system'" :system-info="systemInfo" :host-arch="hostArch" />
 
-    <SettingsUpdates v-else-if="section === 'updates'" />
+      <SettingsUpdates v-else-if="section === 'updates'" />
 
-    <BackupSettings v-else-if="section === 'backups'" :controller="backupController" :form="form" :snapshot="snapshot" :saving="saving" :format-bytes="formatBytes" :format-when="formatWhen" @save="patchSettings" />
+      <BackupSettings
+        v-else-if="section === 'backups'"
+        :controller="backupController"
+        :form="form"
+        :snapshot="snapshot"
+        :saving="saving"
+        :format-bytes="formatBytes"
+        :format-when="formatWhen"
+        @save="patchSettings"
+      />
 
-    <SettingsCleanup v-else-if="section === 'cleanup'" />
+      <SettingsCleanup v-else-if="section === 'cleanup'" />
 
-    <SettingsPowerSave v-else-if="section === 'power-save'" />
+      <SettingsPowerSave v-else-if="section === 'power-save'" />
 
-    <SettingsVpn v-else-if="section === 'vpn'" />
-    <SettingsRemote v-else-if="section === 'remote'" />
+      <SettingsVpn v-else-if="section === 'vpn'" />
+      <SettingsRemote v-else-if="section === 'remote'" />
 
-    <SupportSettings v-else-if="section === 'support'" administrator />
+      <SupportSettings v-else-if="section === 'support'" administrator />
 
-    <MediaUsersSettings v-else-if="section === 'users'" />
+      <MediaUsersSettings v-else-if="section === 'users'" />
 
-    <NotificationSettings v-else-if="section === 'notifications'" />
+      <NotificationSettings v-else-if="section === 'notifications'" />
 
-    <SettingsUsenet v-else-if="section === 'usenet'" />
-    <template v-else-if="section === 'homepage'">
-      <div class="glass-card settings-card">
-        <div class="settings-card-head">
-          <h3>{{ $t('Sign-in welcome message') }}</h3>
-          <p>{{ $t('Shown on the sign-in screen under the logo. Leave it empty to hide the line.') }}</p>
-        </div>
-        <form class="form-stack" @submit.prevent="saveLoginMessage">
-          <label class="ui-field">{{ $t('Personal message') }}
-            <textarea
-              v-model="form.login_message"
-              class="ui-input"
-              maxlength="280"
-              rows="3"
-              :placeholder="$t('Welcome home')"
-            />
-          </label>
-          <button type="submit" class="ui-btn ui-btn-primary" :disabled="saving">
-            {{ saving ? $t('Saving…') : $t('Save message') }}
-          </button>
-        </form>
-      </div>
-      <div class="glass-card settings-card">
-        <div class="settings-card-head">
-          <h3>{{ $t('App dock') }}</h3>
-          <p>{{ $t('The row of app icons at the bottom of Home. Arrange the rest of Home with the layout button in the page tabs.') }}</p>
-        </div>
-        <div class="ui-switch-row">
-          <div class="ui-switch-copy">
-            <strong>{{ $t('Show the app dock on Home') }}</strong>
-            <span>{{ $t('Saved on your profile, for every screen size.') }}</span>
+      <SettingsUsenet v-else-if="section === 'usenet'" />
+      <template v-else-if="section === 'homepage'">
+        <div class="glass-card settings-card">
+          <div class="settings-card-head">
+            <h3>{{ $t('Sign-in welcome message') }}</h3>
+            <p>{{ $t('Shown on the sign-in screen under the logo. Leave it empty to hide the line.') }}</p>
           </div>
-          <button
-            type="button"
-            class="ui-switch"
-            role="switch"
-            :aria-label="$t('Show the app dock on Home')"
-            :aria-checked="dockHidden ? 'false' : 'true'"
-            @click="toggleHomeDock"
-          >
-            <span class="ui-switch-thumb"></span>
-          </button>
+          <form class="form-stack" @submit.prevent="saveLoginMessage">
+            <label class="ui-field"
+              >{{ $t('Personal message') }}
+              <textarea
+                v-model="form.login_message"
+                class="ui-input"
+                maxlength="280"
+                rows="3"
+                :placeholder="$t('Welcome home')"
+              />
+            </label>
+            <button type="submit" class="ui-btn ui-btn-primary" :disabled="saving">
+              {{ saving ? $t('Saving…') : $t('Save message') }}
+            </button>
+          </form>
         </div>
-      </div>
-    </template>
-    <template v-else-if="section === 'integrations'">
-      <IntegrationCheck />
-      <RecommendedSettings />
-      <TvConnections />
-      <HomeyConnections />
-      <div class="glass-card settings-card">
-        <div class="settings-card-head">
-          <h3>{{ $t('Jellyfin API key') }}</h3>
-          <p>
-            {{ $t('Home → Recently added uses this key. Create one in Jellyfin Dashboard → API Keys (or paste the access token). Paste a new key to replace it.') }}
-          </p>
-        </div>
-        <div class="setting-status">
-          <span class="setting-chip" :class="credentialChip(jellyfinKey).cls">{{ $t(credentialChip(jellyfinKey).label) }}</span>
-        </div>
-        <p class="share-meta">{{ jellyfinKey.detail || (jellyfinKey.configured ? $t("A Jellyfin API key is saved.") : $t("No Jellyfin API key saved yet.")) }}</p>
-        <form class="form-stack" @submit.prevent="saveHomepageKey('jellyfin_api_key')">
-          <label class="ui-field">{{ $t('API key') }}
-            <input
-              v-model="form.jellyfin_api_key"
-              type="password"
-              class="ui-input font-mono"
-              autocomplete="off"
-              :placeholder="jellyfinKey.configured ? $t('Saved — paste a new key to replace') : $t('Paste API key')"
-            />
-          </label>
-          <div class="share-row">
-            <button type="submit" class="ui-btn ui-btn-primary" :disabled="saving">{{ $t('Save API key') }}</button>
-            <button v-if="jellyfinKey.configured" type="button" class="ui-btn ui-btn-ghost" :disabled="saving" @click="clearHomepageKey('jellyfin_api_key')">{{ $t('Clear key') }}</button>
+        <div class="glass-card settings-card">
+          <div class="settings-card-head">
+            <h3>{{ $t('App dock') }}</h3>
+            <p>
+              {{
+                $t(
+                  'The row of app icons at the bottom of Home. Arrange the rest of Home with the layout button in the page tabs.',
+                )
+              }}
+            </p>
           </div>
-        </form>
-      </div>
-      <div class="glass-card settings-card">
-        <div class="settings-card-head">
-          <h3>{{ $t('Seerr API key') }}</h3>
-          <p>
-            {{ $t("Home search and requests use this key. The manager reads it from Seerr's settings.json when it can; otherwise copy it from Seerr Settings → General. Paste a new key to replace it.") }}
-          </p>
-        </div>
-        <div class="setting-status">
-          <span class="setting-chip" :class="credentialChip(seerrKey).cls">{{ $t(credentialChip(seerrKey).label) }}</span>
-        </div>
-        <p class="share-meta">{{ seerrKey.detail || (seerrKey.configured ? $t("A Seerr API key is saved.") : $t("No Seerr API key saved yet.")) }}</p>
-        <form class="form-stack" @submit.prevent="saveHomepageKey('seerr_api_key')">
-          <label class="ui-field">{{ $t('API key') }}
-            <input
-              v-model="form.seerr_api_key"
-              type="password"
-              class="ui-input font-mono"
-              autocomplete="off"
-              :placeholder="seerrKey.configured ? $t('Saved — paste a new key to replace') : $t('Paste API key')"
-            />
-          </label>
-          <div class="share-row">
-            <button type="submit" class="ui-btn ui-btn-primary" :disabled="saving">{{ $t('Save API key') }}</button>
-            <button v-if="seerrKey.configured" type="button" class="ui-btn ui-btn-ghost" :disabled="saving" @click="clearHomepageKey('seerr_api_key')">{{ $t('Clear key') }}</button>
+          <div class="ui-switch-row">
+            <div class="ui-switch-copy">
+              <strong>{{ $t('Show the app dock on Home') }}</strong>
+              <span>{{ $t('Saved on your profile, for every screen size.') }}</span>
+            </div>
+            <button
+              type="button"
+              class="ui-switch"
+              role="switch"
+              :aria-label="$t('Show the app dock on Home')"
+              :aria-checked="dockHidden ? 'false' : 'true'"
+              @click="toggleHomeDock"
+            >
+              <span class="ui-switch-thumb"></span>
+            </button>
           </div>
-        </form>
-      </div>
-    </template>
+        </div>
+      </template>
+      <template v-else-if="section === 'integrations'">
+        <IntegrationCheck />
+        <RecommendedSettings />
+        <TvConnections />
+        <HomeyConnections />
+        <div class="glass-card settings-card">
+          <div class="settings-card-head">
+            <h3>{{ $t('Jellyfin API key') }}</h3>
+            <p>
+              {{
+                $t(
+                  'Home → Recently added uses this key. Create one in Jellyfin Dashboard → API Keys (or paste the access token). Paste a new key to replace it.',
+                )
+              }}
+            </p>
+          </div>
+          <div class="setting-status">
+            <span class="setting-chip" :class="credentialChip(jellyfinKey).cls">{{
+              $t(credentialChip(jellyfinKey).label)
+            }}</span>
+          </div>
+          <p class="share-meta">
+            {{
+              jellyfinKey.detail ||
+              (jellyfinKey.configured
+                ? $t('A Jellyfin API key is saved.')
+                : $t('No Jellyfin API key saved yet.'))
+            }}
+          </p>
+          <form class="form-stack" @submit.prevent="saveHomepageKey('jellyfin_api_key')">
+            <label class="ui-field"
+              >{{ $t('API key') }}
+              <input
+                v-model="form.jellyfin_api_key"
+                type="password"
+                class="ui-input font-mono"
+                autocomplete="off"
+                :placeholder="
+                  jellyfinKey.configured ? $t('Saved — paste a new key to replace') : $t('Paste API key')
+                "
+              />
+            </label>
+            <div class="share-row">
+              <button type="submit" class="ui-btn ui-btn-primary" :disabled="saving">
+                {{ $t('Save API key') }}
+              </button>
+              <button
+                v-if="jellyfinKey.configured"
+                type="button"
+                class="ui-btn ui-btn-ghost"
+                :disabled="saving"
+                @click="clearHomepageKey('jellyfin_api_key')"
+              >
+                {{ $t('Clear key') }}
+              </button>
+            </div>
+          </form>
+        </div>
+        <div class="glass-card settings-card">
+          <div class="settings-card-head">
+            <h3>{{ $t('Seerr API key') }}</h3>
+            <p>
+              {{
+                $t(
+                  "Home search and requests use this key. The manager reads it from Seerr's settings.json when it can; otherwise copy it from Seerr Settings → General. Paste a new key to replace it.",
+                )
+              }}
+            </p>
+          </div>
+          <div class="setting-status">
+            <span class="setting-chip" :class="credentialChip(seerrKey).cls">{{
+              $t(credentialChip(seerrKey).label)
+            }}</span>
+          </div>
+          <p class="share-meta">
+            {{
+              seerrKey.detail ||
+              (seerrKey.configured ? $t('A Seerr API key is saved.') : $t('No Seerr API key saved yet.'))
+            }}
+          </p>
+          <form class="form-stack" @submit.prevent="saveHomepageKey('seerr_api_key')">
+            <label class="ui-field"
+              >{{ $t('API key') }}
+              <input
+                v-model="form.seerr_api_key"
+                type="password"
+                class="ui-input font-mono"
+                autocomplete="off"
+                :placeholder="
+                  seerrKey.configured ? $t('Saved — paste a new key to replace') : $t('Paste API key')
+                "
+              />
+            </label>
+            <div class="share-row">
+              <button type="submit" class="ui-btn ui-btn-primary" :disabled="saving">
+                {{ $t('Save API key') }}
+              </button>
+              <button
+                v-if="seerrKey.configured"
+                type="button"
+                class="ui-btn ui-btn-ghost"
+                :disabled="saving"
+                @click="clearHomepageKey('seerr_api_key')"
+              >
+                {{ $t('Clear key') }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </template>
 
-    <template v-else-if="section === 'diagnostics'">
-      <div class="glass-card settings-card">
-        <div class="settings-card-head">
-          <h3>{{ $t('Widget troubleshooting') }}</h3>
-          <p>
-            {{ $t('Show empty calendar, downloads, and recently added tiles plus per-source skip notes. Saved on your profile. API keys are never shown.') }}
-          </p>
-        </div>
-        <div class="ui-switch-row">
-          <div class="ui-switch-copy">
-            <strong>{{ $t('Explain empty widgets') }}</strong>
-            <span>{{ $t('When on, Home explains why a widget is empty or failing. You can also add') }} <code>?debug=1</code> {{ $t('to the Home URL.') }}</span>
+      <template v-else-if="section === 'diagnostics'">
+        <div class="glass-card settings-card">
+          <div class="settings-card-head">
+            <h3>{{ $t('Widget troubleshooting') }}</h3>
+            <p>
+              {{
+                $t(
+                  'Show empty calendar, downloads, and recently added tiles plus per-source skip notes. Saved on your profile. API keys are never shown.',
+                )
+              }}
+            </p>
           </div>
-          <button
-            type="button"
-            class="ui-switch"
-            role="switch"
-            :aria-checked="widgetDebug ? 'true' : 'false'"
-            @click="toggleHomepageWidgetDebug"
-          >
-            <span class="ui-switch-thumb"></span>
-          </button>
-        </div>
-      </div>
-      <div class="glass-card settings-card">
-        <div class="settings-card-head">
-          <h3>{{ $t('Temporary support access') }}</h3>
-          <p>
-            {{ $t('Capture recent errors behind a time-limited URL for support. Secrets are redacted. The link expires after') }} {{ share.ttl_hours || 24 }} {{ $t('hours. Host dumps and process logs use the same switch, except from localhost which is always allowed for troubleshooting.') }}
-          </p>
-        </div>
-        <div class="ui-switch-row">
-          <div class="ui-switch-copy">
-            <strong>{{ $t('Support share URL') }}</strong>
-            <span>{{ $t('When on, a time-limited link is available for support.') }}</span>
+          <div class="ui-switch-row">
+            <div class="ui-switch-copy">
+              <strong>{{ $t('Explain empty widgets') }}</strong>
+              <span
+                >{{ $t('When on, Home explains why a widget is empty or failing. You can also add') }}
+                <code>?debug=1</code> {{ $t('to the Home URL.') }}</span
+              >
+            </div>
+            <button
+              type="button"
+              class="ui-switch"
+              role="switch"
+              :aria-checked="widgetDebug ? 'true' : 'false'"
+              @click="toggleHomepageWidgetDebug"
+            >
+              <span class="ui-switch-thumb"></span>
+            </button>
           </div>
-          <button
-            type="button"
-            class="ui-switch"
-            role="switch"
-            :aria-checked="share.active ? 'true' : 'false'"
-            :disabled="loading || saving"
-            @click="setDebugEnabled(!share.active)"
-          >
-            <span class="ui-switch-thumb"></span>
-          </button>
         </div>
-        <div v-if="share.active && share.url" class="share-box">
-          <label class="ui-field" for="debug-share-url">{{ $t('Share URL') }}</label>
-          <div class="share-row">
-            <input id="debug-share-url" class="ui-input font-mono" :value="share.url" readonly />
-            <button type="button" class="ui-btn ui-btn-ghost" @click="copyUrl">{{ copied ? $t("Copied") : $t("Copy") }}</button>
+        <div class="glass-card settings-card">
+          <div class="settings-card-head">
+            <h3>{{ $t('Temporary support access') }}</h3>
+            <p>
+              {{
+                $t(
+                  'Capture recent errors behind a time-limited URL for support. Secrets are redacted. The link expires after',
+                )
+              }}
+              {{ share.ttl_hours || 24 }}
+              {{
+                $t(
+                  'hours. Host dumps and process logs use the same switch, except from localhost which is always allowed for troubleshooting.',
+                )
+              }}
+            </p>
           </div>
-          <p class="share-meta font-mono">{{ $t('Expires') }} {{ formatExpiry(share.expires_at) }}</p>
+          <div class="ui-switch-row">
+            <div class="ui-switch-copy">
+              <strong>{{ $t('Support share URL') }}</strong>
+              <span>{{ $t('When on, a time-limited link is available for support.') }}</span>
+            </div>
+            <button
+              type="button"
+              class="ui-switch"
+              role="switch"
+              :aria-checked="share.active ? 'true' : 'false'"
+              :disabled="loading || saving"
+              @click="setDebugEnabled(!share.active)"
+            >
+              <span class="ui-switch-thumb"></span>
+            </button>
+          </div>
+          <div v-if="share.active && share.url" class="share-box">
+            <label class="ui-field" for="debug-share-url">{{ $t('Share URL') }}</label>
+            <div class="share-row">
+              <input id="debug-share-url" class="ui-input font-mono" :value="share.url" readonly />
+              <button type="button" class="ui-btn ui-btn-ghost" @click="copyUrl">
+                {{ copied ? $t('Copied') : $t('Copy') }}
+              </button>
+            </div>
+            <p class="share-meta font-mono">{{ $t('Expires') }} {{ formatExpiry(share.expires_at) }}</p>
+          </div>
         </div>
-      </div>
-      <div class="glass-card settings-card">
-        <div class="settings-card-head">
-          <h3>{{ $t('Recent errors') }}</h3>
-          <p>{{ $t('Last captured ERROR+ events. Shown from localhost, or while Support share is on.') }}</p>
+        <div class="glass-card settings-card">
+          <div class="settings-card-head">
+            <h3>{{ $t('Recent errors') }}</h3>
+            <p>
+              {{ $t('Last captured ERROR+ events. Shown from localhost, or while Support share is on.') }}
+            </p>
+          </div>
+          <div v-if="!errors.length" class="share-idle">
+            {{
+              share.active
+                ? $t('No errors captured since startup.')
+                : $t('Turn on Support share, or open Settings from localhost, to view captured errors.')
+            }}
+          </div>
+          <pre v-else class="error-log font-mono">{{
+            errors.map((e) => `[${e.timestamp}] ${e.level} ${e.source}\n${e.message}`).join('\n\n')
+          }}</pre>
         </div>
-        <div v-if="!errors.length" class="share-idle">{{ share.active ? $t("No errors captured since startup.") : $t("Turn on Support share, or open Settings from localhost, to view captured errors.") }}</div>
-        <pre v-else class="error-log font-mono">{{ errors.map(e => `[${e.timestamp}] ${e.level} ${e.source}\n${e.message}`).join('\n\n') }}</pre>
-      </div>
-    </template>
-    <template v-else-if="section === 'about'">
-      <div class="glass-card settings-card">
-        <div class="settings-card-head">
-          <h3>{{ $t('Install on this device') }}</h3>
-          <p>{{ $t('Add the manager to the home screen like a phone or tablet app.') }}</p>
-        </div>
-        <p v-if="pwaStandalone" class="share-idle">{{ $t('This browser is already running as an installed app.') }}</p>
-        <template v-else>
-          <button
-            v-if="pwaCanInstall"
-            type="button"
-            class="ui-btn ui-btn-primary"
-            @click="installPwaFromSettings"
-          >
-            {{ $t('Install app') }}
-          </button>
-          <p v-else-if="pwaIos" class="share-idle">
-            {{ $t('iPhone/iPad: open this page in Safari, tap Share, then Add to Home Screen.') }}
+      </template>
+      <template v-else-if="section === 'about'">
+        <div class="glass-card settings-card">
+          <div class="settings-card-head">
+            <h3>{{ $t('Install on this device') }}</h3>
+            <p>{{ $t('Add the manager to the home screen like a phone or tablet app.') }}</p>
+          </div>
+          <p v-if="pwaStandalone" class="share-idle">
+            {{ $t('This browser is already running as an installed app.') }}
           </p>
-          <p v-else class="share-idle">
-            {{ $t('Chrome or Edge: menu → Install app / Add to Home Screen. Android’s install prompt needs HTTPS (Cloudflare Tunnel or a reverse proxy). On a plain LAN HTTP URL, use the browser menu if Install is offered.') }}
+          <template v-else>
+            <button
+              v-if="pwaCanInstall"
+              type="button"
+              class="ui-btn ui-btn-primary"
+              @click="installPwaFromSettings"
+            >
+              {{ $t('Install app') }}
+            </button>
+            <p v-else-if="pwaIos" class="share-idle">
+              {{ $t('iPhone/iPad: open this page in Safari, tap Share, then Add to Home Screen.') }}
+            </p>
+            <p v-else class="share-idle">
+              {{
+                $t(
+                  'Chrome or Edge: menu → Install app / Add to Home Screen. Android’s install prompt needs HTTPS (Cloudflare Tunnel or a reverse proxy). On a plain LAN HTTP URL, use the browser menu if Install is offered.',
+                )
+              }}
+            </p>
+          </template>
+        </div>
+        <div class="glass-card settings-card">
+          <div class="settings-card-head">
+            <h3>{{ $t('Donate') }}</h3>
+            <p>{{ $t('🤖 AI writes some code. I break it. We fix it together.') }}</p>
+          </div>
+          <p class="share-idle">
+            {{
+              $t(
+                'Can’t spare a few bucks? Drop a star on GitHub instead. It feeds the ego, and that’s almost as good.',
+              )
+            }}
           </p>
-        </template>
-      </div>
-      <div class="glass-card settings-card">
-        <div class="settings-card-head">
-          <h3>{{ $t('Donate') }}</h3>
-          <p>{{ $t('🤖 AI writes some code. I break it. We fix it together.') }}</p>
+          <div class="account-donate-actions">
+            <a
+              class="ui-btn"
+              href="https://www.paypal.com/donate/?business=P8CTXW8ER3PBY&no_recurring=0&item_name=Sponsor+My+Next+Bug&currency_code=EUR"
+              target="_blank"
+              rel="noopener noreferrer"
+              >{{ $t('PayPal') }}</a
+            >
+            <a class="ui-btn" href="https://ko-fi.com/qballjos" target="_blank" rel="noopener noreferrer">{{
+              $t('Ko-fi')
+            }}</a>
+          </div>
         </div>
-        <p class="share-idle">{{ $t('Can’t spare a few bucks? Drop a star on GitHub instead. It feeds the ego, and that’s almost as good.') }}</p>
-        <div class="account-donate-actions">
-          <a
-            class="ui-btn"
-            href="https://www.paypal.com/donate/?business=P8CTXW8ER3PBY&no_recurring=0&item_name=Sponsor+My+Next+Bug&currency_code=EUR"
-            target="_blank"
-            rel="noopener noreferrer"
-          >{{ $t('PayPal') }}</a>
-          <a
-            class="ui-btn"
-            href="https://ko-fi.com/qballjos"
-            target="_blank"
-            rel="noopener noreferrer"
-          >{{ $t('Ko-fi') }}</a>
-        </div>
-      </div>
-    </template>
+      </template>
     </div>
   </section>
 </template>

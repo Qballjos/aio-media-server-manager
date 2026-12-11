@@ -16,7 +16,9 @@ export function notificationPermission() {
 }
 
 export function keyBytes(base64url) {
-  const padded = (base64url + '='.repeat((4 - (base64url.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/')
+  const padded = (base64url + '='.repeat((4 - (base64url.length % 4)) % 4))
+    .replace(/-/g, '+')
+    .replace(/_/g, '/')
   return Uint8Array.from(atob(padded), (c) => c.charCodeAt(0))
 }
 
@@ -27,15 +29,35 @@ function sameBytes(a, b) {
 /** The device id the server derives from a subscription endpoint. */
 export async function idFor(endpoint) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint))
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 12)
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0'))
+    .join('')
+    .slice(0, 12)
 }
 
 export function deviceLabel(t) {
   const ua = navigator.userAgent
-  const os = /iphone/i.test(ua) ? 'iPhone' : /ipad/i.test(ua) ? 'iPad' : /android/i.test(ua) ? 'Android'
-    : /mac os/i.test(ua) ? 'Mac' : /windows/i.test(ua) ? 'Windows' : /linux/i.test(ua) ? 'Linux' : ''
-  const browser = /edg\//i.test(ua) ? 'Edge' : /firefox\//i.test(ua) ? 'Firefox'
-    : /chrome\//i.test(ua) ? 'Chrome' : /safari\//i.test(ua) ? 'Safari' : ''
+  const os = /iphone/i.test(ua)
+    ? 'iPhone'
+    : /ipad/i.test(ua)
+      ? 'iPad'
+      : /android/i.test(ua)
+        ? 'Android'
+        : /mac os/i.test(ua)
+          ? 'Mac'
+          : /windows/i.test(ua)
+            ? 'Windows'
+            : /linux/i.test(ua)
+              ? 'Linux'
+              : ''
+  const browser = /edg\//i.test(ua)
+    ? 'Edge'
+    : /firefox\//i.test(ua)
+      ? 'Firefox'
+      : /chrome\//i.test(ua)
+        ? 'Chrome'
+        : /safari\//i.test(ua)
+          ? 'Safari'
+          : ''
   const name = browser && os ? t('{browser} on {os}', { browser, os }) : browser || os || t('Browser')
   return isStandaloneDisplay() ? t('{name} (app)', { name }) : name
 }

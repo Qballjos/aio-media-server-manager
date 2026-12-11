@@ -80,7 +80,9 @@ onMounted(load)
     <div class="settings-card-head">
       <h3>{{ $t('Passkeys') }}</h3>
       <p>{{ $t('Sign in with Touch ID or another passkey.') }}</p>
-      <p v-if="!supported">{{ $t('Open this dashboard at its HTTPS address in a browser that supports passkeys.') }}</p>
+      <p v-if="!supported">
+        {{ $t('Open this dashboard at its HTTPS address in a browser that supports passkeys.') }}
+      </p>
     </div>
 
     <p v-if="error" class="alert-banner alert-error" role="alert">{{ error }}</p>
@@ -94,32 +96,73 @@ onMounted(load)
         <li v-for="row in passkeys" :key="row.id" class="ui-switch-row">
           <div class="ui-switch-copy">
             <strong>{{ row.name }}</strong>
-            <span>{{ row.origin }}<template v-if="row.created"> · {{ $t('Added {date}', { date: created(row) }) }}</template></span>
+            <span
+              >{{ row.origin
+              }}<template v-if="row.created">
+                · {{ $t('Added {date}', { date: created(row) }) }}</template
+              ></span
+            >
           </div>
-          <button type="button" class="ui-btn ui-btn-ghost" :disabled="busy || removing?.id === row.id" @click="startRemove(row)">
+          <button
+            type="button"
+            class="ui-btn ui-btn-ghost"
+            :disabled="busy || removing?.id === row.id"
+            @click="startRemove(row)"
+          >
             {{ $t('Remove') }}
           </button>
         </li>
       </ul>
       <p v-else class="share-meta">{{ $t('No passkeys are registered yet.') }}</p>
-      <p v-if="supported && !canAdd && !removing" class="share-meta">{{ $t('You can register up to 10 passkeys.') }}</p>
+      <p v-if="supported && !canAdd && !removing" class="share-meta">
+        {{ $t('You can register up to 10 passkeys.') }}
+      </p>
 
       <form v-if="removing || canAdd" class="form-stack" @submit.prevent="save">
         <p v-if="removing" role="status">{{ $t('Remove the passkey “{name}”?', { name: removing.name }) }}</p>
-        <label v-else class="ui-field">{{ $t('Passkey name') }}
-          <input v-model="name" class="ui-input" maxlength="64" autocomplete="off" :placeholder="$t('Passkey')" />
+        <label v-else class="ui-field"
+          >{{ $t('Passkey name') }}
+          <input
+            v-model="name"
+            class="ui-input"
+            maxlength="64"
+            autocomplete="off"
+            :placeholder="$t('Passkey')"
+          />
         </label>
-        <label class="ui-field">{{ $t('Current password') }}
-          <input v-model="password" type="password" class="ui-input" autocomplete="current-password" required />
+        <label class="ui-field"
+          >{{ $t('Current password') }}
+          <input
+            v-model="password"
+            type="password"
+            class="ui-input"
+            autocomplete="current-password"
+            required
+          />
         </label>
-        <label v-if="twoFactor" class="ui-field">{{ $t('Authenticator or recovery code') }}
-          <input v-model="code" class="ui-input" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" maxlength="128" required />
+        <label v-if="twoFactor" class="ui-field"
+          >{{ $t('Authenticator or recovery code') }}
+          <input
+            v-model="code"
+            class="ui-input"
+            autocomplete="one-time-code"
+            autocapitalize="off"
+            spellcheck="false"
+            maxlength="128"
+            required
+          />
         </label>
         <div class="share-row">
           <button class="ui-btn ui-btn-primary" type="submit" :disabled="busy">
             {{ busy ? $t('Saving…') : removing ? $t('Remove passkey') : $t('Add passkey') }}
           </button>
-          <button v-if="removing" type="button" class="ui-btn ui-btn-ghost" :disabled="busy" @click="cancelRemove">
+          <button
+            v-if="removing"
+            type="button"
+            class="ui-btn ui-btn-ghost"
+            :disabled="busy"
+            @click="cancelRemove"
+          >
             {{ $t('Cancel') }}
           </button>
         </div>

@@ -3,7 +3,15 @@ import { apiError, apiRequest as defaultApiRequest, readJson as defaultReadJson 
 import { t } from '../i18n/index.js'
 
 /** Settings → Profile: profile image, personal details and password. */
-export function useSettingsAccount({ form, saving, error, notice, emit, apiRequest = defaultApiRequest, readJson = defaultReadJson }) {
+export function useSettingsAccount({
+  form,
+  saving,
+  error,
+  notice,
+  emit,
+  apiRequest = defaultApiRequest,
+  readJson = defaultReadJson,
+}) {
   const passwordForm = ref({ current_password: '', new_password: '', confirm_password: '' })
   const passwordSaving = ref(false)
   const profileAvatar = ref({
@@ -20,9 +28,7 @@ export function useSettingsAccount({ form, saving, error, notice, emit, apiReque
       avatar_url: payload.avatar_url || null,
       has_avatar: !!payload.has_avatar || !!payload.avatar_url,
       recommended: payload.recommended || '512 × 512 px (square)',
-      help:
-        payload.help ||
-        'Shown in the top bar instead of your username initial.',
+      help: payload.help || 'Shown in the top bar instead of your username initial.',
     }
   }
 
@@ -84,11 +90,11 @@ export function useSettingsAccount({ form, saving, error, notice, emit, apiReque
         username: form.value.username,
         first_name: form.value.first_name,
         last_name: form.value.last_name,
-        email: form.value.email
+        email: form.value.email,
       }
       const res = await apiRequest('/api/auth/profile', {
         method: 'PATCH',
-        body: JSON.stringify(body)
+        body: JSON.stringify(body),
       })
       const data = await readJson(res)
       if (!res.ok) {
@@ -136,5 +142,15 @@ export function useSettingsAccount({ form, saving, error, notice, emit, apiReque
     }
   }
 
-  return { passwordForm, passwordSaving, profileAvatar, avatarUploading, applyProfileAvatar, uploadProfileAvatar, resetProfileAvatar, saveAccount, savePassword }
+  return {
+    passwordForm,
+    passwordSaving,
+    profileAvatar,
+    avatarUploading,
+    applyProfileAvatar,
+    uploadProfileAvatar,
+    resetProfileAvatar,
+    saveAccount,
+    savePassword,
+  }
 }

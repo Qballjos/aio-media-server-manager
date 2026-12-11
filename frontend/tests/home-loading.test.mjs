@@ -15,9 +15,24 @@ import * as homeLayout from '../src/homeLayout.js'
 
 function panel(apiRequest, timers) {
   const source = readFileSync(new URL('../src/HomepagePanel.vue', import.meta.url), 'utf8')
-  const script = source.match(/<script setup>([\s\S]*?)<\/script>/)[1].replace(/^import .*\n/gm, '')
+  const script = source
+    .match(/<script setup>([\s\S]*?)<\/script>/)[1]
+    .replace(/^import\s[^']*'[^']*'\n/gm, '')
   return runInNewContext(`${script}\n;({snapshot, loading, widgetsPending, loadSnapshot})`, {
-    computed, reactive, ref, apiRequest, useHomeCalendar, useHomeDownloads, useHomeRails, useHomeRequests, useHomeSearch, useHomeStatus, homeSnapshotCache, partialRetryDelay, t, ...homeLayout,
+    computed,
+    reactive,
+    ref,
+    apiRequest,
+    useHomeCalendar,
+    useHomeDownloads,
+    useHomeRails,
+    useHomeRequests,
+    useHomeSearch,
+    useHomeStatus,
+    homeSnapshotCache,
+    partialRetryDelay,
+    t,
+    ...homeLayout,
     readJson: async (response) => response.data,
     defineEmits: () => () => {},
     defineProps: () => ({}),
@@ -26,7 +41,10 @@ function panel(apiRequest, timers) {
     onMounted: () => {},
     onUnmounted: () => {},
     watch: () => {},
-    setTimeout: (fn, delay) => { timers.push({ fn, delay }); return timers.length },
+    setTimeout: (fn, delay) => {
+      timers.push({ fn, delay })
+      return timers.length
+    },
     clearTimeout: () => {},
   })
 }
@@ -41,7 +59,10 @@ test('home shows the cached snapshot at once and refetches a partial one without
   homeSnapshotCache.snapshot = null
   const timers = []
   let partial = true
-  const first = panel(async () => ({ ok: true, data: { apps: [{ name: 'seerr', state: 'running' }], partial } }), timers)
+  const first = panel(
+    async () => ({ ok: true, data: { apps: [{ name: 'seerr', state: 'running' }], partial } }),
+    timers,
+  )
   assert.equal(first.loading.value, true)
   await first.loadSnapshot()
   assert.equal(first.loading.value, false)
@@ -75,10 +96,23 @@ test('home asks again at once when the server answered with old data', async () 
 })
 
 test('recently added series tiles show the episode code under the series name', () => {
-  const { recentDetail } = useHomeRails({ snapshot: ref({ trending: [], recent: [] }), withPublicUrls: x => x, mediaTypeMatches: () => true })
+  const { recentDetail } = useHomeRails({
+    snapshot: ref({ trending: [], recent: [] }),
+    withPublicUrls: (x) => x,
+    mediaTypeMatches: () => true,
+  })
   const single = { detail: 'S02E05 The Hunt', seasonNumber: 2, episodeFrom: 5, episodeTo: 5 }
   assert.equal(recentDetail(single), 'S02E05')
   assert.equal(recentDetail(single, true), 'S02E05 The Hunt')
-  assert.equal(recentDetail({ detail: 'Season 01 · 3 episodes', seasonNumber: 1, episodeCount: 3, episodeFrom: 4, episodeTo: 6 }), 'S01E04–E06')
+  assert.equal(
+    recentDetail({
+      detail: 'Season 01 · 3 episodes',
+      seasonNumber: 1,
+      episodeCount: 3,
+      episodeFrom: 4,
+      episodeTo: 6,
+    }),
+    'S01E04–E06',
+  )
   assert.equal(recentDetail({ detail: 'Season 01', seasonNumber: 1 }), 'S01')
 })

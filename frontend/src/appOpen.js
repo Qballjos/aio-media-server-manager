@@ -70,14 +70,17 @@ function openJellyfin(tab, helperUrl, next = '') {
     let message = 'Automatic sign-in failed. Continue to Jellyfin to sign in manually.'
     try {
       const result = await apiJson('/api/applications/jellyfin/quick-connect', {
-        method: 'POST', body: JSON.stringify({ code: event.data.code }), signal: controller.signal,
+        method: 'POST',
+        body: JSON.stringify({ code: event.data.code }),
+        signal: controller.signal,
       })
       ok = result.res.ok && result.data.authorized === true
       if (!ok) message = apiError(result.data, message)
     } catch (_) {
       /* The helper keeps a manual sign-in link available. */
     }
-    if (!controller.signal.aborted) tab.postMessage({ type: 'aio-jellyfin-authorized', ok, message: ok ? '' : message }, origin)
+    if (!controller.signal.aborted)
+      tab.postMessage({ type: 'aio-jellyfin-authorized', ok, message: ok ? '' : message }, origin)
   }
   const timer = setTimeout(cleanup, 35000)
   window.addEventListener('message', onMessage)

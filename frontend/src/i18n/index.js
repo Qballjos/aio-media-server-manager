@@ -25,7 +25,9 @@ export function isLocale(value) {
 
 /** Primary system language when it is one we ship; otherwise English. */
 export function localeFromLanguage(language) {
-  const code = String(language || '').split(/[-_]/)[0].toLowerCase()
+  const code = String(language || '')
+    .split(/[-_]/)[0]
+    .toLowerCase()
   return isLocale(code) ? code : 'en'
 }
 

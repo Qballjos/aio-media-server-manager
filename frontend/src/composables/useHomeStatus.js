@@ -13,7 +13,10 @@ const STATUS_IDS = ['playing', 'storage', 'server', 'attention']
 const OTHER_KINDS = {
   music: ['Music', 'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0a3 3 0 0 1 6 0M21 16a3 3 0 1 1-6 0a3 3 0 0 1 6 0'],
   book: ['Book', 'M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z'],
-  game: ['Game', 'M6 11h4M8 9v4M15 12h.01M18 10h.01M17.32 5H6.68a4 4 0 0 0-3.98 3.59l-.7 6.98A3 3 0 0 0 5 19c1 0 1.6-.5 2.1-1.1L8.5 16h7l1.4 1.9c.5.6 1.1 1.1 2.1 1.1a3 3 0 0 0 3-3.43l-.7-6.98A4 4 0 0 0 17.32 5z'],
+  game: [
+    'Game',
+    'M6 11h4M8 9v4M15 12h.01M18 10h.01M17.32 5H6.68a4 4 0 0 0-3.98 3.59l-.7 6.98A3 3 0 0 0 5 19c1 0 1.6-.5 2.1-1.1L8.5 16h7l1.4 1.9c.5.6 1.1 1.1 2.1 1.1a3 3 0 0 0 3-3.43l-.7-6.98A4 4 0 0 0 17.32 5z',
+  ],
   disc: ['Disc image', 'M22 12a10 10 0 1 1-20 0a10 10 0 0 1 20 0M14 12a2 2 0 1 1-4 0a2 2 0 0 1 4 0'],
   app: ['Software', 'M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8'],
   archive: ['Archive', 'M3 4h18v4H3zM5 8v12h14V8M10 12h4'],
@@ -22,7 +25,13 @@ const OTHER_KINDS = {
 }
 
 /** Now playing, Storage, Server, Needs attention and Other downloads widgets on Home. */
-export function useHomeStatus({ snapshot, gridLayout, formatSpeed, apiRequest = defaultApiRequest, readJson = defaultReadJson }) {
+export function useHomeStatus({
+  snapshot,
+  gridLayout,
+  formatSpeed,
+  apiRequest = defaultApiRequest,
+  readJson = defaultReadJson,
+}) {
   const hasMediaServer = computed(() =>
     (snapshot.value.apps || []).some((app) => app.name === 'jellyfin' || app.name === 'plex'),
   )
@@ -31,9 +40,13 @@ export function useHomeStatus({ snapshot, gridLayout, formatSpeed, apiRequest = 
   const statusLoaded = ref(false)
   const statusWanted = computed(() => gridLayout.value.some((item) => STATUS_IDS.includes(item.id)))
   const fullestVolume = computed(() => homeStatus.value.storage[0] || null)
-  const fullestFree = computed(() => (fullestVolume.value ? formatBytes(fullestVolume.value.free).split(' ') : ['', '']))
+  const fullestFree = computed(() =>
+    fullestVolume.value ? formatBytes(fullestVolume.value.free).split(' ') : ['', ''],
+  )
   const serverStatus = computed(() => (homeStatus.value.server ? serverMood(homeStatus.value.server) : null))
-  const storageStatus = computed(() => (fullestVolume.value ? storageMood(fullestVolume.value.percent) : null))
+  const storageStatus = computed(() =>
+    fullestVolume.value ? storageMood(fullestVolume.value.percent) : null,
+  )
   const attentionStatus = computed(() => attentionMood(homeStatus.value.attention))
   // The last 30 polls (5 minutes) of network use, drawn in the Server widget; kept for the tab, like the snapshot.
   const netHistory = ref(homeSnapshotCache.netHistory || [])
@@ -49,7 +62,8 @@ export function useHomeStatus({ snapshot, gridLayout, formatSpeed, apiRequest = 
     // ponytail: the line stops 4% short of the right edge so the marker on the latest point is not clipped.
     const x = (point) => ((point.at - first) / span) * 96
     const y = (value) => 40 - (value / top) * 38
-    const line = (key) => points.map((point, i) => `${i ? 'L' : 'M'}${x(point).toFixed(2)} ${y(point[key]).toFixed(2)}`).join(' ')
+    const line = (key) =>
+      points.map((point, i) => `${i ? 'L' : 'M'}${x(point).toFixed(2)} ${y(point[key]).toFixed(2)}`).join(' ')
     const peak = (key) => formatSpeed(Math.max(...points.map((point) => point[key]))) || '0 B/s'
     const last = points.at(-1)
     return {
@@ -60,7 +74,11 @@ export function useHomeStatus({ snapshot, gridLayout, formatSpeed, apiRequest = 
       end: { x: x(last), down: (y(last.rxRate) / 40) * 100, up: (y(last.txRate) / 40) * 100 },
       minutes: Math.max(1, Math.round(span / 60)),
       hoverX: netHoverIdx.value >= 0 && points[netHoverIdx.value] ? x(points[netHoverIdx.value]) : null,
-      label: t('Network over the last {minutes} min: download peak {download}, upload peak {upload}', { minutes: Math.round(span / 60) || 1, download: peak('rxRate'), upload: peak('txRate') }),
+      label: t('Network over the last {minutes} min: download peak {download}, upload peak {upload}', {
+        minutes: Math.round(span / 60) || 1,
+        download: peak('rxRate'),
+        upload: peak('txRate'),
+      }),
     }
   })
   const netAgo = computed(() => {
@@ -99,8 +117,13 @@ export function useHomeStatus({ snapshot, gridLayout, formatSpeed, apiRequest = 
   }
 
   function otherMeta(item) {
-    const when = item.done && item.when ? new Date(item.when * 1000).toLocaleDateString(regionLocale(), { day: 'numeric', month: 'short' }) : ''
-    return [item.size ? formatBytes(item.size) : '', item.source, item.done ? when : item.status].filter(Boolean).join(' · ')
+    const when =
+      item.done && item.when
+        ? new Date(item.when * 1000).toLocaleDateString(regionLocale(), { day: 'numeric', month: 'short' })
+        : ''
+    return [item.size ? formatBytes(item.size) : '', item.source, item.done ? when : item.status]
+      .filter(Boolean)
+      .join(' · ')
   }
 
   async function loadOther() {
@@ -121,10 +144,19 @@ export function useHomeStatus({ snapshot, gridLayout, formatSpeed, apiRequest = 
       const res = await apiRequest('/api/homepage/status')
       if (!res.ok) return
       const data = await readJson(res)
-      homeStatus.value = { playing: data.playing || [], server: data.server || null, storage: data.storage || [], attention: data.attention || [] }
+      homeStatus.value = {
+        playing: data.playing || [],
+        server: data.server || null,
+        storage: data.storage || [],
+        attention: data.attention || [],
+      }
       const net = data.server?.network
       if (net && data.server.sampled_at) {
-        netHistory.value = addNetSample(netHistory.value, { at: data.server.sampled_at, rx: net.rx_bytes, tx: net.tx_bytes })
+        netHistory.value = addNetSample(netHistory.value, {
+          at: data.server.sampled_at,
+          rx: net.rx_bytes,
+          tx: net.tx_bytes,
+        })
         homeSnapshotCache.netHistory = netHistory.value
       }
       statusLoaded.value = true

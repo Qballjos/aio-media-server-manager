@@ -9,13 +9,29 @@ function accountForms() {
   const script = source.slice(start, source.indexOf('\n  return {', start))
   const requests = []
   const state = {
-    saving: { value: false }, passwordSaving: { value: false },
-    error: { value: '' }, notice: { value: '' },
-    form: { value: { username: 'admin', first_name: 'Jozef', last_name: 'Ball', email: 'admin@example.com' } },
-    passwordForm: { value: { current_password: 'current-secret', new_password: 'new-secret', confirm_password: 'new-secret' } },
-    apiRequest: async (url, options) => { requests.push({ url, body: JSON.parse(options.body) }); return { ok: true } },
-    readJson: async () => ({}), emit: () => {}, t: text => text,
-    apiError: (_, fallback) => fallback, applyProfileAvatar: () => {},
+    saving: { value: false },
+    passwordSaving: { value: false },
+    error: { value: '' },
+    notice: { value: '' },
+    form: {
+      value: { username: 'admin', first_name: 'Jozef', last_name: 'Ball', email: 'admin@example.com' },
+    },
+    passwordForm: {
+      value: {
+        current_password: 'current-secret',
+        new_password: 'new-secret',
+        confirm_password: 'new-secret',
+      },
+    },
+    apiRequest: async (url, options) => {
+      requests.push({ url, body: JSON.parse(options.body) })
+      return { ok: true }
+    },
+    readJson: async () => ({}),
+    emit: () => {},
+    t: (text) => text,
+    apiError: (_, fallback) => fallback,
+    applyProfileAvatar: () => {},
   }
   const handlers = runInNewContext(`${script}; ({saveAccount, savePassword})`, state)
   return { ...state, ...handlers, requests }
@@ -24,9 +40,17 @@ function accountForms() {
 test('profile save sends personal details without password fields', async () => {
   const form = accountForms()
   await form.saveAccount()
-  assert.deepEqual(form.requests, [{ url: '/api/auth/profile', body: {
-    username: 'admin', first_name: 'Jozef', last_name: 'Ball', email: 'admin@example.com',
-  } }])
+  assert.deepEqual(form.requests, [
+    {
+      url: '/api/auth/profile',
+      body: {
+        username: 'admin',
+        first_name: 'Jozef',
+        last_name: 'Ball',
+        email: 'admin@example.com',
+      },
+    },
+  ])
   assert.equal(form.passwordForm.value.current_password, 'current-secret')
 })
 
@@ -38,9 +62,15 @@ test('password form rejects mismatch then submits only passwords and clears secr
   assert.equal(form.error.value, 'New passwords do not match.')
   form.passwordForm.value.confirm_password = 'new-secret'
   await form.savePassword()
-  assert.deepEqual(form.requests, [{ url: '/api/auth/account', body: {
-    current_password: 'current-secret', new_password: 'new-secret',
-  } }])
+  assert.deepEqual(form.requests, [
+    {
+      url: '/api/auth/account',
+      body: {
+        current_password: 'current-secret',
+        new_password: 'new-secret',
+      },
+    },
+  ])
   assert.equal(form.passwordForm.value.current_password, '')
   assert.equal(form.form.value.first_name, 'Jozef')
 })

@@ -6,7 +6,12 @@ import { regionLocale } from '../regionLocale.js'
 const SORT_KEY = 'amm-downloads-sort'
 // Stuck items (no peers, files gone, paused) never move; list what is moving and count the rest.
 // Paused by Pause all is different: then the list shows everything.
-const STUCK_STATUSES = { Stalled: 'stalled', 'Missing files': 'missing files', Paused: 'paused', Error: 'error' }
+const STUCK_STATUSES = {
+  Stalled: 'stalled',
+  'Missing files': 'missing files',
+  Paused: 'paused',
+  Error: 'error',
+}
 
 /** Download queue, filters, pause and removal for the Home Downloading widget. */
 export function useHomeDownloads({ snapshot, apiRequest = defaultApiRequest, readJson = defaultReadJson }) {
@@ -16,13 +21,15 @@ export function useHomeDownloads({ snapshot, apiRequest = defaultApiRequest, rea
   const pauseFor = ref('')
   const pauseBusy = ref(false)
   const downloadFilter = ref('all')
-  const downloadSort = ref((() => {
-    try {
-      return localStorage.getItem(SORT_KEY) || 'queue'
-    } catch (_) {
-      return 'queue'
-    }
-  })())
+  const downloadSort = ref(
+    (() => {
+      try {
+        return localStorage.getItem(SORT_KEY) || 'queue'
+      } catch (_) {
+        return 'queue'
+      }
+    })(),
+  )
   // Stable sort, so equal percentages keep their queue order.
   const sortedDownloads = computed(() => {
     const list = [...snapshot.value.downloads]
@@ -31,15 +38,17 @@ export function useHomeDownloads({ snapshot, apiRequest = defaultApiRequest, rea
     return list.sort((a, b) => dir * ((a.progress || 0) - (b.progress || 0)))
   })
   const movingDownloads = computed(() =>
-    downloadPause.value.paused ? sortedDownloads.value : sortedDownloads.value.filter((item) => !(item.status in STUCK_STATUSES)),
+    downloadPause.value.paused
+      ? sortedDownloads.value
+      : sortedDownloads.value.filter((item) => !(item.status in STUCK_STATUSES)),
   )
   const problemDownloads = computed(() =>
-    sortedDownloads.value.filter(item => item.status in STUCK_STATUSES && item.status !== 'Paused'),
+    sortedDownloads.value.filter((item) => item.status in STUCK_STATUSES && item.status !== 'Paused'),
   )
   const stuckItems = computed(() => {
     if (downloadFilter.value === 'problems') return problemDownloads.value
     if (downloadPause.value.paused) return []
-    return [...problemDownloads.value, ...sortedDownloads.value.filter(item => item.status === 'Paused')]
+    return [...problemDownloads.value, ...sortedDownloads.value.filter((item) => item.status === 'Paused')]
   })
   const stuckSummary = computed(() => {
     const counts = {}
@@ -47,7 +56,9 @@ export function useHomeDownloads({ snapshot, apiRequest = defaultApiRequest, rea
       const label = STUCK_STATUSES[item.status]
       counts[label] = (counts[label] || 0) + 1
     }
-    return Object.entries(counts).map(([label, n]) => `${n} ${t(label)}`).join(' · ')
+    return Object.entries(counts)
+      .map(([label, n]) => `${n} ${t(label)}`)
+      .join(' · ')
   })
   const removeBusy = ref(new Set())
 
@@ -55,12 +66,22 @@ export function useHomeDownloads({ snapshot, apiRequest = defaultApiRequest, rea
   async function removeDownloads(items, confirmFirst = false) {
     const list = items.filter((item) => item.download_id)
     if (!list.length) return
-    if (confirmFirst && !window.confirm(t('Remove {count} stuck downloads? Sonarr and Radarr search for another release.', { count: list.length }))) return
+    if (
+      confirmFirst &&
+      !window.confirm(
+        t('Remove {count} stuck downloads? Sonarr and Radarr search for another release.', {
+          count: list.length,
+        }),
+      )
+    )
+      return
     removeBusy.value = new Set([...removeBusy.value, ...list.map((item) => item.download_id)])
     try {
       await apiRequest('/api/downloads/remove', {
         method: 'POST',
-        body: JSON.stringify({ items: list.map((item) => ({ source: item.source, download_id: item.download_id })) }),
+        body: JSON.stringify({
+          items: list.map((item) => ({ source: item.source, download_id: item.download_id })),
+        }),
       })
     } catch (_) {
       /* the next poll shows what is left */
@@ -81,7 +102,10 @@ export function useHomeDownloads({ snapshot, apiRequest = defaultApiRequest, rea
   const pausedLabel = computed(() => {
     const at = downloadPause.value.resume_at
     if (!at) return t('Paused until you resume')
-    const time = new Date(at * 1000).toLocaleTimeString(regionLocale(), { hour: '2-digit', minute: '2-digit' })
+    const time = new Date(at * 1000).toLocaleTimeString(regionLocale(), {
+      hour: '2-digit',
+      minute: '2-digit',
+    })
     return t('Paused · resumes {time}', { time })
   })
   /** How far the moving downloads are together, for the small Downloading card. */
@@ -102,7 +126,10 @@ export function useHomeDownloads({ snapshot, apiRequest = defaultApiRequest, rea
     pauseBusy.value = true
     try {
       const body = pause ? { minutes: pauseFor.value === 'until' ? null : Number(pauseFor.value) } : {}
-      const res = await apiRequest(`/api/downloads/${pause ? 'pause' : 'resume'}`, { method: 'POST', body: JSON.stringify(body) })
+      const res = await apiRequest(`/api/downloads/${pause ? 'pause' : 'resume'}`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      })
       if (res.ok) downloadPause.value = await readJson(res)
     } catch (_) {
       /* the next poll shows the real state */

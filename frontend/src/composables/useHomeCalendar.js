@@ -69,9 +69,11 @@ export function useHomeCalendar({ snapshot, calendarWide, calendarPhone = ref(fa
     return `${y}-${m}-${d}`
   }
 
-  const weekdayLabels = computed(() => Array.from({ length: 7 }, (_, index) =>
-    new Date(2024, 0, 1 + index).toLocaleDateString(regionLocale(), { weekday: 'short' }),
-  ))
+  const weekdayLabels = computed(() =>
+    Array.from({ length: 7 }, (_, index) =>
+      new Date(2024, 0, 1 + index).toLocaleDateString(regionLocale(), { weekday: 'short' }),
+    ),
+  )
   const calViewPicked = ref(false)
   const calView = ref(defaultCalView())
   const calFilter = ref('all')
@@ -110,7 +112,6 @@ export function useHomeCalendar({ snapshot, calendarWide, calendarPhone = ref(fa
     if (calView.value !== next) calView.value = next
   }
 
-
   function startOfWeek(value) {
     const dt = new Date(value)
     dt.setHours(0, 0, 0, 0)
@@ -119,7 +120,6 @@ export function useHomeCalendar({ snapshot, calendarWide, calendarPhone = ref(fa
   }
 
   const calCursor = ref(startOfWeek(new Date()))
-
 
   function addDays(value, amount) {
     const dt = new Date(value)
@@ -154,7 +154,6 @@ export function useHomeCalendar({ snapshot, calendarWide, calendarPhone = ref(fa
     openApp(event, target.app, target.url)
   }
 
-
   function matchesCalFilter(item) {
     if (calFilter.value === 'tv') return eventKind(item) === 'episode' || item?.source === 'sonarr'
     if (calFilter.value === 'movies') return eventKind(item) === 'movie' || item?.source === 'radarr'
@@ -162,16 +161,18 @@ export function useHomeCalendar({ snapshot, calendarWide, calendarPhone = ref(fa
     return true
   }
 
-  const filteredCalendar = computed(() =>
-    (snapshot.value.calendar || []).filter(matchesCalFilter),
-  )
+  const filteredCalendar = computed(() => (snapshot.value.calendar || []).filter(matchesCalFilter))
 
   const calendarRangeLabel = computed(() => {
     if (calView.value === 'month') {
       return calCursor.value.toLocaleDateString(regionLocale(), { month: 'long', year: 'numeric' })
     }
     if (calView.value === 'day') {
-      return calCursor.value.toLocaleDateString(regionLocale(), { weekday: 'long', day: 'numeric', month: 'short' })
+      return calCursor.value.toLocaleDateString(regionLocale(), {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'short',
+      })
     }
     if (calView.value === 'list' && calendarListInfo.value.label) return calendarListInfo.value.label
     const start = startOfWeek(calCursor.value)
@@ -298,14 +299,24 @@ export function useHomeCalendar({ snapshot, calendarWide, calendarPhone = ref(fa
         for (const milestone of row.item.milestones || []) prev.milestones.add(milestone)
         continue
       }
-      out.push({ ...row, count: 1, last: row, have: row.item.has_file, milestones: new Set(row.item.milestones) })
+      out.push({
+        ...row,
+        count: 1,
+        last: row,
+        have: row.item.has_file,
+        milestones: new Set(row.item.milestones),
+      })
     }
     return out.map((row) => {
       if (row.count === 1) return row
       const code = (r) => String(r.item.detail || '').split(' ')[0]
       const span = code(row) && code(row.last) ? `${code(row)} – ${code(row.last)} · ` : ''
       // Downloaded only when every episode in the group is.
-      const item = { ...row.item, detail: `${span}${t('{count} episodes', { count: row.count })}`, has_file: row.have }
+      const item = {
+        ...row.item,
+        detail: `${span}${t('{count} episodes', { count: row.count })}`,
+        has_file: row.have,
+      }
       if (row.milestones.size) item.milestones = [...row.milestones]
       // A run of episodes opens the series, not the first episode.
       if (row.have && item.series_play_url) item.play_url = item.series_play_url
@@ -315,7 +326,10 @@ export function useHomeCalendar({ snapshot, calendarWide, calendarPhone = ref(fa
   const calendarList = computed(() => calendarListInfo.value.rows)
   const calOnToday = computed(() => {
     const now = new Date()
-    if (calView.value === 'month') return calCursor.value.getMonth() === now.getMonth() && calCursor.value.getFullYear() === now.getFullYear()
+    if (calView.value === 'month')
+      return (
+        calCursor.value.getMonth() === now.getMonth() && calCursor.value.getFullYear() === now.getFullYear()
+      )
     if (calView.value === 'day') return dayKey(calCursor.value) === dayKey(now)
     return dayKey(startOfWeek(calCursor.value)) === dayKey(startOfWeek(now))
   })
@@ -376,7 +390,6 @@ export function useHomeCalendar({ snapshot, calendarWide, calendarPhone = ref(fa
     calCursor.value = now
   }
 
-
   watch(
     [calendarWide, calendarPhone],
     () => {
@@ -384,15 +397,49 @@ export function useHomeCalendar({ snapshot, calendarWide, calendarPhone = ref(fa
     },
     { immediate: true },
   )
-  watch(calView, (view) => {
-    if (view === 'day') {
-      goToday()
-      return
-    }
-    if (view === 'week' || view === 'list') {
-      calCursor.value = startOfWeek(calCursor.value)
-    }
-  }, { immediate: true })
+  watch(
+    calView,
+    (view) => {
+      if (view === 'day') {
+        goToday()
+        return
+      }
+      if (view === 'week' || view === 'list') {
+        calCursor.value = startOfWeek(calCursor.value)
+      }
+    },
+    { immediate: true },
+  )
 
-  return { parseWhen, dayKey, formatEventTime, weekdayLabels, calViewPicked, calView, calFilter, selectedDayKey, calCursor, setCalView, selectCalDay, moveCalDay, syncCalViewToViewport, eventKind, calendarTarget, calendarLinkTitle, openCalendarItem, calendarRangeLabel, calendarDays, calendarWeeks, calendarListInfo, calendarList, calOnToday, shiftCalendar, goToday, groupSameDay, startOfWeek, calendarRange, nextCalendarRange }
+  return {
+    parseWhen,
+    dayKey,
+    formatEventTime,
+    weekdayLabels,
+    calViewPicked,
+    calView,
+    calFilter,
+    selectedDayKey,
+    calCursor,
+    setCalView,
+    selectCalDay,
+    moveCalDay,
+    syncCalViewToViewport,
+    eventKind,
+    calendarTarget,
+    calendarLinkTitle,
+    openCalendarItem,
+    calendarRangeLabel,
+    calendarDays,
+    calendarWeeks,
+    calendarListInfo,
+    calendarList,
+    calOnToday,
+    shiftCalendar,
+    goToday,
+    groupSameDay,
+    startOfWeek,
+    calendarRange,
+    nextCalendarRange,
+  }
 }

@@ -7,8 +7,13 @@ const SEARCH_PROVIDER_KEY = 'amm-home-search-provider'
 
 /** Home search bar, its results popover, and the request and download flow it shares with Trending. */
 export function useHomeSearch({
-  snapshot, shownLayout, activeBp, trendingMore, loadSnapshot,
-  apiRequest = defaultApiRequest, readJson = defaultReadJson,
+  snapshot,
+  shownLayout,
+  activeBp,
+  trendingMore,
+  loadSnapshot,
+  apiRequest = defaultApiRequest,
+  readJson = defaultReadJson,
 }) {
   const query = ref('')
   const results = ref([])
@@ -19,16 +24,20 @@ export function useHomeSearch({
   const notice = ref('')
   const requestBusy = ref('')
   const requestChoice = ref(null)
-  const searchProvider = ref((() => {
-    try {
-      return localStorage.getItem(SEARCH_PROVIDER_KEY) === 'prowlarr' ? 'prowlarr' : 'seerr'
-    } catch (_) {
-      return 'seerr'
-    }
-  })())
+  const searchProvider = ref(
+    (() => {
+      try {
+        return localStorage.getItem(SEARCH_PROVIDER_KEY) === 'prowlarr' ? 'prowlarr' : 'seerr'
+      } catch (_) {
+        return 'seerr'
+      }
+    })(),
+  )
   const searchPlaceholder = computed(() => {
     if (searchProvider.value === 'prowlarr') return t('Search Prowlarr indexers')
-    return snapshot.value.seerr?.available ? t('Search movies and TV to request') : t('Search Sonarr and Radarr')
+    return snapshot.value.seerr?.available
+      ? t('Search movies and TV to request')
+      : t('Search Sonarr and Radarr')
   })
   let searchTimer = null
 
@@ -96,7 +105,9 @@ export function useHomeSearch({
     if (!item || item.w > cols / 2) return ''
     return item.x + item.w / 2 > cols / 2 ? 'is-right' : 'is-left'
   })
-  const searchOpen = computed(() => !!(notice.value || searchError.value || searching.value || searchedFor.value))
+  const searchOpen = computed(
+    () => !!(notice.value || searchError.value || searching.value || searchedFor.value),
+  )
   const searchRoot = ref(null)
 
   function closeSearch() {
@@ -196,7 +207,8 @@ export function useHomeSearch({
         return
       }
       Object.assign(current, choiceFromServers(item, options.needsChoice ? options.servers || [] : []), {
-        seasons: options.seasons || [], ready: true,
+        seasons: options.seasons || [],
+        ready: true,
       })
     } catch (err) {
       if (requestChoice.value === current) current.error = err.message || t('Request failed.')
@@ -256,7 +268,7 @@ export function useHomeSearch({
       if (res.status === 409 && Array.isArray(data.detail?.seasons) && requestChoice.value?.item === item) {
         const choice = requestChoice.value
         choice.seasons = data.detail.seasons
-        choice.selected = choice.selected.filter(season => choice.seasons.includes(season))
+        choice.selected = choice.selected.filter((season) => choice.seasons.includes(season))
         notice.value = t('Some seasons can no longer be requested.')
       } else {
         notice.value = apiError(data, t('Request failed.'))

@@ -54,7 +54,13 @@ async function choose(code) {
       {{ SHORT[locale] || locale }}
     </button>
   </div>
-  <div v-else class="language-picker" :class="{ 'is-compact': compact }" role="group" :aria-label="t('Language')">
+  <div
+    v-else
+    class="language-picker"
+    :class="{ 'is-compact': compact }"
+    role="group"
+    :aria-label="t('Language')"
+  >
     <button
       v-for="item in LOCALES"
       :key="item.code"

@@ -17,11 +17,16 @@ export function useVisiblePoster(element) {
       return
     }
     if (!observer) {
-      observer = new IntersectionObserver(entries => {
-        for (const entry of entries) listeners.get(entry.target)?.(entry.isIntersecting)
-      }, { rootMargin: '160px 0px' })
+      observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) listeners.get(entry.target)?.(entry.isIntersecting)
+        },
+        { rootMargin: '160px 0px' },
+      )
     }
-    listeners.set(target, value => { visible.value = value })
+    listeners.set(target, (value) => {
+      visible.value = value
+    })
     observer.observe(target)
   })
 

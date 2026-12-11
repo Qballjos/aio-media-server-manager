@@ -11,15 +11,23 @@ const props = defineProps({
   username: { type: String, default: '' },
   password: { type: String, default: '' },
   loginRequired: { type: Boolean, default: false },
-  loginSaved: { type: Boolean, default: false }
+  loginSaved: { type: Boolean, default: false },
 })
-const emit = defineEmits(['update:protocol', 'update:path', 'update:text', 'update:username', 'update:password'])
+const emit = defineEmits([
+  'update:protocol',
+  'update:path',
+  'update:text',
+  'update:username',
+  'update:password',
+])
 
 // A pasted/uploaded profile wins over the saved one when deciding whether a login is needed.
-const needsLogin = computed(() =>
-  props.protocol === 'openvpn' && (props.text ? openvpnNeedsLogin(props.text) : props.loginRequired)
+const needsLogin = computed(
+  () => props.protocol === 'openvpn' && (props.text ? openvpnNeedsLogin(props.text) : props.loginRequired),
 )
-const loginMissing = computed(() => needsLogin.value && !props.loginSaved && !(props.username && props.password))
+const loginMissing = computed(
+  () => needsLogin.value && !props.loginSaved && !(props.username && props.password),
+)
 
 const fileInput = ref(null)
 const fileError = ref('')
@@ -59,11 +67,23 @@ function onFile(event) {
         @update:model-value="emit('update:protocol', $event)"
       />
     </label>
-    <p class="vpn-hint">{{ $t('Upload a provider profile or paste it. It is stored as') }} {{ protocol === 'openvpn' ? 'client.ovpn' : 'wg0.conf' }} {{ $t('under the config VPN folder unless you set a path.') }}</p>
-    <p v-if="hasConfig" class="vpn-hint">{{ $t('A config file is already saved') }}{{ path ? $t(' at {path}', { path }) : '' }}.</p>
+    <p class="vpn-hint">
+      {{ $t('Upload a provider profile or paste it. It is stored as') }}
+      {{ protocol === 'openvpn' ? 'client.ovpn' : 'wg0.conf' }}
+      {{ $t('under the config VPN folder unless you set a path.') }}
+    </p>
+    <p v-if="hasConfig" class="vpn-hint">
+      {{ $t('A config file is already saved') }}{{ path ? $t(' at {path}', { path }) : '' }}.
+    </p>
     <label class="ui-field">
       <span>{{ $t('Upload config') }}</span>
-      <input ref="fileInput" class="vpn-file" type="file" accept=".conf,.ovpn,.txt,text/plain" @change="onFile" />
+      <input
+        ref="fileInput"
+        class="vpn-file"
+        type="file"
+        accept=".conf,.ovpn,.txt,text/plain"
+        @change="onFile"
+      />
     </label>
     <p v-if="fileError" class="vpn-hint">{{ fileError }}</p>
     <label class="ui-field">
@@ -72,7 +92,13 @@ function onFile(event) {
         class="ui-input font-mono"
         rows="8"
         :value="text"
-        :placeholder="hasConfig ? $t('Leave blank to keep the saved file') : protocol === 'openvpn' ? 'client\ndev tun\nremote …' : '[Interface]\nPrivateKey = …\nAddress = …\n\n[Peer]\n…'"
+        :placeholder="
+          hasConfig
+            ? $t('Leave blank to keep the saved file')
+            : protocol === 'openvpn'
+              ? 'client\ndev tun\nremote …'
+              : '[Interface]\nPrivateKey = …\nAddress = …\n\n[Peer]\n…'
+        "
         @input="emit('update:text', $event.target.value)"
       />
     </label>
@@ -87,9 +113,15 @@ function onFile(event) {
     </label>
     <template v-if="protocol === 'openvpn'">
       <p v-if="loginMissing" class="vpn-warn" role="alert">
-        {{ $t('This OpenVPN profile asks for a username and password. Enter the login from your VPN provider (often a separate service login, not your account password).') }}
+        {{
+          $t(
+            'This OpenVPN profile asks for a username and password. Enter the login from your VPN provider (often a separate service login, not your account password).',
+          )
+        }}
       </p>
-      <p v-else-if="needsLogin && loginSaved" class="vpn-hint">{{ $t('A VPN login is saved. Leave the fields blank to keep it.') }}</p>
+      <p v-else-if="needsLogin && loginSaved" class="vpn-hint">
+        {{ $t('A VPN login is saved. Leave the fields blank to keep it.') }}
+      </p>
       <label class="ui-field">
         <span>{{ $t('VPN username') }}</span>
         <input

@@ -14,9 +14,10 @@ async function load() {
   try {
     const { res, data } = await apiJson('/api/media-discovery/resume')
     if (!res.ok) {
-      error.value = res.status === 409
-        ? 'Sign in again to access your media library.'
-        : 'Could not load Continue watching.'
+      error.value =
+        res.status === 409
+          ? 'Sign in again to access your media library.'
+          : 'Could not load Continue watching.'
       return
     }
     items.value = data.items
@@ -32,10 +33,16 @@ onMounted(load)
 
 <template>
   <MemberPosterRail :title="$t('Continue watching')" :has-items="!!items.length">
-    <MemberPosterTile v-for="item in items" :key="item.id" :title="item.title"
-                      :poster="`/api/media-discovery/recent/art/${encodeURIComponent(item.posterId)}`"
-                      :media-type="item.mediaType" :meta="item.detail" :href="item.playUrl"
-                      :action-label="$t('Open {title} to continue watching', { title: item.title })" />
+    <MemberPosterTile
+      v-for="item in items"
+      :key="item.id"
+      :title="item.title"
+      :poster="`/api/media-discovery/recent/art/${encodeURIComponent(item.posterId)}`"
+      :media-type="item.mediaType"
+      :meta="item.detail"
+      :href="item.playUrl"
+      :action-label="$t('Open {title} to continue watching', { title: item.title })"
+    />
     <template #status>
       <p v-if="loading" class="home-muted" role="status">{{ $t('Loading…') }}</p>
       <template v-else-if="error">

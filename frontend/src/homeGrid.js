@@ -15,19 +15,150 @@ export function bpForWidth(width) {
 
 /** Sizes are [columns, rows]; `size` is where a widget starts on each screen, `presets` what its sheet offers. */
 export const WIDGETS = {
-  greeting: { label: 'Greeting', min: [2, 1], max: [12, 3], size: { desktop: [12, 1], tablet: [8, 1], phone: [4, 1] }, presets: [[4, 1, 'Small'], [6, 1, 'Half'], [12, 1, 'Slim'], [12, 2, 'Large']] },
-  searchbar: { label: 'Search', min: [2, 1], max: [12, 1], size: { desktop: [12, 1], tablet: [8, 1], phone: [4, 1] }, presets: [[3, 1, 'Small'], [6, 1, 'Half'], [12, 1, 'Full']] },
-  recent: { label: 'Recently added', min: [3, 3], max: [12, 6], size: { desktop: [6, 3], tablet: [4, 3], phone: [4, 3] }, presets: [[4, 3, 'Small'], [6, 3, 'Half'], [12, 3, 'Full']] },
-  calendar: { label: 'Calendar', min: [3, 3], max: [12, 8], size: { desktop: [12, 4], tablet: [8, 4], phone: [4, 5] }, presets: [[4, 4, 'Agenda'], [12, 4, 'Week'], [12, 6, 'Large']] },
-  downloads: { label: 'Downloading', min: [2, 2], max: [12, 8], size: { desktop: [4, 4], tablet: [4, 4], phone: [4, 4] }, presets: [[2, 2, 'Counter'], [4, 4, 'List'], [6, 4, 'Wide']] },
-  requests: { label: 'Requests', min: [3, 3], max: [12, 6], size: { desktop: [6, 3], tablet: [4, 3], phone: [4, 3] }, presets: [[4, 3, 'Small'], [6, 3, 'Half'], [12, 3, 'Full']] },
-  approvals: { label: 'Pending requests', min: [3, 3], max: [12, 6], size: { desktop: [6, 3], tablet: [4, 3], phone: [4, 3] }, presets: [[4, 3, 'Small'], [6, 3, 'Half'], [12, 3, 'Full']] },
-  trending: { label: 'Trending', min: [3, 3], max: [12, 6], size: { desktop: [6, 3], tablet: [4, 3], phone: [4, 3] }, presets: [[4, 3, 'Small'], [6, 3, 'Half'], [12, 3, 'Full']] },
-  playing: { label: 'Now playing', min: [3, 2], max: [12, 6], size: { desktop: [6, 3], tablet: [4, 3], phone: [4, 3] }, presets: [[4, 2, 'Small'], [6, 3, 'List'], [12, 4, 'Large']] },
-  storage: { label: 'Storage', min: [2, 2], max: [12, 4], size: { desktop: [4, 2], tablet: [4, 2], phone: [4, 2] }, presets: [[2, 2, 'Counter'], [4, 2, 'List'], [6, 3, 'Wide']] },
-  server: { label: 'Server', min: [2, 2], max: [8, 4], size: { desktop: [4, 3], tablet: [4, 3], phone: [4, 3] }, presets: [[2, 2, 'Counter'], [4, 3, 'Standard'], [8, 3, 'Wide']] },
-  attention: { label: 'Needs attention', min: [3, 2], max: [12, 6], size: { desktop: [4, 3], tablet: [4, 3], phone: [4, 3] }, presets: [[3, 2, 'Small'], [4, 3, 'List'], [8, 3, 'Wide']] },
-  other: { label: 'Other downloads', min: [3, 2], max: [12, 6], size: { desktop: [4, 4], tablet: [4, 4], phone: [4, 4] }, presets: [[4, 3, 'Small'], [4, 4, 'List'], [8, 4, 'Wide']] },
+  greeting: {
+    label: 'Greeting',
+    min: [2, 1],
+    max: [12, 3],
+    size: { desktop: [12, 1], tablet: [8, 1], phone: [4, 1] },
+    presets: [
+      [4, 1, 'Small'],
+      [6, 1, 'Half'],
+      [12, 1, 'Slim'],
+      [12, 2, 'Large'],
+    ],
+  },
+  searchbar: {
+    label: 'Search',
+    min: [2, 1],
+    max: [12, 1],
+    size: { desktop: [12, 1], tablet: [8, 1], phone: [4, 1] },
+    presets: [
+      [3, 1, 'Small'],
+      [6, 1, 'Half'],
+      [12, 1, 'Full'],
+    ],
+  },
+  recent: {
+    label: 'Recently added',
+    min: [3, 3],
+    max: [12, 6],
+    size: { desktop: [6, 3], tablet: [4, 3], phone: [4, 3] },
+    presets: [
+      [4, 3, 'Small'],
+      [6, 3, 'Half'],
+      [12, 3, 'Full'],
+    ],
+  },
+  calendar: {
+    label: 'Calendar',
+    min: [3, 3],
+    max: [12, 8],
+    size: { desktop: [12, 4], tablet: [8, 4], phone: [4, 5] },
+    presets: [
+      [4, 4, 'Agenda'],
+      [12, 4, 'Week'],
+      [12, 6, 'Large'],
+    ],
+  },
+  downloads: {
+    label: 'Downloading',
+    min: [2, 2],
+    max: [12, 8],
+    size: { desktop: [4, 4], tablet: [4, 4], phone: [4, 4] },
+    presets: [
+      [2, 2, 'Counter'],
+      [4, 4, 'List'],
+      [6, 4, 'Wide'],
+    ],
+  },
+  requests: {
+    label: 'Requests',
+    min: [3, 3],
+    max: [12, 6],
+    size: { desktop: [6, 3], tablet: [4, 3], phone: [4, 3] },
+    presets: [
+      [4, 3, 'Small'],
+      [6, 3, 'Half'],
+      [12, 3, 'Full'],
+    ],
+  },
+  approvals: {
+    label: 'Pending requests',
+    min: [3, 3],
+    max: [12, 6],
+    size: { desktop: [6, 3], tablet: [4, 3], phone: [4, 3] },
+    presets: [
+      [4, 3, 'Small'],
+      [6, 3, 'Half'],
+      [12, 3, 'Full'],
+    ],
+  },
+  trending: {
+    label: 'Trending',
+    min: [3, 3],
+    max: [12, 6],
+    size: { desktop: [6, 3], tablet: [4, 3], phone: [4, 3] },
+    presets: [
+      [4, 3, 'Small'],
+      [6, 3, 'Half'],
+      [12, 3, 'Full'],
+    ],
+  },
+  playing: {
+    label: 'Now playing',
+    min: [3, 2],
+    max: [12, 6],
+    size: { desktop: [6, 3], tablet: [4, 3], phone: [4, 3] },
+    presets: [
+      [4, 2, 'Small'],
+      [6, 3, 'List'],
+      [12, 4, 'Large'],
+    ],
+  },
+  storage: {
+    label: 'Storage',
+    min: [2, 2],
+    max: [12, 4],
+    size: { desktop: [4, 2], tablet: [4, 2], phone: [4, 2] },
+    presets: [
+      [2, 2, 'Counter'],
+      [4, 2, 'List'],
+      [6, 3, 'Wide'],
+    ],
+  },
+  server: {
+    label: 'Server',
+    min: [2, 2],
+    max: [8, 4],
+    size: { desktop: [4, 3], tablet: [4, 3], phone: [4, 3] },
+    presets: [
+      [2, 2, 'Counter'],
+      [4, 3, 'Standard'],
+      [8, 3, 'Wide'],
+    ],
+  },
+  attention: {
+    label: 'Needs attention',
+    min: [3, 2],
+    max: [12, 6],
+    size: { desktop: [4, 3], tablet: [4, 3], phone: [4, 3] },
+    presets: [
+      [3, 2, 'Small'],
+      [4, 3, 'List'],
+      [8, 3, 'Wide'],
+    ],
+  },
+  other: {
+    label: 'Other downloads',
+    min: [3, 2],
+    max: [12, 6],
+    size: { desktop: [4, 4], tablet: [4, 4], phone: [4, 4] },
+    presets: [
+      [4, 3, 'Small'],
+      [4, 4, 'List'],
+      [8, 4, 'Wide'],
+    ],
+  },
 }
 export const GRID_IDS = Object.keys(WIDGETS)
 /** The blocks the old order-and-width Home had; newer widgets are added from Add widget, not slipped into an existing Home. */
@@ -40,9 +171,16 @@ const clamp = (value, low, high) => Math.max(low, Math.min(high, value))
  * search bar takes the bottom one, or on a single row the greeting takes the left half.
  */
 export function splitSearch({ x, y, w, h }) {
-  if (h > 1) return [{ id: 'greeting', x, y, w, h: h - 1 }, { id: 'searchbar', x, y: y + h - 1, w, h: 1 }]
+  if (h > 1)
+    return [
+      { id: 'greeting', x, y, w, h: h - 1 },
+      { id: 'searchbar', x, y: y + h - 1, w, h: 1 },
+    ]
   const half = Math.ceil(w / 2)
-  return [{ id: 'greeting', x, y, w: half, h }, { id: 'searchbar', x: x + half, y, w: w - half, h }]
+  return [
+    { id: 'greeting', x, y, w: half, h },
+    { id: 'searchbar', x: x + half, y, w: w - half, h },
+  ]
 }
 
 export function collides(a, b) {
@@ -116,7 +254,9 @@ export function normalizeLayout(list, bp, specs = WIDGETS) {
   const seen = new Set()
   const items = []
   const saved = (Array.isArray(list) ? list : []).flatMap((raw) =>
-    raw?.id === 'search' ? splitSearch({ x: Number(raw.x), y: Number(raw.y), w: Number(raw.w), h: Number(raw.h) }) : [raw],
+    raw?.id === 'search'
+      ? splitSearch({ x: Number(raw.x), y: Number(raw.y), w: Number(raw.w), h: Number(raw.h) })
+      : [raw],
   )
   for (const raw of saved) {
     if (!raw || !Object.hasOwn(specs, raw.id) || seen.has(raw.id)) continue
@@ -128,7 +268,11 @@ export function normalizeLayout(list, bp, specs = WIDGETS) {
   items.sort((a, b) => a.y - b.y || a.x - b.x)
   const placed = []
   for (const item of items) {
-    placed.push(placed.some((other) => collides(other, item)) ? { ...item, ...firstFree(placed, item.w, item.h, cols) } : item)
+    placed.push(
+      placed.some((other) => collides(other, item))
+        ? { ...item, ...firstFree(placed, item.w, item.h, cols) }
+        : item,
+    )
   }
   return placed
 }
@@ -158,7 +302,9 @@ const LEGACY_SPANS = [4, 6, 12]
  */
 export function fromLegacy({ order = [], sizes = {}, hidden = [] } = {}) {
   const gone = new Set(Array.isArray(hidden) ? hidden : [])
-  const ids = [...new Set([...(Array.isArray(order) ? order : []), ...LEGACY_IDS])].filter((id) => LEGACY_IDS.includes(id) && !gone.has(id))
+  const ids = [...new Set([...(Array.isArray(order) ? order : []), ...LEGACY_IDS])].filter(
+    (id) => LEGACY_IDS.includes(id) && !gone.has(id),
+  )
   const fixed = (id) => (LEGACY_SPANS.includes(Number(sizes?.[id])) ? Number(sizes[id]) : 0)
   const out = []
   let y = 0
@@ -206,7 +352,10 @@ export function deriveLayout(desktop, bp) {
   let rowH = 0
   for (const item of [...desktop].sort((a, b) => a.y - b.y || a.x - b.x)) {
     const spec = WIDGETS[item.id]
-    const fitted = fitItem({ ...item, x: 0, w: bp === 'phone' ? cols : Math.round((item.w * cols) / 12) }, cols)
+    const fitted = fitItem(
+      { ...item, x: 0, w: bp === 'phone' ? cols : Math.round((item.w * cols) / 12) },
+      cols,
+    )
     const h = fitted.w === cols && spec ? spec.size[bp][1] : fitted.h
     if (x + fitted.w > cols) {
       y += rowH

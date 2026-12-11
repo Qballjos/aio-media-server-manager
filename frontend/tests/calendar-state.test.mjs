@@ -14,13 +14,25 @@ test('calendar dates and times follow the region, whatever the dashboard languag
       state.setCalView('month')
       const monday = new Date(2024, 0, 1)
       assert.equal(state.weekdayLabels.value[0], monday.toLocaleDateString(region, { weekday: 'short' }))
-      assert.equal(state.formatEventTime('2026-11-12T14:30:00'), new Date('2026-11-12T14:30:00').toLocaleTimeString(region, { hour: '2-digit', minute: '2-digit' }))
+      assert.equal(
+        state.formatEventTime('2026-11-12T14:30:00'),
+        new Date('2026-11-12T14:30:00').toLocaleTimeString(region, {
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+      )
     }
-  } finally { await setLocale('en'); state.dispose() }
+  } finally {
+    await setLocale('en')
+    state.dispose()
+  }
 })
 
 function calendar(items = [], wide = false, phone = false) {
-  const scope = effectScope(), snapshot = ref({ calendar: items }), calendarWide = ref(wide), calendarPhone = ref(phone)
+  const scope = effectScope(),
+    snapshot = ref({ calendar: items }),
+    calendarWide = ref(wide),
+    calendarPhone = ref(phone)
   const state = scope.run(() => useHomeCalendar({ snapshot, calendarWide, calendarPhone }))
   return { ...state, snapshot, calendarWide, calendarPhone, dispose: () => scope.stop() }
 }
@@ -42,7 +54,9 @@ test('phones start on today and preserve a manually selected calendar view', asy
     state.calendarPhone.value = false
     await nextTick()
     assert.equal(state.calView.value, 'list')
-  } finally { state.dispose() }
+  } finally {
+    state.dispose()
+  }
 })
 
 test('responsive default changes until the user explicitly selects a view', async () => {
@@ -56,17 +70,25 @@ test('responsive default changes until the user explicitly selects a view', asyn
     state.calendarWide.value = true
     await nextTick()
     assert.equal(state.calView.value, 'month')
-  } finally { state.dispose() }
+  } finally {
+    state.dispose()
+  }
 })
 
 test('a group of episodes only links to the library when every episode is available', () => {
   const state = calendar()
   try {
-    const rows = [1, 2].map((episode) => ({ dt: new Date(2026, 10, 2, 12 + episode), item: {
-      title: 'Test series', detail: `S01E0${episode}`, has_file: episode === 1,
-      play_url: 'episode', series_play_url: 'series',
-      milestones: [episode === 1 ? 'series-premiere' : 'season-finale'],
-    } }))
+    const rows = [1, 2].map((episode) => ({
+      dt: new Date(2026, 10, 2, 12 + episode),
+      item: {
+        title: 'Test series',
+        detail: `S01E0${episode}`,
+        has_file: episode === 1,
+        play_url: 'episode',
+        series_play_url: 'series',
+        milestones: [episode === 1 ? 'series-premiere' : 'season-finale'],
+      },
+    }))
     let grouped = state.groupSameDay(rows)
     assert.equal(grouped.length, 1)
     assert.equal(grouped[0].item.has_file, false)
@@ -76,7 +98,9 @@ test('a group of episodes only links to the library when every episode is availa
     assert.equal(grouped[0].item.has_file, true)
     assert.equal(grouped[0].item.play_url, 'series')
     assert.match(grouped[0].item.detail, /2 episodes/)
-  } finally { state.dispose() }
+  } finally {
+    state.dispose()
+  }
 })
 
 test('month navigation crosses the year boundary and invalid dates are ignored', () => {
@@ -87,19 +111,35 @@ test('month navigation crosses the year boundary and invalid dates are ignored',
     state.shiftCalendar(1)
     assert.equal(state.calCursor.value.getFullYear(), 2027)
     assert.equal(state.calCursor.value.getMonth(), 0)
-    assert.equal(state.calendarDays.value.flatMap(day => day.events).length, 0)
+    assert.equal(state.calendarDays.value.flatMap((day) => day.events).length, 0)
     assert.equal(state.parseWhen('invalid'), null)
     assert.equal(state.parseWhen('1793620800').getTime(), 1793620800000)
-  } finally { state.dispose() }
+  } finally {
+    state.dispose()
+  }
 })
 
 test('downloaded calendar items prefer the media server and missing items use the automation app', () => {
   const state = calendar()
   try {
-    assert.deepEqual(state.calendarTarget({ has_file: true, play_app: 'jellyfin', play_url: 'watch', source: 'sonarr', url: 'manage' }), { app: 'jellyfin', url: 'watch' })
-    assert.deepEqual(state.calendarTarget({ has_file: false, source: 'sonarr', url: 'manage' }), { app: 'sonarr', url: 'manage' })
+    assert.deepEqual(
+      state.calendarTarget({
+        has_file: true,
+        play_app: 'jellyfin',
+        play_url: 'watch',
+        source: 'sonarr',
+        url: 'manage',
+      }),
+      { app: 'jellyfin', url: 'watch' },
+    )
+    assert.deepEqual(state.calendarTarget({ has_file: false, source: 'sonarr', url: 'manage' }), {
+      app: 'sonarr',
+      url: 'manage',
+    })
     assert.equal(state.calendarTarget({}), null)
-  } finally { state.dispose() }
+  } finally {
+    state.dispose()
+  }
 })
 
 test('calendar stops requesting pages after the rolling three-month horizon', async () => {
@@ -118,7 +158,9 @@ test('calendar stops requesting pages after the rolling three-month horizon', as
     const last = new Date(`${start}T00:00:00`)
     last.setDate(last.getDate() + days - 1)
     assert.equal(state.dayKey(last), state.dayKey(end))
-  } finally { state.dispose() }
+  } finally {
+    state.dispose()
+  }
 })
 
 test('keyboard moves days, weeks, week edges and periods', () => {
@@ -148,12 +190,20 @@ test('keyboard selection moves the visible range and stops at the last loaded da
     const today = state.selectedDayKey.value
     const next = state.moveCalDay(today, 'PageDown')
     assert.equal(state.selectedDayKey.value, next)
-    assert.equal(state.calendarDays.value.some((day) => day.key === next && day.inMonth), true)
+    assert.equal(
+      state.calendarDays.value.some((day) => day.key === next && day.inMonth),
+      true,
+    )
     state.setCalView('week')
     let key = state.selectedDayKey.value
     for (let i = 0; i < 40; i += 1) key = state.moveCalDay(key, 'PageDown') || key
     assert.equal(state.moveCalDay(key, 'PageDown'), null)
     assert.equal(state.selectedDayKey.value, key)
-    assert.equal(state.calendarDays.value.some((day) => day.key === key), true)
-  } finally { state.dispose() }
+    assert.equal(
+      state.calendarDays.value.some((day) => day.key === key),
+      true,
+    )
+  } finally {
+    state.dispose()
+  }
 })

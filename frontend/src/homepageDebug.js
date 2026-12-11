@@ -20,9 +20,7 @@ export function cacheHomepageWidgetDebug(enabled) {
   }
   if (typeof window !== 'undefined') {
     try {
-      window.dispatchEvent(
-        new CustomEvent(HOMEPAGE_WIDGET_DEBUG_EVENT, { detail: { enabled: on } })
-      )
+      window.dispatchEvent(new CustomEvent(HOMEPAGE_WIDGET_DEBUG_EVENT, { detail: { enabled: on } }))
     } catch (_) {
       /* ignore */
     }

@@ -38,10 +38,7 @@ export async function promptInstall() {
 
 export function isStandaloneDisplay() {
   if (typeof window === 'undefined') return false
-  return (
-    window.matchMedia('(display-mode: standalone)').matches ||
-    window.navigator.standalone === true
-  )
+  return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true
 }
 
 export function isIosDevice() {

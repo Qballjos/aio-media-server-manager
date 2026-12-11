@@ -212,7 +212,9 @@
   object-fit: cover;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    var(--glass-shadow);
   transition: transform 0.2s;
 }
 .home-tile:hover .home-tile-poster,
@@ -271,7 +273,7 @@
 .home-card li.cal-row {
   --calendar-event-color: var(--color-info);
 }
-.home-card li.cal-row[data-source='radarr'] {
+.home-card li.cal-row[data-source="radarr"] {
   --calendar-event-color: var(--calendar-radarr-color);
 }
 .home-card li.cal-row.is-have {
@@ -373,7 +375,10 @@
   overflow: hidden;
   --rail-head-h: var(--btn-h);
   /* 100cqh is the card's content box: the header row and gap, rail padding, tile gaps, two title lines, one meta line and a little headroom for rounding. */
-  --rail-chrome: calc(0.8rem + var(--rail-head-h) + 0.75rem + 0.6rem + 2.4 * var(--text-body) + 1.25 * var(--text-kicker) + 0.25rem);
+  --rail-chrome: calc(
+    0.8rem + var(--rail-head-h) + 0.75rem + 0.6rem + 2.4 * var(--text-body) + 1.25 * var(--text-kicker) +
+      0.25rem
+  );
   container-type: size;
   padding: 1.35rem 1.35rem 1.3rem;
   min-width: 0;
@@ -385,7 +390,10 @@
   .home-card {
     padding: 1rem 0.95rem 0.95rem;
     gap: 0.65rem;
-    --rail-chrome: calc(0.65rem + var(--rail-head-h) + 0.75rem + 0.6rem + 2.4 * var(--text-body) + 1.25 * var(--text-kicker) + 0.25rem);
+    --rail-chrome: calc(
+      0.65rem + var(--rail-head-h) + 0.75rem + 0.6rem + 2.4 * var(--text-body) + 1.25 * var(--text-kicker) +
+        0.25rem
+    );
   }
 }
 @container (max-width: 320px) {
@@ -594,7 +602,7 @@
     margin-inline: 5px;
   }
   .home-search-clear::before {
-    content: '';
+    content: "";
     position: absolute;
     top: 50%;
     left: 50%;
