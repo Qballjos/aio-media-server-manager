@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import HomePoster from './HomePoster.vue'
 import { regionLocale } from './regionLocale.js'
@@ -17,8 +17,25 @@ const link = (href) => props.url.replace(/\/$/, '') + (href || '')
 /** A title that is in the library opens in the media server, anything else in HolyArrs. */
 const open = (event, item, fallback = item.href) =>
   item.play_url ? emit('open', event, item.play_url, item.play_app) : emit('open', event, link(fallback), 'holyarrs')
-const first = computed(() => props.feed.new[0])
-const others = computed(() => props.feed.new.slice(1))
+// The banner steps through the newest titles; the rail holds the rest.
+const BANNER = 5
+const SLIDE_MS = 7000
+const slides = computed(() => props.feed.new.slice(0, BANNER))
+const others = computed(() => props.feed.new.slice(BANNER))
+const current = ref(0)
+const paused = ref(false)
+let timer = null
+const still = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+function step() {
+  if (!paused.value && slides.value.length > 1 && !document.hidden) current.value = (current.value + 1) % slides.value.length
+}
+watch(slides, (list) => {
+  if (current.value >= list.length) current.value = 0
+})
+onMounted(() => {
+  if (props.kind === 'new' && !still()) timer = setInterval(step, SLIDE_MS)
+})
+onUnmounted(() => clearInterval(timer))
 
 const DAY = 86400000
 const dayKey = (d) => d.getFullYear() * 1000 + Math.floor((d - new Date(d.getFullYear(), 0, 0)) / DAY)
@@ -94,21 +111,46 @@ const headline = computed(() =>
         <a :href="link('/library')" target="_blank" rel="noopener noreferrer" @click="emit('open', $event, link('/library'))">{{ $t('Library') }}</a>
       </header>
       <div class="hf-body">
-      <a
-        v-if="first"
-        class="hf-hero hf-art"
-        :href="first.play_url || link(first.href)"
-        target="_blank"
-        rel="noopener noreferrer"
-        @click="open($event, first)"
+      <div
+        v-if="slides.length"
+        class="hf-hero"
+        @pointerenter="paused = true"
+        @pointerleave="paused = false"
+        @focusin="paused = true"
+        @focusout="paused = false"
       >
-        <img v-if="first.backdrop" class="hf-art-img" :src="first.backdrop" alt="" loading="lazy" />
-        <span class="hf-hero-copy">
-          <img v-if="first.logo" class="hf-logo" :src="first.logo" :alt="first.name" loading="lazy" />
-          <strong v-else class="hf-logo-text">{{ first.name }}</strong>
-          <span v-if="first.line" class="hf-line">{{ first.line }}</span>
+        <a
+          v-for="(item, idx) in slides"
+          :key="item.href + item.name"
+          class="hf-slide hf-art"
+          :class="{ 'hf-slide-on': idx === current }"
+          :href="item.play_url || link(item.href)"
+          :tabindex="idx === current ? 0 : -1"
+          :aria-hidden="idx === current ? null : 'true'"
+          target="_blank"
+          rel="noopener noreferrer"
+          @click="open($event, item)"
+        >
+          <img v-if="item.backdrop" class="hf-art-img" :src="item.backdrop" alt="" loading="lazy" />
+          <span class="hf-hero-copy">
+            <img v-if="item.logo" class="hf-logo" :src="item.logo" :alt="item.name" loading="lazy" />
+            <strong v-else class="hf-logo-text">{{ item.name }}</strong>
+            <span v-if="item.line" class="hf-line">{{ item.line }}</span>
+          </span>
+        </a>
+        <span v-if="slides.length > 1" class="hf-dots">
+          <button
+            v-for="(item, idx) in slides"
+            :key="idx"
+            type="button"
+            class="hf-dot"
+            :class="{ 'hf-dot-on': idx === current }"
+            :aria-label="item.name"
+            :aria-current="idx === current ? 'true' : null"
+            @click="current = idx"
+          ></button>
         </span>
-      </a>
+      </div>
       <div v-if="others.length" class="hf-rail" tabindex="0" role="group" :aria-label="$t('New in HolyArrs')">
         <a
           v-for="item in others"
@@ -287,8 +329,49 @@ const headline = computed(() =>
   object-fit: cover;
 }
 .hf-hero {
+  position: relative;
   flex: 1 1 96px;
   min-height: 96px;
+}
+.hf-slide {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s ease;
+}
+.hf-slide-on {
+  opacity: 1;
+  pointer-events: auto;
+}
+.hf-dots {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 2;
+  display: flex;
+  gap: 6px;
+}
+.hf-dot {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 45%);
+  cursor: pointer;
+}
+.hf-dot-on {
+  background: #fff;
+}
+.hf-dot:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hf-slide {
+    transition: none;
+  }
 }
 .hf-hero-copy {
   position: absolute;
