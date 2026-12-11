@@ -13,7 +13,7 @@ from core.homepage_seerr import seerr_catalog_details
 from core.homepage_shared import _app_web, _arr_headers, _as_int, hp
 
 _NEW_MAX = 12
-_SOON_MAX = 10
+_SOON_PAGES = 26
 _SOON_PER_DAY = 3
 _SOON_DAYS = 14
 _ASKS_MAX = 8
@@ -151,10 +151,10 @@ def arrs_calendar(web: dict[str, str], start: date, end: date) -> list[dict[str,
     return items
 
 
-def arrs_soon(web: dict[str, str]) -> tuple[list[dict[str, Any]], int]:
-    """Episodes and releases of the next two weeks: the first few of each day with the rest counted, and how many there are in all."""
-    today = date.today()
-    items = arrs_calendar(web, today, today + timedelta(days=_SOON_DAYS))
+def arrs_soon(web: dict[str, str], page: int = 0) -> tuple[list[dict[str, Any]], int]:
+    """One two-week window (page 0 starts today): the first few of each day with the rest counted, and how many there are in all."""
+    start = date.today() + timedelta(days=_SOON_DAYS * page)
+    items = arrs_calendar(web, start, start + timedelta(days=_SOON_DAYS - 1))
     kept: list[dict[str, Any]] = []
     seen: dict[str, int] = {}
     for item in items:
@@ -165,7 +165,7 @@ def arrs_soon(web: dict[str, str]) -> tuple[list[dict[str, Any]], int]:
         else:
             last = next(k for k in reversed(kept) if k["date"][:10] == day)
             last["more"] = last.get("more", 0) + 1
-    return kept[:_SOON_MAX], sum(item["count"] for item in items)
+    return kept, sum(item["count"] for item in items)
 
 
 def arrs_queue(web: dict[str, str]) -> list[dict[str, Any]]:
@@ -252,6 +252,14 @@ def homepage_arrs_agenda(host: str = "127.0.0.1", scheme: str = "http", page: in
     monday = date.today() - timedelta(days=date.today().weekday())
     start = monday + timedelta(days=28 * page)
     return {"items": arrs_calendar(web, start, start + timedelta(days=27)), "done": page >= _AGENDA_PAGES}
+
+
+def homepage_arrs_soon(host: str = "127.0.0.1", scheme: str = "http", page: int = 1) -> dict[str, Any]:
+    """A later two weeks of what is coming up, for the list that loads as it scrolls."""
+    catalog = ApplicationCatalog()
+    web = {name: _app_web(catalog, name, host, scheme) for name in ("sonarr", "radarr") if catalog.get(name).is_installed()}
+    items, _total = arrs_soon(web, page)
+    return {"items": items, "done": page >= _SOON_PAGES}
 
 
 def homepage_arrs(host: str = "127.0.0.1", scheme: str = "http") -> dict[str, Any]:
