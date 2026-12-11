@@ -130,18 +130,25 @@ class ApplicationCatalog:
 
     def entries(self) -> list[dict]:
         arch = detect_system_arch().value
-        return [
-            plugin.catalog_entry(host_arch=arch) for plugin in self.visible_plugins()
-        ]
+        rows = []
+        for plugin in self.visible_plugins():
+            row = plugin.catalog_entry(host_arch=arch)
+            # Installed apps that stop this one from being installed.
+            row["blocked_by"] = (
+                [] if row.get("installed") else self.installed_conflicts(plugin.name)
+            )
+            rows.append(row)
+        return rows
 
     def counts(self, entries: list[dict] | None = None) -> dict[str, int]:
         rows = entries if entries is not None else self.entries()
         installed = sum(1 for row in rows if row.get("installed"))
         total = len(rows)
+        blocked = sum(1 for row in rows if row.get("blocked_by"))
         return {
             "catalog": total,
             "installed": installed,
-            "available": total - installed,
+            "available": total - installed - blocked,
         }
 
     def by_tier(self) -> dict[str, list[str]]:

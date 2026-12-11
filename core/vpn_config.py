@@ -24,6 +24,8 @@ VPN_TUNNELED_APPS = frozenset(
 )
 # Their config holds a login or an encryption key, so it stays readable by the app only.
 VPN_PRIVATE_CONFIG_APPS = frozenset({"holyarrs"})
+# They import into the media library, so the VPN user needs to write there.
+VPN_LIBRARY_WRITER_APPS = frozenset({"holyarrs"})
 # Fixed name for the OpenVPN tun device, so a host's own tun0 tunnels are never mistaken for ours.
 OPENVPN_IFACE = "tunamm0"
 MAX_VPN_CONFIG_BYTES = 256 * 1024

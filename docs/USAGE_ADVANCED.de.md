@@ -332,7 +332,7 @@ Experimentell. [HolyArrs](https://holyarrs.com/) übernimmt die Aufgaben von Son
 AIO legt das Besitzerkonto mit deinem gemeinsamen Admin-Login an und ergänzt Medienordner, installierte Download-Clients, Jellyfin oder Plex und Prowlarr. Prowlarr bleibt sinnvoll: HolyArrs braucht es für die meisten Torrent-Seiten.
 
 - HolyArrs sucht selbst bei Indexern, nutzt daher wie Prowlarr das VPN und startet bei aktiviertem VPN nicht ohne funktionierenden Tunnel.
-- Bei aktiviertem VPN läuft HolyArrs als Benutzer 910 in deiner PGID-Gruppe. Diese Gruppe braucht Schreibrechte auf den Medienordnern.
+- Bei aktiviertem VPN läuft HolyArrs als Benutzer 910 in deiner PGID-Gruppe. AIO gibt dieser Gruppe Schreibrechte auf die Film-, Serien-, Anime- und Musikordner (nur Ordner, keine Dateien).
 - Titel und Artwork kommen standardmäßig vom Metadatenserver des HolyArrs-Projekts. In den Einstellungen kannst du einen eigenen TMDB-Schlüssel nutzen.
 - Änderst du das Passwort in HolyArrs, wird der API-Schlüssel von AIO entfernt. HolyArrs läuft weiter, aber AIO kann die Verbindungen nicht mehr aktualisieren.
 

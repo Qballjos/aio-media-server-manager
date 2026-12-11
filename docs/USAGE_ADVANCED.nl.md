@@ -348,7 +348,7 @@ Experimenteel. [HolyArrs](https://holyarrs.com/) doet het werk van Sonarr, Radar
 AIO maakt het eigenaarsaccount met je gedeelde beheerderslogin en voegt daarna je mediamappen, geïnstalleerde downloadclients, Jellyfin of Plex en Prowlarr toe. Prowlarr blijft nuttig: HolyArrs heeft het nodig voor de meeste torrentsites.
 
 - HolyArrs zoekt zelf bij indexers, dus het gebruikt de VPN net als Prowlarr en start niet zonder werkende tunnel als de VPN aan staat.
-- Met de VPN aan draait HolyArrs als gebruiker 910 in je PGID-groep. Die groep moet in je mediamappen kunnen schrijven.
+- Met de VPN aan draait HolyArrs als gebruiker 910 in je PGID-groep. AIO geeft die groep schrijfrechten op de film-, serie-, anime- en muziekmappen (alleen op mappen, niet op bestanden).
 - Titels en artwork komen standaard van de metadataserver van het HolyArrs-project. In de instellingen kun je een eigen TMDB-sleutel gebruiken.
 - Wijzig je het wachtwoord in HolyArrs, dan vervalt de API-sleutel van AIO. HolyArrs blijft werken, maar AIO kan de koppelingen niet meer bijwerken.
 

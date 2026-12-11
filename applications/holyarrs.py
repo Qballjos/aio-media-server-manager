@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import secrets
+from pathlib import Path
 
 from applications.base import SimpleApplication
 from applications.manifest import AppCategory, AppManifest, AppTier, InstallMethod
@@ -11,6 +12,7 @@ from core.file_io import write_private_text
 from core.public_hostnames import subdomain_for
 from core.settings import settings
 from core.shared_credentials import shared_admin_credentials
+from core.vpn import vpn_manager
 
 API_KEY_SECRET = "holyarrs_api_key"
 # HolyArrs refuses a shorter owner password.
@@ -84,6 +86,11 @@ class HolyarrsApp(SimpleApplication):
     def start_args(self) -> list[str]:
         # -config defaults to /config, which is the manager's own folder.
         return ["-config", str(self.config_dir), "-addr", f":{self.port}"]
+
+    def build_start_command(self, executable: Path) -> list[str]:
+        return vpn_manager.wrap_isolated_command(
+            super().build_start_command(executable)
+        )
 
     def start_command(self) -> list[str]:
         command = super().start_command()

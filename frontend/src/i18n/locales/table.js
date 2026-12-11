@@ -638,6 +638,11 @@ export const TABLE = {
   'Setup steps': ['Installatiestappen', 'Einrichtungsschritte', 'Étapes de configuration'],
   'Loading…': ['Laden…', 'Laden…', 'Chargement…'],
   'Back': ['Terug', 'Zurück', 'Retour'],
+  'Not possible next to {name}': [
+    'Kan niet naast {name}',
+    'Nicht neben {name} möglich',
+    'Impossible avec {name}',
+  ],
   'Included in HolyArrs': ['Zit in HolyArrs', 'In HolyArrs enthalten', 'Inclus dans HolyArrs'],
   'Movies, shows, music, subtitles and requests in one app, instead of the *Arr stack.': [
     'Films, series, muziek, ondertitels en aanvragen in één app, in plaats van de *Arr-apps.',

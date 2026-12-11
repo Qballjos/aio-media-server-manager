@@ -332,7 +332,7 @@ Expérimental. [HolyArrs](https://holyarrs.com/) fait le travail de Sonarr, Rada
 AIO crée le compte propriétaire avec votre identifiant administrateur partagé, puis ajoute vos dossiers média, les clients de téléchargement installés, Jellyfin ou Plex et Prowlarr. Prowlarr reste utile : HolyArrs en a besoin pour la plupart des sites torrent.
 
 - HolyArrs interroge lui-même les indexeurs : il passe par le VPN comme Prowlarr et ne démarre pas sans tunnel fonctionnel quand le VPN est activé.
-- Avec le VPN, HolyArrs s’exécute sous l’utilisateur 910 dans votre groupe PGID. Ce groupe doit pouvoir écrire dans vos dossiers média.
+- Avec le VPN, HolyArrs s’exécute sous l’utilisateur 910 dans votre groupe PGID. AIO donne à ce groupe le droit d’écriture sur les dossiers films, séries, animes et musique (les dossiers uniquement, pas les fichiers).
 - Les titres et les images viennent par défaut du serveur de métadonnées du projet HolyArrs. Vous pouvez utiliser votre propre clé TMDB dans ses réglages.
 - Changer le mot de passe dans HolyArrs supprime la clé API utilisée par AIO. HolyArrs continue de fonctionner, mais AIO ne peut plus mettre à jour ses connexions.
 

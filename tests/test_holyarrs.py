@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pytest
@@ -55,6 +56,16 @@ def test_start_gives_holyarrs_an_owner_and_keeps_it_out_of_the_command(plugin):
     assert plugin.api_key_file.read_text().strip() == key
 
 
+def test_start_command_goes_through_the_vpn(plugin, monkeypatch):
+    monkeypatch.setattr(
+        holyarrs.vpn_manager,
+        "wrap_isolated_command",
+        lambda command: ["via-vpn", *command],
+    )
+
+    assert plugin.start_command()[0] == "via-vpn"
+
+
 def test_login_files_are_gone_once_the_owner_exists(plugin):
     plugin.start_command()
     plugin.owner_ready_marker.touch()
@@ -86,6 +97,26 @@ def test_vpn_preparation_keeps_the_holyarrs_config_private(tmp_path, monkeypatch
     assert key.stat().st_mode & 0o777 == 0o600
 
 
+def test_vpn_preparation_lets_holyarrs_write_the_library(tmp_path):
+    cfg = _cfg(tmp_path)
+    show = cfg.media_dir / "tv" / "Show"
+    show.mkdir(parents=True)
+    show.chmod(0o755)
+    episode = show / "episode.mkv"
+    episode.write_text("x")
+    episode.chmod(0o644)
+    outside = tmp_path / "outside"
+    outside.mkdir(mode=0o700)
+    (show / "link").symlink_to(outside)
+
+    VpnManager(cfg)._prepare_library_folders(gid=os.getgid())
+
+    assert show.stat().st_mode & 0o2070 == 0o2070
+    assert (cfg.media_dir / "movies").stat().st_mode & 0o070 == 0o070
+    assert episode.stat().st_mode & 0o777 == 0o644
+    assert outside.stat().st_mode & 0o777 == 0o700
+
+
 def test_refuses_to_start_unclaimed_without_a_login(plugin, monkeypatch):
     monkeypatch.setattr(holyarrs, "shared_admin_credentials", lambda: None)
 
@@ -103,6 +134,20 @@ def test_cannot_sit_next_to_the_apps_it_replaces(tmp_path):
     _installed(catalog, "holyarrs")
     assert "HolyArrs" in catalog.installed_conflicts("radarr")
     assert catalog.installed_conflicts("prowlarr") == []
+
+
+def test_catalog_marks_competing_apps_as_not_installable(tmp_path):
+    catalog = ApplicationCatalog(app_settings=_cfg(tmp_path))
+    before = catalog.counts()
+    _installed(catalog, "holyarrs")
+
+    rows = {row["name"]: row for row in catalog.entries()}
+
+    for name in ("sonarr", "radarr", "lidarr", "bazarr", "seerr", "cleanuparr"):
+        assert rows[name]["blocked_by"] == ["HolyArrs"]
+    assert rows["prowlarr"]["blocked_by"] == []
+    assert rows["holyarrs"]["blocked_by"] == []
+    assert catalog.counts()["available"] < before["available"] - 1
 
 
 def test_wizard_drops_replaced_apps_when_holyarrs_is_chosen(tmp_path):
@@ -166,6 +211,7 @@ def test_wiring_adds_everything_to_an_empty_install():
         "bridges",
     ]
     assert upstream.posts[1][1]["allow_local_network"] is True
+    assert upstream.posts[3][1]["new_keys"] is True
     assert {step["status"] for step in steps} == {"success"}
 
 
@@ -181,6 +227,109 @@ def test_wiring_leaves_existing_entries_alone():
 
     assert _wire(upstream) == []
     assert upstream.posts == []
+
+
+class _SetupUpstream:
+    def __init__(self, setup_open):
+        self.setup_open, self.calls = setup_open, []
+
+    def request(self, method, url, json=None, headers=None, **kwargs):
+        # HolyArrs prefers an API key over the session, so none may be sent.
+        assert "X-Api-Key" not in headers
+        path = url.split("/api/v1/")[1]
+        self.calls.append((method, path, headers))
+        body = {"auth/state": {"setup_open": self.setup_open}}
+        body["auth/me"] = {"csrf": "token"}
+        return _Response(body.get(path, {}))
+
+
+def test_finish_setup_signs_in_and_closes_the_setup_screen():
+    upstream = _SetupUpstream(setup_open=True)
+
+    assert HolyarrsClient(api_key="hak_test", http=upstream).finish_setup("boss", "pw")
+
+    done = next(call for call in upstream.calls if call[1] == "auth/setup/done")
+    assert done[2] == {"X-CSRF-Token": "token"}
+    assert upstream.calls[-1][1] == "auth/logout"
+
+
+def test_finish_setup_does_nothing_when_already_done():
+    upstream = _SetupUpstream(setup_open=False)
+
+    client = HolyarrsClient(api_key="hak_test", http=upstream)
+
+    assert client.finish_setup("boss", "pw") is False
+    assert [path for _, path, _ in upstream.calls] == ["auth/state"]
+
+
+class _Configured:
+    """A HolyArrs with entries; `fresh` decides whether anything was chosen yet."""
+
+    def __init__(self, fresh):
+        self.changes = []
+        self.bodies = {
+            "library-folders": {"library_folders": [{"path": "/media/movies"}]},
+            "downloaders": {
+                "downloaders": [
+                    {"id": 2, "kind": "sabnzbd", "name": "S", "category": "holyarrs"}
+                ]
+            },
+            "downloaders/2/categories": {
+                "listed": True,
+                "categories": ["tv"] if fresh else ["tv", "holyarrs"],
+            },
+            "media-servers": {
+                "media_servers": [
+                    {"id": 1, "kind": "jellyfin", "name": "Jellyfin", "url": "gone"},
+                    {"id": 3, "kind": "plex", "name": "Plex", "url": "p"},
+                ]
+            },
+            "media-servers/3/libraries": {
+                "libraries": [{"key": "a", "on": not fresh}, {"key": "b", "on": False}]
+            },
+            "settings/subtitles": {"languages": [] if fresh else [{"language": "de"}]},
+            "bridges": {"bridges": [{"kind": "prowlarr"}]},
+        }
+
+    def request(self, method, url, json=None, headers=None, **kwargs):
+        path = url.split("/api/v1/")[1]
+        if method != "GET":
+            self.changes.append((method, path, json))
+        return _Response(self.bodies.get(path, {}))
+
+
+def _complete(upstream, removed):
+    return wire_holyarrs(
+        HolyarrsClient(api_key="hak_test", http=upstream),
+        folders=[],
+        downloaders=[],
+        media_servers=[{"kind": "plex", "name": "Plex", "url": "p"}],
+        prowlarr=None,
+        removed_servers=removed,
+        subtitle_languages=["nl", "en"],
+    )
+
+
+def test_wiring_completes_the_rest_of_the_setup():
+    upstream = _Configured(fresh=True)
+
+    steps = _complete(upstream, [("Jellyfin", "gone")])
+
+    changes = {(method, path): body for method, path, body in upstream.changes}
+    assert changes["POST", "downloaders/2/category"] == {"name": "holyarrs"}
+    assert ("DELETE", "media-servers/1") in changes
+    assert changes["PUT", "media-servers/3/libraries"]["keys"] == ["a", "b"]
+    languages = changes["PUT", "settings/subtitles"]["languages"]
+    assert [row["language"] for row in languages] == ["nl", "en"]
+    assert {step["status"] for step in steps} == {"success"}
+
+
+def test_wiring_keeps_what_the_user_chose():
+    upstream = _Configured(fresh=False)
+
+    # A Jellyfin the user added at another address is not ours to remove.
+    assert _complete(upstream, [("Jellyfin", "http://127.0.0.1:8096")]) == []
+    assert upstream.changes == []
 
 
 def test_wiring_error_does_not_leak_the_response():

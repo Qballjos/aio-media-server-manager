@@ -18,9 +18,11 @@ import time
 from pathlib import Path
 
 from core.vpn_dns import LISTEN_HOST as _VPN_DNS_CACHE
+from core.library_layout import LibraryLayout
 from core.vpn_config import (
     VPN_TUNNELED_APPS,
     VPN_PRIVATE_CONFIG_APPS,
+    VPN_LIBRARY_WRITER_APPS,
     VPN_APP_USER,
     VPN_APP_UID,
     VPN_APP_GID,
@@ -279,6 +281,8 @@ class VpnIsolationMixin:
             logger.debug("Could not resolve config dir for %s", name, exc_info=True)
         # Downloads stay owned by PUID:PGID so Arr can import; VPN uid shares PGID.
         self._prepare_shared_download_tree(Path(self.settings.download_dir), gid=gid)
+        if name in VPN_LIBRARY_WRITER_APPS:
+            self._prepare_library_folders(gid=gid)
         try:
             stamp = config_dir.stat().st_mtime_ns if config_dir else 0
         except OSError:
@@ -369,6 +373,32 @@ class VpnIsolationMixin:
         if not self._chown_tree(path, uid=puid, gid=gid, mode=0o2775):
             # VPN uid must be able to write into the tree even when some files are 644/755.
             self._ensure_group_writable(path)
+
+    def _prepare_library_folders(self, *, gid: int) -> None:
+        """Let the VPN user import into the library through the shared group.
+
+        Directories only: files keep their owner and mode.
+        """
+        layout = LibraryLayout.from_settings(self.settings)
+        for library in (layout.movies, layout.tv, layout.anime, layout.music):
+            try:
+                library.mkdir(parents=True, exist_ok=True)
+            except OSError as exc:
+                logger.warning("Could not create library folder %s: %s", library, exc)
+                continue
+            # os.walk does not follow symlinked directories.
+            for root, _dirs, _files in os.walk(library):
+                try:
+                    st = os.lstat(root)
+                    if st.st_gid != gid:
+                        os.chown(root, -1, gid, follow_symlinks=False)
+                    mode = stat.S_IMODE(st.st_mode)
+                    if mode | 0o2070 != mode:
+                        os.chmod(root, mode | 0o2070)
+                except OSError as exc:
+                    logger.warning(
+                        "VPN apps may not be able to write %s: %s", root, exc
+                    )
 
     def _ensure_group_writable(self, path: Path) -> None:
         if not path.is_dir():

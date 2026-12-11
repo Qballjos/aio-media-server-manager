@@ -39,6 +39,7 @@ from core.integrations.seerr import SeerrClient, seerr_admin_login
 from core.integrations.sonarr import SonarrClient
 from core.integrations.usenet import load_usenet_server
 from core.vpn import vpn_manager
+from core.profile import visual_preferences
 from core.library_layout import (
     DOWNLOAD_CATEGORIES,
     LIBRARY_FOLDERS,
@@ -310,10 +311,13 @@ class IntegrationEngine:
             downloaders.append({"kind": name, **entry})
 
         media_servers: list[dict[str, Any]] = []
+        removed_servers: list[tuple[str, str]] = []
         for name, label, port in (
             ("jellyfin", "Jellyfin", 8096),
             ("plex", "Plex", 32400),
         ):
+            if not self._installed(name):
+                removed_servers.append((label, url(name, port)))
             if not (self._installed(name) and self._is_app_running(name)):
                 continue
             token = (
@@ -358,11 +362,24 @@ class IntegrationEngine:
             downloaders=downloaders,
             media_servers=media_servers,
             prowlarr=prowlarr,
+            removed_servers=removed_servers,
+            # The dashboard language, with English as the fallback everyone has.
+            subtitle_languages=list(
+                dict.fromkeys(filter(None, [visual_preferences()["locale"], "en"]))
+            ),
         )
         # The key was accepted, so the owner exists: drop the login files.
         plugin.owner_ready_marker.touch()
         plugin.forget_login_files()
         failed = any(step["status"] == "failed" for step in steps)
+        shared = shared_admin_credentials()
+        if shared and not failed:
+            try:
+                if api.finish_setup(*shared):
+                    steps.append(_step("holyarrs", "finish_setup", True, shared[0]))
+            except Exception as exc:
+                # Not fatal: the user can click through HolyArrs's setup screen.
+                logger.warning("Could not finish HolyArrs setup: %s", exc)
         steps.append(
             _step(
                 "holyarrs",
