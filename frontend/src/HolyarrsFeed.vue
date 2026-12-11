@@ -14,6 +14,9 @@ const emit = defineEmits(['open'])
 const { t } = useI18n()
 
 const link = (href) => props.url.replace(/\/$/, '') + (href || '')
+/** A title that is in the library opens in the media server, anything else in HolyArrs. */
+const open = (event, item, fallback = item.href) =>
+  item.play_url ? emit('open', event, item.play_url, item.play_app) : emit('open', event, link(fallback), 'holyarrs')
 const first = computed(() => props.feed.new[0])
 const others = computed(() => props.feed.new.slice(1))
 
@@ -94,10 +97,10 @@ const headline = computed(() =>
       <a
         v-if="first"
         class="hf-hero hf-art"
-        :href="link(first.href)"
+        :href="first.play_url || link(first.href)"
         target="_blank"
         rel="noopener noreferrer"
-        @click="emit('open', $event, link(first.href))"
+        @click="open($event, first)"
       >
         <img v-if="first.backdrop" class="hf-art-img" :src="first.backdrop" alt="" loading="lazy" />
         <span class="hf-hero-copy">
@@ -111,10 +114,10 @@ const headline = computed(() =>
           v-for="item in others"
           :key="item.href + item.name"
           class="hf-tile"
-          :href="link(item.href)"
+          :href="item.play_url || link(item.href)"
           target="_blank"
           rel="noopener noreferrer"
-          @click="emit('open', $event, link(item.href))"
+          @click="open($event, item)"
         >
           <span class="hf-art hf-poster">
             <HomePoster v-if="item.poster" :src="item.poster" class="hf-art-img" />
@@ -161,7 +164,15 @@ const headline = computed(() =>
         <a :href="link('/requests')" target="_blank" rel="noopener noreferrer" @click="emit('open', $event, link('/requests'))">{{ $t('Open requests') }}</a>
       </header>
       <div class="hf-body">
-      <div v-for="ask in feed.asks" :key="ask.id" class="hf-ask">
+      <a
+        v-for="ask in feed.asks"
+        :key="ask.id"
+        class="hf-ask"
+        :href="ask.play_url || link('/requests')"
+        target="_blank"
+        rel="noopener noreferrer"
+        @click="open($event, ask, '/requests')"
+      >
         <span class="hf-art hf-ask-poster">
           <HomePoster v-if="ask.poster" :src="ask.poster" class="hf-art-img" />
         </span>
@@ -174,7 +185,7 @@ const headline = computed(() =>
         </span>
         <span v-if="percent(ask)" class="hf-pill hf-pill-blue">{{ percent(ask) }}</span>
         <span v-else-if="ask.state === 'available'" class="hf-pill hf-pill-green">{{ $t('Ready') }}</span>
-      </div>
+      </a>
       </div>
     </template>
   </article>

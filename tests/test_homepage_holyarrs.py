@@ -79,3 +79,32 @@ def test_art_only_fetches_holyarrs_artwork(monkeypatch):
 def test_only_tmdb_links_pass_straight_through():
     assert hh._poster("https://evil.example/x.jpg") == ""
     assert hh._poster("https://image.tmdb.org/t/p/w500/x.jpg").startswith("https://image.tmdb.org/")
+
+
+def test_ready_title_opens_in_jellyfin_by_tmdb(monkeypatch):
+    class _Jf:
+        port = 8096
+        config_dir = "x"
+
+    class _Cat:
+        def get(self, name):
+            return _Jf()
+
+        def has(self, name):
+            return True
+
+    monkeypatch.setattr(hh, "ApplicationCatalog", _Cat)
+    monkeypatch.setattr(hh, "_preferred_player", lambda c, r: "jellyfin")
+    monkeypatch.setattr(hh, "_app_web", lambda c, n, h, s: "http://nas:8096")
+    monkeypatch.setattr(hh.hp, "_running_names", lambda: {"jellyfin"})
+    monkeypatch.setattr(hh.hp, "get_application_api_key", lambda *a: "k")
+    monkeypatch.setattr(hh.hp, "_fetch_json", lambda *a, **k: ({"Items": [
+        {"Id": "wrong", "Name": "Dune", "ProductionYear": 1984, "ProviderIds": {"Tmdb": "1"}},
+        {"Id": "right", "Name": "Dune", "ProductionYear": 2021, "ProviderIds": {"Tmdb": "2"}}]}, None))
+
+    assert hh._play_link({"name": "Dune", "tmdb_id": 2}, "nas", "http") == (
+        "http://nas:8096/web/#/details?id=right", "jellyfin")
+    # Without a TMDB id the name and year decide.
+    assert hh._play_link({"name": "Dune", "year": 2021}, "nas", "http")[0].endswith("id=right")
+    # Not found in the library: open the media server itself.
+    assert hh._play_link({"name": "Dune", "tmdb_id": 9}, "nas", "http") == ("http://nas:8096", "jellyfin")

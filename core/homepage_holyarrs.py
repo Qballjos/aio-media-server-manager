@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from typing import Any
 
 from applications.catalog import ApplicationCatalog
+from core.homepage_agenda import _details_url, _preferred_player
+from core.homepage_shared import _app_web, hp
+from core.integrations.jellyfin import jellyfin_auth_headers
 from core.integrations.holyarrs import HolyarrsClient, HolyarrsError
 
 _TIMEOUT = 10
@@ -72,11 +76,49 @@ def _ask(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _play_link(row: dict[str, Any], host: str, scheme: str) -> tuple[str, str]:
+    """Where a ready title opens: its page in Jellyfin, else Jellyfin or Plex itself. ('', '') without a media server."""
+    catalog = ApplicationCatalog()
+    player = _preferred_player(catalog, hp._running_names())
+    if not player:
+        return "", ""
+    web = _app_web(catalog, player, host, scheme)
+    if player == "jellyfin":
+        plugin = catalog.get("jellyfin")
+        data, _error = hp._fetch_json(
+            f"http://127.0.0.1:{plugin.port}/Items",
+            headers=jellyfin_auth_headers(
+                hp.get_application_api_key("jellyfin", plugin.config_dir)
+            ),
+            params={
+                "Recursive": "true",
+                "IncludeItemTypes": "Movie,Series",
+                "SearchTerm": row.get("name") or "",
+                "Fields": "ProviderIds,ProductionYear",
+                "Limit": "10",
+            },
+            timeout=4,
+        )
+        found = data.get("Items") if isinstance(data, dict) else None
+        tmdb = str(row.get("tmdb_id") or "")
+        name = (row.get("name") or "").casefold()
+        year = row.get("year")
+        for item in found if isinstance(found, list) else []:
+            ids = {str(k).lower(): str(v) for k, v in (item.get("ProviderIds") or {}).items()}
+            # A TMDB match is exact; without a TMDB id the name must match, and the year when both know it.
+            same_year = not (year and item.get("ProductionYear")) or year == item.get("ProductionYear")
+            if (tmdb and ids.get("tmdb") == tmdb) or (
+                not tmdb and (item.get("Name") or "").casefold() == name and same_year
+            ):
+                return _details_url("jellyfin", web, str(item.get("Id") or "")) or web, player
+    return web, player
+
+
 def holyarrs_installed(catalog: ApplicationCatalog | None = None) -> bool:
     return (catalog or ApplicationCatalog()).get("holyarrs").is_installed()
 
 
-def homepage_holyarrs() -> dict[str, Any]:
+def homepage_holyarrs(host: str = "127.0.0.1", scheme: str = "http") -> dict[str, Any]:
     """The three HolyArrs widgets in one answer; a part HolyArrs cannot give stays empty."""
     plugin = ApplicationCatalog().get("holyarrs")
     if not plugin.is_installed():
@@ -88,7 +130,14 @@ def homepage_holyarrs() -> dict[str, Any]:
         home = api.request("GET", "home", timeout=_TIMEOUT)
         # A new season is news too, when nothing new has been added.
         news = home.get("arrived") or home.get("new_seasons") or []
-        out["new"] = [_title(row) for row in news[:_NEW_MAX]]
+        shown = news[:_NEW_MAX]
+        out["new"] = [_title(row) for row in shown]
+        # Titles that arrived are in the library, so they open where you watch them.
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            links = list(pool.map(lambda row: _play_link(row, host, scheme), shown))
+        for item, (url, app) in zip(out["new"], links):
+            if url:
+                item["play_url"], item["play_app"] = url, app
     except HolyarrsError:
         out["available"] = False
     try:
@@ -111,6 +160,9 @@ def homepage_holyarrs() -> dict[str, Any]:
             rows.append(row)
         out["waiting"] = sum(1 for row in rows if row.get("state") == "asked")
         out["asks"] = [_ask(row) for row in rows[:_ASKS_MAX]]
+        for shown, row in zip(out["asks"], rows[:_ASKS_MAX]):
+            if row.get("state") == "available":
+                shown["play_url"], shown["play_app"] = _play_link(row, host, scheme)
     except HolyarrsError:
         pass
     return out
