@@ -5,6 +5,9 @@ name: Nightly
 on:
   push:
     branches: [beta]
+    # Only what ends up in the image: see the COPY lines in the Dockerfile and .dockerignore.
+    # Tests, CI files and the dev-only frontend files change nothing in it. The tests still
+    # run on every pull request, and when this workflow itself changes.
     paths:
       - "Dockerfile"
       - ".dockerignore"
@@ -16,16 +19,15 @@ on:
       - "applications/**"
       - "core/**"
       - "frontend/**"
-      - "packaging/**"
-      - ".github/workflows/ci.yml"
-      - ".github/actions/scan-image/**"
+      - "packaging/nginx/jellyfin-cf-origin.conf.template"
       - ".github/workflows/nightly.yml"
       - "!**/*.md"
-      # Test-only files never reach the image (see .dockerignore), so changing them
-      # builds nothing. The tests still run on every pull request.
       - "!frontend/e2e/**"
       - "!frontend/tests/**"
       - "!frontend/playwright*.js"
+      - "!frontend/*-preview.html"
+      - "!frontend/.prettier*"
+      - "!frontend/.gitignore"
   workflow_dispatch:
 
 permissions:
