@@ -774,7 +774,7 @@ button.home-tile-link {
   display: flex;
   overflow: auto hidden;
   scroll-snap-type: x mandatory;
-  scrollbar-width: thin;
+  scrollbar-width: none;
 }
 .np-slide {
   position: relative;

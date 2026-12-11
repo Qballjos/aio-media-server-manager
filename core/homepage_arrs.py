@@ -17,6 +17,7 @@ _SOON_MAX = 10
 _SOON_PER_DAY = 3
 _SOON_DAYS = 14
 _ASKS_MAX = 8
+_AGENDA_PAGES = 13
 _ARRS = ("sonarr", "radarr", "seerr")
 
 
@@ -242,6 +243,15 @@ def arrs_asks(host: str, scheme: str, web: dict[str, str], queue: list[dict[str,
             "open_url": f"{web.get('seerr', '')}/{kind}/{tmdb}" if web.get("seerr") else "", "open_app": "seerr",
         })
     return out, waiting
+
+
+def homepage_arrs_agenda(host: str = "127.0.0.1", scheme: str = "http", page: int = 1) -> dict[str, Any]:
+    """A later four-week window of the agenda, counted from this Monday, for the strip that loads as it scrolls."""
+    catalog = ApplicationCatalog()
+    web = {name: _app_web(catalog, name, host, scheme) for name in ("sonarr", "radarr") if catalog.get(name).is_installed()}
+    monday = date.today() - timedelta(days=date.today().weekday())
+    start = monday + timedelta(days=28 * page)
+    return {"items": arrs_calendar(web, start, start + timedelta(days=27)), "done": page >= _AGENDA_PAGES}
 
 
 def homepage_arrs(host: str = "127.0.0.1", scheme: str = "http") -> dict[str, Any]:
