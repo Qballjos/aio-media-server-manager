@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
@@ -12,7 +13,10 @@ from core.homepage_holyarrs import _play_link
 from core.homepage_seerr import seerr_catalog_details
 from core.homepage_shared import _app_web, _arr_headers, _as_int, hp
 
-_NEW_MAX = 12
+_HIST_SHOWS = 40
+_HIST_MOVIES = 20
+_LINK_TTL = 600
+_LINKS: dict[tuple[str, Any, str], tuple[float, tuple[str, str]]] = {}
 _SOON_PAGES = 26
 _SOON_PER_DAY = 3
 _SOON_DAYS = 14
@@ -57,11 +61,11 @@ def _episodes_line(season: int, numbers: list[int]) -> str:
     return f"Season {season} · {len(numbers)} episodes"
 
 
-def arrs_new(web: dict[str, str]) -> list[dict[str, Any]]:
-    """The latest imports, one card per title however many episodes or upgrades came in."""
+def arrs_new(web: dict[str, str], page: int = 1) -> tuple[list[dict[str, Any]], bool]:
+    """One page of imports, newest first, one card per title however many episodes or upgrades came in; and whether history is out."""
     found: dict[tuple[str, int], dict[str, Any]] = {}
     sonarr = _get("sonarr", "/api/v3/history", {
-        "pageSize": "60", "eventType": "3", "sortKey": "date", "sortDirection": "descending",
+        "page": str(page), "pageSize": str(_HIST_SHOWS), "eventType": "3", "sortKey": "date", "sortDirection": "descending",
         "includeSeries": "true", "includeEpisode": "true",
     })
     for row in (sonarr or {}).get("records", []) if isinstance(sonarr, dict) else []:
@@ -78,7 +82,8 @@ def arrs_new(web: dict[str, str]) -> list[dict[str, Any]]:
         if ep["seasonNumber"] == item["season"]:
             item["eps"].append(ep.get("episodeNumber") or 0)
     radarr = _get("radarr", "/api/v3/history", {
-        "pageSize": "30", "eventType": "3", "sortKey": "date", "sortDirection": "descending", "includeMovie": "true",
+        "page": str(page), "pageSize": str(_HIST_MOVIES), "eventType": "3", "sortKey": "date", "sortDirection": "descending",
+        "includeMovie": "true",
     })
     for row in (radarr or {}).get("records", []) if isinstance(radarr, dict) else []:
         movie = row.get("movie") or {}
@@ -89,7 +94,7 @@ def arrs_new(web: dict[str, str]) -> list[dict[str, Any]]:
                 "open_app": "radarr",
                 "open_url": _arr_item_url("radarr", str(movie.get("titleSlug") or ""), web.get("radarr", "")),
             })
-    rows = sorted(found.values(), key=lambda row: row["date"], reverse=True)[:_NEW_MAX]
+    rows = sorted(found.values(), key=lambda row: row["date"], reverse=True)
     out = []
     for row in rows:
         line = _episodes_line(row["season"], row["eps"]) if row["season"] is not None else f"Movie · {row['year'] or ''}".rstrip(" ·")
@@ -98,7 +103,7 @@ def arrs_new(web: dict[str, str]) -> list[dict[str, Any]]:
             "backdrop": row["art"].get("fanart", ""), "logo": row["art"].get("clearlogo", ""),
             "date": row["date"], "tmdb_id": row["tmdb_id"], "year": row["year"], "open_url": row["open_url"], "open_app": row["open_app"],
         })
-    return out
+    return out, not found
 
 
 def arrs_calendar(web: dict[str, str], start: date, end: date) -> list[dict[str, Any]]:
@@ -245,6 +250,36 @@ def arrs_asks(host: str, scheme: str, web: dict[str, str], queue: list[dict[str,
     return out, waiting
 
 
+def _link_for(row: dict[str, Any], host: str, scheme: str) -> tuple[str, str]:
+    """Where a title opens in the media server; remembered for a while, as Home asks every minute."""
+    key = (row["name"], row.get("tmdb_id"), host)
+    hit = _LINKS.get(key)
+    if hit and time.monotonic() - hit[0] < _LINK_TTL:
+        return hit[1]
+    link = _play_link({"name": row["name"], "tmdb_id": row.get("tmdb_id"), "year": row.get("year")}, host, scheme)
+    _LINKS[key] = (time.monotonic(), link)
+    return link
+
+
+def _add_links(rows: list[dict[str, Any]], host: str, scheme: str) -> None:
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        links = list(pool.map(lambda row: _link_for(row, host, scheme), rows))
+    for row, (url, app) in zip(rows, links):
+        if url:
+            row["play_url"], row["play_app"] = url, app
+
+
+def _web_urls(catalog: ApplicationCatalog, host: str, scheme: str) -> dict[str, str]:
+    return {name: _app_web(catalog, name, host, scheme) for name in ("sonarr", "radarr") if catalog.get(name).is_installed()}
+
+
+def homepage_arrs_new(host: str = "127.0.0.1", scheme: str = "http", page: int = 2) -> dict[str, Any]:
+    """A later page of what was just added, for the rail that loads as it scrolls."""
+    items, done = arrs_new(_web_urls(ApplicationCatalog(), host, scheme), page)
+    _add_links(items, host, scheme)
+    return {"items": items, "done": done}
+
+
 def homepage_arrs_agenda(host: str = "127.0.0.1", scheme: str = "http", page: int = 1) -> dict[str, Any]:
     """A later four-week window of the agenda, counted from this Monday, for the strip that loads as it scrolls."""
     catalog = ApplicationCatalog()
@@ -280,7 +315,7 @@ def homepage_arrs(host: str = "127.0.0.1", scheme: str = "http") -> dict[str, An
         "asks": {"url": web.get("seerr", ""), "app": "seerr"},
     }
     if have["sonarr"] or have["radarr"]:
-        out["new"] = arrs_new(web)
+        out["new"], _done = arrs_new(web)
         out["soon"], upcoming = arrs_soon(web)
         # Four weeks from this Monday, for the agenda.
         monday = date.today() - timedelta(days=date.today().weekday())
@@ -289,13 +324,7 @@ def homepage_arrs(host: str = "127.0.0.1", scheme: str = "http") -> dict[str, An
         today = date.today()
         out["counts"] = {"imported": sum(1 for row in out["new"] if (_when(row["date"]) or datetime.min.replace(tzinfo=timezone.utc)).astimezone().date() == today), "upcoming": upcoming}
         # Anything in the library opens where you watch it.
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            rows = out["new"] + [item for item in out["soon"] if item["state"] == "in_library"]
-            links = list(pool.map(lambda row: _play_link(
-                {"name": row["name"], "tmdb_id": row.get("tmdb_id"), "year": row.get("year")}, host, scheme), rows))
-        for row, (url, app) in zip(rows, links):
-            if url:
-                row["play_url"], row["play_app"] = url, app
+        _add_links(out["new"] + [item for item in out["soon"] if item["state"] == "in_library"], host, scheme)
     if have["seerr"]:
         out["asks"], out["waiting"] = arrs_asks(host, scheme, web, out.get("queue", []))
         counted, _error = hp._fetch_json(
