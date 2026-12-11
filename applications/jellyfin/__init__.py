@@ -74,10 +74,15 @@ def _repair_network_xml(path: Path) -> None:
     _write_config_atomic(path.with_name(path.name + ".broken"), text)
     if repaired is None:
         repaired = '<?xml version="1.0" encoding="utf-8"?>\n<NetworkConfiguration>\n</NetworkConfiguration>\n'
-        logger.warning("Jellyfin network.xml was unreadable; started a fresh one (original kept as network.xml.broken)")
+        logger.warning(
+            "Jellyfin network.xml was unreadable; started a fresh one (original kept as network.xml.broken)"
+        )
     else:
-        logger.warning("Jellyfin network.xml was cut off; repaired it (original kept as network.xml.broken)")
+        logger.warning(
+            "Jellyfin network.xml was cut off; repaired it (original kept as network.xml.broken)"
+        )
     _write_config_atomic(path, repaired)
+
 
 JELLYFIN_LINUX_REPO = "https://repo.jellyfin.org/files/server/linux"
 JELLYFIN_FFMPEG_PATH = Path("/usr/lib/jellyfin-ffmpeg/ffmpeg")
@@ -111,7 +116,9 @@ def jellyfin_repo_arch(host_arch: str | None = None) -> str:
     arch = host_arch or detect_system_arch().value
     mapped = _ARCH_MAP.get(arch)
     if mapped is None:
-        raise RuntimeError(f"Jellyfin portable Linux builds are not published for {arch}.")
+        raise RuntimeError(
+            f"Jellyfin portable Linux builds are not published for {arch}."
+        )
     return mapped
 
 
@@ -128,11 +135,15 @@ def jellyfin_archive_sha256(url: str, filename: str) -> str | None:
         response = requests.get(f"{url}.sha256sum", timeout=30)
         response.raise_for_status()
     except requests.RequestException as exc:
-        logger.warning("No published checksum for %s (%s); relying on HTTPS only.", filename, exc)
+        logger.warning(
+            "No published checksum for %s (%s); relying on HTTPS only.", filename, exc
+        )
         return None
     match = _SHA256_RE.search(response.text or "")
     if not match:
-        logger.warning("Published checksum for %s is unreadable; relying on HTTPS only.", filename)
+        logger.warning(
+            "Published checksum for %s is unreadable; relying on HTTPS only.", filename
+        )
         return None
     return match.group(1).lower()
 
@@ -145,7 +156,9 @@ def pick_jellyfin_archive(listing_text: str, repo_arch: str) -> tuple[str, str]:
         if match.group(2).lower() == repo_arch
     ]
     if not matches:
-        raise RuntimeError(f"No Jellyfin portable archive found for {repo_arch} in repository listing.")
+        raise RuntimeError(
+            f"No Jellyfin portable archive found for {repo_arch} in repository listing."
+        )
     matches.sort(key=lambda item: (0 if item[2] == "xz" else 1, item[1]))
     filename, version, _ext = matches[0]
     return filename, version
@@ -230,7 +243,7 @@ class JellyfinApp(BaseApplication):
             return path
         _write_config_atomic(
             path,
-            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+            '<?xml version="1.0" encoding="utf-8"?>\n'
             "<NetworkConfiguration>\n"
             f"  <InternalHttpPort>{listen}</InternalHttpPort>\n"
             f"  <PublicHttpPort>{listen}</PublicHttpPort>\n"
@@ -312,13 +325,20 @@ class JellyfinApp(BaseApplication):
         # Remove this entry from existing configurations before Jellyfin starts.
         updated = re.sub(
             r"<KnownProxies>.*?</KnownProxies>",
-            lambda match: re.sub(r"[ \t]*<string>\s*::ffff:127\.0\.0\.1\s*</string>\r?\n?", "", match[0], flags=re.IGNORECASE),
+            lambda match: re.sub(
+                r"[ \t]*<string>\s*::ffff:127\.0\.0\.1\s*</string>\r?\n?",
+                "",
+                match[0],
+                flags=re.IGNORECASE,
+            ),
             text,
             count=1,
             flags=re.IGNORECASE | re.DOTALL,
         )
         for ip in proxies:
-            if re.search(rf"<string>\s*{re.escape(ip)}\s*</string>", updated, flags=re.IGNORECASE):
+            if re.search(
+                rf"<string>\s*{re.escape(ip)}\s*</string>", updated, flags=re.IGNORECASE
+            ):
                 continue
             updated = re.sub(
                 r"(<KnownProxies>)",

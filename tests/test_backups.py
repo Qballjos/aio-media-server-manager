@@ -44,7 +44,9 @@ def _wal_db(path: Path, rows: int) -> sqlite3.Connection:
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA wal_autocheckpoint=0")
     conn.execute("CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT)")
-    conn.executemany("INSERT INTO items (name) VALUES (?)", [(f"row{i}",) for i in range(rows)])
+    conn.executemany(
+        "INSERT INTO items (name) VALUES (?)", [(f"row{i}",) for i in range(rows)]
+    )
     conn.commit()
     return conn
 
@@ -183,7 +185,10 @@ def test_legacy_v1_archive_restores_without_nested_backups(tmp_path: Path):
     archive = legacy / "amm-20240101-000000-manual.tar.gz"
     with tarfile.open(archive, "w:gz") as tar:
         tar.add(staging / "sonarr" / "config.xml", arcname="sonarr/config.xml")
-        tar.add(staging / "backups" / "amm-nested.tar.gz", arcname="backups/amm-nested.tar.gz")
+        tar.add(
+            staging / "backups" / "amm-nested.tar.gz",
+            arcname="backups/amm-nested.tar.gz",
+        )
 
     manager = BackupManager(cfg)
     listed = {row["name"]: row for row in manager.list_backups()}
@@ -191,7 +196,9 @@ def test_legacy_v1_archive_restores_without_nested_backups(tmp_path: Path):
     assert listed[archive.name]["format"] == 1
     assert manager.verify_backup(archive.name)["ok"] is True
     manager.restore_backup(archive.name)
-    assert (cfg.config_dir / "sonarr" / "config.xml").read_text(encoding="utf-8") == "old"
+    assert (cfg.config_dir / "sonarr" / "config.xml").read_text(
+        encoding="utf-8"
+    ) == "old"
     assert not (cfg.config_dir / "backups" / "amm-nested.tar.gz").exists()
 
 
@@ -222,14 +229,19 @@ def test_update_snapshots_are_pruned_and_restorable(tmp_path: Path):
 async def test_restore_job_makes_safety_backup_and_keeps_target(tmp_path: Path):
     cfg = _settings(tmp_path, backup_retention=2)
     config_file = cfg.config_dir / "amm_config.json"
-    config_file.write_text(json.dumps({"backup_retention": 2, "timezone": "UTC"}), encoding="utf-8")
+    config_file.write_text(
+        json.dumps({"backup_retention": 2, "timezone": "UTC"}), encoding="utf-8"
+    )
     jobs = BackupJobs(cfg)
     jobs.start_backup("first")
     first = (await jobs.wait())["result"]["name"]
     jobs.start_backup("second")
     await jobs.wait()
 
-    config_file.write_text(json.dumps({"backup_retention": 2, "timezone": "Europe/Amsterdam"}), encoding="utf-8")
+    config_file.write_text(
+        json.dumps({"backup_retention": 2, "timezone": "Europe/Amsterdam"}),
+        encoding="utf-8",
+    )
     jobs.start_restore(first)
     job = await jobs.wait()
     assert job["status"] == "done", job["error"]
@@ -242,13 +254,21 @@ async def test_restore_job_makes_safety_backup_and_keeps_target(tmp_path: Path):
 
 
 def test_backup_schedule_due(tmp_path: Path):
-    cfg = _settings(tmp_path, backup_schedule="daily", backup_time="03:30", timezone="UTC")
+    cfg = _settings(
+        tmp_path, backup_schedule="daily", backup_time="03:30", timezone="UTC"
+    )
     jobs = BackupJobs(cfg)
     assert jobs.due(now=datetime(2026, 9, 24, 3, 0)) is False
     assert jobs.due(now=datetime(2026, 9, 24, 3, 31)) is True
     setup_completed = datetime(2026, 9, 24, 15, 0, tzinfo=timezone.utc).timestamp()
-    assert jobs.due(now=datetime(2026, 9, 24, 15, 1), setup_completed_at=setup_completed) is False
-    assert jobs.due(now=datetime(2026, 9, 25, 3, 30), setup_completed_at=setup_completed) is True
+    assert (
+        jobs.due(now=datetime(2026, 9, 24, 15, 1), setup_completed_at=setup_completed)
+        is False
+    )
+    assert (
+        jobs.due(now=datetime(2026, 9, 25, 3, 30), setup_completed_at=setup_completed)
+        is True
+    )
     cfg.backup_schedule = "off"
     assert jobs.due(now=datetime(2026, 9, 24, 3, 31)) is False
 
@@ -270,7 +290,12 @@ def test_backup_api_download_upload_roundtrip(tmp_path: Path, monkeypatch):
     client = TestClient(create_app())
     setup = client.post(
         "/api/auth/setup",
-        json={"setup_token": auth_manager.ensure_setup_token(), "username": "admin", "email": "admin@example.com", "password": "StrongPassword123!"},
+        json={
+            "setup_token": auth_manager.ensure_setup_token(),
+            "username": "admin",
+            "email": "admin@example.com",
+            "password": "StrongPassword123!",
+        },
     )
     assert setup.status_code == 200
     headers = {
@@ -303,10 +328,17 @@ def test_backup_api_download_upload_roundtrip(tmp_path: Path, monkeypatch):
     details = client.get(f"/api/backups/{info['name']}", headers=headers)
     assert details.status_code == 200
     assert "sonarr" in details.json()["sections"]
-    assert client.get("/api/backups/amm-missing.tar.gz/download", headers=headers).status_code == 404
+    assert (
+        client.get(
+            "/api/backups/amm-missing.tar.gz/download", headers=headers
+        ).status_code
+        == 404
+    )
 
 
-def test_backup_list_reuses_sidecar_summary_until_it_changes(tmp_path: Path, monkeypatch):
+def test_backup_list_reuses_sidecar_summary_until_it_changes(
+    tmp_path: Path, monkeypatch
+):
     import core.backup_manager as backup_manager
 
     cfg = _settings(tmp_path)
@@ -315,7 +347,11 @@ def test_backup_list_reuses_sidecar_summary_until_it_changes(tmp_path: Path, mon
     info = manager.create_backup(label="cached")
     reads: list[str] = []
     real_read = backup_manager._read_sidecar
-    monkeypatch.setattr(backup_manager, "_read_sidecar", lambda path: reads.append(path.name) or real_read(path))
+    monkeypatch.setattr(
+        backup_manager,
+        "_read_sidecar",
+        lambda path: reads.append(path.name) or real_read(path),
+    )
 
     first = manager.list_backups()
     second = manager.list_backups()
@@ -337,11 +373,17 @@ def test_hashed_assets_are_cached_as_immutable(tmp_path: Path):
     client = TestClient(create_app())
     missing = client.get("/assets/does-not-exist-123.js")
     assert "immutable" not in missing.headers.get("cache-control", "")
-    built = sorted((Path(__file__).resolve().parents[1] / "frontend" / "dist" / "assets").glob("*.js"))
+    built = sorted(
+        (Path(__file__).resolve().parents[1] / "frontend" / "dist" / "assets").glob(
+            "*.js"
+        )
+    )
     if built:  # only when the frontend has been built, as the app serves dist then
         response = client.get(f"/assets/{built[0].name}")
         assert response.status_code == 200
-        assert response.headers["cache-control"] == "public, max-age=31536000, immutable"
+        assert (
+            response.headers["cache-control"] == "public, max-age=31536000, immutable"
+        )
 
 
 @pytest.fixture(autouse=True)
@@ -363,7 +405,9 @@ def events(monkeypatch):
 def scheduled_jobs(tmp_path: Path, monkeypatch, events):
     from core import power_state
 
-    cfg = _settings(tmp_path, backup_schedule="daily", backup_time="23:30", timezone="UTC")
+    cfg = _settings(
+        tmp_path, backup_schedule="daily", backup_time="23:30", timezone="UTC"
+    )
     jobs = BackupJobs(cfg)
 
     def create_backup(*args, **kwargs):
@@ -388,7 +432,11 @@ async def test_scheduled_backup_defers_but_manual_runs(scheduled_jobs, monkeypat
     jobs, events = scheduled_jobs
     utc = ZoneInfo("UTC")
     jobs.state_file.parent.mkdir(parents=True, exist_ok=True)
-    jobs.state_file.write_text(json.dumps({"last_scheduled_at": datetime(2026, 12, 3, 23, 40, tzinfo=utc).timestamp()}))
+    jobs.state_file.write_text(
+        json.dumps(
+            {"last_scheduled_at": datetime(2026, 12, 3, 23, 40, tzinfo=utc).timestamp()}
+        )
+    )
 
     _clock(monkeypatch, datetime(2026, 12, 4, 23, 45, tzinfo=utc))
     monkeypatch.setattr(power_state, "_quiet", True)
@@ -402,13 +450,19 @@ async def test_scheduled_backup_defers_but_manual_runs(scheduled_jobs, monkeypat
 
 
 @pytest.mark.asyncio
-async def test_deferred_backup_runs_on_first_non_quiet_tick(scheduled_jobs, monkeypatch):
+async def test_deferred_backup_runs_on_first_non_quiet_tick(
+    scheduled_jobs, monkeypatch
+):
     from core import power_state
 
     jobs, events = scheduled_jobs
     utc = ZoneInfo("UTC")
     jobs.state_file.parent.mkdir(parents=True, exist_ok=True)
-    jobs.state_file.write_text(json.dumps({"last_scheduled_at": datetime(2026, 12, 3, 23, 40, tzinfo=utc).timestamp()}))
+    jobs.state_file.write_text(
+        json.dumps(
+            {"last_scheduled_at": datetime(2026, 12, 3, 23, 40, tzinfo=utc).timestamp()}
+        )
+    )
 
     _clock(monkeypatch, datetime(2026, 12, 4, 23, 45, tzinfo=utc))
     monkeypatch.setattr(power_state, "_quiet", True)
@@ -432,13 +486,19 @@ async def test_manual_backup_releases_held_apps_before_creating(scheduled_jobs):
 
 
 @pytest.mark.asyncio
-async def test_scheduled_backup_waits_for_window_end_not_quiet_end(scheduled_jobs, monkeypatch):
+async def test_scheduled_backup_waits_for_window_end_not_quiet_end(
+    scheduled_jobs, monkeypatch
+):
     from core import power_state
 
     jobs, events = scheduled_jobs
     utc = ZoneInfo("UTC")
     jobs.state_file.parent.mkdir(parents=True, exist_ok=True)
-    jobs.state_file.write_text(json.dumps({"last_scheduled_at": datetime(2026, 12, 3, 23, 40, tzinfo=utc).timestamp()}))
+    jobs.state_file.write_text(
+        json.dumps(
+            {"last_scheduled_at": datetime(2026, 12, 3, 23, 40, tzinfo=utc).timestamp()}
+        )
+    )
 
     _clock(monkeypatch, datetime(2026, 12, 4, 23, 45, tzinfo=utc))
     power_state.set_quiet(True)

@@ -13,7 +13,9 @@ async def _nothing_stopped(*_args, **_kwargs):
     return []
 
 
-async def test_bring_up_vpn_starts_every_installed_tunneled_app_when_none_were_running(monkeypatch):
+async def test_bring_up_vpn_starts_every_installed_tunneled_app_when_none_were_running(
+    monkeypatch,
+):
     calls = []
     wiring = []
 
@@ -28,7 +30,9 @@ async def test_bring_up_vpn_starts_every_installed_tunneled_app_when_none_were_r
     monkeypatch.setattr(lifecycle, "stop_tunneled_apps", _nothing_stopped)
     monkeypatch.setattr(lifecycle, "start_tunneled_apps", fake_start)
     monkeypatch.setattr(lifecycle, "schedule_full_wiring", fake_wiring)
-    monkeypatch.setattr(lifecycle.vpn_manager, "start", lambda: {"status": "ok", "tunnel_up": True})
+    monkeypatch.setattr(
+        lifecycle.vpn_manager, "start", lambda: {"status": "ok", "tunnel_up": True}
+    )
     result = await lifecycle.bring_up_vpn()
     await asyncio.sleep(0)
     assert calls == [None]
@@ -51,7 +55,9 @@ def test_bring_up_vpn_keeps_apps_stopped_when_tunnel_stays_down(monkeypatch):
     monkeypatch.setattr(lifecycle, "start_tunneled_apps", fake_start)
     monkeypatch.setattr(lifecycle, "enforce_vpn_isolation", fake_enforce)
     monkeypatch.setattr(
-        lifecycle.vpn_manager, "start", lambda: {"status": "error", "tunnel_up": False, "detail": "no config"}
+        lifecycle.vpn_manager,
+        "start",
+        lambda: {"status": "error", "tunnel_up": False, "detail": "no config"},
     )
     result = asyncio.run(lifecycle.bring_up_vpn())
     assert enforced == [True]
@@ -71,7 +77,9 @@ def test_wizard_execute_brings_vpn_up_only_when_enabled(monkeypatch, signed_in):
         return {"completed": True, "target_apps": [], "installations": []}
 
     monkeypatch.setattr(wizard_router, "bring_up_vpn", fake_bring_up)
-    monkeypatch.setattr(wizard_router.wizard_engine, "execute_installation", fake_execute)
+    monkeypatch.setattr(
+        wizard_router.wizard_engine, "execute_installation", fake_execute
+    )
     monkeypatch.setattr(wizard_router.wizard_engine, "is_completed", lambda: False)
     client = TestClient(create_app())
     client.headers.update(signed_in(client))
@@ -103,7 +111,9 @@ def test_wizard_execute_starts_cloudflare_tunnel_before_the_vpn(monkeypatch, sig
 
     monkeypatch.setattr(wizard_router.cloudflare_tunnel, "start", fake_tunnel_start)
     monkeypatch.setattr(wizard_router, "bring_up_vpn", fake_bring_up)
-    monkeypatch.setattr(wizard_router.wizard_engine, "execute_installation", fake_execute)
+    monkeypatch.setattr(
+        wizard_router.wizard_engine, "execute_installation", fake_execute
+    )
     monkeypatch.setattr(wizard_router.wizard_engine, "is_completed", lambda: False)
     monkeypatch.setattr(settings, "cloudflare_tunnel_enabled", True)
     monkeypatch.setattr(settings, "vpn_enabled", True)

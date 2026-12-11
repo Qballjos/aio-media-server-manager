@@ -9,10 +9,17 @@ import pytest
 
 import core.crypto as crypto_mod
 import core.vpn as vpn_mod
-from core.vpn import VpnManager, openvpn_needs_credentials, openvpn_remote_hosts, update_openvpn_credentials
+from core.vpn import (
+    VpnManager,
+    openvpn_needs_credentials,
+    openvpn_remote_hosts,
+    update_openvpn_credentials,
+)
 from tests.test_security_vpn_openvpn import _settings
 
-PROFILE = "client\ndev tun\nremote vpn.example.net 1194\nauth-user-pass\n<ca>\nCERT\n</ca>\n"
+PROFILE = (
+    "client\ndev tun\nremote vpn.example.net 1194\nauth-user-pass\n<ca>\nCERT\n</ca>\n"
+)
 
 
 class FakeSecrets:
@@ -42,7 +49,10 @@ def secrets(monkeypatch):
         (PROFILE, True),
         ("client\nremote a 1194\n'auth-user-pass'\n", True),
         ("client\nremote a 1194\nauth-user-pass login.txt\n", False),
-        ("client\nremote a 1194\nauth-user-pass\n<auth-user-pass>\nu\np\n</auth-user-pass>\n", False),
+        (
+            "client\nremote a 1194\nauth-user-pass\n<auth-user-pass>\nu\np\n</auth-user-pass>\n",
+            False,
+        ),
         ("client\nremote a 1194\n", False),
         ("client\n<ca>\nauth-user-pass\n</ca>\n", False),
     ],
@@ -52,7 +62,9 @@ def test_detects_profiles_that_prompt_for_a_login(text, expected):
 
 
 def test_remote_hosts():
-    assert openvpn_remote_hosts("remote A.example 1194\nremote b.example 443 tcp\n") == {"a.example", "b.example"}
+    assert openvpn_remote_hosts(
+        "remote A.example 1194\nremote b.example 443 tcp\n"
+    ) == {"a.example", "b.example"}
 
 
 def test_credentials_validation(secrets):
@@ -104,32 +116,44 @@ def test_launch_passes_login_in_private_file(tmp_path, monkeypatch, secrets):
     assert auth.stat().st_mode & 0o777 == 0o600
 
 
-def test_settings_api_saves_login_and_resets_password_for_new_server(tmp_path, monkeypatch, setup_complete, secrets):
+def test_settings_api_saves_login_and_resets_password_for_new_server(
+    tmp_path, monkeypatch, setup_complete, secrets
+):
     from api.routers import settings as settings_api
     from tests.test_settings_api import _client
 
     client, _cfg = _client(tmp_path, monkeypatch)
     monkeypatch.setattr(settings_api, "_ensure_authenticated", lambda request: None)
 
-    first = client.patch("/api/settings", json={"vpn_protocol": "openvpn", "vpn_config_text": PROFILE})
+    first = client.patch(
+        "/api/settings", json={"vpn_protocol": "openvpn", "vpn_config_text": PROFILE}
+    )
     assert first.status_code == 200
     assert "username and password" in " ".join(first.json().get("notes", []))
     body = client.get("/api/settings").json()
     assert body["vpn"]["openvpn_credentials_required"] is True
     assert body["vpn"]["openvpn_credentials_saved"] is False
 
-    saved = client.patch("/api/settings", json={"vpn_username": "user", "vpn_password": "s3cret"})
+    saved = client.patch(
+        "/api/settings", json={"vpn_username": "user", "vpn_password": "s3cret"}
+    )
     assert saved.status_code == 200
     assert "s3cret" not in saved.text
-    assert client.get("/api/settings").json()["vpn"]["openvpn_credentials_saved"] is True
+    assert (
+        client.get("/api/settings").json()["vpn"]["openvpn_credentials_saved"] is True
+    )
 
     # Same server: the login stays.
-    client.patch("/api/settings", json={"vpn_protocol": "openvpn", "vpn_config_text": PROFILE})
+    client.patch(
+        "/api/settings", json={"vpn_protocol": "openvpn", "vpn_config_text": PROFILE}
+    )
     assert vpn_mod.openvpn_credentials() == ("user", "s3cret")
 
     # A profile for another server must not reuse the saved password.
     other = PROFILE.replace("vpn.example.net", "attacker.example")
-    moved = client.patch("/api/settings", json={"vpn_protocol": "openvpn", "vpn_config_text": other})
+    moved = client.patch(
+        "/api/settings", json={"vpn_protocol": "openvpn", "vpn_config_text": other}
+    )
     assert moved.status_code == 200
     assert vpn_mod.openvpn_credentials() is None
     assert "password was removed" in " ".join(moved.json().get("notes", []))
@@ -165,17 +189,33 @@ def _linux_manager(tmp_path, monkeypatch, *, tunnel_up=True, route_error=None):
     monkeypatch.setattr(vpn_mod.shutil, "which", lambda name: f"/usr/sbin/{name}")
     monkeypatch.setattr(vpn_mod.subprocess, "run", fake_run)
     monkeypatch.setattr(vpn_mod.time, "sleep", lambda _s: None)
-    monkeypatch.setattr(vpn_mod.vpn_dns_forwarder, "ensure", lambda _iface: calls.append("dns"))
+    monkeypatch.setattr(
+        vpn_mod.vpn_dns_forwarder, "ensure", lambda _iface: calls.append("dns")
+    )
     monkeypatch.setattr(mgr, "_is_linux", lambda: True)
     monkeypatch.setattr(mgr, "status", lambda: {})
-    monkeypatch.setattr(mgr, "_resolve_openvpn_remotes", lambda: {"vpn.example.net": "203.0.113.7"})
-    monkeypatch.setattr(mgr, "_openvpn_runtime_dir", lambda: cfg.config_dir / "vpn" / ".run")
+    monkeypatch.setattr(
+        mgr, "_resolve_openvpn_remotes", lambda: {"vpn.example.net": "203.0.113.7"}
+    )
+    monkeypatch.setattr(
+        mgr, "_openvpn_runtime_dir", lambda: cfg.config_dir / "vpn" / ".run"
+    )
     (cfg.config_dir / "vpn" / ".run").mkdir(parents=True, exist_ok=True)
-    for name in ("_ensure_vpn_app_user", "_teardown_netns", "_clear_main_wireguard_routing",
-                 "_clear_uid_wireguard_routing", "_stop_openvpn_daemons", "prepare_tunneled_app",
-                 "_ensure_netns", "_apply_host_veth_guard", "_add_tunnel_default_routes"):
+    for name in (
+        "_ensure_vpn_app_user",
+        "_teardown_netns",
+        "_clear_main_wireguard_routing",
+        "_clear_uid_wireguard_routing",
+        "_stop_openvpn_daemons",
+        "prepare_tunneled_app",
+        "_ensure_netns",
+        "_apply_host_veth_guard",
+        "_add_tunnel_default_routes",
+    ):
         monkeypatch.setattr(mgr, name, lambda *a, _n=name, **k: calls.append(_n))
-    monkeypatch.setattr(mgr, "_main_tunnel_interface_names", lambda: ["tunamm0"] if tunnel_up else [])
+    monkeypatch.setattr(
+        mgr, "_main_tunnel_interface_names", lambda: ["tunamm0"] if tunnel_up else []
+    )
     monkeypatch.setattr(mgr, "_openvpn_daemon_alive", lambda: tunnel_up)
 
     def fake_routing():
@@ -186,7 +226,9 @@ def _linux_manager(tmp_path, monkeypatch, *, tunnel_up=True, route_error=None):
     return mgr, commands, calls
 
 
-def test_linux_launch_runs_in_main_namespace_with_uid_routing(tmp_path, monkeypatch, secrets):
+def test_linux_launch_runs_in_main_namespace_with_uid_routing(
+    tmp_path, monkeypatch, secrets
+):
     mgr, commands, calls = _linux_manager(tmp_path, monkeypatch)
     result = mgr.start()
     assert result["status"] == "started", result
@@ -209,21 +251,27 @@ def test_linux_launch_runs_in_main_namespace_with_uid_routing(tmp_path, monkeypa
     assert not any(c[:1] == ["pkill"] for c in commands)  # never a blanket kill
 
 
-def test_linux_launch_fails_closed_when_tunnel_never_comes_up(tmp_path, monkeypatch, secrets):
+def test_linux_launch_fails_closed_when_tunnel_never_comes_up(
+    tmp_path, monkeypatch, secrets
+):
     mgr, _commands, calls = _linux_manager(tmp_path, monkeypatch, tunnel_up=False)
     result = mgr.start()
     assert result["status"] == "error"
     assert "did not bring the tunnel up" in result["detail"]
     assert "uid_routing" not in calls
-    assert calls.count("_stop_openvpn_daemons") == 2  # before launch and after the failure
+    assert (
+        calls.count("_stop_openvpn_daemons") == 2
+    )  # before launch and after the failure
 
 
 def test_linux_launch_stops_daemon_when_routing_fails(tmp_path, monkeypatch, secrets):
-    mgr, _commands, calls = _linux_manager(tmp_path, monkeypatch, route_error="no table 200")
+    mgr, _commands, calls = _linux_manager(
+        tmp_path, monkeypatch, route_error="no table 200"
+    )
     result = mgr.start()
     assert result["status"] == "error"
     assert result["detail"] == "no table 200"
-    after = calls[calls.index("uid_routing"):]
+    after = calls[calls.index("uid_routing") :]
     assert "_stop_openvpn_daemons" in after and "_clear_uid_wireguard_routing" in after
     assert "dns" not in calls
 

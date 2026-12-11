@@ -18,7 +18,11 @@ from typing import Any
 
 from applications.catalog import ApplicationCatalog
 from core.file_io import write_private_text
-from core.process_identity import app_user_spawn_options, child_environment, own_for_app_user
+from core.process_identity import (
+    app_user_spawn_options,
+    child_environment,
+    own_for_app_user,
+)
 from core.integrations.credentials import get_application_api_key
 from core.settings import settings
 from core.storage import chmod_nofollow, write_text_nofollow
@@ -49,6 +53,7 @@ _RADARR_HD_BLURAY_WEB = "d1d67249d3890e49bc12e275d989a7e9"
 _RADARR_UHD_BLURAY_WEB = "64fb5f9858489bdac2af690e27c8f42f"
 _RADARR_ANIME_REMUX_1080P = "722b624f9af1e492284c4bc842153a38"
 
+
 def _sonarr_all_sources_block(resolution: str) -> str:
     """WEB, Bluray and HDTV in one group: all are accepted and none replaces another just for its
     source; TRaSH scores still pick the best release. The guide's cutoff names its "WEB …" group,
@@ -62,7 +67,10 @@ def _sonarr_all_sources_block(resolution: str) -> str:
             "        qualities:",
             f"          - name: {resolution}",
             "            qualities:",
-            *(f"              - {source}-{resolution}" for source in ("WEBDL", "WEBRip", "Bluray", "HDTV")),
+            *(
+                f"              - {source}-{resolution}"
+                for source in ("WEBDL", "WEBRip", "Bluray", "HDTV")
+            ),
         ]
     )
 
@@ -95,16 +103,32 @@ _SONARR_OLDER_TV_PROFILE = f"""\
 # tiers and the TRaSH groups that keep out unwanted formats (LQ, BR-DISK, x265 HD, …). Naming a
 # default group here replaces the guide's auto-sync of it, so its guide profiles are listed too.
 _SONARR_SCORE_GROUPS = (
-    ("59c3af66780d08332fdc64e68297098f", "[Unwanted] Unwanted Formats", (_SONARR_WEB_1080P, _SONARR_WEB_2160P)),
+    (
+        "59c3af66780d08332fdc64e68297098f",
+        "[Unwanted] Unwanted Formats",
+        (_SONARR_WEB_1080P, _SONARR_WEB_2160P),
+    ),
     ("22256473b656e195eabc2798e326fbb7", "[Required] Repack/Proper", ()),
-    ("158188097a58d7687dee647e04af0da3", "[Optional] Golden Rule HD", (_SONARR_WEB_1080P,)),
-    ("74aff4168620ed49dcc67e92b2c2a5b4", "[Optional] Language Profiles", (_SONARR_WEB_1080P, _SONARR_WEB_2160P)),
+    (
+        "158188097a58d7687dee647e04af0da3",
+        "[Optional] Golden Rule HD",
+        (_SONARR_WEB_1080P,),
+    ),
+    (
+        "74aff4168620ed49dcc67e92b2c2a5b4",
+        "[Optional] Language Profiles",
+        (_SONARR_WEB_1080P, _SONARR_WEB_2160P),
+    ),
     (
         "abe720fab2d27682adc2a735136cec02",
         "[Streaming Services] General",
         (_SONARR_WEB_1080P, _SONARR_WEB_2160P, _SONARR_ANIME_REMUX_1080P),
     ),
-    ("85fae4a2294965b75710ef2989c850eb", "[Streaming Services] HD/UHD boost", (_SONARR_WEB_1080P, _SONARR_WEB_2160P)),
+    (
+        "85fae4a2294965b75710ef2989c850eb",
+        "[Streaming Services] HD/UHD boost",
+        (_SONARR_WEB_1080P, _SONARR_WEB_2160P),
+    ),
 )
 
 
@@ -122,8 +146,16 @@ def _sonarr_older_tv_scores(guide_profiles: set[str]) -> str:
         "      add:",
     ]
     for trash_id, label, guide in _SONARR_SCORE_GROUPS:
-        lines += [f"        - trash_id: {trash_id}  # {label}", "          assign_scores_to:", f"            - name: {SONARR_OLDER_TV}"]
-        lines += [f"            - trash_id: {profile}" for profile in guide if profile in guide_profiles]
+        lines += [
+            f"        - trash_id: {trash_id}  # {label}",
+            "          assign_scores_to:",
+            f"            - name: {SONARR_OLDER_TV}",
+        ]
+        lines += [
+            f"            - trash_id: {profile}"
+            for profile in guide
+            if profile in guide_profiles
+        ]
     return "\n".join(lines)
 
 
@@ -271,7 +303,11 @@ def load_prefs(config_dir: Path) -> dict[str, Any]:
                 if "manual_override" not in loaded and loaded.get("user_edited"):
                     data["manual_override"] = True
         except json.JSONDecodeError as exc:
-            logger.debug("Ignoring unreadable Recyclarr prefs %s (%s); using defaults", path.name, exc)
+            logger.debug(
+                "Ignoring unreadable Recyclarr prefs %s (%s); using defaults",
+                path.name,
+                exc,
+            )
     return data
 
 
@@ -281,7 +317,6 @@ def save_prefs(config_dir: Path, prefs: dict[str, Any]) -> dict[str, Any]:
     Path(config_dir).mkdir(parents=True, exist_ok=True)
     write_text_nofollow(prefs_path(config_dir), json.dumps(merged, indent=2) + "\n")
     return merged
-
 
 
 def write_recyclarr_config(
@@ -302,7 +337,11 @@ def write_recyclarr_config(
         if path.is_file():
             chmod_nofollow(path, 0o600)
         return path
-    if path.is_file() and not force and (stored.get("user_edited") or _is_foreign(path)):
+    if (
+        path.is_file()
+        and not force
+        and (stored.get("user_edited") or _is_foreign(path))
+    ):
         _refresh_endpoints(path, sonarr_url, sonarr_key, radarr_url, radarr_key)
         return path
     naming = str(stored.get("naming") or "plex")
@@ -327,7 +366,10 @@ def save_yaml(config_dir: Path, text: str) -> Path:
     if not cleaned.endswith("\n"):
         cleaned += "\n"
     write_private_text(path, cleaned)
-    save_prefs(config_dir, {**load_prefs(config_dir), "user_edited": True, "manual_override": True})
+    save_prefs(
+        config_dir,
+        {**load_prefs(config_dir), "user_edited": True, "manual_override": True},
+    )
     return path
 
 
@@ -355,7 +397,9 @@ def config_payload() -> dict[str, Any]:
     }
 
 
-def apply_prefs_and_render(prefs: dict[str, Any], *, force: bool = True) -> dict[str, Any]:
+def apply_prefs_and_render(
+    prefs: dict[str, Any], *, force: bool = True
+) -> dict[str, Any]:
     catalog = ApplicationCatalog()
     plugin = catalog.get("recyclarr") if catalog.has("recyclarr") else None
     config_dir = plugin.config_dir if plugin else settings.config_dir / "recyclarr"
@@ -554,20 +598,38 @@ def _is_foreign(path: Path) -> bool:
     return "trash_id" in text
 
 
-def _refresh_endpoints(path: Path, sonarr_url: str, sonarr_key: str, radarr_url: str, radarr_key: str) -> None:
+def _refresh_endpoints(
+    path: Path, sonarr_url: str, sonarr_key: str, radarr_url: str, radarr_key: str
+) -> None:
     text = _read_nofollow(path)
-    text = re.sub(r"(sonarr:[\s\S]*?)base_url:\s*.*", rf"\1base_url: {sonarr_url}", text, count=1)
+    text = re.sub(
+        r"(sonarr:[\s\S]*?)base_url:\s*.*", rf"\1base_url: {sonarr_url}", text, count=1
+    )
     if sonarr_key:
-        text = re.sub(r"(sonarr:[\s\S]*?)api_key:\s*.*", rf"\1api_key: {sonarr_key}", text, count=1)
-    text = re.sub(r"(radarr:[\s\S]*?)base_url:\s*.*", rf"\1base_url: {radarr_url}", text, count=1)
+        text = re.sub(
+            r"(sonarr:[\s\S]*?)api_key:\s*.*",
+            rf"\1api_key: {sonarr_key}",
+            text,
+            count=1,
+        )
+    text = re.sub(
+        r"(radarr:[\s\S]*?)base_url:\s*.*", rf"\1base_url: {radarr_url}", text, count=1
+    )
     if radarr_key:
-        text = re.sub(r"(radarr:[\s\S]*?)api_key:\s*.*", rf"\1api_key: {radarr_key}", text, count=1)
+        text = re.sub(
+            r"(radarr:[\s\S]*?)api_key:\s*.*",
+            rf"\1api_key: {radarr_key}",
+            text,
+            count=1,
+        )
     write_private_text(path, text)
 
 
 def _naming_block(kind: str, style: str) -> str:
     if kind == "sonarr":
-        series = {"plex": "plex-imdb", "jellyfin": "jellyfin-tvdb"}.get(style, "default")
+        series = {"plex": "plex-imdb", "jellyfin": "jellyfin-tvdb"}.get(
+            style, "default"
+        )
         return (
             "    media_naming:\n"
             f"      series: {series}\n"
@@ -645,7 +707,9 @@ def _render_yaml(
         sonarr_profiles.append((_SONARR_ANIME_REMUX_1080P, "[Anime] Remux-1080p"))
     sonarr_qdef = (
         "series"
-        if prefs.get("sonarr_web_1080p") or prefs.get("sonarr_web_2160p") or prefs.get("sonarr_older_tv")
+        if prefs.get("sonarr_web_1080p")
+        or prefs.get("sonarr_web_2160p")
+        or prefs.get("sonarr_older_tv")
         else "anime"
     )
     # WEB, Bluray and HDTV belong to the Web profiles themselves.
@@ -663,7 +727,9 @@ def _render_yaml(
         radarr_profiles.append((_RADARR_ANIME_REMUX_1080P, "[Anime] Remux-1080p"))
     # One quality-size table per Radarr. Movie sizes stay when a movie profile is on; anime sizes
     # are used only when the anime profile is the only one selected.
-    radarr_qdef = "movie" if prefs.get("radarr_hd") or prefs.get("radarr_uhd") else "anime"
+    radarr_qdef = (
+        "movie" if prefs.get("radarr_hd") or prefs.get("radarr_uhd") else "anime"
+    )
     parts = [
         "# yaml-language-server: $schema=https://schemas.recyclarr.dev/v8/config-schema.json",
         f"# {MANAGED_MARK} — official Recyclarr v8 / TRaSH Guides templates.",
@@ -685,7 +751,13 @@ def _render_yaml(
                 naming=_naming_block("sonarr", naming),
                 overrides=sonarr_overrides,
                 extra_profiles=_SONARR_OLDER_TV_PROFILE if older_tv else "",
-                extra=_sonarr_older_tv_scores({trash_id for trash_id, _ in sonarr_profiles}) if older_tv else "",
+                extra=(
+                    _sonarr_older_tv_scores(
+                        {trash_id for trash_id, _ in sonarr_profiles}
+                    )
+                    if older_tv
+                    else ""
+                ),
             )
         )
     if radarr_profiles:

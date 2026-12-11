@@ -10,7 +10,6 @@ from core.install_jobs import get_job
 from core.settings import settings
 from core.vpn import VPN_TUNNELED_APPS, vpn_manager
 
-
 _LAUNCHER_SKIP = frozenset({"recyclarr", "flaresolverr"})
 _LAUNCHER_CATEGORY_ORDER = (
     "media",
@@ -41,7 +40,9 @@ def _launcher_shell(host: str, scheme: str = "http") -> dict[str, Any]:
         "seerr": {
             "available": bool(seerr_running),
             "url": (
-                hp._web_url("seerr", _port(catalog, "seerr", 5055), host, scheme) if seerr else None
+                hp._web_url("seerr", _port(catalog, "seerr", 5055), host, scheme)
+                if seerr
+                else None
             ),
         },
         "widgets": [
@@ -71,12 +72,22 @@ def _launcher_apps(
         if plugin.name in _LAUNCHER_SKIP or not plugin.manifest.daemon:
             continue
         job = get_job(plugin.name) or {}
-        if not plugin.is_installed() and job.get("status") not in {"queued", "installing", "configuring", "failed", "rollback_failed"}:
+        if not plugin.is_installed() and job.get("status") not in {
+            "queued",
+            "installing",
+            "configuring",
+            "failed",
+            "rollback_failed",
+        }:
             continue
         proc = states.get(plugin.name) or {}
-        state = str(proc.get("state") or ("running" if plugin.name in running else "stopped"))
+        state = str(
+            proc.get("state") or ("running" if plugin.name in running else "stopped")
+        )
         sick = bool(proc.get("is_crash_loop")) or state in _SICK_STATES
-        tile_state, label = _launcher_state(plugin.name, plugin.name in running, sick, vpn_waiting)
+        tile_state, label = _launcher_state(
+            plugin.name, plugin.name in running, sick, vpn_waiting
+        )
         apps.append(
             {
                 "name": plugin.name,
@@ -89,7 +100,9 @@ def _launcher_apps(
                 "state_label": label,
                 "progress_message": job.get("message", ""),
                 "progress_updated_at": job.get("updated_at"),
-                "url": app_launch_url(plugin.name, hp._web_url(plugin.name, plugin.port, host, scheme)),
+                "url": app_launch_url(
+                    plugin.name, hp._web_url(plugin.name, plugin.port, host, scheme)
+                ),
             }
         )
     order = {name: index for index, name in enumerate(_LAUNCHER_CATEGORY_ORDER)}
@@ -115,7 +128,9 @@ _STATE_LABELS = {
 }
 
 
-def _launcher_state(name: str, running: bool, sick: bool, vpn_waiting: bool) -> tuple[str, str]:
+def _launcher_state(
+    name: str, running: bool, sick: bool, vpn_waiting: bool
+) -> tuple[str, str]:
     """Why a launcher tile cannot be opened right now, with its label."""
     job = (get_job(name) or {}).get("status")
     if sick:
@@ -146,6 +161,8 @@ def _vpn_block(apps: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         "enabled": True,
         "tunnel_up": bool(status.get("tunnel_up")),
-        "waiting": [app["name"] for app in apps if app.get("state") == "waiting_for_vpn"],
+        "waiting": [
+            app["name"] for app in apps if app.get("state") == "waiting_for_vpn"
+        ],
         "last_error": str(status.get("last_error") or ""),
     }

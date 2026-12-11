@@ -16,7 +16,7 @@ def totp_code(secret: str, counter: int) -> str:
     key = base64.b32decode(secret)
     digest = hmac.digest(key, counter.to_bytes(8, "big"), "sha1")
     offset = digest[-1] & 15
-    value = int.from_bytes(digest[offset:offset + 4], "big") & 0x7fffffff
+    value = int.from_bytes(digest[offset : offset + 4], "big") & 0x7FFFFFFF
     return f"{value % 1_000_000:06d}"
 
 

@@ -32,7 +32,6 @@ import requests
 from core.install_jobs import update_job
 from core.installer.arch import (
     PlatformArch,
-    PlatformOS,
     detect_system_arch,
     detect_system_os,
     filename_has_cpu_arch,
@@ -83,7 +82,9 @@ class AppInstaller:
         github_client: GitHubReleaseClient | None = None,
     ) -> None:
         self.settings = app_settings
-        self.github_client = github_client or GitHubReleaseClient(token=app_settings.github_token)
+        self.github_client = github_client or GitHubReleaseClient(
+            token=app_settings.github_token
+        )
         self.storage_manager = StorageManager(app_settings)
 
     # ------------------------------------------------------------------
@@ -135,7 +136,10 @@ class AppInstaller:
             preferred_patterns=preferred_patterns,
         )
         asset_name = asset["name"]
-        if filename_has_cpu_arch(asset_name) and score_asset_match(asset_name, arch, sys_os) < 0:
+        if (
+            filename_has_cpu_arch(asset_name)
+            and score_asset_match(asset_name, arch, sys_os) < 0
+        ):
             raise ValueError(
                 f"Refusing to install '{asset_name}' for '{app_name}': "
                 f"it does not match host arch={arch.value} os={sys_os.value}."
@@ -145,7 +149,9 @@ class AppInstaller:
         # 3. Discover checksum if available
         expected_sha = self.github_client.find_checksum(release, asset_name)
         if expected_sha:
-            logger.info("Found expected SHA256 checksum for %s: %s", asset_name, expected_sha)
+            logger.info(
+                "Found expected SHA256 checksum for %s: %s", asset_name, expected_sha
+            )
         else:
             logger.debug("No published checksum found for %s", asset_name)
 
@@ -157,7 +163,11 @@ class AppInstaller:
                 url=download_url,
                 destination=archive_path,
                 expected_sha256=expected_sha,
-                progress_callback=progress_callback if progress_callback is not None else _download_progress(app_name),
+                progress_callback=(
+                    progress_callback
+                    if progress_callback is not None
+                    else _download_progress(app_name)
+                ),
             )
 
             # 5. Extract and atomically activate (or copy a raw binary)
@@ -235,7 +245,10 @@ class AppInstaller:
                 f"Cannot install '{app_name}': host CPU architecture is unrecognized."
             )
         filename = url.split("?")[0].rstrip("/").split("/")[-1]
-        if filename_has_cpu_arch(filename) and score_asset_match(filename, arch, sys_os) < 0:
+        if (
+            filename_has_cpu_arch(filename)
+            and score_asset_match(filename, arch, sys_os) < 0
+        ):
             raise ValueError(
                 f"Refusing to install '{filename}' for '{app_name}': "
                 f"it does not match host arch={arch.value} os={sys_os.value}."
@@ -247,7 +260,11 @@ class AppInstaller:
                 url=url,
                 destination=archive_path,
                 expected_sha256=expected_sha256,
-                progress_callback=progress_callback if progress_callback is not None else _download_progress(app_name),
+                progress_callback=(
+                    progress_callback
+                    if progress_callback is not None
+                    else _download_progress(app_name)
+                ),
             )
 
             install_root = self.settings.install_dir / app_name
@@ -267,7 +284,9 @@ class AppInstaller:
                 "installed_at": time.time(),
                 "arch": detect_system_arch().value,
             }
-            write_text_nofollow(install_root / ".amm_installed.json", json.dumps(metadata, indent=2))
+            write_text_nofollow(
+                install_root / ".amm_installed.json", json.dumps(metadata, indent=2)
+            )
 
             update_job(app_name, "Setting file permissions…")
             self.storage_manager.apply_permissions(
@@ -316,7 +335,9 @@ class AppInstaller:
         if not pip.is_file():
             pip = venv_dir / "Scripts" / "pip.exe"
         packages = [package, *(extra_packages or ())]
-        logger.info("Installing PyPI packages for '%s': %s", app_name, ", ".join(packages))
+        logger.info(
+            "Installing PyPI packages for '%s': %s", app_name, ", ".join(packages)
+        )
         run_as_app_user(
             [str(pip), "install", "--upgrade", "pip", *packages],
             check=True,
@@ -343,7 +364,11 @@ class AppInstaller:
                     version = line.split(":", 1)[1].strip()
                     break
         except subprocess.CalledProcessError as exc:
-            logger.debug("pip show %s failed (exit %s); recording version as pypi", package, exc.returncode)
+            logger.debug(
+                "pip show %s failed (exit %s); recording version as pypi",
+                package,
+                exc.returncode,
+            )
 
         metadata = {
             "app_name": app_name,
@@ -354,7 +379,9 @@ class AppInstaller:
             "installed_at": time.time(),
             "arch": detect_system_arch().value,
         }
-        write_text_nofollow(install_root / ".amm_installed.json", json.dumps(metadata, indent=2))
+        write_text_nofollow(
+            install_root / ".amm_installed.json", json.dumps(metadata, indent=2)
+        )
 
         self.storage_manager.apply_permissions(
             install_root,
@@ -393,12 +420,18 @@ class AppInstaller:
         if not zipball:
             raise ValueError(f"Release '{version}' for {repo} has no zipball_url")
 
-        with temporary_package(self.settings.cache_dir, f"{app_name}-{version}.zip") as archive_path:
+        with temporary_package(
+            self.settings.cache_dir, f"{app_name}-{version}.zip"
+        ) as archive_path:
             update_job(app_name, "Downloading package…")
             computed_sha = self.download_file(
                 url=zipball,
                 destination=archive_path,
-                progress_callback=progress_callback if progress_callback is not None else _download_progress(app_name),
+                progress_callback=(
+                    progress_callback
+                    if progress_callback is not None
+                    else _download_progress(app_name)
+                ),
             )
             install_root = self.settings.install_dir / app_name
             executable_path = self.activate_archive(
@@ -417,7 +450,9 @@ class AppInstaller:
                 "installed_at": time.time(),
                 "arch": detect_system_arch().value,
             }
-            write_text_nofollow(install_root / ".amm_installed.json", json.dumps(metadata, indent=2))
+            write_text_nofollow(
+                install_root / ".amm_installed.json", json.dumps(metadata, indent=2)
+            )
             update_job(app_name, "Setting file permissions…")
             self.storage_manager.apply_permissions(
                 install_root,
@@ -452,7 +487,9 @@ class AppInstaller:
         Returns the computed SHA256 hex string.
         """
         destination = Path(destination).resolve()
-        temp_dest = destination.with_name(f".{destination.name}.download-{uuid.uuid4().hex[:8]}")
+        temp_dest = destination.with_name(
+            f".{destination.name}.download-{uuid.uuid4().hex[:8]}"
+        )
 
         hasher = hashlib.sha256()
         logger.info("Downloading %s -> %s...", url, destination.name)
@@ -520,7 +557,9 @@ class AppInstaller:
         try:
             # 1. Extract into isolated candidate staging folder
             update_job(app_name, "Extracting archive…")
-            ArchiveExtractor.extract(archive_path, staging_dir, strip_single_wrapper=True)
+            ArchiveExtractor.extract(
+                archive_path, staging_dir, strip_single_wrapper=True
+            )
 
             # 2. Locate and verify executable inside staging
             exe_candidate = self._find_executable(staging_dir, executable_name)
@@ -559,7 +598,10 @@ class AppInstaller:
             if staging_dir.exists():
                 shutil.rmtree(staging_dir, ignore_errors=True)
             if previous_backup_dir.exists():
-                logger.error("Previous installation retained for recovery at %s", previous_backup_dir)
+                logger.error(
+                    "Previous installation retained for recovery at %s",
+                    previous_backup_dir,
+                )
 
     def activate_binary(
         self,
@@ -575,11 +617,15 @@ class AppInstaller:
         dest = target_install_dir / executable_name
         # An existing install dir is PUID-writable: copy through our own fd and
         # rename over the entry so a planted symlink is replaced, not followed.
-        fd, temporary = tempfile.mkstemp(dir=target_install_dir, prefix=f".{executable_name}.")
+        fd, temporary = tempfile.mkstemp(
+            dir=target_install_dir, prefix=f".{executable_name}."
+        )
         try:
             with os.fdopen(fd, "wb") as out, open(binary_path, "rb") as src:
                 shutil.copyfileobj(src, out)
-                os.fchmod(out.fileno(), stat.S_IMODE(os.fstat(src.fileno()).st_mode) | 0o755)
+                os.fchmod(
+                    out.fileno(), stat.S_IMODE(os.fstat(src.fileno()).st_mode) | 0o755
+                )
             os.replace(temporary, dest)
         except BaseException:
             Path(temporary).unlink(missing_ok=True)
@@ -614,7 +660,11 @@ def _find_venv_executable(venv_dir: Path, package: str) -> Path | None:
         if name in seen:
             continue
         seen.add(name)
-        for candidate in (venv_dir / "bin" / name, venv_dir / "Scripts" / name, venv_dir / "Scripts" / f"{name}.exe"):
+        for candidate in (
+            venv_dir / "bin" / name,
+            venv_dir / "Scripts" / name,
+            venv_dir / "Scripts" / f"{name}.exe",
+        ):
             if candidate.is_file():
                 return candidate
     bin_dir = venv_dir / "bin"
@@ -628,5 +678,16 @@ def _find_venv_executable(venv_dir: Path, package: str) -> Path | None:
 def _looks_like_archive(path: Path) -> bool:
     name = path.name.lower()
     return name.endswith(
-        (".tar.gz", ".tgz", ".tar.xz", ".txz", ".tar.bz2", ".tbz2", ".tar", ".zip", ".deb", ".7z")
+        (
+            ".tar.gz",
+            ".tgz",
+            ".tar.xz",
+            ".txz",
+            ".tar.bz2",
+            ".tbz2",
+            ".tar",
+            ".zip",
+            ".deb",
+            ".7z",
+        )
     )

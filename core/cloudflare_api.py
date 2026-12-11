@@ -23,7 +23,9 @@ from core.settings import settings
 logger = logging.getLogger(__name__)
 
 API_TOKEN_SECRET = "cloudflare_api_token"
-_TOKEN_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")
+_TOKEN_CHARS = frozenset(
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
+)
 CF_API = "https://api.cloudflare.com/client/v4"
 
 
@@ -50,7 +52,15 @@ def _looks_like_connector_token(value: str) -> bool:
 def _normalize_api_token(token: str) -> str:
     # Cloudflare copies sometimes include wrapping quotes, invisible characters, a "Bearer "
     # prefix, or a line break where the token wrapped. A token never contains whitespace.
-    value = (token or "").replace("\u200b", "").replace("\ufeff", "").strip().strip('"').strip("'").strip()
+    value = (
+        (token or "")
+        .replace("\u200b", "")
+        .replace("\ufeff", "")
+        .strip()
+        .strip('"')
+        .strip("'")
+        .strip()
+    )
     if value[:7].lower() == "bearer ":
         value = value[7:]
     return "".join(value.split())
@@ -99,10 +109,19 @@ def api_token_configured() -> bool:
 
 
 def _format_cloudflare_api_error(errors: list[Any], status_code: int) -> str:
-    msg = "; ".join(str(e.get("message") or e) for e in errors if e) or f"HTTP {status_code}"
+    msg = (
+        "; ".join(str(e.get("message") or e) for e in errors if e)
+        or f"HTTP {status_code}"
+    )
     codes = {e.get("code") for e in errors if isinstance(e, dict)}
     lowered = msg.lower()
-    chained = {c.get("code") for e in errors if isinstance(e, dict) for c in (e.get("error_chain") or []) if isinstance(c, dict)}
+    chained = {
+        c.get("code")
+        for e in errors
+        if isinstance(e, dict)
+        for c in (e.get("error_chain") or [])
+        if isinstance(c, dict)
+    }
     if 6003 in codes or 6111 in chained or "invalid request headers" in lowered:
         # Cloudflare answers this when the Authorization value is not shaped like an API token.
         return (
@@ -149,7 +168,9 @@ def _normalize_connector_token(raw: str) -> str:
 def _decode_connector_token_raw(raw: str) -> dict[str, str]:
     raw = _normalize_connector_token(raw)
     if not raw:
-        raise CloudflareApiError("Tunnel connector token is missing. Save it under Cloudflare Tunnel first.")
+        raise CloudflareApiError(
+            "Tunnel connector token is missing. Save it under Cloudflare Tunnel first."
+        )
 
     parts = raw.split(".")
     if len(parts) >= 3:
@@ -200,7 +221,9 @@ def decode_tunnel_token(token: str | None = None) -> dict[str, str]:
         if norm and norm not in candidates:
             candidates.append(norm)
     if not candidates:
-        raise CloudflareApiError("Tunnel connector token is missing. Save it under Cloudflare Tunnel first.")
+        raise CloudflareApiError(
+            "Tunnel connector token is missing. Save it under Cloudflare Tunnel first."
+        )
 
     last_error: CloudflareApiError | None = None
     for raw in candidates:
@@ -241,7 +264,9 @@ async def _cf_request(
     try:
         data = resp.json()
     except Exception as exc:
-        raise CloudflareApiError(f"Cloudflare API returned non-JSON ({resp.status_code}).") from exc
+        raise CloudflareApiError(
+            f"Cloudflare API returned non-JSON ({resp.status_code})."
+        ) from exc
     if resp.status_code >= 400 or not data.get("success", False):
         errors = data.get("errors") or []
         raise CloudflareApiError(_format_cloudflare_api_error(errors, resp.status_code))
@@ -251,8 +276,12 @@ async def _cf_request(
 async def resolve_zone_id(zone_name: str) -> str:
     name = (zone_name or "").strip().lower().strip(".")
     if not name:
-        raise CloudflareApiError("Set Public app domain (e.g. example.com) before publishing.")
-    result = await _cf_request("GET", "/zones", params={"name": name, "status": "active"})
+        raise CloudflareApiError(
+            "Set Public app domain (e.g. example.com) before publishing."
+        )
+    result = await _cf_request(
+        "GET", "/zones", params={"name": name, "status": "active"}
+    )
     rows = result if isinstance(result, list) else []
     if not rows:
         raise CloudflareApiError(f"No active Cloudflare zone found for {name!r}.")
@@ -282,7 +311,16 @@ def planned_routes(
     base_domain: str | None = None,
     hostnames: dict[str, dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
-    base = (base_domain if base_domain is not None else settings.public_app_base_domain or "").strip().lower().strip(".")
+    base = (
+        (
+            base_domain
+            if base_domain is not None
+            else settings.public_app_base_domain or ""
+        )
+        .strip()
+        .lower()
+        .strip(".")
+    )
     stored = hostnames if hostnames is not None else load_hostnames()
     routes: list[dict[str, Any]] = []
     for app in catalog_public_apps():
@@ -291,7 +329,9 @@ def planned_routes(
         enabled = bool(entry.get("enabled", False)) if entry else False
         # Default: manager off until chosen; apps off until toggled.
         # If entry missing, treat as not published but show default subdomain in UI.
-        sub = normalize_subdomain(str(entry.get("subdomain") or app["default_subdomain"]))
+        sub = normalize_subdomain(
+            str(entry.get("subdomain") or app["default_subdomain"])
+        )
         host = _hostname(sub, base) if base and sub else ""
         routes.append(
             {
@@ -375,7 +415,9 @@ async def upsert_dns_cname(*, zone_id: str, hostname: str, tunnel_id: str) -> st
     cnames = [r for r in rows if str(r.get("type") or "").upper() == "CNAME"]
     if cnames:
         record_id = str(cnames[0].get("id") or "")
-        await _cf_request("PUT", f"/zones/{zone_id}/dns_records/{record_id}", json_body=body)
+        await _cf_request(
+            "PUT", f"/zones/{zone_id}/dns_records/{record_id}", json_body=body
+        )
         return "updated"
     others = [r for r in rows if str(r.get("type") or "").upper() != "CNAME"]
     if others:
@@ -466,7 +508,11 @@ async def sync_published_app_port(
     entry = stored.get(name) or {}
     hostname = str(entry.get("last_published") or "").strip().lower()
     if not hostname:
-        return {"ok": True, "skipped": True, "detail": "App is not published on the tunnel."}
+        return {
+            "ok": True,
+            "skipped": True,
+            "detail": "App is not published on the tunnel.",
+        }
 
     prev_port = entry.get("last_published_port")
     try:
@@ -482,7 +528,9 @@ async def sync_published_app_port(
 
     current = await get_tunnel_config(account_id, tunnel_id)
     config = current.get("config") if isinstance(current.get("config"), dict) else {}
-    existing_ingress = list(config.get("ingress") or []) if isinstance(config, dict) else []
+    existing_ingress = (
+        list(config.get("ingress") or []) if isinstance(config, dict) else []
+    )
     current_service = ""
     for rule in existing_ingress:
         if str(rule.get("hostname") or "").strip().lower() == hostname:
@@ -498,7 +546,12 @@ async def sync_published_app_port(
             "service": service,
             "detail": "Tunnel already points at this origin.",
         }
-    if not force and prev_port_i == new_port and current_service and current_service != service:
+    if (
+        not force
+        and prev_port_i == new_port
+        and current_service
+        and current_service != service
+    ):
         # Listen port unchanged but origin URL must move (Jellyfin CF shim).
         force = True
     if not force and prev_port_i == new_port:
@@ -522,7 +575,9 @@ async def sync_published_app_port(
         desired,
         managed_hostnames={hostname},
     )
-    await put_tunnel_ingress(account_id, tunnel_id, new_ingress, existing_config=current)
+    await put_tunnel_ingress(
+        account_id, tunnel_id, new_ingress, existing_config=current
+    )
 
     mark_published({name: hostname}, ports={name: new_port})
     logger.info(
@@ -551,14 +606,27 @@ async def publish_hostnames(
     ids = decode_tunnel_token()
     account_id = ids["account_id"]
     tunnel_id = ids["tunnel_id"]
-    base = (base_domain if base_domain is not None else settings.public_app_base_domain or "").strip().lower().strip(".")
+    base = (
+        (
+            base_domain
+            if base_domain is not None
+            else settings.public_app_base_domain or ""
+        )
+        .strip()
+        .lower()
+        .strip(".")
+    )
     if not base:
-        raise CloudflareApiError("Set Public app domain (e.g. example.com) before publishing.")
+        raise CloudflareApiError(
+            "Set Public app domain (e.g. example.com) before publishing."
+        )
 
     stored = hostnames if hostnames is not None else load_hostnames()
     routes = planned_routes(base_domain=base, hostnames=stored)
     enabled = [r for r in routes if r["enabled"] and r["hostname"]]
-    if not enabled and not any(str((stored.get(n) or {}).get("last_published") or "") for n in stored):
+    if not enabled and not any(
+        str((stored.get(n) or {}).get("last_published") or "") for n in stored
+    ):
         raise CloudflareApiError("Enable at least one subdomain before publishing.")
 
     # Duplicate hostname guard
@@ -566,13 +634,17 @@ async def publish_hostnames(
     for row in enabled:
         other = seen.get(row["hostname"])
         if other:
-            raise CloudflareApiError(f"Hostname {row['hostname']} is used by both {other} and {row['name']}.")
+            raise CloudflareApiError(
+                f"Hostname {row['hostname']} is used by both {other} and {row['name']}."
+            )
         seen[row["hostname"]] = row["name"]
 
     zone_id = await resolve_zone_id(base)
     current = await get_tunnel_config(account_id, tunnel_id)
     config = current.get("config") if isinstance(current.get("config"), dict) else {}
-    existing_ingress = list(config.get("ingress") or []) if isinstance(config, dict) else []
+    existing_ingress = (
+        list(config.get("ingress") or []) if isinstance(config, dict) else []
+    )
 
     desired_ingress = [
         {
@@ -584,13 +656,21 @@ async def publish_hostnames(
     ]
     managed = managed_hostnames_for_publish(routes, stored=stored)
 
-    new_ingress = _merge_ingress(existing_ingress, desired_ingress, managed_hostnames=managed)
-    await put_tunnel_ingress(account_id, tunnel_id, new_ingress, existing_config=current)
+    new_ingress = _merge_ingress(
+        existing_ingress, desired_ingress, managed_hostnames=managed
+    )
+    await put_tunnel_ingress(
+        account_id, tunnel_id, new_ingress, existing_config=current
+    )
 
     dns_results: list[dict[str, str]] = []
     for row in enabled:
-        action = await upsert_dns_cname(zone_id=zone_id, hostname=row["hostname"], tunnel_id=tunnel_id)
-        dns_results.append({"hostname": row["hostname"], "dns": action, "name": row["name"]})
+        action = await upsert_dns_cname(
+            zone_id=zone_id, hostname=row["hostname"], tunnel_id=tunnel_id
+        )
+        dns_results.append(
+            {"hostname": row["hostname"], "dns": action, "name": row["name"]}
+        )
 
     published_map = {r["name"]: r["hostname"] for r in enabled}
     published_ports = {r["name"]: int(r["port"]) for r in enabled}
@@ -608,7 +688,8 @@ async def publish_hostnames(
         "tunnel_id": tunnel_id,
         "zone": base,
         "published": [
-            {"name": r["name"], "hostname": r["hostname"], "service": r["service"]} for r in enabled
+            {"name": r["name"], "hostname": r["hostname"], "service": r["service"]}
+            for r in enabled
         ],
         "removed": cleared,
         "dns": dns_results,
@@ -629,7 +710,9 @@ async def verify_api_access() -> dict[str, Any]:
     base = (settings.public_app_base_domain or "").strip().lower().strip(".")
     zone_id = await resolve_zone_id(base) if base else ""
     # Confirm tunnel exists
-    await _cf_request("GET", f"/accounts/{ids['account_id']}/cfd_tunnel/{ids['tunnel_id']}")
+    await _cf_request(
+        "GET", f"/accounts/{ids['account_id']}/cfd_tunnel/{ids['tunnel_id']}"
+    )
     return {
         "ok": True,
         "api_token_configured": True,

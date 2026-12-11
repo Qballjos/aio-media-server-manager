@@ -26,9 +26,24 @@ LOG_MAX_AGE_DAYS = 14
 _SQLITE_MAGIC = b"SQLite format 3\x00"
 # Plex's database uses custom tokenizers and is large; it is only shrunk when the user asks for it.
 _PLEX = "plex"
-_SKIP_DIRS = {"backups", "cache", "logs", "tmp", ".sessions", "MediaCover", "Backups", "backup"}
+_SKIP_DIRS = {
+    "backups",
+    "cache",
+    "logs",
+    "tmp",
+    ".sessions",
+    "MediaCover",
+    "Backups",
+    "backup",
+}
 
-_job: dict[str, Any] = {"state": "idle", "steps": [], "results": [], "started_at": None, "finished_at": None}
+_job: dict[str, Any] = {
+    "state": "idle",
+    "steps": [],
+    "results": [],
+    "started_at": None,
+    "finished_at": None,
+}
 
 
 def _size(path: Path) -> int:
@@ -76,17 +91,27 @@ def _old_logs(settings: Settings) -> list[Path]:
     if not folder.is_dir():
         return []
     cutoff = time.time() - LOG_MAX_AGE_DAYS * 86400
-    return sorted(p for p in folder.iterdir() if p.is_file() and p.stat().st_mtime < cutoff)
+    return sorted(
+        p for p in folder.iterdir() if p.is_file() and p.stat().st_mtime < cutoff
+    )
 
 
 def scan(settings: Settings, plugins: list[BaseApplication]) -> dict[str, Any]:
     installed = [p for p in plugins if p.is_installed()]
     leftovers = {
-        "old_versions": [str(p) for plugin in installed for p in _leftover_installs(plugin)],
-        "update_backups": [str(p) for plugin in installed for p in _update_snapshots(settings, plugin.name)],
+        "old_versions": [
+            str(p) for plugin in installed for p in _leftover_installs(plugin)
+        ],
+        "update_backups": [
+            str(p)
+            for plugin in installed
+            for p in _update_snapshots(settings, plugin.name)
+        ],
         "old_logs": [str(p) for p in _old_logs(settings)],
     }
-    sizes = {kind: sum(_size(Path(p)) for p in paths) for kind, paths in leftovers.items()}
+    sizes = {
+        kind: sum(_size(Path(p)) for p in paths) for kind, paths in leftovers.items()
+    }
     databases = []
     supervisor = ProcessSupervisor.get()
     for plugin in installed:
@@ -98,13 +123,19 @@ def scan(settings: Settings, plugins: list[BaseApplication]) -> dict[str, Any]:
                 "name": plugin.name,
                 "display_name": plugin.manifest.display_name,
                 "bytes": sum(_size(f) for f in files),
-                "files": [{"name": str(f.relative_to(plugin.config_dir)), "bytes": _size(f)} for f in files],
+                "files": [
+                    {"name": str(f.relative_to(plugin.config_dir)), "bytes": _size(f)}
+                    for f in files
+                ],
                 "running": supervisor.status(plugin.name).value == "running",
                 "needs_opt_in": plugin.name == _PLEX,
             }
         )
     return {
-        "leftovers": [{"kind": kind, "count": len(paths), "bytes": sizes[kind]} for kind, paths in leftovers.items()],
+        "leftovers": [
+            {"kind": kind, "count": len(paths), "bytes": sizes[kind]}
+            for kind, paths in leftovers.items()
+        ],
         "leftover_bytes": sum(sizes.values()),
         "databases": databases,
         "job": public_job(),
@@ -142,22 +173,48 @@ def _vacuum(path: Path) -> dict[str, Any]:
     before = _size(path)
     free = shutil.disk_usage(path.parent).free
     if free < before * 1.2:
-        return {"file": path.name, "ok": False, "reason": "Not enough free disk space to shrink it safely", "before": before, "after": before}
+        return {
+            "file": path.name,
+            "ok": False,
+            "reason": "Not enough free disk space to shrink it safely",
+            "before": before,
+            "after": before,
+        }
     conn = sqlite3.connect(str(path), timeout=30)
     try:
         check = conn.execute("PRAGMA integrity_check").fetchone()
         if not check or check[0] != "ok":
-            return {"file": path.name, "ok": False, "reason": "The database failed its integrity check, so it was left as is", "before": before, "after": before}
+            return {
+                "file": path.name,
+                "ok": False,
+                "reason": "The database failed its integrity check, so it was left as is",
+                "before": before,
+                "after": before,
+            }
         conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         conn.execute("VACUUM")
     except sqlite3.Error as exc:
-        return {"file": path.name, "ok": False, "reason": str(exc), "before": before, "after": _size(path)}
+        return {
+            "file": path.name,
+            "ok": False,
+            "reason": str(exc),
+            "before": before,
+            "after": _size(path),
+        }
     finally:
         conn.close()
-    return {"file": path.name, "ok": True, "reason": "", "before": before, "after": _size(path)}
+    return {
+        "file": path.name,
+        "ok": True,
+        "reason": "",
+        "before": before,
+        "after": _size(path),
+    }
 
 
-async def _shrink_app(plugin: BaseApplication, settings: Settings) -> list[dict[str, Any]]:
+async def _shrink_app(
+    plugin: BaseApplication, settings: Settings
+) -> list[dict[str, Any]]:
     label = plugin.manifest.display_name
     files = database_files(plugin)
     if not files:
@@ -170,7 +227,9 @@ async def _shrink_app(plugin: BaseApplication, settings: Settings) -> list[dict[
         await supervisor.stop(plugin.name)
     try:
         _step(f"Backing up {label}'s settings…")
-        await asyncio.to_thread(BackupManager(settings).snapshot_application, plugin.name)
+        await asyncio.to_thread(
+            BackupManager(settings).snapshot_application, plugin.name
+        )
         for path in files:
             _step(f"Shrinking {label}: {path.name}…")
             result = await asyncio.to_thread(_vacuum, path)
@@ -181,12 +240,26 @@ async def _shrink_app(plugin: BaseApplication, settings: Settings) -> list[dict[
             _step(f"Starting {label}…")
             try:
                 await supervisor.start(
-                    name=plugin.name, cmd=plugin.start_command(), cwd=plugin.working_directory(),
-                    env=plugin.extra_env(), log_dir=Path(settings.config_dir) / "logs",
+                    name=plugin.name,
+                    cmd=plugin.start_command(),
+                    cwd=plugin.working_directory(),
+                    env=plugin.extra_env(),
+                    log_dir=Path(settings.config_dir) / "logs",
                 )
-            except Exception as exc:  # the app stays stopped; say so instead of hiding it
+            except (
+                Exception
+            ) as exc:  # the app stays stopped; say so instead of hiding it
                 logger.warning("Shrunk %s but could not start it: %s", plugin.name, exc)
-                results.append({"app": plugin.name, "file": "", "ok": False, "reason": f"{label} is stopped: {exc}", "before": 0, "after": 0})
+                results.append(
+                    {
+                        "app": plugin.name,
+                        "file": "",
+                        "ok": False,
+                        "reason": f"{label} is stopped: {exc}",
+                        "before": 0,
+                        "after": 0,
+                    }
+                )
     return results
 
 
@@ -199,7 +272,9 @@ async def run(
     include_plex: bool = False,
 ) -> None:
     """Do the chosen cleanup in the background. Poll ``public_job`` for progress."""
-    _job.update(state="running", steps=[], results=[], started_at=time.time(), finished_at=None)
+    _job.update(
+        state="running", steps=[], results=[], started_at=time.time(), finished_at=None
+    )
     by_name = {p.name: p for p in plugins if p.is_installed()}
     try:
         freed = 0
@@ -218,7 +293,16 @@ async def run(
             for path in _old_logs(settings):
                 freed += _remove(path)
         if kinds:
-            _job["results"].append({"app": "", "file": "leftovers", "ok": True, "reason": "", "before": freed, "after": 0})
+            _job["results"].append(
+                {
+                    "app": "",
+                    "file": "leftovers",
+                    "ok": True,
+                    "reason": "",
+                    "before": freed,
+                    "after": 0,
+                }
+            )
         for name in shrink:
             plugin = by_name.get(name)
             if not plugin or (name == _PLEX and not include_plex):

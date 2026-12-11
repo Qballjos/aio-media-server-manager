@@ -7,7 +7,11 @@ from pydantic import BaseModel, Field
 
 from api.routers.media_users import _client
 from core.auth import auth_manager
-from core.integrations.streaming import ADMIN_STREAMING_ACCOUNT, streaming_providers, streaming_regions
+from core.integrations.streaming import (
+    ADMIN_STREAMING_ACCOUNT,
+    streaming_providers,
+    streaming_regions,
+)
 
 router = APIRouter(prefix="/api/streaming", tags=["Streaming subscriptions"])
 Scope = Literal["admin", "member"]
@@ -20,7 +24,9 @@ class StreamingPreference(BaseModel):
     provider_ids: list[ProviderId] = Field(max_length=200)
 
 
-def _account(scope: Scope, request: Request, response: Response) -> tuple[str, str, str]:
+def _account(
+    scope: Scope, request: Request, response: Response
+) -> tuple[str, str, str]:
     response.headers["Cache-Control"] = "private, no-store"
     if scope == "member":
         auth_manager.authenticate_member_request(request)
@@ -37,7 +43,12 @@ def get_preferences(scope: Scope, request: Request, response: Response):
 
 
 @router.get("/{scope}/catalog")
-def get_catalog(scope: Scope, request: Request, response: Response, country: Annotated[Country | None, Query()] = None):
+def get_catalog(
+    scope: Scope,
+    request: Request,
+    response: Response,
+    country: Annotated[Country | None, Query()] = None,
+):
     _account(scope, request, response)
     with _client() as seerr:
         if country is None:
@@ -46,15 +57,24 @@ def get_catalog(scope: Scope, request: Request, response: Response, country: Ann
 
 
 @router.put("/{scope}/preferences")
-def save_preferences(scope: Scope, body: StreamingPreference, request: Request, response: Response):
+def save_preferences(
+    scope: Scope, body: StreamingPreference, request: Request, response: Response
+):
     account = _account(scope, request, response)
     provider_ids = list(dict.fromkeys(body.provider_ids))
     with _client() as seerr:
         if body.country not in streaming_regions(seerr.watch_provider_regions()):
             raise HTTPException(422, "Unsupported streaming country.")
         if provider_ids:
-            available = {row["id"] for row in streaming_providers(seerr.watch_provider_catalog(body.country))}
+            available = {
+                row["id"]
+                for row in streaming_providers(
+                    seerr.watch_provider_catalog(body.country)
+                )
+            }
             if not available.issuperset(provider_ids):
-                raise HTTPException(422, "Some services are unavailable in this streaming country.")
+                raise HTTPException(
+                    422, "Some services are unavailable in this streaming country."
+                )
     auth_manager.media_users.set_streaming(account, body.country, provider_ids)
     return {"country": body.country, "provider_ids": provider_ids}

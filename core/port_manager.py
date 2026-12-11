@@ -133,8 +133,12 @@ class PortManager:
         port = self.get_port(app_name, default_port)
         conflict_app = self.allocated_by_others(app_name, port)
         host_busy = port in self.reserved_ports or self.is_port_open(port)
-        conflict = bool(conflict_app) or (host_busy and self._registry.get(app_name) != port)
-        suggested = self.suggest_alternative(app_name, default_port) if conflict else None
+        conflict = bool(conflict_app) or (
+            host_busy and self._registry.get(app_name) != port
+        )
+        suggested = (
+            self.suggest_alternative(app_name, default_port) if conflict else None
+        )
         return PortAllocation(
             app_name=app_name,
             port=port,

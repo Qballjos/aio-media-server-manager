@@ -27,4 +27,6 @@ class ProwlarrApp(ArrApplication):
     manifest = MANIFEST
 
     def build_start_command(self, executable: Path) -> list[str]:
-        return vpn_manager.wrap_isolated_command(super().build_start_command(executable))
+        return vpn_manager.wrap_isolated_command(
+            super().build_start_command(executable)
+        )

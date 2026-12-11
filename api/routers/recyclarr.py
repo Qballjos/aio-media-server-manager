@@ -42,7 +42,9 @@ async def get_recyclarr(request: Request) -> dict[str, Any]:
 
 
 @router.put("", summary="Replace Recyclarr YAML")
-async def put_recyclarr_yaml(request: Request, body: RecyclarrYamlBody) -> dict[str, Any]:
+async def put_recyclarr_yaml(
+    request: Request, body: RecyclarrYamlBody
+) -> dict[str, Any]:
     _ensure_authenticated(request)
     payload = config_payload()
     save_yaml(payload["config_dir"], body.yaml)
@@ -50,10 +52,14 @@ async def put_recyclarr_yaml(request: Request, body: RecyclarrYamlBody) -> dict[
 
 
 @router.patch("", summary="Update TRaSH profile flags and regenerate YAML")
-async def patch_recyclarr_prefs(request: Request, body: RecyclarrPrefsBody) -> dict[str, Any]:
+async def patch_recyclarr_prefs(
+    request: Request, body: RecyclarrPrefsBody
+) -> dict[str, Any]:
     _ensure_authenticated(request)
     current = config_payload()["prefs"]
-    updates = {key: value for key, value in body.model_dump().items() if value is not None}
+    updates = {
+        key: value for key, value in body.model_dump().items() if value is not None
+    }
     return apply_prefs_and_render({**current, **updates}, force=True)
 
 
@@ -61,7 +67,10 @@ async def patch_recyclarr_prefs(request: Request, body: RecyclarrPrefsBody) -> d
 async def reset_recyclarr(request: Request) -> dict[str, Any]:
     _ensure_authenticated(request)
     if config_payload()["prefs"].get("manual_override"):
-        raise HTTPException(status_code=409, detail="Disable manual mode before restoring automatic defaults.")
+        raise HTTPException(
+            status_code=409,
+            detail="Disable manual mode before restoring automatic defaults.",
+        )
     return apply_prefs_and_render({}, force=True)
 
 
@@ -72,5 +81,7 @@ async def sync_recyclarr(request: Request) -> dict[str, Any]:
     # froze every other API call until it finished.
     result = await asyncio.to_thread(run_sync)
     if not result.get("ok"):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=result.get("detail"))
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=result.get("detail")
+        )
     return result

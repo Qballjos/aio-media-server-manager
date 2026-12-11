@@ -31,7 +31,11 @@ def _request_hostname(request: Request) -> str:
 
 
 def local_debug_opt_in() -> bool:
-    return os.environ.get("AMM_LOCAL_DEBUG_ACCESS", "").strip().lower() in ("1", "true", "yes")
+    return os.environ.get("AMM_LOCAL_DEBUG_ACCESS", "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+    )
 
 
 def is_local_troubleshooting(request: Request) -> bool:

@@ -7,7 +7,9 @@ _gensalt = bcrypt.gensalt
 @pytest.fixture(autouse=True)
 def _fast_bcrypt(monkeypatch):
     """Minimum bcrypt cost keeps auth tests fast; production keeps the default."""
-    monkeypatch.setattr(bcrypt, "gensalt", lambda rounds=4, prefix=b"2b": _gensalt(4, prefix))
+    monkeypatch.setattr(
+        bcrypt, "gensalt", lambda rounds=4, prefix=b"2b": _gensalt(4, prefix)
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -27,8 +29,12 @@ def _reset_power_save_state():
 ADMIN_PASSWORD = "StrongPassword123!"
 
 
-def create_admin_session(client, username: str = "admin", password: str = ADMIN_PASSWORD,
-                         email: str = "admin@example.com") -> dict[str, str]:
+def create_admin_session(
+    client,
+    username: str = "admin",
+    password: str = ADMIN_PASSWORD,
+    email: str = "admin@example.com",
+) -> dict[str, str]:
     """Create the first admin through /api/auth/setup (with the one-time setup token).
 
     Every /api route is closed until an admin exists. The client keeps the HttpOnly
@@ -37,10 +43,15 @@ def create_admin_session(client, username: str = "admin", password: str = ADMIN_
     from core.auth import auth_manager
 
     auth_manager._setup_rate._hits.clear()
-    response = client.post("/api/auth/setup", json={
-        "username": username, "password": password, "email": email,
-        "setup_token": auth_manager.ensure_setup_token(),
-    })
+    response = client.post(
+        "/api/auth/setup",
+        json={
+            "username": username,
+            "password": password,
+            "email": email,
+            "setup_token": auth_manager.ensure_setup_token(),
+        },
+    )
     assert response.status_code == 200, response.text
     return {"X-CSRF-Token": response.json()["csrf_token"]}
 

@@ -66,7 +66,9 @@ def save_prefs(data: dict[str, Any], app_settings: Settings | None = None) -> No
             options[str(app_name)] = dict(flags)
     payload = {
         "ports": {name: int(port) for name, port in (data.get("ports") or {}).items()},
-        "autostart": {name: bool(flag) for name, flag in (data.get("autostart") or {}).items()},
+        "autostart": {
+            name: bool(flag) for name, flag in (data.get("autostart") or {}).items()
+        },
         "options": options,
     }
     path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
@@ -76,21 +78,27 @@ def load_app_ports(app_settings: Settings | None = None) -> dict[str, int]:
     return dict(load_prefs(app_settings)["ports"])
 
 
-def autostart_for(name: str, *, default: bool = True, app_settings: Settings | None = None) -> bool:
+def autostart_for(
+    name: str, *, default: bool = True, app_settings: Settings | None = None
+) -> bool:
     flags = load_prefs(app_settings)["autostart"]
     if name not in flags:
         return default
     return bool(flags[name])
 
 
-def app_option(name: str, key: str, *, default: bool = False, app_settings: Settings | None = None) -> bool:
+def app_option(
+    name: str, key: str, *, default: bool = False, app_settings: Settings | None = None
+) -> bool:
     flags = (load_prefs(app_settings).get("options") or {}).get(name) or {}
     if key not in flags:
         return default
     return bool(flags[key])
 
 
-def set_app_option(name: str, key: str, value: Any, *, app_settings: Settings | None = None) -> dict[str, Any]:
+def set_app_option(
+    name: str, key: str, value: Any, *, app_settings: Settings | None = None
+) -> dict[str, Any]:
     data = load_prefs(app_settings)
     options = data.setdefault("options", {})
     app_flags = dict(options.get(name) or {})

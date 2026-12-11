@@ -11,7 +11,9 @@ from core.settings import Settings
 from core.vpn import VpnIsolationError, VpnManager
 
 
-def _manager(tmp_path: Path, monkeypatch, *, blackhole: bool, owner: bool) -> VpnManager:
+def _manager(
+    tmp_path: Path, monkeypatch, *, blackhole: bool, owner: bool
+) -> VpnManager:
     cfg = Settings(
         config_dir=tmp_path / "config",
         download_dir=tmp_path / "dl",
@@ -20,7 +22,9 @@ def _manager(tmp_path: Path, monkeypatch, *, blackhole: bool, owner: bool) -> Vp
         vpn_protocol="wireguard",
     )
     mgr = VpnManager(cfg)
-    table = "default dev wg0 metric 1\n" + ("blackhole default metric 32766\n" if blackhole else "")
+    table = "default dev wg0 metric 1\n" + (
+        "blackhole default metric 32766\n" if blackhole else ""
+    )
 
     def fake_ip(args):
         if args[:2] == ["route", "show"]:
@@ -65,8 +69,12 @@ def test_kill_switch_check_survives_one_failed_ip_call(tmp_path: Path, monkeypat
     assert calls["n"] == 2
 
 
-@pytest.mark.parametrize(("blackhole", "owner"), [(True, False), (False, True), (True, True)])
-def test_start_gate_allows_when_one_kill_switch_works(tmp_path: Path, monkeypatch, blackhole, owner):
+@pytest.mark.parametrize(
+    ("blackhole", "owner"), [(True, False), (False, True), (True, True)]
+)
+def test_start_gate_allows_when_one_kill_switch_works(
+    tmp_path: Path, monkeypatch, blackhole, owner
+):
     mgr = _manager(tmp_path, monkeypatch, blackhole=blackhole, owner=owner)
     mgr.assert_can_start_tunneled_app("qbittorrent")
 
@@ -80,7 +88,9 @@ def test_reply_mark_only_covers_webui_tcp_ports(tmp_path: Path, monkeypatch):
         return CompletedProcess(args, 1 if args[2:3] == ["-C"] else 0, "", "")
 
     monkeypatch.setattr(mgr, "_house_interface", lambda: "eth0")
-    monkeypatch.setattr(mgr, "_webui_ports", lambda: {"qbittorrent": 8081, "prowlarr": 9696})
+    monkeypatch.setattr(
+        mgr, "_webui_ports", lambda: {"qbittorrent": 8081, "prowlarr": 9696}
+    )
     monkeypatch.setattr(mgr, "_host_iptables", record)
     monkeypatch.setattr(mgr, "_host_ip6tables", record)
     mgr._apply_uid_reply_routing()

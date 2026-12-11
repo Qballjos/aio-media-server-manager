@@ -31,7 +31,12 @@ _VETH_NS = "amm-veth-n"
 _NS_HOST_IP = "10.200.200.1"
 _NS_PEER_IP = "10.200.200.2"
 TORRENT_BRIDGE_HOST = _NS_HOST_IP
-_DEFAULT_PORTS = {"qbittorrent": 8081, "prowlarr": 9696, "flaresolverr": 8191, "shelfmark": 8084}
+_DEFAULT_PORTS = {
+    "qbittorrent": 8081,
+    "prowlarr": 9696,
+    "flaresolverr": 8191,
+    "shelfmark": 8084,
+}
 _FALLBACK_DNS = ("1.1.1.1", "9.9.9.9")
 _KS_CHAIN = "AMM-KS"
 _UID_KS_CHAIN = "AMM-UID-KS"
@@ -77,7 +82,9 @@ def default_vpn_config_filename(protocol: str) -> str:
     return "client.ovpn" if str(protocol).lower() == "openvpn" else "wg0.conf"
 
 
-def vpn_config_destination(app_settings: Settings, *, protocol: str | None = None, path: str | None = None) -> Path:
+def vpn_config_destination(
+    app_settings: Settings, *, protocol: str | None = None, path: str | None = None
+) -> Path:
     # Configuration directories must have trusted local writers. Supporting hostile
     # concurrent directory replacement would require descriptor-relative file access.
     root = Path(app_settings.config_dir) / "vpn"
@@ -87,7 +94,11 @@ def vpn_config_destination(app_settings: Settings, *, protocol: str | None = Non
     root_real = os.path.realpath(root)
     requested = (path or "").strip()
     proto = (protocol or app_settings.vpn_protocol or "wireguard").strip().lower()
-    name = os.path.expanduser(requested) if requested else default_vpn_config_filename(proto)
+    name = (
+        os.path.expanduser(requested)
+        if requested
+        else default_vpn_config_filename(proto)
+    )
     if ".." in name.replace("\\", "/").split("/"):
         raise ValueError("VPN upload paths cannot contain parent traversal.")
     # Validate with string operations before touching the filesystem: the lexical
@@ -95,7 +106,9 @@ def vpn_config_destination(app_settings: Settings, *, protocol: str | None = Non
     lexical = os.path.normpath(os.path.join(root_real, name))
     dest = os.path.realpath(lexical)
     if dest != lexical or not dest.startswith(root_real + os.sep):
-        raise ValueError("VPN uploads must stay inside the managed VPN directory. External profiles are read-only.")
+        raise ValueError(
+            "VPN uploads must stay inside the managed VPN directory. External profiles are read-only."
+        )
     return Path(dest)
 
 
@@ -103,7 +116,9 @@ def select_vpn_config_path(app_settings: Settings, path: str) -> Path:
     """Resolve an existing profile chosen in Settings; it must live in the managed VPN directory."""
     requested = os.path.expanduser((path or "").strip())
     root = os.path.join(str(app_settings.config_dir), "vpn")
-    if os.path.isabs(requested) and os.path.normpath(requested).startswith(os.path.normpath(root) + os.sep):
+    if os.path.isabs(requested) and os.path.normpath(requested).startswith(
+        os.path.normpath(root) + os.sep
+    ):
         requested = os.path.relpath(os.path.normpath(requested), os.path.normpath(root))
     dest = vpn_config_destination(app_settings, path=requested)
     if not dest.is_file():
@@ -135,23 +150,37 @@ def save_vpn_config_text(
         raise ValueError("vpn_protocol must be wireguard or openvpn.")
     lowered = raw.lower()
     if proto == "wireguard" and "[interface]" not in lowered:
-        raise ValueError("That does not look like a WireGuard config ([Interface] is missing).")
-    if proto == "openvpn" and not any(token in lowered for token in ("remote ", "dev tun", "dev tap", "client")):
+        raise ValueError(
+            "That does not look like a WireGuard config ([Interface] is missing)."
+        )
+    if proto == "openvpn" and not any(
+        token in lowered for token in ("remote ", "dev tun", "dev tap", "client")
+    ):
         raise ValueError("That does not look like an OpenVPN profile.")
     if proto == "openvpn":
         raw, dropped = sanitize_openvpn_profile(raw)
         if dropped:
-            message = "Removed OpenVPN directives that run scripts or write host files: " + ", ".join(dropped) + "."
+            message = (
+                "Removed OpenVPN directives that run scripts or write host files: "
+                + ", ".join(dropped)
+                + "."
+            )
             logger.warning(message)
             if warnings is not None:
                 warnings.append(message)
-    dest =vpn_config_destination(app_settings, protocol=proto, path=path)
+    dest = vpn_config_destination(app_settings, protocol=proto, path=path)
     dest.parent.mkdir(parents=True, exist_ok=True)
     # A private temporary file avoids exposing keys during creation and preserves
     # an existing profile if writing fails. Replacement does not follow hardlinks.
     temporary = None
     try:
-        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=dest.parent, prefix=".aio-vpn-", delete=False) as stream:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=dest.parent,
+            prefix=".aio-vpn-",
+            delete=False,
+        ) as stream:
             temporary = Path(stream.name)
             stream.write(raw if raw.endswith("\n") else raw + "\n")
             stream.flush()
@@ -179,7 +208,9 @@ def parse_vpn_dns_servers(text: str) -> list[str]:
             if not values:
                 _, _, values = line.partition(" ")
         elif "dhcp-option" in lower and "dns" in lower:
-            values = line.split("DNS", 1)[-1] if "DNS" in line else line.split("dns", 1)[-1]
+            values = (
+                line.split("DNS", 1)[-1] if "DNS" in line else line.split("dns", 1)[-1]
+            )
         else:
             continue
         for token in values.replace(";", ",").split(","):
@@ -359,12 +390,36 @@ def sanitize_wireguard_runtime(text: str) -> str:
 # socket, write files or read further config, so a profile may not carry them.
 _OPENVPN_DROP_DIRECTIVES = frozenset(
     {
-        "script-security", "up", "down", "route-up", "route-pre-down", "ipchange",
-        "tls-verify", "auth-user-pass-verify", "learn-address", "client-connect",
-        "client-disconnect", "client-crresponse", "tls-crypt-v2-verify", "dns-updown",
-        "iproute", "plugin", "config", "cd", "chroot", "engine", "providers",
-        "pkcs11-providers", "log", "log-append", "status", "writepid", "tls-export-cert",
-        "replay-persist", "ifconfig-pool-persist", "daemon",
+        "script-security",
+        "up",
+        "down",
+        "route-up",
+        "route-pre-down",
+        "ipchange",
+        "tls-verify",
+        "auth-user-pass-verify",
+        "learn-address",
+        "client-connect",
+        "client-disconnect",
+        "client-crresponse",
+        "tls-crypt-v2-verify",
+        "dns-updown",
+        "iproute",
+        "plugin",
+        "config",
+        "cd",
+        "chroot",
+        "engine",
+        "providers",
+        "pkcs11-providers",
+        "log",
+        "log-append",
+        "status",
+        "writepid",
+        "tls-export-cert",
+        "replay-persist",
+        "ifconfig-pool-persist",
+        "daemon",
     }
 )
 
@@ -373,8 +428,19 @@ _OPENVPN_DROP_DIRECTIVES = frozenset(
 # and is sanitized line by line; any other inline block is dropped whole.
 _OPENVPN_INLINE_TAGS = frozenset(
     {
-        "ca", "cert", "key", "tls-auth", "tls-crypt", "tls-crypt-v2", "auth-user-pass",
-        "pkcs12", "extra-certs", "dh", "crl-verify", "secret", "http-proxy-user-pass",
+        "ca",
+        "cert",
+        "key",
+        "tls-auth",
+        "tls-crypt",
+        "tls-crypt-v2",
+        "auth-user-pass",
+        "pkcs12",
+        "extra-certs",
+        "dh",
+        "crl-verify",
+        "secret",
+        "http-proxy-user-pass",
     }
 )
 # OpenVPN reads config with fgets(256) and splits longer lines; a fragment of a
@@ -461,13 +527,18 @@ def sanitize_openvpn_profile(text: str) -> tuple[str, list[str]]:
     inline_keep = True
     in_connection = False
     pieces = text.split("\n")
-    lines = [piece + "\n" for piece in pieces[:-1]] + ([pieces[-1]] if pieces[-1] else [])
+    lines = [piece + "\n" for piece in pieces[:-1]] + (
+        [pieces[-1]] if pieces[-1] else []
+    )
     for raw in lines:
         if "\x00" in raw:
             _drop("line with NUL byte")
             continue
         head = raw.lstrip(_OPENVPN_SPACE).lower()
-        overlong = len(raw.rstrip("\r\n").encode("utf-8", "surrogateescape")) > _OPENVPN_MAX_LINE_BYTES
+        overlong = (
+            len(raw.rstrip("\r\n").encode("utf-8", "surrogateescape"))
+            > _OPENVPN_MAX_LINE_BYTES
+        )
         if inline_tag:
             closes_connection = in_connection and head.startswith("</connection>")
             if overlong and "<" in raw:
@@ -495,7 +566,11 @@ def sanitize_openvpn_profile(text: str) -> tuple[str, list[str]]:
             continue
         first = tokens[0][2:] if tokens[0].startswith("--") else tokens[0]
         if first.startswith("<") or first.endswith(">"):
-            tag = first[1:-1] if len(first) >= 2 and first.startswith("<") and first.endswith(">") else ""
+            tag = (
+                first[1:-1]
+                if len(first) >= 2 and first.startswith("<") and first.endswith(">")
+                else ""
+            )
             if len(tokens) != 1 or not tag or tag.startswith("/"):
                 _drop("malformed inline tag")
                 continue
@@ -531,7 +606,11 @@ def _openvpn_option_lines(text: str):
             if stripped.lower().startswith(f"</{inline_tag}>"):
                 inline_tag = ""
             continue
-        if stripped.startswith("<") and stripped.endswith(">") and not stripped.startswith("</"):
+        if (
+            stripped.startswith("<")
+            and stripped.endswith(">")
+            and not stripped.startswith("</")
+        ):
             tag = stripped[1:-1].strip().lower()
             if tag != "connection":
                 inline_tag = tag
@@ -578,7 +657,11 @@ def pin_openvpn_remotes(text: str, remote_ips: dict[str, str]) -> str:
                 inline_tag = ""
             out.append(raw)
             continue
-        if stripped.startswith("<") and stripped.endswith(">") and not stripped.startswith("</"):
+        if (
+            stripped.startswith("<")
+            and stripped.endswith(">")
+            and not stripped.startswith("</")
+        ):
             tag = stripped[1:-1].strip().lower()
             if tag != "connection":
                 inline_tag = tag
@@ -632,8 +715,13 @@ def openvpn_credentials_status(config_path: Path, protocol: str) -> dict[str, bo
     required = False
     if protocol == "openvpn":
         try:
-            if config_path.is_file() and config_path.stat().st_size <= MAX_VPN_CONFIG_BYTES:
-                required = openvpn_needs_credentials(config_path.read_text(encoding="utf-8", errors="replace"))
+            if (
+                config_path.is_file()
+                and config_path.stat().st_size <= MAX_VPN_CONFIG_BYTES
+            ):
+                required = openvpn_needs_credentials(
+                    config_path.read_text(encoding="utf-8", errors="replace")
+                )
         except OSError:
             required = False
     return {
@@ -704,7 +792,9 @@ def wireguard_covers_default_route(text: str) -> bool:
     return False
 
 
-def wireguard_userspace_binary(*, kernel_module: bool, go_bin: str | None) -> str | None:
+def wireguard_userspace_binary(
+    *, kernel_module: bool, go_bin: str | None
+) -> str | None:
     """Use wireguard-go only when the kernel has no WireGuard module.
 
     Unraid and TrueNAS SCALE have the module. DSM does not, so it keeps

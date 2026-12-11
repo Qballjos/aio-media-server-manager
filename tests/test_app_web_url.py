@@ -18,7 +18,9 @@ from core.settings import Settings
 
 def test_https_uses_app_subdomain():
     assert (
-        app_web_ui_url(app_name="sonarr", port=8989, hostname="media.example.com", scheme="https")
+        app_web_ui_url(
+            app_name="sonarr", port=8989, hostname="media.example.com", scheme="https"
+        )
         == "https://sonarr.example.com"
     )
 
@@ -68,7 +70,9 @@ def test_catalog_app_browser_url_falls_back_to_localhost(tmp_path: Path, monkeyp
     assert catalog_app_browser_url("grimmory", port=6060) == "http://127.0.0.1:6060"
 
 
-def test_sync_shelfmark_audiobook_library_url_updates_managed(tmp_path: Path, monkeypatch):
+def test_sync_shelfmark_audiobook_library_url_updates_managed(
+    tmp_path: Path, monkeypatch
+):
     cfg = Settings(config_dir=tmp_path, public_app_base_domain="example.com")
     monkeypatch.setattr("core.app_web_url.settings", cfg)
     monkeypatch.setattr("core.public_hostnames.settings", cfg)
@@ -88,7 +92,9 @@ def test_sync_shelfmark_audiobook_library_url_updates_managed(tmp_path: Path, mo
     assert data["AUDIOBOOK_LIBRARY_URL"] == "https://grimmory.example.com"
 
 
-def test_sync_shelfmark_audiobook_library_url_preserves_custom(tmp_path: Path, monkeypatch):
+def test_sync_shelfmark_audiobook_library_url_preserves_custom(
+    tmp_path: Path, monkeypatch
+):
     cfg = Settings(config_dir=tmp_path, public_app_base_domain="example.com")
     monkeypatch.setattr("core.app_web_url.settings", cfg)
     monkeypatch.setattr("core.public_hostnames.settings", cfg)
@@ -112,6 +118,8 @@ def test_derive_public_app_base_domain():
     assert derive_public_app_base_domain("media.example.com") == "example.com"
     assert derive_public_app_base_domain("example.com") == "example.com"
     assert derive_public_app_base_domain("media.example.co.uk") == "example.co.uk"
-    assert derive_public_app_base_domain("sonarr.media.example.co.uk") == "example.co.uk"
+    assert (
+        derive_public_app_base_domain("sonarr.media.example.co.uk") == "example.co.uk"
+    )
     assert derive_public_app_base_domain("app.example.com.au") == "example.com.au"
     assert derive_public_app_base_domain("example.co.uk") == "example.co.uk"

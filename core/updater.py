@@ -58,7 +58,9 @@ class ApplicationUpdater:
             "update_available": _is_newer(latest, installed),
         }
 
-    async def update(self, plugin: BaseApplication, *, start_after: bool = True) -> dict[str, Any]:
+    async def update(
+        self, plugin: BaseApplication, *, start_after: bool = True
+    ) -> dict[str, Any]:
         """
         Install the latest version with a rollback on failure. Each step is reported as the app's job, so Catalog,
         Settings and Home can show where it is; the slow parts run in threads, so the API keeps answering.
@@ -67,7 +69,10 @@ class ApplicationUpdater:
             raise RuntimeError(f"{plugin.name} is not installed.")
 
         from core.preflight import require_action
-        await asyncio.to_thread(require_action, plugin, self.settings, operation="update")
+
+        await asyncio.to_thread(
+            require_action, plugin, self.settings, operation="update"
+        )
 
         label = plugin.manifest.display_name
 
@@ -87,7 +92,9 @@ class ApplicationUpdater:
 
         try:
             step(f"Backing up {label}'s settings…")
-            snapshot = await asyncio.to_thread(self.backups.snapshot_application, plugin.name)
+            snapshot = await asyncio.to_thread(
+                self.backups.snapshot_application, plugin.name
+            )
             step("Setting the current version aside…")
             await asyncio.to_thread(_set_aside, plugin.install_dir, previous_install)
         except Exception as exc:
@@ -95,8 +102,11 @@ class ApplicationUpdater:
             if was_running:
                 try:
                     await supervisor.start(
-                        name=plugin.name, cmd=plugin.start_command(), cwd=plugin.working_directory(),
-                        env=plugin.extra_env(), log_dir=self.settings.config_dir / "logs",
+                        name=plugin.name,
+                        cmd=plugin.start_command(),
+                        cwd=plugin.working_directory(),
+                        env=plugin.extra_env(),
+                        log_dir=self.settings.config_dir / "logs",
                     )
                 except Exception as restart_exc:
                     message += f"; restart failed: {restart_exc}"
@@ -120,11 +130,24 @@ class ApplicationUpdater:
                         log_dir=self.settings.config_dir / "logs",
                     )
                 except VpnIsolationError as exc:
-                    logger.warning("Updated '%s' but left it stopped: %s", plugin.name, exc)
+                    logger.warning(
+                        "Updated '%s' but left it stopped: %s", plugin.name, exc
+                    )
                     discard_previous = True
-                    set_job(plugin.name, "updated", f"Updated to {result.version}, but stopped: {exc}")
+                    set_job(
+                        plugin.name,
+                        "updated",
+                        f"Updated to {result.version}, but stopped: {exc}",
+                    )
                     from core.notifications import notify
-                    await asyncio.to_thread(notify, "update_success", f"Updated: {plugin.name}", f"Now on {result.version}, but left stopped: {exc}", "info")
+
+                    await asyncio.to_thread(
+                        notify,
+                        "update_success",
+                        f"Updated: {plugin.name}",
+                        f"Now on {result.version}, but left stopped: {exc}",
+                        "info",
+                    )
                     return {
                         "status": "updated",
                         "name": plugin.name,
@@ -140,7 +163,14 @@ class ApplicationUpdater:
             discard_previous = True
             set_job(plugin.name, "updated", f"Updated to {result.version}")
             from core.notifications import notify
-            await asyncio.to_thread(notify, "update_success", f"Updated: {plugin.name}", f"Now on {result.version}.", "info")
+
+            await asyncio.to_thread(
+                notify,
+                "update_success",
+                f"Updated: {plugin.name}",
+                f"Now on {result.version}.",
+                "info",
+            )
             return {
                 "status": "updated",
                 "name": plugin.name,
@@ -151,7 +181,11 @@ class ApplicationUpdater:
         except Exception as exc:
             logger.error("Update failed for %s: %s — rolling back", plugin.name, exc)
             step(f"Update failed; putting the previous version of {label} back…")
-            recovery = {"binary": False, "configuration": False, "process": not (was_running and plugin.manifest.daemon)}
+            recovery = {
+                "binary": False,
+                "configuration": False,
+                "process": not (was_running and plugin.manifest.daemon),
+            }
             errors = {}
             stopped = False
             try:
@@ -161,23 +195,36 @@ class ApplicationUpdater:
                     raise RuntimeError("Previous installation is unavailable")
                 if plugin.install_dir.exists():
                     await asyncio.to_thread(shutil.rmtree, plugin.install_dir)
-                await asyncio.to_thread(shutil.move, str(previous_install), str(plugin.install_dir))
+                await asyncio.to_thread(
+                    shutil.move, str(previous_install), str(plugin.install_dir)
+                )
                 recovery["binary"] = True
             except Exception as restore_exc:
                 errors["binary"] = str(restore_exc)
             if stopped:
                 try:
-                    await asyncio.to_thread(self.backups.restore_application_snapshot, snapshot)
+                    await asyncio.to_thread(
+                        self.backups.restore_application_snapshot, snapshot
+                    )
                     recovery["configuration"] = True
                 except Exception as restore_exc:
                     errors["configuration"] = str(restore_exc)
             else:
-                errors["configuration"] = "Not restored because the application could not be stopped"
-            if was_running and plugin.manifest.daemon and recovery["binary"] and recovery["configuration"]:
+                errors["configuration"] = (
+                    "Not restored because the application could not be stopped"
+                )
+            if (
+                was_running
+                and plugin.manifest.daemon
+                and recovery["binary"]
+                and recovery["configuration"]
+            ):
                 try:
                     await supervisor.start(
-                        name=plugin.name, cmd=plugin.start_command(),
-                        cwd=plugin.working_directory(), env=plugin.extra_env(),
+                        name=plugin.name,
+                        cmd=plugin.start_command(),
+                        cwd=plugin.working_directory(),
+                        env=plugin.extra_env(),
                         log_dir=self.settings.config_dir / "logs",
                     )
                     if not await asyncio.to_thread(self._wait_healthy, plugin):
@@ -186,17 +233,41 @@ class ApplicationUpdater:
                 except Exception as restore_exc:
                     errors["process"] = str(restore_exc)
             outcome = "rolled_back" if all(recovery.values()) else "rollback_failed"
-            message = f"Update failed; previous version restored: {exc}" if outcome == "rolled_back" else f"Update failed; recovery incomplete: {exc}. {errors}"
+            message = (
+                f"Update failed; previous version restored: {exc}"
+                if outcome == "rolled_back"
+                else f"Update failed; recovery incomplete: {exc}. {errors}"
+            )
             set_job(plugin.name, outcome, message)
             from core.notifications import notify
+
             if outcome == "rolled_back":
-                await asyncio.to_thread(notify, "update_failures", f"Update rolled back: {plugin.name}", "The update failed and the previous version was restored.", "problem")
+                await asyncio.to_thread(
+                    notify,
+                    "update_failures",
+                    f"Update rolled back: {plugin.name}",
+                    "The update failed and the previous version was restored.",
+                    "problem",
+                )
             else:
-                await asyncio.to_thread(notify, "update_failures", f"Update failed: {plugin.name}", "Open Catalog for the recovery status and details.", "problem")
+                await asyncio.to_thread(
+                    notify,
+                    "update_failures",
+                    f"Update failed: {plugin.name}",
+                    "Open Catalog for the recovery status and details.",
+                    "problem",
+                )
             return {
-                "status": outcome, "name": plugin.name, "error": str(exc), "detail": message,
-                "snapshot": str(snapshot), "recovery": recovery, "recovery_errors": errors,
-                "recovery_install": str(previous_install) if previous_install.exists() else None,
+                "status": outcome,
+                "name": plugin.name,
+                "error": str(exc),
+                "detail": message,
+                "snapshot": str(snapshot),
+                "recovery": recovery,
+                "recovery_errors": errors,
+                "recovery_install": (
+                    str(previous_install) if previous_install.exists() else None
+                ),
             }
         finally:
             if discard_previous and previous_install.exists():
@@ -205,9 +276,17 @@ class ApplicationUpdater:
                 from core.cleanup import drop_update_backup
 
                 try:
-                    await asyncio.to_thread(drop_update_backup, self.settings, plugin.name)
-                except Exception as exc:  # the update itself worked; a leftover snapshot is harmless
-                    logger.warning("Could not remove the update snapshot for %s: %s", plugin.name, exc)
+                    await asyncio.to_thread(
+                        drop_update_backup, self.settings, plugin.name
+                    )
+                except (
+                    Exception
+                ) as exc:  # the update itself worked; a leftover snapshot is harmless
+                    logger.warning(
+                        "Could not remove the update snapshot for %s: %s",
+                        plugin.name,
+                        exc,
+                    )
 
     def _wait_healthy(self, plugin: BaseApplication, timeout: float = 45.0) -> bool:
         url = plugin.health_check_url()
@@ -231,7 +310,9 @@ def _set_aside(install_dir: Path, previous: Path) -> None:
     one old version per app.
     """
     if previous.exists():
-        raise RuntimeError(f"An earlier recovery copy must be resolved first: {previous}")
+        raise RuntimeError(
+            f"An earlier recovery copy must be resolved first: {previous}"
+        )
     for leftover in install_dir.parent.glob(f"{previous.name}*"):
         shutil.rmtree(leftover, ignore_errors=True)
     if install_dir.exists():
@@ -250,7 +331,9 @@ def _discard_later(path: Path) -> None:
         path.rename(trash)
     except OSError:
         trash = path
-    threading.Thread(target=shutil.rmtree, args=(trash,), kwargs={"ignore_errors": True}, daemon=True).start()
+    threading.Thread(
+        target=shutil.rmtree, args=(trash,), kwargs={"ignore_errors": True}, daemon=True
+    ).start()
 
 
 def _is_newer(latest: str | None, installed: str | None) -> bool:

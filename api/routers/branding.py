@@ -18,12 +18,16 @@ class BrandingPatch(BaseModel):
     title: Optional[str] = Field(default=None, max_length=branding_mod.MAX_TITLE_LEN)
     header_logo_only: Optional[bool] = None
     accent_color: Optional[str] = Field(default=None, max_length=16)
-    login_message: Optional[str] = Field(default=None, max_length=branding_mod.MAX_LOGIN_MESSAGE_LEN)
+    login_message: Optional[str] = Field(
+        default=None, max_length=branding_mod.MAX_LOGIN_MESSAGE_LEN
+    )
 
 
 def _ensure_authenticated(request: Request) -> str:
     if auth_manager.setup_required():
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Setup required.")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Setup required."
+        )
     return auth_manager.authenticate_request(request)
 
 
@@ -52,7 +56,10 @@ async def get_branding_file(slot: str):
 _ICON_CACHE = "public, max-age=3600"
 
 
-@router.get("/icon/{kind}", summary="The tab or home-screen icon: the custom favicon, else the default")
+@router.get(
+    "/icon/{kind}",
+    summary="The tab or home-screen icon: the custom favicon, else the default",
+)
 async def get_app_icon(kind: str):
     try:
         path, mime = branding_mod.resolve_app_icon(kind)
@@ -63,7 +70,10 @@ async def get_app_icon(kind: str):
     return FileResponse(path, media_type=mime, headers={"Cache-Control": _ICON_CACHE})
 
 
-@router.get("/manifest.webmanifest", summary="PWA manifest with the configured title and favicon")
+@router.get(
+    "/manifest.webmanifest",
+    summary="PWA manifest with the configured title and favicon",
+)
 async def get_web_manifest():
     return JSONResponse(
         branding_mod.web_manifest(),
@@ -75,7 +85,15 @@ async def get_web_manifest():
 @router.patch("", summary="Update brand title and/or accent color")
 async def patch_branding(body: BrandingPatch, request: Request) -> dict:
     _ensure_authenticated(request)
-    if all(value is None for value in (body.title, body.header_logo_only, body.accent_color, body.login_message)):
+    if all(
+        value is None
+        for value in (
+            body.title,
+            body.header_logo_only,
+            body.accent_color,
+            body.login_message,
+        )
+    ):
         raise HTTPException(status_code=400, detail="No branding fields to update.")
     if body.title is not None or body.header_logo_only is not None:
         branding_mod.set_title(body.title, header_logo_only=body.header_logo_only)

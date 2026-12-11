@@ -29,7 +29,9 @@ def _persist_vpn_policy(*, enabled: bool) -> None:
     try:
         settings.save()
     except Exception as exc:
-        logger.warning("Could not save VPN policy to settings (%s: %s)", type(exc).__name__, exc)
+        logger.warning(
+            "Could not save VPN policy to settings (%s: %s)", type(exc).__name__, exc
+        )
 
 
 @router.get("/status")
@@ -92,5 +94,7 @@ async def vpn_restart(request: Request) -> dict[str, Any]:
         await enforce_vpn_isolation()
         hold_for_tunnel(stopped)
         result["started_apps"] = []
-    result["status"] = "restarted" if result.get("tunnel_up") else result.get("status") or "error"
+    result["status"] = (
+        "restarted" if result.get("tunnel_up") else result.get("status") or "error"
+    )
     return result

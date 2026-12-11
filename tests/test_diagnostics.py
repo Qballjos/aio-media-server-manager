@@ -23,7 +23,9 @@ def test_catalog_counts_available_vs_installed(tmp_path: Path):
     plugin = catalog.get("sonarr")
     plugin.install_dir.mkdir(parents=True)
     assert not plugin.is_installed()
-    (plugin.install_dir / ".amm_installed.json").write_text('{"version": "x"}', encoding="utf-8")
+    (plugin.install_dir / ".amm_installed.json").write_text(
+        '{"version": "x"}', encoding="utf-8"
+    )
     counts = catalog.counts()
     assert counts["installed"] == 1
     assert counts["available"] == counts["catalog"] - 1
@@ -36,13 +38,17 @@ def test_debug_share_url_is_token_gated(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(settings, "media_dir", tmp_path / "media")
     monkeypatch.setattr(settings, "cache_dir", tmp_path / "cache")
     diagnostics.revoke_share()
-    diagnostics.record_error("unit", "example failure for debug share", traceback_text="internal stack frame")
+    diagnostics.record_error(
+        "unit", "example failure for debug share", traceback_text="internal stack frame"
+    )
     client = TestClient(create_app())
 
     missing = client.get("/debug/not-a-real-token")
     assert missing.status_code == 404
 
-    assert client.post("/api/diagnostics/share").status_code == 403  # every /api route waits for the first admin
+    assert (
+        client.post("/api/diagnostics/share").status_code == 403
+    )  # every /api route waits for the first admin
     auth_manager.create_admin("admin", "FixturePassword123!")
     assert client.post("/api/diagnostics/share").status_code == 401
     headers = {"Authorization": f"Bearer {auth_manager.issue_token('admin')}"}

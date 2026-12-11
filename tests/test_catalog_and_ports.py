@@ -91,8 +91,12 @@ def test_catalog_entries_hide_unsupported_architecture(tmp_path, monkeypatch):
             install_method=InstallMethod.GITHUB_RELEASE,
         )
 
-    monkeypatch.setattr("applications.base.detect_system_arch", lambda: PlatformArch.ARM64)
-    monkeypatch.setattr("applications.catalog.detect_system_arch", lambda: PlatformArch.ARM64)
+    monkeypatch.setattr(
+        "applications.base.detect_system_arch", lambda: PlatformArch.ARM64
+    )
+    monkeypatch.setattr(
+        "applications.catalog.detect_system_arch", lambda: PlatformArch.ARM64
+    )
     test_settings = Settings(
         config_dir=tmp_path / "config",
         install_dir=tmp_path / "apps",
@@ -116,8 +120,12 @@ def test_flaresolverr_hidden_on_arm64(tmp_path, monkeypatch):
     from core.wizard import WizardEngine
 
     assert FlaresolverrApp.manifest.supported_architectures == ("x86_64",)
-    monkeypatch.setattr("applications.base.detect_system_arch", lambda: PlatformArch.ARM64)
-    monkeypatch.setattr("applications.catalog.detect_system_arch", lambda: PlatformArch.ARM64)
+    monkeypatch.setattr(
+        "applications.base.detect_system_arch", lambda: PlatformArch.ARM64
+    )
+    monkeypatch.setattr(
+        "applications.catalog.detect_system_arch", lambda: PlatformArch.ARM64
+    )
     test_settings = Settings(
         config_dir=tmp_path / "config",
         install_dir=tmp_path / "apps",
@@ -136,8 +144,12 @@ def test_flaresolverr_hidden_on_arm64(tmp_path, monkeypatch):
     assert "flaresolverr" not in step10["selected"]
     assert "flaresolverr" not in engine._target_apps()
 
-    monkeypatch.setattr("applications.base.detect_system_arch", lambda: PlatformArch.X86_64)
-    monkeypatch.setattr("applications.catalog.detect_system_arch", lambda: PlatformArch.X86_64)
+    monkeypatch.setattr(
+        "applications.base.detect_system_arch", lambda: PlatformArch.X86_64
+    )
+    monkeypatch.setattr(
+        "applications.catalog.detect_system_arch", lambda: PlatformArch.X86_64
+    )
     x64_catalog = ApplicationCatalog(app_settings=test_settings)
     assert x64_catalog.is_visible("flaresolverr")
     assert "flaresolverr" in {row["name"] for row in x64_catalog.entries()}
@@ -160,7 +172,9 @@ def test_dockerfile_chromium_only_on_amd64():
             continue
         if "fonts-liberation chromium xvfb" in stripped:
             continue
-        if any(pkg in stripped.split() for pkg in ("chromium", "xvfb", "fonts-liberation")):
+        if any(
+            pkg in stripped.split() for pkg in ("chromium", "xvfb", "fonts-liberation")
+        ):
             unconditional.append(stripped)
     assert unconditional == []
 
@@ -184,7 +198,10 @@ def test_source_based_install_methods():
     assert catalog.get("bazarr").manifest.install_method == InstallMethod.GITHUB_RELEASE
     assert catalog.get("sabnzbd").manifest.preferred_patterns == (r"-src\.tar\.gz$",)
     assert catalog.get("seerr").manifest.install_method == InstallMethod.NODE_BUNDLE
-    assert catalog.get("seerr").install.__func__ is not catalog.get("sonarr").install.__func__
+    assert (
+        catalog.get("seerr").install.__func__
+        is not catalog.get("sonarr").install.__func__
+    )
 
 
 def test_catalog_exposes_help_urls():
@@ -293,13 +310,18 @@ def test_install_job_reports_configuration_result(monkeypatch, outcome, signed_i
         job = get_job("sonarr")
         assert job["status"] == ("started" if outcome == "success" else "failed")
         assert job["message"] == (
-            "" if outcome == "success" else "Automatic setup failed: Configuration failed"
+            ""
+            if outcome == "success"
+            else "Automatic setup failed: Configuration failed"
         )
     finally:
         clear_jobs()
 
 
-@pytest.mark.parametrize("busy_status,installed", [("queued", False), ("installing", False), ("configuring", True)])
+@pytest.mark.parametrize(
+    "busy_status,installed",
+    [("queued", False), ("installing", False), ("configuring", True)],
+)
 def test_repeated_install_preserves_active_job(monkeypatch, busy_status, installed):
     from types import SimpleNamespace
     from unittest.mock import AsyncMock, Mock
@@ -312,17 +334,24 @@ def test_repeated_install_preserves_active_job(monkeypatch, busy_status, install
     monkeypatch.setattr(install_jobs, "_jobs", {})
     monkeypatch.setattr(install_jobs, "_wiring_progress", {})
     monkeypatch.setattr(install_jobs, "time", SimpleNamespace(time=lambda: 100.0))
-    install_jobs.set_job("seerr", busy_status, "Building Seerr", wiring=busy_status == "configuring")
+    install_jobs.set_job(
+        "seerr", busy_status, "Building Seerr", wiring=busy_status == "configuring"
+    )
     if busy_status == "configuring":
         install_jobs.set_wiring_progress("Signing in to Seerr")
     previous = install_jobs.get_job("seerr")
     monkeypatch.setattr(install_jobs, "time", SimpleNamespace(time=lambda: 200.0))
     plugin = SimpleNamespace(
-        name="seerr", manifest=SimpleNamespace(display_name="Seerr"),
-        is_installed=Mock(return_value=installed), installed_metadata=Mock(return_value={}),
-        supports_current_arch=Mock(return_value=True), install=Mock(),
+        name="seerr",
+        manifest=SimpleNamespace(display_name="Seerr"),
+        is_installed=Mock(return_value=installed),
+        installed_metadata=Mock(return_value={}),
+        supports_current_arch=Mock(return_value=True),
+        install=Mock(),
     )
-    monkeypatch.setattr(catalog_router, "catalog", SimpleNamespace(get=lambda name: plugin))
+    monkeypatch.setattr(
+        catalog_router, "catalog", SimpleNamespace(get=lambda name: plugin)
+    )
     monkeypatch.setattr(catalog_router, "_ensure_authenticated", lambda request: None)
     finalize = AsyncMock(return_value={"wired": True})
     monkeypatch.setattr(catalog_router, "finalize_application_install", finalize)

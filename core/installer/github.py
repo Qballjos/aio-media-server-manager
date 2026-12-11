@@ -119,7 +119,9 @@ class GitHubReleaseClient:
                 )
                 time.sleep(2**attempt)
 
-        raise RuntimeError(f"Failed to fetch from GitHub API: {url} after {max_retries} attempts.")
+        raise RuntimeError(
+            f"Failed to fetch from GitHub API: {url} after {max_retries} attempts."
+        )
 
     def get_latest_release(self, repo: str) -> dict[str, Any]:
         """
@@ -128,7 +130,9 @@ class GitHubReleaseClient:
         url = f"https://api.github.com/repos/{repo}/releases/latest"
         resp = self._request_with_retries(url)
         if resp.status_code != 200:
-            raise RuntimeError(f"Cannot get latest release for {repo} (status {resp.status_code})")
+            raise RuntimeError(
+                f"Cannot get latest release for {repo} (status {resp.status_code})"
+            )
         return resp.json()
 
     def get_release_by_tag(self, repo: str, tag: str) -> dict[str, Any]:
@@ -139,7 +143,9 @@ class GitHubReleaseClient:
         url = f"https://api.github.com/repos/{repo}/releases/tags/{clean_tag}"
         resp = self._request_with_retries(url)
         if resp.status_code != 200:
-            raise RuntimeError(f"Cannot get release {tag} for {repo} (status {resp.status_code})")
+            raise RuntimeError(
+                f"Cannot get release {tag} for {repo} (status {resp.status_code})"
+            )
         return resp.json()
 
     def list_releases(self, repo: str, count: int = 10) -> list[dict[str, Any]]:
@@ -159,11 +165,15 @@ class GitHubReleaseClient:
         url = f"https://api.github.com/repos/{repo}/commits/{clean_ref}"
         resp = self._request_with_retries(url)
         if resp.status_code != 200:
-            raise RuntimeError(f"Cannot get commit {clean_ref} for {repo} (status {resp.status_code})")
+            raise RuntimeError(
+                f"Cannot get commit {clean_ref} for {repo} (status {resp.status_code})"
+            )
         data = resp.json()
         return data if isinstance(data, dict) else {}
 
-    def compare_commits(self, repo: str, base: str, head: str = "main") -> dict[str, Any]:
+    def compare_commits(
+        self, repo: str, base: str, head: str = "main"
+    ) -> dict[str, Any]:
         """Compare two refs. Status is head relative to base: ahead, behind, identical, diverged."""
         clean_base = (base or "").strip()
         clean_head = (head or "main").strip() or "main"
@@ -223,7 +233,9 @@ class GitHubReleaseClient:
         """
         assets: list[dict[str, Any]] = release.get("assets", [])
         if not assets:
-            raise ValueError(f"Release '{release.get('tag_name')}' contains no downloadable assets.")
+            raise ValueError(
+                f"Release '{release.get('tag_name')}' contains no downloadable assets."
+            )
 
         if arch == PlatformArch.UNKNOWN:
             raise ValueError(
@@ -238,7 +250,9 @@ class GitHubReleaseClient:
             name = asset.get("name", "")
             preferred_hit = bool(
                 preferred_patterns
-                and any(re.search(pat, name, re.IGNORECASE) for pat in preferred_patterns)
+                and any(
+                    re.search(pat, name, re.IGNORECASE) for pat in preferred_patterns
+                )
             )
             score = score_asset_match(name, arch, target_os)
             # Never install an asset that names a different CPU. preferred_patterns may
@@ -326,7 +340,9 @@ class GitHubReleaseClient:
     def _download_text(self, url: str) -> str:
         """Download small text file (like checksum file)."""
         try:
-            resp = self._session.get(url, headers=self._get_headers(), timeout=_DEFAULT_API_TIMEOUT)
+            resp = self._session.get(
+                url, headers=self._get_headers(), timeout=_DEFAULT_API_TIMEOUT
+            )
             if resp.status_code == 200:
                 return resp.text
         except requests.RequestException as exc:

@@ -93,7 +93,9 @@ class DiagnosticsStore:
                 "level": level,
                 "source": source,
                 "message": redact_log_line(message or ""),
-                "traceback": redact_log_line(traceback_text) if traceback_text else None,
+                "traceback": (
+                    redact_log_line(traceback_text) if traceback_text else None
+                ),
             }
         )
 
@@ -162,7 +164,9 @@ class DiagnosticsStore:
 
     def validate_token(self, token: str) -> bool:
         payload = self._read_share()
-        return bool(payload and secrets.compare_digest(str(payload.get("token") or ""), token))
+        return bool(
+            payload and secrets.compare_digest(str(payload.get("token") or ""), token)
+        )
 
     def build_report(self) -> dict[str, Any]:
         from applications.catalog import ApplicationCatalog
@@ -201,7 +205,10 @@ class DiagnosticsStore:
             "process_logs": logs,
             "storage": settings.as_serialisable_dict(),
             "library": LibraryLayout.from_settings(settings).as_dict(),
-            "errors": [{key: value for key, value in item.items() if key != "traceback"} for item in self.recent_errors(100)],
+            "errors": [
+                {key: value for key, value in item.items() if key != "traceback"}
+                for item in self.recent_errors(100)
+            ],
             "recyclarr": self._recyclarr_debug(),
             "vpn": self._vpn_debug(),
         }
@@ -225,11 +232,18 @@ class DiagnosticsStore:
     def _recyclarr_debug(self) -> dict[str, Any]:
         try:
             from applications.catalog import ApplicationCatalog
-            from core.recyclarr import git_executable, last_sync_payload, settings_path, yaml_path
+            from core.recyclarr import (
+                git_executable,
+                last_sync_payload,
+                settings_path,
+                yaml_path,
+            )
 
             catalog = ApplicationCatalog(app_settings=settings)
             plugin = catalog.get("recyclarr") if catalog.has("recyclarr") else None
-            config_dir = plugin.config_dir if plugin else settings.config_dir / "recyclarr"
+            config_dir = (
+                plugin.config_dir if plugin else settings.config_dir / "recyclarr"
+            )
             env = plugin.extra_env() if plugin else {}
             args = plugin.start_args() if plugin else []
             last = last_sync_payload(config_dir)
@@ -239,7 +253,10 @@ class DiagnosticsStore:
                     "ok": bool(last.get("ok")),
                     "returncode": last.get("returncode"),
                     "detail": redact_log_line(str(last.get("detail") or "")),
-                    "log": "\n".join(redact_log_line(line) for line in str(last.get("log") or "").splitlines()),
+                    "log": "\n".join(
+                        redact_log_line(line)
+                        for line in str(last.get("log") or "").splitlines()
+                    ),
                 }
             git_exe = git_executable()
             return {
@@ -306,7 +323,9 @@ class DiagnosticsStore:
         for name, lines in (report.get("process_logs") or {}).items():
             if not lines:
                 continue
-            log_blocks.append(f"<h3>{html.escape(name)}</h3>" + _pre("\n".join(lines[-40:])))
+            log_blocks.append(
+                f"<h3>{html.escape(name)}</h3>" + _pre("\n".join(lines[-40:]))
+            )
 
         return f"""<!DOCTYPE html>
 <html lang="en">

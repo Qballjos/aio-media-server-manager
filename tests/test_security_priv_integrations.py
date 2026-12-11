@@ -28,7 +28,9 @@ def test_read_text_nofollow_refuses_symlink(tmp_path: Path, secret: Path):
         read_text_nofollow(link)
 
 
-def test_sabnzbd_bootstrap_does_not_write_or_chmod_through_links(tmp_path: Path, secret: Path):
+def test_sabnzbd_bootstrap_does_not_write_or_chmod_through_links(
+    tmp_path: Path, secret: Path
+):
     config = tmp_path / "sabnzbd"
     config.mkdir()
     ini = config / "sabnzbd.ini"

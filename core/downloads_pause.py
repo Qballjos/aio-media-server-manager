@@ -52,7 +52,10 @@ def _clients() -> dict[str, Any]:
         from core.integrations.sabnzbd import SABnzbdClient
 
         plugin = catalog.get("sabnzbd")
-        clients["sabnzbd"] = SABnzbdClient(port=plugin.port, api_key=get_application_api_key("sabnzbd", plugin.config_dir))
+        clients["sabnzbd"] = SABnzbdClient(
+            port=plugin.port,
+            api_key=get_application_api_key("sabnzbd", plugin.config_dir),
+        )
     if "nzbget" in running and catalog.has("nzbget"):
         from core.integrations.nzbget import NZBGetClient
 
@@ -72,7 +75,11 @@ def _qbit(client: Any, action: str, hashes: list[str]) -> bool:
         return True
     legacy = {"stop": "pause", "start": "resume"}[action]
     for verb in (action, legacy):
-        resp = client.session.post(f"{client.base_url}/torrents/{verb}", data={"hashes": "|".join(hashes)}, timeout=10)
+        resp = client.session.post(
+            f"{client.base_url}/torrents/{verb}",
+            data={"hashes": "|".join(hashes)},
+            timeout=10,
+        )
         if resp.status_code != 404:
             return resp.status_code == 200
     return False
@@ -84,7 +91,11 @@ def pause_all(minutes: int | None = None) -> dict[str, Any]:
     stopped: list[str] = list(previous.get("torrents") or [])
     for name, client in _clients().items():
         if name == "sabnzbd":
-            res = client._request("config", {"name": "set_pause", "value": minutes}) if minutes else client._request("pause")
+            res = (
+                client._request("config", {"name": "set_pause", "value": minutes})
+                if minutes
+                else client._request("pause")
+            )
             applied[name] = res.get("status") is not False
         elif name == "nzbget":
             ok = client._call("pausedownload")
@@ -92,17 +103,27 @@ def pause_all(minutes: int | None = None) -> dict[str, Any]:
                 client._call("scheduleresume", [minutes * 60])
             applied[name] = bool(ok)
         else:
-            rows = client.session.get(f"{client.base_url}/torrents/info", timeout=10).json()
+            rows = client.session.get(
+                f"{client.base_url}/torrents/info", timeout=10
+            ).json()
             active = [
                 row["hash"]
                 for row in rows
-                if isinstance(row, dict) and not str(row.get("state") or "").startswith(("paused", "stopped"))
+                if isinstance(row, dict)
+                and not str(row.get("state") or "").startswith(("paused", "stopped"))
             ]
             applied[name] = _qbit(client, "stop", active)
             stopped = sorted(set(stopped) | set(active))
-    state = {"resume_at": time.time() + minutes * 60 if minutes else None, "torrents": stopped}
+    state = {
+        "resume_at": time.time() + minutes * 60 if minutes else None,
+        "torrents": stopped,
+    }
     _state_path().write_text(json.dumps(state), encoding="utf-8")
-    logger.info("Paused downloads %s (%s).", f"for {minutes} min" if minutes else "until resumed", applied)
+    logger.info(
+        "Paused downloads %s (%s).",
+        f"for {minutes} min" if minutes else "until resumed",
+        applied,
+    )
     return {"applied": applied, **pause_state()}
 
 

@@ -36,9 +36,13 @@ from webauthn.helpers.structs import (
 from core.auth import auth_manager, normalize_email
 from core import profile as profile_mod
 from core.passkeys import MAX_PASSKEYS, Purpose, relying_party
-from core.shared_credentials import save_shared_admin_credentials, shared_admin_credentials
+from core.shared_credentials import (
+    save_shared_admin_credentials,
+    shared_admin_credentials,
+)
 
 logger = logging.getLogger(__name__)
+
 
 class AuthRoute(APIRoute):
     def get_route_handler(self):
@@ -49,7 +53,10 @@ class AuthRoute(APIRoute):
                 return await handler(request)
             except RequestValidationError as exc:
                 # Validation must not echo submitted passwords or authenticator material.
-                errors = [{key: item[key] for key in ("loc", "msg", "type")} for item in exc.errors()]
+                errors = [
+                    {key: item[key] for key in ("loc", "msg", "type")}
+                    for item in exc.errors()
+                ]
                 raise HTTPException(status_code=422, detail=errors) from None
 
         return handle
@@ -173,7 +180,10 @@ async def auth_status(request: Request) -> dict:
             **visuals,
         }
     except HTTPException:
-        return {**_empty_auth(setup_required=False), "passkey_available": _passkey_available(request)}
+        return {
+            **_empty_auth(setup_required=False),
+            "passkey_available": _passkey_available(request),
+        }
 
 
 @router.post("/setup", summary="Create initial admin account")
@@ -183,7 +193,9 @@ async def setup_admin(req: SetupRequest, request: Request, response: Response) -
     Requires the one-time setup token printed in the manager log.
     """
     if not auth_manager.setup_required():
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Admin account already exists.")
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="Admin account already exists."
+        )
     auth_manager.check_setup_token(req.setup_token, _client_key(request))
     email = normalize_email(req.email)
     auth_manager.create_admin(username=req.username, password=req.password, email=email)
@@ -228,7 +240,9 @@ async def login(req: LoginRequest, request: Request, response: Response) -> dict
             response.headers["Cache-Control"] = "no-store"
             return {"status": "two_factor_required"}
         if not auth_manager.verify_two_factor(req.code, client=_client_key(request)):
-            raise HTTPException(status_code=401, detail="Invalid or already used verification code.")
+            raise HTTPException(
+                status_code=401, detail="Invalid or already used verification code."
+            )
 
     save_shared_admin_credentials(req.username, req.password)
     return _login_session(response, req.username)
@@ -274,18 +288,26 @@ async def two_factor_status(request: Request) -> dict:
 
 
 @router.post("/two-factor/setup")
-async def two_factor_setup(req: TwoFactorSetup, request: Request, response: Response) -> dict:
+async def two_factor_setup(
+    req: TwoFactorSetup, request: Request, response: Response
+) -> dict:
     username = _check_two_factor_password(request, req.password)
     secret, enrollment = auth_manager.begin_two_factor()
     issuer = "AIO Media Server Manager"
     label = f"{quote(issuer, safe='')}:{quote(username, safe='')}"
     query = urlencode({"secret": secret, "issuer": issuer})
     response.headers["Cache-Control"] = "no-store"
-    return {"secret": secret, "uri": f"otpauth://totp/{label}?{query}", "enrollment": enrollment}
+    return {
+        "secret": secret,
+        "uri": f"otpauth://totp/{label}?{query}",
+        "enrollment": enrollment,
+    }
 
 
 @router.post("/two-factor/enable")
-async def two_factor_enable(req: TwoFactorEnable, request: Request, response: Response) -> dict:
+async def two_factor_enable(
+    req: TwoFactorEnable, request: Request, response: Response
+) -> dict:
     username = auth_manager.authenticate_request(request)
     auth_manager.check_login_rate(request)
     codes = auth_manager.enable_two_factor(req.enrollment, req.code)
@@ -293,10 +315,16 @@ async def two_factor_enable(req: TwoFactorEnable, request: Request, response: Re
 
 
 @router.post("/two-factor/disable")
-async def two_factor_disable(req: TwoFactorDisable, request: Request, response: Response) -> dict:
+async def two_factor_disable(
+    req: TwoFactorDisable, request: Request, response: Response
+) -> dict:
     username = _check_two_factor_password(request, req.password)
-    if not auth_manager.verify_two_factor(req.code, disable=True, client=_client_key(request)):
-        raise HTTPException(status_code=400, detail="Invalid or already used verification code.")
+    if not auth_manager.verify_two_factor(
+        req.code, disable=True, client=_client_key(request)
+    ):
+        raise HTTPException(
+            status_code=400, detail="Invalid or already used verification code."
+        )
     return _refresh_two_factor_session(response, username)
 
 
@@ -325,7 +353,9 @@ def _passkey_origin(request: Request) -> tuple[str, str]:
     origin = request.headers.get("Origin", "")
     rp_id = relying_party(origin, request.headers.get("Host", ""))
     if rp_id is None:
-        raise HTTPException(status_code=400, detail="Passkeys require the dashboard's HTTPS address.")
+        raise HTTPException(
+            status_code=400, detail="Passkeys require the dashboard's HTTPS address."
+        )
     return origin, rp_id
 
 
@@ -354,20 +384,32 @@ def _origin_passkeys(origin: str) -> list[dict]:
 
 
 def _check_passkey_factor(code: str, request: Request) -> None:
-    if auth_manager.two_factor_enabled() and not auth_manager.verify_two_factor(code, client=_client_key(request)):
-        raise HTTPException(status_code=400, detail="Invalid or already used verification code.")
+    if auth_manager.two_factor_enabled() and not auth_manager.verify_two_factor(
+        code, client=_client_key(request)
+    ):
+        raise HTTPException(
+            status_code=400, detail="Invalid or already used verification code."
+        )
 
 
-def _claim_passkey_challenge(req: PasskeyResponse, purpose: Purpose, origin: str, binding: str) -> tuple[bytes, str]:
-    claimed = auth_manager.passkey_challenges.claim(req.challenge, purpose, origin, binding)
+def _claim_passkey_challenge(
+    req: PasskeyResponse, purpose: Purpose, origin: str, binding: str
+) -> tuple[bytes, str]:
+    claimed = auth_manager.passkey_challenges.claim(
+        req.challenge, purpose, origin, binding
+    )
     if claimed is None:
-        raise HTTPException(status_code=400, detail="Passkey request expired. Try again.")
+        raise HTTPException(
+            status_code=400, detail="Passkey request expired. Try again."
+        )
     return claimed
 
 
 def _parse_passkey_response(value: str) -> dict:
     data = json.loads(value)
-    client_data = parse_client_data_json(base64url_to_bytes(data["response"]["clientDataJSON"]))
+    client_data = parse_client_data_json(
+        base64url_to_bytes(data["response"]["clientDataJSON"])
+    )
     if client_data.cross_origin:
         raise ValueError("Cross-origin WebAuthn requests are unsupported")
     return data
@@ -390,7 +432,9 @@ async def passkey_status(request: Request) -> dict:
 
 
 @router.post("/passkeys/register/options")
-async def passkey_register_options(req: PasskeyRegistration, request: Request, response: Response) -> dict:
+async def passkey_register_options(
+    req: PasskeyRegistration, request: Request, response: Response
+) -> dict:
     origin, rp_id = _passkey_origin(request)
     username = _check_two_factor_password(request, req.password)
     existing = auth_manager.passkeys()
@@ -401,7 +445,10 @@ async def passkey_register_options(req: PasskeyRegistration, request: Request, r
         rp_id=rp_id,
         rp_name="AIO Media Server Manager",
         user_name=username,
-        exclude_credentials=[PublicKeyCredentialDescriptor(id=base64url_to_bytes(item["id"])) for item in existing],
+        exclude_credentials=[
+            PublicKeyCredentialDescriptor(id=base64url_to_bytes(item["id"]))
+            for item in existing
+        ],
         authenticator_selection=AuthenticatorSelectionCriteria(
             resident_key=ResidentKeyRequirement.REQUIRED,
             require_resident_key=True,
@@ -409,7 +456,11 @@ async def passkey_register_options(req: PasskeyRegistration, request: Request, r
         ),
     )
     auth_manager.passkey_challenges.add(
-        options.challenge, "register", origin, request.state.manager_session_id, req.name.strip() or "Passkey",
+        options.challenge,
+        "register",
+        origin,
+        request.state.manager_session_id,
+        req.name.strip() or "Passkey",
     )
     response.headers["Cache-Control"] = "no-store"
     return json.loads(options_to_json(options))
@@ -419,7 +470,9 @@ async def passkey_register_options(req: PasskeyRegistration, request: Request, r
 async def passkey_register(req: PasskeyResponse, request: Request) -> dict:
     auth_manager.authenticate_request(request)
     origin, rp_id = _passkey_origin(request)
-    challenge, name = _claim_passkey_challenge(req, "register", origin, request.state.manager_session_id)
+    challenge, name = _claim_passkey_challenge(
+        req, "register", origin, request.state.manager_session_id
+    )
     try:
         credential = verify_registration_response(
             credential=_parse_passkey_response(req.credential),
@@ -429,18 +482,27 @@ async def passkey_register(req: PasskeyResponse, request: Request) -> dict:
             require_user_verification=True,
         )
     except (WebAuthnException, KeyError, TypeError, ValueError, RecursionError):
-        raise HTTPException(status_code=400, detail="Could not verify the passkey.") from None
+        raise HTTPException(
+            status_code=400, detail="Could not verify the passkey."
+        ) from None
     credential_id = bytes_to_base64url(credential.credential_id)
-    added = auth_manager.add_passkey({
-        "id": credential_id,
-        "name": name,
-        "origin": origin,
-        "public_key": bytes_to_base64url(credential.credential_public_key),
-        "sign_count": credential.sign_count,
-    })
+    added = auth_manager.add_passkey(
+        {
+            "id": credential_id,
+            "name": name,
+            "origin": origin,
+            "public_key": bytes_to_base64url(credential.credential_public_key),
+            "sign_count": credential.sign_count,
+        }
+    )
     if not added:
-        raise _passkey_full() if len(auth_manager.passkeys()) >= MAX_PASSKEYS else HTTPException(
-            status_code=409, detail="This passkey is already registered.",
+        raise (
+            _passkey_full()
+            if len(auth_manager.passkeys()) >= MAX_PASSKEYS
+            else HTTPException(
+                status_code=409,
+                detail="This passkey is already registered.",
+            )
         )
     return {"id": credential_id, "name": name, "origin": origin}
 
@@ -457,7 +519,9 @@ async def passkey_remove(req: PasskeyRemoval, request: Request) -> dict:
 
 @router.post("/passkeys/login/options")
 async def passkey_login_options(
-    request: Request, response: Response, req: Optional[PasskeyLoginOptions] = None,
+    request: Request,
+    response: Response,
+    req: Optional[PasskeyLoginOptions] = None,
 ) -> dict:
     origin, rp_id = _passkey_origin(request)
     conditional = bool(req and req.conditional)
@@ -466,29 +530,47 @@ async def passkey_login_options(
         auth_manager.check_login_rate(request)
     passkeys = _origin_passkeys(origin)
     if auth_manager.setup_required() or not passkeys:
-        raise HTTPException(status_code=400, detail="No passkey is available at this dashboard address.")
+        raise HTTPException(
+            status_code=400, detail="No passkey is available at this dashboard address."
+        )
     options = generate_authentication_options(
         rp_id=rp_id,
-        allow_credentials=[] if conditional else [
-            PublicKeyCredentialDescriptor(id=base64url_to_bytes(item["id"])) for item in passkeys
-        ],
+        allow_credentials=(
+            []
+            if conditional
+            else [
+                PublicKeyCredentialDescriptor(id=base64url_to_bytes(item["id"]))
+                for item in passkeys
+            ]
+        ),
         user_verification=UserVerificationRequirement.REQUIRED,
     )
-    auth_manager.passkey_challenges.add(options.challenge, "login", origin, auth_manager.passkey_session_version())
+    auth_manager.passkey_challenges.add(
+        options.challenge, "login", origin, auth_manager.passkey_session_version()
+    )
     response.headers["Cache-Control"] = "no-store"
     return json.loads(options_to_json(options))
 
 
 @router.post("/passkeys/login")
-async def passkey_login(req: PasskeyResponse, request: Request, response: Response) -> dict:
+async def passkey_login(
+    req: PasskeyResponse, request: Request, response: Response
+) -> dict:
     origin, rp_id = _passkey_origin(request)
     auth_manager.check_login_rate(request)
-    challenge, _ = _claim_passkey_challenge(req, "login", origin, auth_manager.passkey_session_version())
+    challenge, _ = _claim_passkey_challenge(
+        req, "login", origin, auth_manager.passkey_session_version()
+    )
     if auth_manager.setup_required():
-        raise HTTPException(status_code=400, detail="No passkey is available at this dashboard address.")
+        raise HTTPException(
+            status_code=400, detail="No passkey is available at this dashboard address."
+        )
     try:
         data = _parse_passkey_response(req.credential)
-        passkey = next((item for item in _origin_passkeys(origin) if item["id"] == data.get("id")), None)
+        passkey = next(
+            (item for item in _origin_passkeys(origin) if item["id"] == data.get("id")),
+            None,
+        )
         if passkey is None:
             raise ValueError("Unknown credential")
         result = verify_authentication_response(
@@ -501,7 +583,9 @@ async def passkey_login(req: PasskeyResponse, request: Request, response: Respon
             require_user_verification=True,
         )
     except (WebAuthnException, KeyError, TypeError, ValueError, RecursionError):
-        raise HTTPException(status_code=400, detail="Could not verify the passkey.") from None
+        raise HTTPException(
+            status_code=400, detail="Could not verify the passkey."
+        ) from None
     auth_manager.update_passkey_sign_count(passkey["id"], result.new_sign_count)
     return _login_session(response, auth_manager.username())
 
@@ -593,13 +677,17 @@ async def patch_visuals(body: VisualsPatch, request: Request) -> dict:
             detail="Provide theme, locale, wallpaper, homepage_widget_debug, homepage_layout, homepage_hidden, homepage_sizes, homepage_grid or a glass_* value.",
         )
     if body.theme is not None and body.theme not in profile_mod.THEMES:
-        raise HTTPException(status_code=422, detail="theme must be dark, light, or system.")
+        raise HTTPException(
+            status_code=422, detail="theme must be dark, light, or system."
+        )
     if body.locale is not None and body.locale not in profile_mod.LOCALES:
         raise HTTPException(status_code=422, detail="locale must be en, nl, de, or fr.")
     if body.wallpaper is not None and body.wallpaper not in profile_mod.WALLPAPERS:
         raise HTTPException(
             status_code=422,
-            detail="wallpaper must be one of: " + ", ".join(sorted(profile_mod.WALLPAPERS)) + ".",
+            detail="wallpaper must be one of: "
+            + ", ".join(sorted(profile_mod.WALLPAPERS))
+            + ".",
         )
     visuals = profile_mod.save_visual_preferences(
         theme=body.theme,
@@ -659,16 +747,25 @@ class ProfilePatch(BaseModel):
 
 
 @router.patch("/profile", summary="Update profile without changing the password")
-async def update_profile(req: ProfilePatch, request: Request, response: Response) -> dict:
+async def update_profile(
+    req: ProfilePatch, request: Request, response: Response
+) -> dict:
     username = auth_manager.authenticate_request(request)
-    updated = auth_manager.update_profile(username, **req.model_dump(exclude_unset=True))
+    updated = auth_manager.update_profile(
+        username, **req.model_dump(exclude_unset=True)
+    )
     shared = shared_admin_credentials()
     if shared:
-        save_shared_admin_credentials(updated["username"], shared[1], email=updated["email"])
+        save_shared_admin_credentials(
+            updated["username"], shared[1], email=updated["email"]
+        )
     token = auth_manager.issue_token(updated["username"])
     csrf = auth_manager.set_session_cookies(response, token)
     return {
-        "status": "ok", **updated, "csrf_token": csrf, "avatar_url": _avatar_url(),
+        "status": "ok",
+        **updated,
+        "csrf_token": csrf,
+        "avatar_url": _avatar_url(),
     }
 
 
@@ -682,7 +779,9 @@ class AccountPatch(BaseModel):
 
 
 @router.patch("/account", summary="Update admin username, email, name, or password")
-async def update_account(req: AccountPatch, request: Request, response: Response) -> dict:
+async def update_account(
+    req: AccountPatch, request: Request, response: Response
+) -> dict:
     username = auth_manager.authenticate_request(request)
     updated = auth_manager.update_account(
         username,
@@ -694,7 +793,9 @@ async def update_account(req: AccountPatch, request: Request, response: Response
         last_name=req.last_name,
     )
     password_for_share = req.new_password or req.current_password
-    save_shared_admin_credentials(updated["username"], password_for_share, email=updated.get("email") or "")
+    save_shared_admin_credentials(
+        updated["username"], password_for_share, email=updated.get("email") or ""
+    )
     token = auth_manager.issue_token(updated["username"])
     csrf = auth_manager.set_session_cookies(response, token)
     return {

@@ -140,16 +140,27 @@ class UpdateScheduler:
         if not self.state_file.is_file():
             return False
         state = self.load_state()
-        stored = state.get("appliance") if isinstance(state.get("appliance"), dict) else {}
+        stored = (
+            state.get("appliance") if isinstance(state.get("appliance"), dict) else {}
+        )
         previous = str(stored.get("running_sha") or "")
         current = running_appliance_identity()
         running = str(current.get("running_sha") or "")
         if not previous or not running or _same_commit(previous, running):
             return False
-        state["appliance"] = {**stored, **{k: current[k] for k in ("installed_version", "running_sha", "channel")}}
+        state["appliance"] = {
+            **stored,
+            **{k: current[k] for k in ("installed_version", "running_sha", "channel")},
+        }
         self.save_state(state)
         from core.notifications import notify
-        notify("update_success", "Appliance updated", f"Now running {current['installed_version']}.", "info")
+
+        notify(
+            "update_success",
+            "Appliance updated",
+            f"Now running {current['installed_version']}.",
+            "info",
+        )
         return True
 
     @staticmethod
@@ -157,14 +168,19 @@ class UpdateScheduler:
         """Updated, or found already current: either way the app no longer belongs in the update list."""
         if not outcome:
             return False
-        return outcome.get("status") == "updated" or (outcome.get("status") == "skipped" and outcome.get("reason") == "already_current")
+        return outcome.get("status") == "updated" or (
+            outcome.get("status") == "skipped"
+            and outcome.get("reason") == "already_current"
+        )
 
     def forget_applied(self, name: str, outcome: dict[str, Any]) -> None:
         """Drop an app updated by hand (Catalog, Settings → Updates) from the list, as a scheduled apply does."""
         if not self._applied(outcome):
             return
         state = self.load_state()
-        state["available"] = [item for item in state.get("available") or [] if item.get("name") != name]
+        state["available"] = [
+            item for item in state.get("available") or [] if item.get("name") != name
+        ]
         self.save_state(state)
 
     def _refresh_github(self) -> None:
@@ -236,7 +252,11 @@ class UpdateScheduler:
                 if running and latest and _same_commit(running, latest):
                     continue
             cleaned.append(item)
-        appliance_out = dict(appliance) if isinstance(appliance, dict) else running_appliance_identity()
+        appliance_out = (
+            dict(appliance)
+            if isinstance(appliance, dict)
+            else running_appliance_identity()
+        )
         latest = str(appliance_out.get("latest_sha") or "")
         if running and latest and _same_commit(running, latest):
             appliance_out["update_available"] = False
@@ -282,7 +302,12 @@ class UpdateScheduler:
         state["available"] = available
         state["appliance"] = appliance
         self.save_state(state)
-        return {"checked_at": now_ts, "available": available, "skipped": skipped, "appliance": appliance}
+        return {
+            "checked_at": now_ts,
+            "available": available,
+            "skipped": skipped,
+            "appliance": appliance,
+        }
 
     async def apply_available(self, names: list[str] | None = None) -> dict[str, Any]:
         async with self._operation_lock:
@@ -304,7 +329,10 @@ class UpdateScheduler:
                 name = item.get("name")
                 if not name or (wanted is not None and str(name).lower() not in wanted):
                     continue
-                if item.get("kind") == "appliance" or str(name).lower() == APPLIANCE_NAME:
+                if (
+                    item.get("kind") == "appliance"
+                    or str(name).lower() == APPLIANCE_NAME
+                ):
                     results.append(
                         {
                             "name": name,
@@ -319,11 +347,15 @@ class UpdateScheduler:
                 plugin = catalog.get(name)
                 reason = self._skip_reason(plugin, supervisor)
                 if reason:
-                    results.append({"name": name, "status": "skipped", "reason": reason})
+                    results.append(
+                        {"name": name, "status": "skipped", "reason": reason}
+                    )
                     continue
                 current = await asyncio.to_thread(self.updater.update_available, plugin)
                 if not current.get("update_available"):
-                    results.append({"name": name, "status": "skipped", "reason": "already_current"})
+                    results.append(
+                        {"name": name, "status": "skipped", "reason": "already_current"}
+                    )
                     continue
                 outcome = await self.updater.update(plugin)
                 results.append(outcome)
@@ -341,7 +373,9 @@ class UpdateScheduler:
         self.save_state(state)
         return {"applied_at": state["last_apply_at"], "results": results}
 
-    async def tick(self, *, force_check: bool = False, force_apply: bool = False) -> dict[str, Any]:
+    async def tick(
+        self, *, force_check: bool = False, force_apply: bool = False
+    ) -> dict[str, Any]:
         async with self._operation_lock:
             return await self._tick(force_check=force_check, force_apply=force_apply)
 
@@ -356,7 +390,9 @@ class UpdateScheduler:
         if state.pop(key, None) is not None:
             self.save_state(state)
 
-    async def _tick(self, *, force_check: bool = False, force_apply: bool = False) -> dict[str, Any]:
+    async def _tick(
+        self, *, force_check: bool = False, force_apply: bool = False
+    ) -> dict[str, Any]:
         paused = pause_reason()
         if paused and not force_check:
             return {"status": "paused", "reason": paused}
@@ -390,7 +426,14 @@ class UpdateScheduler:
         held = is_quiet() or (window_active() and (deferred_check or deferred_apply))
         if not (force_check or force_apply):
             if held:
-                flags = {key: True for key, due in (("deferred_check", due_check), ("deferred_apply", due_apply)) if due}
+                flags = {
+                    key: True
+                    for key, due in (
+                        ("deferred_check", due_check),
+                        ("deferred_apply", due_apply),
+                    )
+                    if due
+                }
                 if flags:
                     self._set_deferred(**flags)
                 return {"status": "paused", "reason": "power_save"}
@@ -417,7 +460,9 @@ class UpdateScheduler:
                 report.update(await asyncio.to_thread(self.check_installed))
             applied = await self._apply_available()
             report["apply"] = applied
-            report["status"] = "applied" if applied.get("results") else report.get("status", "checked")
+            report["status"] = (
+                "applied" if applied.get("results") else report.get("status", "checked")
+            )
         return report
 
 
@@ -446,14 +491,35 @@ async def scheduler_loop() -> None:
         except Exception:
             logger.exception("cloudflared update failed")
             from core.notifications import notify
-            await asyncio.to_thread(notify, "update_failures", "cloudflared update failed", "The current version keeps running. See the appliance log.", "problem")
+
+            await asyncio.to_thread(
+                notify,
+                "update_failures",
+                "cloudflared update failed",
+                "The current version keeps running. See the appliance log.",
+                "problem",
+            )
         try:
             await scheduler.tick()
         except GitHubRateLimitError as exc:
             logger.warning("Scheduled update check hit GitHub rate limit: %s", exc)
             from core.notifications import notify
-            await asyncio.to_thread(notify, "update_failures", "Update check failed", "GitHub API quota is exhausted. See Settings → Updates.", "problem")
+
+            await asyncio.to_thread(
+                notify,
+                "update_failures",
+                "Update check failed",
+                "GitHub API quota is exhausted. See Settings → Updates.",
+                "problem",
+            )
         except Exception:
             logger.exception("Scheduled update tick failed")
             from core.notifications import notify
-            await asyncio.to_thread(notify, "update_failures", "Update check failed", "Open Settings → Updates to review the failure.", "problem")
+
+            await asyncio.to_thread(
+                notify,
+                "update_failures",
+                "Update check failed",
+                "Open Settings → Updates to review the failure.",
+                "problem",
+            )

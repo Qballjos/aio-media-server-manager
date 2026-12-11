@@ -63,7 +63,9 @@ def detect_system_os() -> PlatformOS:
 # Regex patterns matching architectures in release asset filenames
 _ARCH_PATTERNS: dict[PlatformArch, list[re.Pattern[str]]] = {
     PlatformArch.X86_64: [
-        re.compile(r"(?:^|[-_.])(?:x86_64|amd64|x64|linux64|x86-64)(?:[-_.]|$)", re.IGNORECASE),
+        re.compile(
+            r"(?:^|[-_.])(?:x86_64|amd64|x64|linux64|x86-64)(?:[-_.]|$)", re.IGNORECASE
+        ),
         re.compile(r"[-_]core[-_]x64(?:[-_.]|$)", re.IGNORECASE),
         re.compile(r"[-_]netcore[-_]linux[-_]x64(?:[-_.]|$)", re.IGNORECASE),
     ],
@@ -199,7 +201,13 @@ def score_asset_match(
     filename: str,
     arch: PlatformArch,
     target_os: PlatformOS = PlatformOS.LINUX,
-    preferred_extensions: Sequence[str] = (".tar.gz", ".tgz", ".tar.xz", ".zip", ".deb"),
+    preferred_extensions: Sequence[str] = (
+        ".tar.gz",
+        ".tgz",
+        ".tar.xz",
+        ".zip",
+        ".deb",
+    ),
 ) -> int:
     """
     Score how well an asset filename fits the target architecture, OS, and format.
@@ -208,7 +216,9 @@ def score_asset_match(
     name_lower = filename.lower()
 
     # Reject obvious non-binary files (sources, checksums, signatures)
-    if name_lower.endswith((".sha256", ".sha512", ".asc", ".sig", ".md5", ".txt", ".json")):
+    if name_lower.endswith(
+        (".sha256", ".sha512", ".asc", ".sig", ".md5", ".txt", ".json")
+    ):
         return -1
     if "source" in name_lower or "symbols" in name_lower:
         return -1
@@ -225,7 +235,19 @@ def score_asset_match(
     # Match OS
     if target_os == PlatformOS.LINUX:
         # Avoid windows or macos builds
-        if any(w in name_lower for w in ("windows", "win32", "win64", ".exe", ".msi", "macos", "osx", "darwin")):
+        if any(
+            w in name_lower
+            for w in (
+                "windows",
+                "win32",
+                "win64",
+                ".exe",
+                ".msi",
+                "macos",
+                "osx",
+                "darwin",
+            )
+        ):
             return -1
         if "linux" in name_lower:
             score += 50

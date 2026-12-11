@@ -52,7 +52,11 @@ def _take(request: Request, key: str, provider: str) -> MediaAttempt:
     browser = request.cookies.get(_ATTEMPT_COOKIE, "")
     with _pending_lock:
         attempt = _pending.get(key)
-        if attempt and attempt.provider == provider and secrets.compare_digest(attempt.browser, browser):
+        if (
+            attempt
+            and attempt.provider == provider
+            and secrets.compare_digest(attempt.browser, browser)
+        ):
             del _pending[key]
             if attempt.expires > time.monotonic():
                 return attempt
@@ -63,7 +67,9 @@ def _media_server_id(expected_provider: str) -> str:
     with _seerr_client() as seerr:
         provider, server_id = seerr.media_user_source()
     if provider != expected_provider:
-        raise HTTPException(409, "This provider is not the configured media source in Seerr.")
+        raise HTTPException(
+            409, "This provider is not the configured media source in Seerr."
+        )
     return server_id
 
 
@@ -92,7 +98,9 @@ def logout_member(request: Request, response: Response):
 
 
 @router.post("/{provider}")
-def begin_media_sign_in(provider: Literal["jellyfin", "plex"], request: Request, response: Response):
+def begin_media_sign_in(
+    provider: Literal["jellyfin", "plex"], request: Request, response: Response
+):
     auth_manager.check_login_rate(request)
     if auth_manager.setup_required():
         raise HTTPException(409, "Complete administrator setup first.")
@@ -105,17 +113,29 @@ def begin_media_sign_in(provider: Literal["jellyfin", "plex"], request: Request,
         url, secret = begin_plex_sign_in(key)
         prompt = {"authorize_url": url}
     browser = secrets.token_hex(24)
-    _remember(key, MediaAttempt(browser, provider, secret, server_id, time.monotonic() + _ATTEMPT_TTL))
+    _remember(
+        key,
+        MediaAttempt(
+            browser, provider, secret, server_id, time.monotonic() + _ATTEMPT_TTL
+        ),
+    )
     response.set_cookie(
-        _ATTEMPT_COOKIE, browser, path="/api/media-login",
-        httponly=True, secure=settings.secure_cookies, samesite="lax", max_age=_ATTEMPT_TTL,
+        _ATTEMPT_COOKIE,
+        browser,
+        path="/api/media-login",
+        httponly=True,
+        secure=settings.secure_cookies,
+        samesite="lax",
+        max_age=_ATTEMPT_TTL,
     )
     response.headers["Cache-Control"] = "no-store"
     return {"attempt": key, "expires_in": _ATTEMPT_TTL, **prompt}
 
 
 @router.post("/{provider}/complete")
-def complete_media_sign_in(provider: Literal["jellyfin", "plex"], request: Request, response: Response):
+def complete_media_sign_in(
+    provider: Literal["jellyfin", "plex"], request: Request, response: Response
+):
     key = request.headers.get(_ATTEMPT_HEADER, "")
     attempt = _take(request, key, provider)
     server_id = attempt.server_id
@@ -136,11 +156,16 @@ def complete_media_sign_in(provider: Literal["jellyfin", "plex"], request: Reque
         raise HTTPException(403, "The account belongs to a different media server.")
     if attempt.expires <= time.monotonic():
         raise HTTPException(404, "Sign-in attempt expired.")
-    token = auth_manager.issue_member_token(provider, server_id, account_id, library_token=library_token)
+    token = auth_manager.issue_member_token(
+        provider, server_id, account_id, library_token=library_token
+    )
     csrf_token = auth_manager.set_session_cookies(response, token)
     response.delete_cookie(
-        _ATTEMPT_COOKIE, path="/api/media-login",
-        httponly=True, secure=settings.secure_cookies, samesite="lax",
+        _ATTEMPT_COOKIE,
+        path="/api/media-login",
+        httponly=True,
+        secure=settings.secure_cookies,
+        samesite="lax",
     )
     return {"account_id": account_id, "csrf_token": csrf_token}
 

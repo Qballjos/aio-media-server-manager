@@ -22,7 +22,9 @@ _MIN_PNG = bytes.fromhex(
 )
 
 
-def _client(tmp_path: Path, monkeypatch) -> tuple[TestClient, dict[str, str], BackupJobs]:
+def _client(
+    tmp_path: Path, monkeypatch
+) -> tuple[TestClient, dict[str, str], BackupJobs]:
     import core.branding as branding_mod
 
     cfg = Settings(
@@ -42,7 +44,11 @@ def _client(tmp_path: Path, monkeypatch) -> tuple[TestClient, dict[str, str], Ba
     monkeypatch.setattr(backups_router, "manager", jobs.manager)
     auth_manager._rate._hits.clear()
     client = TestClient(create_app())
-    body = {"username": "admin", "email": "admin@example.com", "password": "StrongPassword123!"}
+    body = {
+        "username": "admin",
+        "email": "admin@example.com",
+        "password": "StrongPassword123!",
+    }
     ensure_token = getattr(auth_manager, "ensure_setup_token", None)
     if ensure_token is not None:  # first-run setup token, when this build requires one
         body["setup_token"] = ensure_token()
@@ -93,9 +99,16 @@ def test_branding_upload_stops_streamed_body_at_cap(tmp_path: Path, monkeypatch)
     assert not any((tmp_path / "config").rglob("header.*"))
 
 
-def test_branding_upload_under_cap_still_validates_and_saves(tmp_path: Path, monkeypatch):
+def test_branding_upload_under_cap_still_validates_and_saves(
+    tmp_path: Path, monkeypatch
+):
     client, headers, _ = _client(tmp_path, monkeypatch)
-    assert client.put("/api/branding/header", content=b"not an image", headers=headers).status_code == 422
+    assert (
+        client.put(
+            "/api/branding/header", content=b"not an image", headers=headers
+        ).status_code
+        == 422
+    )
     ok = client.put("/api/branding/header", content=_MIN_PNG, headers=headers)
     assert ok.status_code == 200, ok.text
     assert ok.json()["slots"]["header"]["custom"] is True
@@ -109,7 +122,9 @@ def test_backup_upload_rejects_declared_oversize(tmp_path: Path, monkeypatch):
     assert list(jobs.manager.backup_root.iterdir()) == []
 
 
-def test_backup_upload_stops_streamed_body_and_leaves_no_partial(tmp_path: Path, monkeypatch):
+def test_backup_upload_stops_streamed_body_and_leaves_no_partial(
+    tmp_path: Path, monkeypatch
+):
     client, headers, jobs = _client(tmp_path, monkeypatch)
     monkeypatch.setattr(backups_router, "_UPLOAD_LIMIT", 128)
     res = client.post("/api/backups/upload", content=_chunks(1024), headers=headers)
@@ -121,7 +136,9 @@ def test_backup_upload_under_cap_is_renamed_into_place(tmp_path: Path, monkeypat
     client, headers, jobs = _client(tmp_path, monkeypatch)
     payload = _tarball()
     monkeypatch.setattr(backups_router, "_UPLOAD_LIMIT", len(payload))
-    res = client.post("/api/backups/upload?filename=amm-test.tar.gz", content=payload, headers=headers)
+    res = client.post(
+        "/api/backups/upload?filename=amm-test.tar.gz", content=payload, headers=headers
+    )
     assert res.status_code == 201, res.text
     names = sorted(p.name for p in jobs.manager.backup_root.iterdir())
     assert "amm-test.tar.gz" in names

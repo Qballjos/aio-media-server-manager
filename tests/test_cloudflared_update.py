@@ -69,7 +69,13 @@ def make(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(cu, "is_quiet", lambda: False)
     monkeypatch.setattr(cu, "notify", lambda *args, **kwargs: [])
 
-    def build(latest: str = "2026.2.0", *, state=ProcessState.STOPPED, digest=True, **overrides):
+    def build(
+        latest: str = "2026.2.0",
+        *,
+        state=ProcessState.STOPPED,
+        digest=True,
+        **overrides,
+    ):
         cfg = Settings(
             config_dir=tmp_path / "config",
             download_dir=tmp_path / "dl",
@@ -108,7 +114,9 @@ async def test_nothing_is_downloaded_when_current(make):
     assert not tunnel.managed_binary.exists()
 
 
-@pytest.mark.parametrize("off", ["cloudflare_tunnel_enabled", "cloudflared_auto_update"])
+@pytest.mark.parametrize(
+    "off", ["cloudflare_tunnel_enabled", "cloudflared_auto_update"]
+)
 async def test_off_when_tunnel_or_updates_are_disabled(make, off):
     updater, tunnel, *_ = make(**{off: False})
     assert (await updater.tick())["status"] == "off"
@@ -131,17 +139,23 @@ async def test_refuses_a_release_without_a_checksum(make):
 async def test_running_tunnel_restarts_on_the_new_binary(make, monkeypatch):
     updater, tunnel, supervisor, _ = make(state=ProcessState.RUNNING)
     monkeypatch.setattr(tunnel, "_metrics_ready", lambda: True)
-    supervisor.status = lambda name: ProcessState.STOPPED if "stop" in supervisor.calls else ProcessState.RUNNING
+    supervisor.status = lambda name: (
+        ProcessState.STOPPED if "stop" in supervisor.calls else ProcessState.RUNNING
+    )
     await updater.tick()
     assert supervisor.calls == ["stop", str(tunnel.managed_binary)]
 
 
-async def test_a_release_that_cannot_connect_is_rolled_back_and_not_retried(make, monkeypatch):
+async def test_a_release_that_cannot_connect_is_rolled_back_and_not_retried(
+    make, monkeypatch
+):
     updater, tunnel, supervisor, bundled = make(state=ProcessState.RUNNING)
     ready = iter([True])  # connected before the update, never after
     monkeypatch.setattr(tunnel, "_metrics_ready", lambda: next(ready, False))
     supervisor.status = lambda name: (
-        ProcessState.STOPPED if supervisor.calls[-1:] == ["stop"] else ProcessState.RUNNING
+        ProcessState.STOPPED
+        if supervisor.calls[-1:] == ["stop"]
+        else ProcessState.RUNNING
     )
     monkeypatch.setattr(cu, "_CONNECT_ATTEMPTS", 2)
     monkeypatch.setattr(cu, "_CONNECT_DELAY", 0)
@@ -174,4 +188,6 @@ def test_the_switch_is_saved_through_settings(tmp_path, monkeypatch, setup_compl
     resp = client.patch("/api/settings", json={"cloudflared_auto_update": False})
     assert resp.status_code == 200
     assert cfg.cloudflared_auto_update is False
-    assert "cloudflared_auto_update" in (cfg.config_dir / "amm_config.json").read_text(encoding="utf-8")
+    assert "cloudflared_auto_update" in (cfg.config_dir / "amm_config.json").read_text(
+        encoding="utf-8"
+    )

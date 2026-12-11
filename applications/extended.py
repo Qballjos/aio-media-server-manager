@@ -7,7 +7,13 @@ from pathlib import Path
 
 from applications.arr import ArrApplication
 from applications.base import SimpleApplication
-from applications.install_helpers import child_python, create_venv, run_app_tool, venv_bin, write_runner
+from applications.install_helpers import (
+    child_python,
+    create_venv,
+    run_app_tool,
+    venv_bin,
+    write_runner,
+)
 from applications.manifest import AppCategory, AppManifest, AppTier, InstallMethod
 from core.installer import AppInstaller, InstallResult
 
@@ -219,7 +225,9 @@ class BazarrApp(SimpleApplication):
         if requirements.is_file():
             cmd.extend(["-r", str(requirements)])
         else:
-            cmd.extend(["Pillow>=9.0.0", "lxml>=4.3.0", "numpy>=1.12.0,<2.4.0", "setuptools"])
+            cmd.extend(
+                ["Pillow>=9.0.0", "lxml>=4.3.0", "numpy>=1.12.0,<2.4.0", "setuptools"]
+            )
         run_app_tool(cmd, check=True, capture_output=True, text=True)
         return venv_bin(venv_dir, "python")
 
@@ -254,7 +262,13 @@ class BazarrApp(SimpleApplication):
 
     def start_args(self) -> list[str]:
         self._seed_auth()
-        return ["--no-update", "--config", str(self.config_dir), "--port", str(self.port)]
+        return [
+            "--no-update",
+            "--config",
+            str(self.config_dir),
+            "--port",
+            str(self.port),
+        ]
 
     def post_install(self) -> None:
         self._seed_auth()
@@ -267,7 +281,9 @@ class BazarrApp(SimpleApplication):
         if not creds:
             return
         username, password = creds
-        patch_bazarr_auth_yaml(self.config_dir / "config" / "config.yaml", username, password)
+        patch_bazarr_auth_yaml(
+            self.config_dir / "config" / "config.yaml", username, password
+        )
 
 
 class RecyclarrApp(SimpleApplication):
@@ -342,7 +358,9 @@ class NeutarrApp(SimpleApplication):
         legacy = self.config_dir.parent / "stateful"
         if legacy.is_dir() and not stateful.exists():
             self.config_dir.mkdir(parents=True, exist_ok=True)
-            with tempfile.TemporaryDirectory(prefix=".stateful-", dir=self.config_dir) as work:
+            with tempfile.TemporaryDirectory(
+                prefix=".stateful-", dir=self.config_dir
+            ) as work:
                 staged = Path(work) / "stateful"
                 shutil.copytree(legacy, staged, symlinks=True)
                 staged.rename(stateful)
@@ -391,8 +409,16 @@ class NeutarrApp(SimpleApplication):
         npm = shutil.which("npm")
         if npm and (frontend / "package.json").is_file():
             # package.json scripts live in the PUID-owned install dir: never run them as root.
-            run_app_tool([npm, "ci"], cwd=frontend, check=True, capture_output=True, text=True)
-            run_app_tool([npm, "run", "build"], cwd=frontend, check=True, capture_output=True, text=True)
+            run_app_tool(
+                [npm, "ci"], cwd=frontend, check=True, capture_output=True, text=True
+            )
+            run_app_tool(
+                [npm, "run", "build"],
+                cwd=frontend,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
         python = venv_bin(venv_dir, "python")
         runner = self.install_dir / "neutarr"
         write_runner(

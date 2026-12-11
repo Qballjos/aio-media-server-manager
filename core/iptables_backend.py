@@ -21,7 +21,9 @@ _PROBE = ["-C", "OUTPUT", "-m", "owner", "--uid-owner", "0", "-j", "ACCEPT"]
 
 def _supports_owner_match(binary: str) -> bool:
     try:
-        result = subprocess.run([binary, *_PROBE], capture_output=True, text=True, timeout=5)
+        result = subprocess.run(
+            [binary, *_PROBE], capture_output=True, text=True, timeout=5
+        )
     except (OSError, subprocess.TimeoutExpired):
         return False
     # 0: rule exists, 1: rule absent. Anything else means the match or table is unusable.
@@ -38,6 +40,10 @@ def iptables_binary(name: str = "iptables") -> str | None:
     if _supports_owner_match(default):
         return default
     if _supports_owner_match(legacy):
-        logger.info("Using %s: %s cannot load the xtables matches on this kernel.", legacy, default)
+        logger.info(
+            "Using %s: %s cannot load the xtables matches on this kernel.",
+            legacy,
+            default,
+        )
         return legacy
     return default

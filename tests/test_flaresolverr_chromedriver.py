@@ -18,14 +18,18 @@ def test_driver_is_fetched_once_per_chrome_major(tmp_path, monkeypatch):
 
     def urlopen(url, timeout):
         fetched.append(url)
-        return io.BytesIO(archive.getvalue() if url.endswith(".zip") else f"{major[0]}.0.1.2".encode())
+        return io.BytesIO(
+            archive.getvalue() if url.endswith(".zip") else f"{major[0]}.0.1.2".encode()
+        )
 
     monkeypatch.setattr(community, "FLARESOLVERR_DRIVER_LINK", link)
     monkeypatch.setattr(community.urllib.request, "urlopen", urlopen)
     monkeypatch.setattr(
         community.subprocess,
         "run",
-        lambda cmd, **_: subprocess.CompletedProcess(cmd, 0, f"Chromium {major[0]}.0.1.2\n"),
+        lambda cmd, **_: subprocess.CompletedProcess(
+            cmd, 0, f"Chromium {major[0]}.0.1.2\n"
+        ),
     )
     from core.vpn import vpn_manager
     from core.vpn_isolation import VPN_APP_UID

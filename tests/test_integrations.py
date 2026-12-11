@@ -10,7 +10,10 @@ from fastapi.testclient import TestClient
 
 from api.app import create_app
 from core.crypto import secret_store
-from core.integrations.credentials import get_application_api_key, set_application_api_key
+from core.integrations.credentials import (
+    get_application_api_key,
+    set_application_api_key,
+)
 from core.integrations.bazarr import BazarrClient
 from core.integrations.hooks import (
     write_neutarr_config,
@@ -35,13 +38,18 @@ def test_credentials_discovery(tmp_path: Path):
     app_cfg_dir = tmp_path / "sonarr"
     app_cfg_dir.mkdir(parents=True)
     xml_file = app_cfg_dir / "config.xml"
-    xml_file.write_text("<Config><ApiKey>0123456789abcdef0123456789abcdef</ApiKey></Config>", encoding="utf-8")
+    xml_file.write_text(
+        "<Config><ApiKey>0123456789abcdef0123456789abcdef</ApiKey></Config>",
+        encoding="utf-8",
+    )
 
     key = get_application_api_key("sonarr", app_config_dir=app_cfg_dir)
     assert key == "0123456789abcdef0123456789abcdef"
 
     # Verify persisted in SecretStore
-    assert secret_store.get_secret("sonarr_api_key") == "0123456789abcdef0123456789abcdef"
+    assert (
+        secret_store.get_secret("sonarr_api_key") == "0123456789abcdef0123456789abcdef"
+    )
 
     # Test explicit set
     set_application_api_key("radarr", "fedcba9876543210fedcba9876543210")
@@ -54,7 +62,10 @@ def test_credentials_discovery(tmp_path: Path):
         '[misc]\napi_key = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"\nusername = amm\n',
         encoding="utf-8",
     )
-    assert get_application_api_key("sabnzbd", app_config_dir=sab_dir) == "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    assert (
+        get_application_api_key("sabnzbd", app_config_dir=sab_dir)
+        == "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    )
 
     seerr_dir = tmp_path / "seerr"
     seerr_dir.mkdir()
@@ -62,7 +73,10 @@ def test_credentials_discovery(tmp_path: Path):
         '{"main":{"apiKey":"seerr-api-key-abcdefghijklmnopqrstuvwxyz"}}',
         encoding="utf-8",
     )
-    assert get_application_api_key("seerr", app_config_dir=seerr_dir) == "seerr-api-key-abcdefghijklmnopqrstuvwxyz"
+    assert (
+        get_application_api_key("seerr", app_config_dir=seerr_dir)
+        == "seerr-api-key-abcdefghijklmnopqrstuvwxyz"
+    )
 
     baz_dir = tmp_path / "bazarr"
     (baz_dir / "config").mkdir(parents=True)
@@ -70,12 +84,17 @@ def test_credentials_discovery(tmp_path: Path):
         "auth:\n  apikey: abcdef0123456789abcdef0123456789\n  username: amm\nsonarr:\n  apikey: ''\n",
         encoding="utf-8",
     )
-    assert get_application_api_key("bazarr", app_config_dir=baz_dir) == "abcdef0123456789abcdef0123456789"
-
-    set_application_api_key("jellyfin", "jf-user-supplied-key-abcdefghijklmnopqrstuvwxyz")
-    assert get_application_api_key("jellyfin", app_config_dir=tmp_path / "jellyfin-empty") == (
-        "jf-user-supplied-key-abcdefghijklmnopqrstuvwxyz"
+    assert (
+        get_application_api_key("bazarr", app_config_dir=baz_dir)
+        == "abcdef0123456789abcdef0123456789"
     )
+
+    set_application_api_key(
+        "jellyfin", "jf-user-supplied-key-abcdefghijklmnopqrstuvwxyz"
+    )
+    assert get_application_api_key(
+        "jellyfin", app_config_dir=tmp_path / "jellyfin-empty"
+    ) == ("jf-user-supplied-key-abcdefghijklmnopqrstuvwxyz")
 
 
 @patch("requests.get")
@@ -106,7 +125,9 @@ def test_sabnzbd_client(mock_get):
             payload = {"status": True, "config": {"servers": list(servers)}}
         elif mode == "del_config":
             ident = str((params or {}).get("keyword") or "").lower()
-            servers[:] = [row for row in servers if str(row.get("name") or "").lower() != ident]
+            servers[:] = [
+                row for row in servers if str(row.get("name") or "").lower() != ident
+            ]
         mock_resp.content = b"{}"
         mock_resp.json.return_value = payload
         return mock_resp
@@ -119,16 +140,23 @@ def test_sabnzbd_client(mock_get):
     cat_call = next(
         call.kwargs["params"]
         for call in mock_get.call_args_list
-        if call.kwargs["params"].get("mode") == "set_config" and call.kwargs["params"].get("section") == "categories"
+        if call.kwargs["params"].get("mode") == "set_config"
+        and call.kwargs["params"].get("section") == "categories"
     )
     assert cat_call["name"] == "sonarr"
     assert cat_call["dir"] == "tv"
     mock_get.reset_mock()
-    assert client.add_news_server(host="news.example.com", username="nzb-user", password="secret") is True
+    assert (
+        client.add_news_server(
+            host="news.example.com", username="nzb-user", password="secret"
+        )
+        is True
+    )
     server_calls = [
         call.kwargs["params"]
         for call in mock_get.call_args_list
-        if call.kwargs["params"].get("mode") == "set_config" and call.kwargs["params"].get("section") == "servers"
+        if call.kwargs["params"].get("mode") == "set_config"
+        and call.kwargs["params"].get("section") == "servers"
     ]
     assert len(server_calls) == 1
     saved = server_calls[0]
@@ -139,7 +167,10 @@ def test_sabnzbd_client(mock_get):
     assert saved["password"] == "secret"
     assert saved["ssl"] == "1"
     assert saved["enable"] == "1"
-    assert not any(call.kwargs["params"].get("mode") == "addserver" for call in mock_get.call_args_list)
+    assert not any(
+        call.kwargs["params"].get("mode") == "addserver"
+        for call in mock_get.call_args_list
+    )
 
 
 @patch("requests.get")
@@ -158,7 +189,9 @@ def test_sabnzbd_news_server_skips_existing_and_drops_junk_rows(mock_get):
             payload = {"config": {"servers": list(servers)}, "status": True}
         elif mode == "del_config":
             ident = str((params or {}).get("keyword") or "").lower()
-            servers[:] = [row for row in servers if str(row.get("name") or "").lower() != ident]
+            servers[:] = [
+                row for row in servers if str(row.get("name") or "").lower() != ident
+            ]
             payload = {"status": True}
         else:
             payload = {"status": True}
@@ -168,11 +201,15 @@ def test_sabnzbd_news_server_skips_existing_and_drops_junk_rows(mock_get):
 
     mock_get.side_effect = fake_get
     client = SABnzbdClient(api_key="k")
-    assert client.add_news_server(host="news.example.com", username="u", password="p") is True
+    assert (
+        client.add_news_server(host="news.example.com", username="u", password="p")
+        is True
+    )
     names = {row["name"] for row in servers}
     assert names == {"news.example.com"}
     assert not any(
-        call.kwargs["params"].get("mode") == "set_config" for call in mock_get.call_args_list
+        call.kwargs["params"].get("mode") == "set_config"
+        for call in mock_get.call_args_list
     )
 
 
@@ -239,7 +276,9 @@ def test_sabnzbd_bootstrap_ini_includes_usenet(tmp_path: Path):
     assert "port = 8085" in path.read_text(encoding="utf-8")
 
 
-def test_ensure_sabnzbd_public_access_sets_exposure_and_whitelist(tmp_path: Path, monkeypatch):
+def test_ensure_sabnzbd_public_access_sets_exposure_and_whitelist(
+    tmp_path: Path, monkeypatch
+):
     from core.integrations.sabnzbd import ensure_sabnzbd_public_access
     from core.public_hostnames import save_hostnames
     from core.settings import Settings
@@ -291,8 +330,13 @@ def test_sabnzbd_post_install_seeds_ini_and_api_key(tmp_path: Path, monkeypatch)
             "connections": 12,
         },
     )
-    monkeypatch.setattr("core.shared_credentials.shared_admin_credentials", lambda: ("admin", "shared-pass"))
-    app = SabnzbdApp(base_config_dir=tmp_path / "config", base_install_dir=tmp_path / "apps")
+    monkeypatch.setattr(
+        "core.shared_credentials.shared_admin_credentials",
+        lambda: ("admin", "shared-pass"),
+    )
+    app = SabnzbdApp(
+        base_config_dir=tmp_path / "config", base_install_dir=tmp_path / "apps"
+    )
     app.post_install()
     ini = app.config_dir / "sabnzbd.ini"
     text = ini.read_text(encoding="utf-8")
@@ -325,7 +369,12 @@ def test_qbittorrent_client(mock_get, mock_post):
     client = QBittorrentClient()
     assert client.login() is True
     assert client.create_category("sonarr", "/downloads/torrents/tv") is True
-    assert client.set_download_paths("/data/downloads/torrents", "/data/downloads/incomplete") is True
+    assert (
+        client.set_download_paths(
+            "/data/downloads/torrents", "/data/downloads/incomplete"
+        )
+        is True
+    )
     posted = mock_post.call_args_list[-1]
     body = posted.kwargs.get("data") or posted[1].get("data")
     prefs = json.loads(body["json"])
@@ -382,13 +431,27 @@ def test_register_download_clients_skips_clients_that_are_not_ready():
         is True
     )
     assert called == ["qb"]
-    assert _register_download_clients([], add_sab=lambda: False, add_nzb=lambda: False, add_qb=lambda: False) is True
+    assert (
+        _register_download_clients(
+            [], add_sab=lambda: False, add_nzb=lambda: False, add_qb=lambda: False
+        )
+        is True
+    )
 
 
 def test_downloaders_for_arr_uses_running_apps():
     engine = IntegrationEngine()
-    with patch.object(engine, "_installed", side_effect=lambda name: name in {"sabnzbd", "qbittorrent"}), patch.object(
-        engine, "_is_app_running", side_effect=lambda name: name in {"sabnzbd", "qbittorrent"}
+    with (
+        patch.object(
+            engine,
+            "_installed",
+            side_effect=lambda name: name in {"sabnzbd", "qbittorrent"},
+        ),
+        patch.object(
+            engine,
+            "_is_app_running",
+            side_effect=lambda name: name in {"sabnzbd", "qbittorrent"},
+        ),
     ):
         assert engine._downloaders_for_arr(sab_key="abc") == ["sabnzbd", "qbittorrent"]
         assert engine._downloaders_for_arr(sab_key=None) == ["qbittorrent"]
@@ -396,10 +459,14 @@ def test_downloaders_for_arr_uses_running_apps():
 
 def test_prowlarr_reaches_usenet_over_the_vpn_bridge():
     engine = IntegrationEngine()
-    with patch("core.integrations.engine.vpn_manager.uses_netns_isolation", return_value=False):
+    with patch(
+        "core.integrations.engine.vpn_manager.uses_netns_isolation", return_value=False
+    ):
         assert engine._prowlarr_client_host("sabnzbd") == "127.0.0.1"
         assert engine._prowlarr_client_host("qbittorrent") == "127.0.0.1"
-    with patch("core.integrations.engine.vpn_manager.uses_netns_isolation", return_value=True):
+    with patch(
+        "core.integrations.engine.vpn_manager.uses_netns_isolation", return_value=True
+    ):
         assert engine._prowlarr_client_host("sabnzbd") == TORRENT_BRIDGE_HOST
         assert engine._prowlarr_client_host("nzbget") == TORRENT_BRIDGE_HOST
         assert engine._prowlarr_client_host("qbittorrent") == "127.0.0.1"
@@ -432,9 +499,17 @@ def test_sonarr_adds_download_client_with_force_save(mock_post, mock_get):
 
     mock_get.side_effect = fake_get
     mock_post.return_value.status_code = 201
-    assert SonarrClient(api_key="k").add_qbittorrent_client(port=8081, username="amm", password="pw") is True
+    assert (
+        SonarrClient(api_key="k").add_qbittorrent_client(
+            port=8081, username="amm", password="pw"
+        )
+        is True
+    )
     assert mock_post.call_args.kwargs["params"] == {"forceSave": "true"}
-    fields = {item["name"]: item.get("value") for item in mock_post.call_args.kwargs["json"]["fields"]}
+    fields = {
+        item["name"]: item.get("value")
+        for item in mock_post.call_args.kwargs["json"]["fields"]
+    }
     assert fields["host"] == "127.0.0.1"
     assert fields["port"] == 8081
     assert fields["password"] == "pw"
@@ -471,11 +546,18 @@ def test_sonarr_adds_sabnzbd_from_pascal_schema(mock_post, mock_get):
     mock_post.return_value.status_code = 201
     assert (
         SonarrClient(api_key="k").add_sabnzbd_client(
-            port=8085, api_key="sabkeysabkeysabkeysabkeysabkey12", category="sonarr", username="amm", password="pw"
+            port=8085,
+            api_key="sabkeysabkeysabkeysabkeysabkey12",
+            category="sonarr",
+            username="amm",
+            password="pw",
         )
         is True
     )
-    fields = {item["name"]: item.get("value") for item in mock_post.call_args.kwargs["json"]["fields"]}
+    fields = {
+        item["name"]: item.get("value")
+        for item in mock_post.call_args.kwargs["json"]["fields"]
+    }
     assert fields["Host"] == "127.0.0.1"
     assert fields["Port"] == 8085
     assert fields["ApiKey"] == "sabkeysabkeysabkeysabkeysabkey12"
@@ -510,14 +592,24 @@ def test_qbittorrent_binds_vpn_interface_and_disables_ipv6(tmp_path: Path):
     assert "Connection\\InterfaceName=wg0" in text
     assert "Connection\\InterfaceListenIPv6=false" in text
     ensure_vpn_network_interface(tmp_path, None)
-    cleared = (tmp_path / "qBittorrent" / "qBittorrent.conf").read_text(encoding="utf-8")
-    assert "Session\\Interface=\n" in cleared or "Session\\Interface=\r\n" in cleared or "Session\\Interface=" in cleared
+    cleared = (tmp_path / "qBittorrent" / "qBittorrent.conf").read_text(
+        encoding="utf-8"
+    )
+    assert (
+        "Session\\Interface=\n" in cleared
+        or "Session\\Interface=\r\n" in cleared
+        or "Session\\Interface=" in cleared
+    )
     assert "Session\\InterfaceName=" in cleared
     assert "Session\\Interface=wg0" not in cleared
 
 
 def test_vuetorrent_ui_root_requires_public_folder(tmp_path: Path):
-    from applications.qbittorrent.vuetorrent import _find_ui_root, ui_ready, vuetorrent_dir
+    from applications.qbittorrent.vuetorrent import (
+        _find_ui_root,
+        ui_ready,
+        vuetorrent_dir,
+    )
 
     staging = tmp_path / "staging"
     wrapped = staging / "vuetorrent"
@@ -546,7 +638,9 @@ def test_qbittorrent_conf_quotes_vuetorrent_path_with_spaces(tmp_path: Path):
     (ui / "public" / "index.html").write_text("<html></html>", encoding="utf-8")
     conf = ensure_webui_localhost_access(profile, alternative_ui_root=ui)
     text = conf.read_text(encoding="utf-8")
-    line = next(item for item in text.splitlines() if item.startswith("WebUI\\RootFolder="))
+    line = next(
+        item for item in text.splitlines() if item.startswith("WebUI\\RootFolder=")
+    )
     assert line.startswith('WebUI\\RootFolder="')
     assert "AIO Media Server Manager" in line
     assert line.endswith('"')
@@ -566,13 +660,17 @@ def test_qbittorrent_conf_enables_vuetorrent(tmp_path: Path):
 
 
 def test_qbittorrent_profile_seeds_shared_webui_password(tmp_path: Path):
-    conf = ensure_webui_localhost_access(tmp_path, username="amm", password="SharedPass123!")
+    conf = ensure_webui_localhost_access(
+        tmp_path, username="amm", password="SharedPass123!"
+    )
     text = conf.read_text(encoding="utf-8")
     assert "WebUI\\Username=amm" in text
     assert "WebUI\\Password_PBKDF2=" in text
     hashed = qbittorrent_pbkdf2("SharedPass123!", salt=b"0123456789abcdef")
     assert hashed.startswith('"@ByteArray(')
-    first = next(line for line in text.splitlines() if line.startswith("WebUI\\Password_PBKDF2="))
+    first = next(
+        line for line in text.splitlines() if line.startswith("WebUI\\Password_PBKDF2=")
+    )
     ensure_webui_localhost_access(tmp_path, username="amm", password="OtherPass123!")
     second = next(
         line
@@ -652,12 +750,35 @@ def test_prowlarr_adds_download_clients(mock_post, mock_get):
     mock_get.side_effect = fake_get
     mock_post.return_value.status_code = 201
     client = ProwlarrClient(api_key="prowlarr_key_123")
-    assert client.add_sabnzbd_client(host="10.200.200.1", port=8085, api_key="sab_key", username="amm", password="pw") is True
-    assert client.add_qbittorrent_client(port=8081, username="amm", password="pw") is True
-    assert client.add_nzbget_client(host="10.200.200.1", port=6789, username="nzb", password="secret") is True
+    assert (
+        client.add_sabnzbd_client(
+            host="10.200.200.1",
+            port=8085,
+            api_key="sab_key",
+            username="amm",
+            password="pw",
+        )
+        is True
+    )
+    assert (
+        client.add_qbittorrent_client(port=8081, username="amm", password="pw") is True
+    )
+    assert (
+        client.add_nzbget_client(
+            host="10.200.200.1", port=6789, username="nzb", password="secret"
+        )
+        is True
+    )
     posted = [call.kwargs["json"] for call in mock_post.call_args_list]
-    assert [item["implementation"] for item in posted] == ["Sabnzbd", "QBittorrent", "Nzbget"]
-    assert all(call.kwargs["params"] == {"forceSave": "true"} for call in mock_post.call_args_list)
+    assert [item["implementation"] for item in posted] == [
+        "Sabnzbd",
+        "QBittorrent",
+        "Nzbget",
+    ]
+    assert all(
+        call.kwargs["params"] == {"forceSave": "true"}
+        for call in mock_post.call_args_list
+    )
     sab_fields = {item["name"]: item.get("value") for item in posted[0]["fields"]}
     qb_fields = {item["name"]: item.get("value") for item in posted[1]["fields"]}
     assert sab_fields["host"] == "10.200.200.1"
@@ -672,7 +793,9 @@ def test_prowlarr_adds_download_clients(mock_post, mock_get):
 @patch("requests.post")
 def test_prowlarr_skips_download_client_that_already_exists(mock_post, mock_get):
     mock_get.return_value.status_code = 200
-    mock_get.return_value.json.return_value = [{"implementation": "QBittorrent", "name": "qBittorrent"}]
+    mock_get.return_value.json.return_value = [
+        {"implementation": "QBittorrent", "name": "qBittorrent"}
+    ]
     client = ProwlarrClient(api_key="k")
     assert client.add_qbittorrent_client() is True
     mock_post.assert_not_called()
@@ -712,7 +835,15 @@ def test_integration_endpoints(signed_in):
     assert data["status"] == "completed"
     assert len(data["steps"]) >= 4
     targets = {step["target"] for step in data["steps"]}
-    assert {"storage", "seerr", "bazarr", "recyclarr", "nzbget", "jellyfin", "lidarr"}.issubset(targets)
+    assert {
+        "storage",
+        "seerr",
+        "bazarr",
+        "recyclarr",
+        "nzbget",
+        "jellyfin",
+        "lidarr",
+    }.issubset(targets)
     skipped = {step["target"] for step in data["steps"] if step["status"] == "skipped"}
     assert "lidarr" in skipped
     assert "whisparr" not in targets
@@ -732,7 +863,12 @@ def test_nzbget_client(mock_post):
     mock_post.return_value = mock_resp
     client = NZBGetClient()
     assert client.add_category("sonarr", "tv") is True
-    assert client.add_news_server(host="news.example.com", username="nzb-user", password="secret") is True
+    assert (
+        client.add_news_server(
+            host="news.example.com", username="nzb-user", password="secret"
+        )
+        is True
+    )
 
 
 @patch("requests.post")
@@ -760,13 +896,16 @@ def test_bazarr_client(mock_post, tmp_path: Path):
 def test_bazarr_pair_libraries_does_not_restart(mock_post, mock_reload, tmp_path: Path):
     mock_post.return_value = MagicMock(status_code=500, text="nope")
     client = BazarrClient(api_key="baz")
-    assert client.pair_libraries(
-        sonarr_url="http://127.0.0.1:8989",
-        sonarr_key="sonarr-key",
-        radarr_url="http://127.0.0.1:7878",
-        radarr_key="radarr-key",
-        config_dir=tmp_path,
-    ) is True
+    assert (
+        client.pair_libraries(
+            sonarr_url="http://127.0.0.1:8989",
+            sonarr_key="sonarr-key",
+            radarr_url="http://127.0.0.1:7878",
+            radarr_key="radarr-key",
+            config_dir=tmp_path,
+        )
+        is True
+    )
     mock_reload.assert_not_called()
 
 
@@ -808,7 +947,9 @@ def test_bazarr_set_ui_auth_sends_plaintext_and_hashes_yaml(mock_post, tmp_path:
 
 @patch("core.integrations.local_auth.restart_bazarr_if_running")
 @patch("requests.post")
-def test_bazarr_set_ui_auth_skips_restart_when_api_ok(mock_post, mock_restart, tmp_path: Path):
+def test_bazarr_set_ui_auth_skips_restart_when_api_ok(
+    mock_post, mock_restart, tmp_path: Path
+):
     mock_post.return_value = MagicMock(status_code=201)
     client = BazarrClient(api_key="baz")
     assert client.set_ui_auth("amm", "SharedPass123!", tmp_path) is True
@@ -836,7 +977,9 @@ def test_optimization_hooks(tmp_path: Path):
     assert "trash_id: d1d67249d3890e49bc12e275d989a7e9" in rec_text
     assert "trash_id: 722b624f9af1e492284c4bc842153a38" in rec_text
     assert "reset_unmatched_scores" in rec_text
-    assert rec_text.count("custom_format_groups:") == 1  # only the older tv shows scores
+    assert (
+        rec_text.count("custom_format_groups:") == 1
+    )  # only the older tv shows scores
     assert "plex-imdb" in rec_text
     neu = write_neutarr_config(
         tmp_path / "neutarr",

@@ -65,7 +65,9 @@ async def get_mine(request: Request, response: Response) -> dict[str, Any]:
 async def put_mine(body: PrefsBody, request: Request) -> dict[str, Any]:
     owner = _member(request)
     try:
-        return await asyncio.to_thread(members.update, owner, body.model_dump(exclude_none=True))
+        return await asyncio.to_thread(
+            members.update, owner, body.model_dump(exclude_none=True)
+        )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -74,7 +76,9 @@ async def put_mine(body: PrefsBody, request: Request) -> dict[str, Any]:
 async def add_push(body: PushBody, request: Request) -> dict[str, Any]:
     owner = _member(request)
     try:
-        await asyncio.to_thread(members.subscribe_push, owner, body.subscription.model_dump(), body.label)
+        await asyncio.to_thread(
+            members.subscribe_push, owner, body.subscription.model_dump(), body.label
+        )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return await asyncio.to_thread(members.state, owner)
@@ -94,7 +98,10 @@ async def remove_push(body: RemovePushBody, request: Request) -> dict[str, Any]:
 async def test_mine(body: TestBody, request: Request) -> dict[str, Any]:
     owner = _member(request)
     if not _test_limiter.allow("|".join(owner)):
-        raise HTTPException(status_code=429, detail="Too many test messages. Try again in a few minutes.")
+        raise HTTPException(
+            status_code=429,
+            detail="Too many test messages. Try again in a few minutes.",
+        )
     try:
         await asyncio.to_thread(members.send_test, owner, body.channel)
     except ValueError as exc:
@@ -103,7 +110,9 @@ async def test_mine(body: TestBody, request: Request) -> dict[str, Any]:
 
 
 @router.post("/seerr-webhook", include_in_schema=False)
-async def seerr_webhook(request: Request, background: BackgroundTasks) -> dict[str, Any]:
+async def seerr_webhook(
+    request: Request, background: BackgroundTasks
+) -> dict[str, Any]:
     """Called by the appliance's Seerr; authenticated by the shared secret, not a session."""
     if not members.webhook_authorized(request.headers.get("Authorization")):
         raise HTTPException(status_code=401, detail="Not authorized.")

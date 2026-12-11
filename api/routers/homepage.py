@@ -56,25 +56,42 @@ def _ensure_authenticated(request: Request) -> None:
 
 
 @router.get("", summary="Household homepage snapshot")
-async def get_homepage(request: Request, refresh: bool = False, include_calendar: bool = True) -> dict[str, Any]:
+async def get_homepage(
+    request: Request, refresh: bool = False, include_calendar: bool = True
+) -> dict[str, Any]:
     _ensure_authenticated(request)
     host = request.url.hostname or "127.0.0.1"
     scheme = request.url.scheme or "http"
     # Seerr's links to Radarr/Sonarr/Jellyfin need the address the browser uses; fire and forget.
     if not is_tv_request(request):
-        asyncio.get_running_loop().run_in_executor(None, sync_seerr_external_links, host)
-    return await asyncio.to_thread(homepage_snapshot, host, force=refresh, scheme=scheme, include_calendar=include_calendar)
+        asyncio.get_running_loop().run_in_executor(
+            None, sync_seerr_external_links, host
+        )
+    return await asyncio.to_thread(
+        homepage_snapshot,
+        host,
+        force=refresh,
+        scheme=scheme,
+        include_calendar=include_calendar,
+    )
 
 
 @router.get("/calendar", summary="Admin calendar date range")
 async def get_homepage_calendar(
-    request: Request, response: Response, start: date, days: Annotated[int, Query(ge=1, le=42)] = 7,
+    request: Request,
+    response: Response,
+    start: date,
+    days: Annotated[int, Query(ge=1, le=42)] = 7,
 ) -> dict[str, Any]:
     auth_manager.authenticate_request(request)
     end = start + timedelta(days=min(days - 1, (date.max - start).days))
     response.headers["Cache-Control"] = "private, no-store"
     return await asyncio.to_thread(
-        homepage_calendar, request.url.hostname or "127.0.0.1", request.url.scheme, start, end,
+        homepage_calendar,
+        request.url.hostname or "127.0.0.1",
+        request.url.scheme,
+        start,
+        end,
     )
 
 
@@ -84,7 +101,9 @@ async def get_homepage_downloads(request: Request) -> dict[str, Any]:
     return await asyncio.to_thread(homepage_downloads)
 
 
-@router.get("/resume", summary="Continue watching without exporting Jellyfin credentials")
+@router.get(
+    "/resume", summary="Continue watching without exporting Jellyfin credentials"
+)
 async def get_homepage_resume(request: Request) -> dict[str, Any]:
     auth_manager.authenticate_request(request)
     return await asyncio.to_thread(homepage_resume)
@@ -117,24 +136,32 @@ async def get_homepage_title(
     scheme = request.url.scheme or "http"
     result = await asyncio.to_thread(homepage_title, host, scheme, mediaType, mediaId)
     if not result.get("ok"):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=result.get("detail"))
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=result.get("detail")
+        )
     providers = result.pop("watchProviders", None)
     if not auth_manager.setup_required():
-        preference = await asyncio.to_thread(auth_manager.media_users.streaming, ADMIN_STREAMING_ACCOUNT)
+        preference = await asyncio.to_thread(
+            auth_manager.media_users.streaming, ADMIN_STREAMING_ACCOUNT
+        )
         result["streaming"] = streaming_availability(providers, preference)
         response.headers["Cache-Control"] = "private, no-store"
     return result
 
 
 @router.get("/trending", summary="Another page of Seerr's trending titles")
-async def get_homepage_trending(request: Request, page: int = Query(2, ge=1, le=500)) -> dict[str, Any]:
+async def get_homepage_trending(
+    request: Request, page: int = Query(2, ge=1, le=500)
+) -> dict[str, Any]:
     _ensure_authenticated(request)
     host = request.url.hostname or "127.0.0.1"
     scheme = request.url.scheme or "http"
     return await asyncio.to_thread(homepage_trending, host, page, scheme)
 
 
-@router.get("/recent", summary="Another page of Jellyfin's shows and movies, newest first")
+@router.get(
+    "/recent", summary="Another page of Jellyfin's shows and movies, newest first"
+)
 async def get_homepage_recent(
     request: Request,
     page: int = Query(1, ge=1, le=500),
@@ -156,14 +183,20 @@ async def homepage_artwork(
     fillHeight: int = Query(360, ge=1, le=2160),
 ) -> Response:
     _ensure_authenticated(request)
-    body, content_type = await asyncio.to_thread(homepage_art, source, item_id, image, fillWidth, fillHeight)
+    body, content_type = await asyncio.to_thread(
+        homepage_art, source, item_id, image, fillWidth, fillHeight
+    )
     if not body:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Artwork not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Artwork not found"
+        )
     return Response(content=body, media_type=content_type or "image/jpeg")
 
 
 @router.get("/search", summary="Search Seerr or Prowlarr")
-async def search_homepage(request: Request, q: str = "", provider: str = "seerr") -> dict[str, Any]:
+async def search_homepage(
+    request: Request, q: str = "", provider: str = "seerr"
+) -> dict[str, Any]:
     _ensure_authenticated(request)
     host = request.url.hostname or "127.0.0.1"
     return await asyncio.to_thread(homepage_search, host, q, provider)
@@ -181,9 +214,15 @@ def _request_options_for_series(media_id: int) -> list[int]:
         return seerr.admin_requestable_seasons(media_id)
 
 
-@router.get("/request-options", summary="Seasons, folders and quality profiles for a Seerr request")
+@router.get(
+    "/request-options",
+    summary="Seasons, folders and quality profiles for a Seerr request",
+)
 async def request_options(
-    request: Request, response: Response, mediaType: str = "movie", mediaId: int | None = Query(None, gt=0),
+    request: Request,
+    response: Response,
+    mediaType: str = "movie",
+    mediaId: int | None = Query(None, gt=0),
 ) -> dict[str, Any]:
     auth_manager.authenticate_request(request)
     response.headers["Cache-Control"] = "private, no-store"
@@ -197,21 +236,35 @@ async def request_media(request: Request, body: HomepageRequestBody) -> dict[str
     if is_tv_request(request):
         payload = {key: payload[key] for key in ("mediaType", "mediaId", "seasons")}
     elif body.mediaType == "tv" and isinstance(body.seasons, list):
-        if not body.seasons or len(body.seasons) > 100 or any(type(season) is not int or season < 0 for season in body.seasons):
+        if (
+            not body.seasons
+            or len(body.seasons) > 100
+            or any(type(season) is not int or season < 0 for season in body.seasons)
+        ):
             raise HTTPException(422, "Select valid seasons for a series request.")
         options = await asyncio.to_thread(_request_options_for_series, body.mediaId)
         if not set(body.seasons).issubset(options):
-            raise HTTPException(409, {"message": "Some seasons can no longer be requested.", "seasons": options})
+            raise HTTPException(
+                409,
+                {
+                    "message": "Some seasons can no longer be requested.",
+                    "seasons": options,
+                },
+            )
         payload["seasons"] = sorted(set(body.seasons))
     result = await asyncio.to_thread(homepage_request, payload)
     if not result.get("ok"):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=result.get("detail"))
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=result.get("detail")
+        )
     return result
 
 
 @router.post("/requests/{request_id}/{action}")
 def review_media_request(
-    request: Request, request_id: Annotated[int, Path(gt=0)], action: Literal["approve", "decline"],
+    request: Request,
+    request_id: Annotated[int, Path(gt=0)],
+    action: Literal["approve", "decline"],
 ):
     auth_manager.authenticate_request(request)
     with _seerr_client() as client:
@@ -225,5 +278,7 @@ async def grab_release(request: Request, body: HomepageGrabBody) -> dict[str, An
     _ensure_authenticated(request)
     result = await asyncio.to_thread(homepage_prowlarr_grab, body.token)
     if not result.get("ok"):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=result.get("detail"))
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=result.get("detail")
+        )
     return result

@@ -12,7 +12,6 @@ from core.metrics import collect_metrics
 from core.settings import Settings
 from core.transcoding import probe_transcoding
 from core.vpn import (
-    TORRENT_NETNS,
     VPN_APP_UID,
     VPN_TUNNELED_APPS,
     VpnIsolationError,
@@ -64,7 +63,9 @@ def test_network_totals_count_host_nics_only(monkeypatch, tmp_path):
     assert metrics_mod._network_totals() == (1010, 101)
 
 
-def test_network_totals_without_host_mount_skip_loopback_and_tunnels(monkeypatch, tmp_path):
+def test_network_totals_without_host_mount_skip_loopback_and_tunnels(
+    monkeypatch, tmp_path
+):
     from types import SimpleNamespace
 
     from core import metrics as metrics_mod
@@ -75,7 +76,9 @@ def test_network_totals_without_host_mount_skip_loopback_and_tunnels(monkeypatch
         "wg0": SimpleNamespace(bytes_recv=900, bytes_sent=90),
         "eth0": SimpleNamespace(bytes_recv=1000, bytes_sent=100),
     }
-    monkeypatch.setattr(metrics_mod.psutil, "net_io_counters", lambda pernic=False: counters)
+    monkeypatch.setattr(
+        metrics_mod.psutil, "net_io_counters", lambda pernic=False: counters
+    )
     assert metrics_mod._network_totals() == (1000, 100)
 
 
@@ -85,8 +88,12 @@ def test_metrics_shape_when_process_cpu_is_blocked(monkeypatch):
 
     clear_metrics_cache()
     supervisor = type("Supervisor", (), {})()
-    supervisor.list_processes = lambda: [{"name": "sonarr", "state": "running", "pid": 4242}]
-    monkeypatch.setattr(metrics_mod.ProcessSupervisor, "get", staticmethod(lambda: supervisor))
+    supervisor.list_processes = lambda: [
+        {"name": "sonarr", "state": "running", "pid": 4242}
+    ]
+    monkeypatch.setattr(
+        metrics_mod.ProcessSupervisor, "get", staticmethod(lambda: supervisor)
+    )
 
     class BlockedProc:
         pid = 4242
@@ -116,8 +123,12 @@ def test_process_metrics_include_cpu_and_memory(monkeypatch):
 
     clear_metrics_cache()
     supervisor = type("Supervisor", (), {})()
-    supervisor.list_processes = lambda: [{"name": "sonarr", "state": "running", "pid": 4242}]
-    monkeypatch.setattr(metrics_mod.ProcessSupervisor, "get", staticmethod(lambda: supervisor))
+    supervisor.list_processes = lambda: [
+        {"name": "sonarr", "state": "running", "pid": 4242}
+    ]
+    monkeypatch.setattr(
+        metrics_mod.ProcessSupervisor, "get", staticmethod(lambda: supervisor)
+    )
 
     class FakeMem:
         rss = 50 * 1024 * 1024
@@ -169,7 +180,12 @@ def test_vpn_status_without_tunnel(tmp_path: Path, monkeypatch):
     status = mgr.status()
     assert status["enabled"] is True
     assert status["usenet_bypasses_vpn"] is True
-    assert status["tunneled_apps"] == ["flaresolverr", "prowlarr", "qbittorrent", "shelfmark"]
+    assert status["tunneled_apps"] == [
+        "flaresolverr",
+        "prowlarr",
+        "qbittorrent",
+        "shelfmark",
+    ]
     assert status["unprotected_apps"] == []
     assert status["tunnel_up"] is False
     assert status["kill_switch"] is True
@@ -196,7 +212,12 @@ def test_vpn_wraps_wireguard_with_setpriv_uid(tmp_path: Path, monkeypatch):
         lambda name: "/usr/bin/setpriv" if name == "setpriv" else None,
     )
     wrapped = mgr.wrap_torrent_command(["qbittorrent-nox"])
-    assert wrapped[:4] == ["setpriv", f"--reuid={VPN_APP_UID}", f"--regid={cfg.pgid}", "--clear-groups"]
+    assert wrapped[:4] == [
+        "setpriv",
+        f"--reuid={VPN_APP_UID}",
+        f"--regid={cfg.pgid}",
+        "--clear-groups",
+    ]
     assert "qbittorrent-nox" in wrapped
 
 
@@ -225,10 +246,19 @@ def test_vpn_wraps_wireguard_with_private_resolv(tmp_path: Path, monkeypatch):
 
     monkeypatch.setattr(Path, "mkdir", mkdir)
     wrapped = mgr.wrap_torrent_command(["qbittorrent-nox"])
-    assert wrapped[:6] == ["/usr/bin/unshare", "--mount", "--propagation", "private", "--", "sh"]
+    assert wrapped[:6] == [
+        "/usr/bin/unshare",
+        "--mount",
+        "--propagation",
+        "private",
+        "--",
+        "sh",
+    ]
     resolv = tmp_path / "config" / "vpn" / ".run" / "resolv.tunneled.conf"
     text = resolv.read_text(encoding="utf-8")
-    assert text.startswith("nameserver 127.0.0.153\nnameserver 1.1.1.1\nnameserver 9.9.9.9\n")
+    assert text.startswith(
+        "nameserver 127.0.0.153\nnameserver 1.1.1.1\nnameserver 9.9.9.9\n"
+    )
     assert "single-request-reopen" in text
     assert str(resolv) in wrapped
     assert "qbittorrent-nox" in wrapped
@@ -314,16 +344,30 @@ def test_uid_routing_applies_ipv6_blackhole_and_output_ks(tmp_path: Path, monkey
     assert any("REJECT" in row for row in flat)
     # Replies to connections that came in from the house side (published WebUI
     # ports) must leave the way they came in instead of vanishing into the tunnel.
-    assert any("mangle" in row and "PREROUTING" in row and "-i eth0" in row and "CONNMARK --set-mark 0x2a" in row for row in flat)
-    assert any("mangle" in row and "OUTPUT" in row and "--restore-mark" in row for row in flat)
+    assert any(
+        "mangle" in row
+        and "PREROUTING" in row
+        and "-i eth0" in row
+        and "CONNMARK --set-mark 0x2a" in row
+        for row in flat
+    )
+    assert any(
+        "mangle" in row and "OUTPUT" in row and "--restore-mark" in row for row in flat
+    )
     assert any(row.startswith("rule add fwmark 0x2a lookup main") for row in flat)
     ks_rows = [row for row in flat if "AMM-UID-KS" in row]
-    reply_ok = next(i for i, row in enumerate(ks_rows) if "connmark --mark 0x2a -j RETURN" in row)
+    reply_ok = next(
+        i for i, row in enumerate(ks_rows) if "connmark --mark 0x2a -j RETURN" in row
+    )
     reject = next(i for i, row in enumerate(ks_rows) if "REJECT" in row)
     assert reply_ok < reject
     # Kernel WireGuard attributes the encrypted UDP packets to the inner socket's
     # owner, so the kill switch must let the VPN UID reach the endpoint itself.
-    endpoint_ok = next(i for i, row in enumerate(ks_rows) if "-p udp -d 203.0.113.5 --dport 51820 -j RETURN" in row)
+    endpoint_ok = next(
+        i
+        for i, row in enumerate(ks_rows)
+        if "-p udp -d 203.0.113.5 --dport 51820 -j RETURN" in row
+    )
     assert endpoint_ok < reject
 
 
@@ -349,7 +393,16 @@ def test_uid_route_pins_tunnel_source_address(tmp_path: Path, monkeypatch):
     mgr._active_wg_conf = tmp_path / "wg0.conf"
     mgr._active_wg_conf.write_text("[Interface]\nAddress = 10.64.0.8/32\n")
     assert mgr._apply_uid_wireguard_routing() is None
-    assert calls[0] == ["route", "replace", "blackhole", "default", "metric", "32766", "table", "200"]
+    assert calls[0] == [
+        "route",
+        "replace",
+        "blackhole",
+        "default",
+        "metric",
+        "32766",
+        "table",
+        "200",
+    ]
     assert calls[1] == [
         "route",
         "replace",
@@ -407,11 +460,15 @@ def test_uid_route_stays_up_when_blackhole_is_rejected(tmp_path: Path, monkeypat
         pytest.param(
             "remote 192.0.2.9 443\nEndpoint = [2001:db8::1]:51820\n"
             "Endpoint = unresolved.example:51820\nEndpoint = 203.0.113.5:0\n",
-            [], False, id="no-valid-wireguard-endpoint",
+            [],
+            False,
+            id="no-valid-wireguard-endpoint",
         ),
         pytest.param(
             "Endpoint = 203.0.113.5:51820\n",
-            [("203.0.113.5", "51820")], True, id="allow-rule-fails-closed",
+            [("203.0.113.5", "51820")],
+            True,
+            id="allow-rule-fails-closed",
         ),
     ],
 )
@@ -426,7 +483,9 @@ def test_uid_kill_switch_limits_endpoint_rules(
     def firewall(family, args):
         calls[family].append(args)
         failed = fail_endpoint_rule and "--dport" in args
-        return subprocess.CompletedProcess(args, int(failed), "", "endpoint denied" if failed else "")
+        return subprocess.CompletedProcess(
+            args, int(failed), "", "endpoint denied" if failed else ""
+        )
 
     monkeypatch.setattr(mgr, "_host_iptables", lambda args: firewall(4, args))
     monkeypatch.setattr(mgr, "_host_ip6tables", lambda args: firewall(6, args))
@@ -445,7 +504,9 @@ def test_uid_kill_switch_limits_endpoint_rules(
 
 
 @pytest.mark.parametrize("runtime_path", [None, "missing.conf", "."])
-def test_uid_kill_switch_without_readable_runtime_config(tmp_path: Path, monkeypatch, runtime_path):
+def test_uid_kill_switch_without_readable_runtime_config(
+    tmp_path: Path, monkeypatch, runtime_path
+):
     mgr = VpnManager(Settings(config_dir=tmp_path / "config"))
     mgr.config_path.parent.mkdir(parents=True, exist_ok=True)
     mgr.config_path.write_text("Endpoint = 203.0.113.5:51820\n")
@@ -477,10 +538,20 @@ def test_uid_dns_redirect_only_targets_vpn_uid(tmp_path: Path, monkeypatch):
     flat = [" ".join(args) for args in calls]
     local_udp = " ".join(
         [
-            "-t", "nat", "-A", "AMM-UID-DNS",
-            "-d", "127.0.0.0/8",
-            "-p", "udp", "--dport", "53",
-            "-j", "DNAT", "--to-destination", "1.1.1.1:53",
+            "-t",
+            "nat",
+            "-A",
+            "AMM-UID-DNS",
+            "-d",
+            "127.0.0.0/8",
+            "-p",
+            "udp",
+            "--dport",
+            "53",
+            "-j",
+            "DNAT",
+            "--to-destination",
+            "1.1.1.1:53",
         ]
     )
     assert local_udp in flat
@@ -489,15 +560,18 @@ def test_uid_dns_redirect_only_targets_vpn_uid(tmp_path: Path, monkeypatch):
     assert flat.index(cache_return) < flat.index(local_udp)
     assert any("-d 198.18.0.0/15" in row and "--dport 53" in row for row in flat)
     assert not any(
-        row.startswith("-t nat -A AMM-UID-DNS -p ") and "-d " not in row
-        for row in flat
+        row.startswith("-t nat -A AMM-UID-DNS -p ") and "-d " not in row for row in flat
     )
-    assert f"-t nat -I OUTPUT 1 -m owner --uid-owner {VPN_APP_UID} -j AMM-UID-DNS" in flat
+    assert (
+        f"-t nat -I OUTPUT 1 -m owner --uid-owner {VPN_APP_UID} -j AMM-UID-DNS" in flat
+    )
     assert not any(row.startswith("-A ") or row.startswith("-I ") for row in flat)
 
     mgr._clear_uid_dns_redirect()
     cleared = [" ".join(args) for args in calls]
-    assert f"-t nat -D OUTPUT -m owner --uid-owner {VPN_APP_UID} -j AMM-UID-DNS" in cleared
+    assert (
+        f"-t nat -D OUTPUT -m owner --uid-owner {VPN_APP_UID} -j AMM-UID-DNS" in cleared
+    )
     assert "-t nat -X AMM-UID-DNS" in cleared
 
 
@@ -545,7 +619,9 @@ def test_main_tunnel_interface_names_does_not_cache_empty(tmp_path: Path, monkey
     assert calls["n"] == 2
 
 
-def test_vpn_kill_switch_blocks_tunneled_apps_when_vpn_is_on(tmp_path: Path, monkeypatch):
+def test_vpn_kill_switch_blocks_tunneled_apps_when_vpn_is_on(
+    tmp_path: Path, monkeypatch
+):
     cfg = Settings(
         config_dir=tmp_path / "config",
         download_dir=tmp_path / "dl",
@@ -639,8 +715,12 @@ async def test_enforce_vpn_isolation_stops_qbittorrent(monkeypatch):
     supervisor.stop = fake_stop
     catalog = MagicMock()
     catalog.has.return_value = False
-    monkeypatch.setattr(lifecycle_mod.vpn_manager, "tunneled_apps_allowed", lambda: False)
-    monkeypatch.setattr(lifecycle_mod.ProcessSupervisor, "get", staticmethod(lambda: supervisor))
+    monkeypatch.setattr(
+        lifecycle_mod.vpn_manager, "tunneled_apps_allowed", lambda: False
+    )
+    monkeypatch.setattr(
+        lifecycle_mod.ProcessSupervisor, "get", staticmethod(lambda: supervisor)
+    )
     monkeypatch.setattr("applications.catalog.ApplicationCatalog", lambda: catalog)
 
     result = await lifecycle_mod.enforce_vpn_isolation()
@@ -676,12 +756,19 @@ def test_save_vpn_config_text_writes_default_path(tmp_path: Path):
 
 
 def test_parse_vpn_dns_from_wireguard_and_openvpn():
-    assert parse_vpn_dns_servers("DNS = 10.2.0.1, 10.2.0.2\n") == ["10.2.0.1", "10.2.0.2"]
+    assert parse_vpn_dns_servers("DNS = 10.2.0.1, 10.2.0.2\n") == [
+        "10.2.0.1",
+        "10.2.0.2",
+    ]
     assert parse_vpn_dns_servers("dhcp-option DNS 103.86.96.100\n") == ["103.86.96.100"]
     assert parse_vpn_dns_servers("[Interface]\nPrivateKey = x\n") == []
-    assert parse_vpn_underlay_hosts("Endpoint = 203.0.113.10:51820\n") == ["203.0.113.10"]
+    assert parse_vpn_underlay_hosts("Endpoint = 203.0.113.10:51820\n") == [
+        "203.0.113.10"
+    ]
     assert parse_vpn_underlay_hosts("remote 198.51.100.8 1194\n") == ["198.51.100.8"]
-    assert parse_vpn_underlay_hosts("Endpoint = vpn.example.com:51820\n") == ["vpn.example.com"]
+    assert parse_vpn_underlay_hosts("Endpoint = vpn.example.com:51820\n") == [
+        "vpn.example.com"
+    ]
 
 
 def test_rewrite_wireguard_endpoints_pins_hostname():
@@ -692,7 +779,9 @@ def test_rewrite_wireguard_endpoints_pins_hostname():
 
 
 def test_ensure_wireguard_table_off_inserts_and_replaces():
-    added = ensure_wireguard_table_off("[Interface]\nPrivateKey = x\nAddress = 10.0.0.2/32\n\n[Peer]\n")
+    added = ensure_wireguard_table_off(
+        "[Interface]\nPrivateKey = x\nAddress = 10.0.0.2/32\n\n[Peer]\n"
+    )
     assert "Table = off" in added
     assert added.index("Table = off") < added.index("[Peer]")
     replaced = ensure_wireguard_table_off("[Interface]\nTable = auto\nPrivateKey = x\n")
@@ -731,7 +820,9 @@ def test_bootstrap_ips_are_underlay_endpoints_only(tmp_path: Path, monkeypatch):
     assert "9.9.9.9" not in ips
 
 
-def test_dns_for_netns_prefers_profile_then_public_fallback(tmp_path: Path, monkeypatch):
+def test_dns_for_netns_prefers_profile_then_public_fallback(
+    tmp_path: Path, monkeypatch
+):
     cfg = Settings(
         config_dir=tmp_path / "config",
         download_dir=tmp_path / "dl",
@@ -739,7 +830,9 @@ def test_dns_for_netns_prefers_profile_then_public_fallback(tmp_path: Path, monk
         vpn_enabled=True,
     )
     mgr = VpnManager(cfg)
-    monkeypatch.setattr(mgr, "_profile_dns_servers", lambda: ["10.64.0.1", "127.0.0.11"])
+    monkeypatch.setattr(
+        mgr, "_profile_dns_servers", lambda: ["10.64.0.1", "127.0.0.11"]
+    )
     servers = mgr._dns_for_netns()
     assert servers[0] == "10.64.0.1"
     assert "127.0.0.11" not in servers
@@ -881,7 +974,7 @@ def test_vpn_start_failure_explains_missing_wireguard_interface():
     text = vpn_start_failure_detail(
         1,
         "[#] ip link add wg0 type wireguard\nError: Unknown device type.\n"
-        "[#] ip link delete dev wg0\nCannot find device \"wg0\"\n",
+        '[#] ip link delete dev wg0\nCannot find device "wg0"\n',
         "",
     )
     assert "/dev/net/tun" in text
@@ -895,8 +988,14 @@ def test_vpn_start_failure_explains_missing_wireguard_go():
 
 
 def test_kernel_wireguard_skips_userspace_binary():
-    assert wireguard_userspace_binary(kernel_module=True, go_bin="/usr/bin/wireguard-go") is None
-    assert wireguard_userspace_binary(kernel_module=False, go_bin="/usr/bin/wireguard-go") == "/usr/bin/wireguard-go"
+    assert (
+        wireguard_userspace_binary(kernel_module=True, go_bin="/usr/bin/wireguard-go")
+        is None
+    )
+    assert (
+        wireguard_userspace_binary(kernel_module=False, go_bin="/usr/bin/wireguard-go")
+        == "/usr/bin/wireguard-go"
+    )
     assert wireguard_userspace_binary(kernel_module=False, go_bin=None) is None
 
 
@@ -952,12 +1051,17 @@ def test_forward_local_ports_starts_webui_proxy(tmp_path: Path, monkeypatch):
     )
     mgr = VpnManager(cfg)
     calls: list[list[str]] = []
-    monkeypatch.setattr(mgr, "_webui_ports", lambda: {"qbittorrent": 8081, "prowlarr": 9696})
+    monkeypatch.setattr(
+        mgr, "_webui_ports", lambda: {"qbittorrent": 8081, "prowlarr": 9696}
+    )
     monkeypatch.setattr(
         "core.vpn.vpn_webui_proxy.ensure",
         lambda ports, dest_host="10.200.200.2": [8081, 9696],
     )
-    monkeypatch.setattr("core.vpn.subprocess.run", lambda *a, **k: subprocess.CompletedProcess(a, 0, "", ""))
+    monkeypatch.setattr(
+        "core.vpn.subprocess.run",
+        lambda *a, **k: subprocess.CompletedProcess(a, 0, "", ""),
+    )
 
     def fake_iptables(args: list[str]) -> subprocess.CompletedProcess[str]:
         calls.append(list(args))
@@ -970,7 +1074,9 @@ def test_forward_local_ports_starts_webui_proxy(tmp_path: Path, monkeypatch):
     assert "10.200.200.2" in blob
 
 
-def test_forward_local_ports_dnat_fallback_when_proxy_fails(tmp_path: Path, monkeypatch):
+def test_forward_local_ports_dnat_fallback_when_proxy_fails(
+    tmp_path: Path, monkeypatch
+):
     cfg = Settings(
         config_dir=tmp_path / "config",
         download_dir=tmp_path / "dl",
@@ -979,13 +1085,20 @@ def test_forward_local_ports_dnat_fallback_when_proxy_fails(tmp_path: Path, monk
     )
     mgr = VpnManager(cfg)
     calls: list[list[str]] = []
-    monkeypatch.setattr(mgr, "_webui_ports", lambda: {"qbittorrent": 8081, "prowlarr": 9696})
-    monkeypatch.setattr("core.vpn.vpn_webui_proxy.ensure", lambda ports, dest_host="10.200.200.2": [])
+    monkeypatch.setattr(
+        mgr, "_webui_ports", lambda: {"qbittorrent": 8081, "prowlarr": 9696}
+    )
+    monkeypatch.setattr(
+        "core.vpn.vpn_webui_proxy.ensure", lambda ports, dest_host="10.200.200.2": []
+    )
     monkeypatch.setattr(
         "core.vpn.shutil.which",
         lambda name: "/sbin/iptables" if name == "iptables" else None,
     )
-    monkeypatch.setattr("core.vpn.subprocess.run", lambda *a, **k: subprocess.CompletedProcess(a, 0, "", ""))
+    monkeypatch.setattr(
+        "core.vpn.subprocess.run",
+        lambda *a, **k: subprocess.CompletedProcess(a, 0, "", ""),
+    )
 
     def fake_iptables(args: list[str]) -> subprocess.CompletedProcess[str]:
         calls.append(list(args))
@@ -1031,7 +1144,9 @@ def test_vpn_webui_proxy_forwards_bytes():
         candidate = probe.getsockname()[1]
         probe.close()
         time.sleep(0.02)
-        if proxy.ensure({candidate: backend_port}, dest_host="127.0.0.1") == [candidate]:
+        if proxy.ensure({candidate: backend_port}, dest_host="127.0.0.1") == [
+            candidate
+        ]:
             listen_port = candidate
             break
     assert listen_port is not None
@@ -1061,7 +1176,9 @@ def test_stale_netns_file_is_not_ready(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(
         mgr,
         "_ip",
-        lambda args: subprocess.CompletedProcess(args, 1, "", "Peer netns reference is invalid."),
+        lambda args: subprocess.CompletedProcess(
+            args, 1, "", "Peer netns reference is invalid."
+        ),
     )
     assert mgr._netns_exists() is False
 
@@ -1092,7 +1209,9 @@ def test_persisted_vpn_enabled_beats_compose_env(tmp_path: Path, monkeypatch):
     assert reloaded.vpn_enforce is True
 
 
-def test_persisted_cloudflare_tunnel_enabled_beats_compose_env(tmp_path: Path, monkeypatch):
+def test_persisted_cloudflare_tunnel_enabled_beats_compose_env(
+    tmp_path: Path, monkeypatch
+):
     monkeypatch.setenv("AMM_CLOUDFLARE_TUNNEL_ENABLED", "false")
     cfg = Settings(
         config_dir=tmp_path / "config",
@@ -1137,7 +1256,12 @@ def test_flaresolverr_start_command_wraps_on_linux(tmp_path: Path, monkeypatch):
     exe.write_text("x", encoding="utf-8")
     exe.chmod(0o755)
     cmd = app.build_start_command(exe)
-    assert cmd[:4] == ["setpriv", f"--reuid={VPN_APP_UID}", f"--regid={cfg.pgid}", "--clear-groups"]
+    assert cmd[:4] == [
+        "setpriv",
+        f"--reuid={VPN_APP_UID}",
+        f"--regid={cfg.pgid}",
+        "--clear-groups",
+    ]
 
 
 def test_qbittorrent_start_command_not_netns_on_non_linux(tmp_path: Path):
@@ -1220,7 +1344,9 @@ def test_reclaim_clearnet_spares_vpn_uid_processes(tmp_path: Path, monkeypatch):
         def uids(self):
             return self.info["uids"]
 
-    good = _Proc(4242, VPN_APP_UID, ["setpriv", f"--reuid={VPN_APP_UID}", "--", str(exe)])
+    good = _Proc(
+        4242, VPN_APP_UID, ["setpriv", f"--reuid={VPN_APP_UID}", "--", str(exe)]
+    )
     bad = _Proc(4243, 1026, [str(exe), "--profile=/tmp"])
 
     monkeypatch.setattr(psutil, "process_iter", lambda attrs=None: [good, bad])
@@ -1239,60 +1365,82 @@ def test_reclaim_clearnet_spares_vpn_uid_processes(tmp_path: Path, monkeypatch):
 def test_house_interface_comes_from_the_main_default_route(tmp_path: Path, monkeypatch):
     from subprocess import CompletedProcess
 
-    cfg = Settings(config_dir=tmp_path / "config", download_dir=tmp_path / "dl", media_dir=tmp_path / "media")
+    cfg = Settings(
+        config_dir=tmp_path / "config",
+        download_dir=tmp_path / "dl",
+        media_dir=tmp_path / "media",
+    )
     mgr = VpnManager(cfg)
     monkeypatch.setattr(
-        mgr, "_ip", lambda args: CompletedProcess(["ip", *args], 0, "default via 172.18.0.1 dev eth0 \n", "")
+        mgr,
+        "_ip",
+        lambda args: CompletedProcess(
+            ["ip", *args], 0, "default via 172.18.0.1 dev eth0 \n", ""
+        ),
     )
     assert mgr._house_interface() == "eth0"
-    monkeypatch.setattr(mgr, "_ip", lambda args: CompletedProcess(["ip", *args], 0, "", ""))
+    monkeypatch.setattr(
+        mgr, "_ip", lambda args: CompletedProcess(["ip", *args], 0, "", "")
+    )
     assert mgr._house_interface() is None
 
 
 @pytest.mark.parametrize(
-    'escape',
-    ['absolute', 'traversal', 'symlink', 'root_symlink', 'file_symlink', 'root_itself', 'null_byte', 'backslash'],
+    "escape",
+    [
+        "absolute",
+        "traversal",
+        "symlink",
+        "root_symlink",
+        "file_symlink",
+        "root_itself",
+        "null_byte",
+        "backslash",
+    ],
 )
 def test_vpn_upload_rejects_destinations_outside_managed_directory(tmp_path, escape):
-    cfg = Settings(config_dir=tmp_path / 'config')
-    root = cfg.config_dir / 'vpn'
+    cfg = Settings(config_dir=tmp_path / "config")
+    root = cfg.config_dir / "vpn"
     root.mkdir(parents=True)
-    outside = tmp_path / 'outside'
+    outside = tmp_path / "outside"
     outside.mkdir()
-    victim = outside / 'profile.conf'
-    victim.write_text('preserve')
-    dest = str(victim) if escape == 'absolute' else '../outside/profile.conf'
-    if escape == 'symlink':
-        (root / 'link').symlink_to(outside, target_is_directory=True)
-        dest = str(root / 'link' / 'profile.conf')
-    if escape == 'root_symlink':
+    victim = outside / "profile.conf"
+    victim.write_text("preserve")
+    dest = str(victim) if escape == "absolute" else "../outside/profile.conf"
+    if escape == "symlink":
+        (root / "link").symlink_to(outside, target_is_directory=True)
+        dest = str(root / "link" / "profile.conf")
+    if escape == "root_symlink":
         root.rmdir()
         root.symlink_to(outside, target_is_directory=True)
         dest = None
-    if escape == 'file_symlink':
-        (root / 'wg0.conf').symlink_to(victim)
-        dest = 'wg0.conf'
-    if escape == 'root_itself':
+    if escape == "file_symlink":
+        (root / "wg0.conf").symlink_to(victim)
+        dest = "wg0.conf"
+    if escape == "root_itself":
         dest = str(root)
-    if escape == 'null_byte':
-        dest = 'wg0.conf\x00../../outside/profile.conf'
-    if escape == 'backslash':
-        dest = '..\\outside\\profile.conf'
+    if escape == "null_byte":
+        dest = "wg0.conf\x00../../outside/profile.conf"
+    if escape == "backslash":
+        dest = "..\\outside\\profile.conf"
     original = cfg.vpn_config_path
     with pytest.raises(ValueError):
-        save_vpn_config_text(cfg, '[Interface]\nPrivateKey = test\n', path=dest)
-    assert victim.read_text() == 'preserve'
+        save_vpn_config_text(cfg, "[Interface]\nPrivateKey = test\n", path=dest)
+    assert victim.read_text() == "preserve"
     assert cfg.vpn_config_path == original
-    assert not (cfg.config_dir / 'outside').exists()
+    assert not (cfg.config_dir / "outside").exists()
 
 
 def test_vpn_upload_accepts_paths_inside_managed_directory(tmp_path):
-    cfg = Settings(config_dir=tmp_path / 'config')
-    root = (cfg.config_dir / 'vpn').resolve()
-    profile = '[Interface]\nPrivateKey = test\n'
-    assert save_vpn_config_text(cfg, profile) == root / 'wg0.conf'
-    assert save_vpn_config_text(cfg, profile, path='nested/./home.conf') == root / 'nested' / 'home.conf'
-    absolute = root / 'abs.conf'
+    cfg = Settings(config_dir=tmp_path / "config")
+    root = (cfg.config_dir / "vpn").resolve()
+    profile = "[Interface]\nPrivateKey = test\n"
+    assert save_vpn_config_text(cfg, profile) == root / "wg0.conf"
+    assert (
+        save_vpn_config_text(cfg, profile, path="nested/./home.conf")
+        == root / "nested" / "home.conf"
+    )
+    absolute = root / "abs.conf"
     assert save_vpn_config_text(cfg, profile, path=str(absolute)) == absolute
-    assert absolute.read_text().startswith('[Interface]')
+    assert absolute.read_text().startswith("[Interface]")
     assert cfg.vpn_config_path == absolute

@@ -1,4 +1,5 @@
 """Self-contained Cleanuparr releases, supervised inside the appliance."""
+
 from __future__ import annotations
 
 import json
@@ -48,7 +49,9 @@ class CleanuparrApp(SimpleApplication):
             return False
         for suffix in ("html", "js"):
             source = Path(__file__).with_name(f"cleanuparr-login.{suffix}")
-            write_text_nofollow(webroot / f"aio-login.{suffix}", source.read_text(encoding="utf-8"))
+            write_text_nofollow(
+                webroot / f"aio-login.{suffix}", source.read_text(encoding="utf-8")
+            )
         return True
 
     def apply_listen_port(self, port: int) -> None:

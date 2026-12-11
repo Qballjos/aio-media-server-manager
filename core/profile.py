@@ -19,14 +19,42 @@ MAX_BYTES = branding_mod.MAX_BYTES
 MAX_WALLPAPER_BYTES = 4 * 1024 * 1024
 THEMES = frozenset({"dark", "light", "system"})
 LOCALES = frozenset({"en", "nl", "de", "fr"})
-WALLPAPERS = frozenset({
-    "default", "aurora", "candy", "mono", "jellyfin", "plex",
-    "forest", "northern", "city", "ocean", "alpine", "dunes", "lavender", "starry", "sunset", "nebula",
-    "tide", "retrowave", "personal",
-})
+WALLPAPERS = frozenset(
+    {
+        "default",
+        "aurora",
+        "candy",
+        "mono",
+        "jellyfin",
+        "plex",
+        "forest",
+        "northern",
+        "city",
+        "ocean",
+        "alpine",
+        "dunes",
+        "lavender",
+        "starry",
+        "sunset",
+        "nebula",
+        "tide",
+        "retrowave",
+        "personal",
+    }
+)
 # Liquid-glass tuning: panel opacity, backdrop blur (px), parallax depth and how blurred a photo wallpaper is (px).
-GLASS_DEFAULTS = {"glass_alpha": 0.5, "glass_blur": 28, "glass_depth": 1.0, "wallpaper_blur": 12}
-GLASS_RANGES = {"glass_alpha": (0.15, 0.9), "glass_blur": (0, 60), "glass_depth": (0.0, 2.0), "wallpaper_blur": (0, 40)}
+GLASS_DEFAULTS = {
+    "glass_alpha": 0.5,
+    "glass_blur": 28,
+    "glass_depth": 1.0,
+    "wallpaper_blur": 12,
+}
+GLASS_RANGES = {
+    "glass_alpha": (0.15, 0.9),
+    "glass_blur": (0, 60),
+    "glass_depth": (0.0, 2.0),
+    "wallpaper_blur": (0, 40),
+}
 _DEFAULT_META: dict[str, Any] = {
     "avatar": None,
     "theme": "dark",
@@ -95,7 +123,13 @@ def _normalize_grid(value: Any) -> dict[str, list[dict[str, int | str]]]:
                 continue
             if not name or name in seen:
                 continue
-            if x < 0 or w < 1 or x + w > columns or not 0 <= y <= 199 or not 1 <= h <= 12:
+            if (
+                x < 0
+                or w < 1
+                or x + w > columns
+                or not 0 <= y <= 199
+                or not 1 <= h <= 12
+            ):
                 continue
             seen.add(name)
             kept.append({"id": name, "x": x, "y": y, "w": w, "h": h})
@@ -358,7 +392,9 @@ def avatar_file() -> tuple[Path, str] | None:
     path = _resolve_avatar()
     if path is None:
         return None
-    mime = branding_mod._MIME_BY_EXT.get(path.suffix.lower(), "application/octet-stream")
+    mime = branding_mod._MIME_BY_EXT.get(
+        path.suffix.lower(), "application/octet-stream"
+    )
     return path, mime
 
 
@@ -366,7 +402,9 @@ def save_wallpaper_image(data: bytes) -> dict[str, Any]:
     if not data:
         raise ValueError("Empty image upload.")
     if len(data) > MAX_WALLPAPER_BYTES:
-        raise ValueError(f"Image must be at most {MAX_WALLPAPER_BYTES // (1024 * 1024)} MB.")
+        raise ValueError(
+            f"Image must be at most {MAX_WALLPAPER_BYTES // (1024 * 1024)} MB."
+        )
     detected = branding_mod._detect_image(data)
     if not detected:
         raise ValueError("Unsupported image type. Use JPEG, PNG, or WebP.")
@@ -409,5 +447,7 @@ def wallpaper_file() -> tuple[Path, str] | None:
     path = _resolve_wallpaper()
     if path is None:
         return None
-    mime = branding_mod._MIME_BY_EXT.get(path.suffix.lower(), "application/octet-stream")
+    mime = branding_mod._MIME_BY_EXT.get(
+        path.suffix.lower(), "application/octet-stream"
+    )
     return path, mime

@@ -39,7 +39,8 @@ def _client(tmp_path: Path, monkeypatch) -> tuple[TestClient, Settings]:
 def _auth_headers(client: TestClient) -> dict[str, str]:
     setup = client.post(
         "/api/auth/setup",
-        json={"setup_token": auth_manager.ensure_setup_token(), 
+        json={
+            "setup_token": auth_manager.ensure_setup_token(),
             "username": "admin",
             "email": "admin@example.com",
             "password": "StrongPassword123!",
@@ -162,7 +163,6 @@ def test_visual_preferences_persist_on_profile(tmp_path: Path, monkeypatch):
     assert cleared.json()["wallpaper"] == "default"
 
 
-
 def test_home_layout_is_kept_on_the_profile(tmp_path: Path, monkeypatch):
     client, cfg = _client(tmp_path, monkeypatch)
     headers = _auth_headers(client)
@@ -175,34 +175,70 @@ def test_home_layout_is_kept_on_the_profile(tmp_path: Path, monkeypatch):
     )
     assert saved.status_code == 200, saved.text
     assert saved.json()["homepage_layout"] == ["downloads", "apps", "search"]
-    assert client.get("/api/auth/status").json()["homepage_layout"] == ["downloads", "apps", "search"]
+    assert client.get("/api/auth/status").json()["homepage_layout"] == [
+        "downloads",
+        "apps",
+        "search",
+    ]
     # Saving the layout leaves the other visuals alone.
     assert client.get("/api/auth/me", headers=headers).json()["theme"] == "dark"
 
 
-def test_glass_tuning_and_hidden_blocks_are_kept_on_the_profile(tmp_path: Path, monkeypatch):
+def test_glass_tuning_and_hidden_blocks_are_kept_on_the_profile(
+    tmp_path: Path, monkeypatch
+):
     client, cfg = _client(tmp_path, monkeypatch)
     headers = _auth_headers(client)
     me = client.get("/api/auth/me", headers=headers).json()
-    assert (me["glass_alpha"], me["glass_blur"], me["glass_depth"], me["wallpaper_blur"], me["homepage_hidden"]) == (0.5, 28, 1.0, 12, [])
+    assert (
+        me["glass_alpha"],
+        me["glass_blur"],
+        me["glass_depth"],
+        me["wallpaper_blur"],
+        me["homepage_hidden"],
+    ) == (0.5, 28, 1.0, 12, [])
 
     saved = client.patch(
         "/api/auth/visuals",
-        json={"glass_alpha": 0.33, "glass_blur": 40, "glass_depth": 1.5, "wallpaper_blur": 6, "homepage_hidden": ["trending"], "wallpaper": "ocean"},
+        json={
+            "glass_alpha": 0.33,
+            "glass_blur": 40,
+            "glass_depth": 1.5,
+            "wallpaper_blur": 6,
+            "homepage_hidden": ["trending"],
+            "wallpaper": "ocean",
+        },
         headers=headers,
     )
     assert saved.status_code == 200, saved.text
     body = saved.json()
-    assert (body["glass_alpha"], body["glass_blur"], body["glass_depth"], body["wallpaper_blur"]) == (0.33, 40, 1.5, 6)
+    assert (
+        body["glass_alpha"],
+        body["glass_blur"],
+        body["glass_depth"],
+        body["wallpaper_blur"],
+    ) == (0.33, 40, 1.5, 6)
     assert body["homepage_hidden"] == ["trending"] and body["wallpaper"] == "ocean"
-    assert client.patch("/api/auth/visuals", json={"glass_blur": 500}, headers=headers).status_code == 422
+    assert (
+        client.patch(
+            "/api/auth/visuals", json={"glass_blur": 500}, headers=headers
+        ).status_code
+        == 422
+    )
     assert client.get("/api/auth/status").json()["glass_blur"] == 40
 
     # Card widths: a third, a half or the full row; anything else is dropped.
-    sized = client.patch("/api/auth/visuals", json={"homepage_sizes": {"requests": 12, "calendar": 5, "downloads": "6"}}, headers=headers)
+    sized = client.patch(
+        "/api/auth/visuals",
+        json={"homepage_sizes": {"requests": 12, "calendar": 5, "downloads": "6"}},
+        headers=headers,
+    )
     assert sized.status_code == 200, sized.text
     assert sized.json()["homepage_sizes"] == {"requests": 12, "downloads": 6}
-    assert client.get("/api/auth/status").json()["homepage_sizes"] == {"requests": 12, "downloads": 6}
+    assert client.get("/api/auth/status").json()["homepage_sizes"] == {
+        "requests": 12,
+        "downloads": 6,
+    }
 
 
 def test_home_grid_is_kept_on_the_profile(tmp_path: Path, monkeypatch):
@@ -235,7 +271,10 @@ def test_home_grid_is_kept_on_the_profile(tmp_path: Path, monkeypatch):
         ],
         "phone": [],
     }
-    assert client.get("/api/auth/status").json()["homepage_grid"] == saved.json()["homepage_grid"]
+    assert (
+        client.get("/api/auth/status").json()["homepage_grid"]
+        == saved.json()["homepage_grid"]
+    )
     # The grid lives next to the old order, which stays as it was.
     assert client.get("/api/auth/me", headers=headers).json()["homepage_layout"] == []
 
@@ -249,7 +288,9 @@ def test_locale_is_saved_on_the_profile(tmp_path: Path, monkeypatch):
     assert saved.status_code == 200, saved.text
     assert saved.json()["locale"] == "nl"
     assert client.get("/api/auth/status").json()["locale"] == "nl"
-    assert '"locale": "nl"' in (cfg.config_dir / "profile" / "profile.json").read_text(encoding="utf-8")
+    assert '"locale": "nl"' in (cfg.config_dir / "profile" / "profile.json").read_text(
+        encoding="utf-8"
+    )
 
     rejected = client.patch("/api/auth/visuals", json={"locale": "es"}, headers=headers)
     assert rejected.status_code == 422

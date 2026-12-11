@@ -61,7 +61,9 @@ async def test_crash_loop_detection_and_reset(tmp_path: Path):
 
 
 @pytest.mark.asyncio
-async def test_stop_recovers_when_wait_raises_different_loop(tmp_path: Path, monkeypatch):
+async def test_stop_recovers_when_wait_raises_different_loop(
+    tmp_path: Path, monkeypatch
+):
     supervisor = ProcessSupervisor.get()
     await supervisor.start(
         name="hang-wait-app",
@@ -145,7 +147,9 @@ def test_reclaim_leftover_processes(tmp_path: Path):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("app", ["qbittorrent", "shelfmark"])
-async def test_supervisor_refuses_tunneled_app_when_vpn_blocks(tmp_path: Path, monkeypatch, app):
+async def test_supervisor_refuses_tunneled_app_when_vpn_blocks(
+    tmp_path: Path, monkeypatch, app
+):
     from core.vpn import VpnIsolationError
 
     def refuse(name: str) -> None:
@@ -172,7 +176,9 @@ async def test_restart_watcher_does_not_bring_qbittorrent_back_off_vpn(
     from core.vpn import VpnIsolationError
 
     # Keep the dummy process on the test runner's UID; identity has separate coverage.
-    monkeypatch.setattr("core.process_identity.prepare_process_identity", lambda _name, _env: {})
+    monkeypatch.setattr(
+        "core.process_identity.prepare_process_identity", lambda _name, _env: {}
+    )
 
     supervisor = ProcessSupervisor.get()
     await supervisor.start(
@@ -181,6 +187,7 @@ async def test_restart_watcher_does_not_bring_qbittorrent_back_off_vpn(
         restart_policy=RestartPolicy.ON_FAILURE,
         log_dir=tmp_path / "logs",
     )
+
     def refuse(_name: str) -> None:
         raise VpnIsolationError("blocked")
 
@@ -200,22 +207,29 @@ async def test_restart_watcher_isolates_spawn_failure(monkeypatch):
     from core.supervisor import ProcessEntry, ProcessSpec
 
     supervisor = ProcessSupervisor.get()
-    broken = ProcessEntry(ProcessSpec('broken', ['missing']), state=ProcessState.FAILED, exit_code=1)
-    healthy = ProcessEntry(ProcessSpec('healthy', ['valid']), state=ProcessState.FAILED, exit_code=1)
-    monkeypatch.setattr(supervisor, '_entries', {'broken': broken, 'healthy': healthy})
-    monkeypatch.setattr(supervisor, '_shutting_down', False)
+    broken = ProcessEntry(
+        ProcessSpec("broken", ["missing"]), state=ProcessState.FAILED, exit_code=1
+    )
+    healthy = ProcessEntry(
+        ProcessSpec("healthy", ["valid"]), state=ProcessState.FAILED, exit_code=1
+    )
+    monkeypatch.setattr(supervisor, "_entries", {"broken": broken, "healthy": healthy})
+    monkeypatch.setattr(supervisor, "_shutting_down", False)
     ticks = 0
+
     async def tick(_delay):
         nonlocal ticks
         ticks += 1
         if ticks == 2:
             supervisor._shutting_down = True
+
     async def start(entry):
         if entry is broken:
-            raise OSError('spawn failed')
+            raise OSError("spawn failed")
         entry.state = ProcessState.RUNNING
-    monkeypatch.setattr('core.supervisor.asyncio.sleep', tick)
-    monkeypatch.setattr(supervisor, '_do_start', start)
+
+    monkeypatch.setattr("core.supervisor.asyncio.sleep", tick)
+    monkeypatch.setattr(supervisor, "_do_start", start)
     await supervisor._restart_watcher()
     assert broken.state == ProcessState.FAILED
     assert broken.restart_attempts == 1
@@ -223,18 +237,22 @@ async def test_restart_watcher_isolates_spawn_failure(monkeypatch):
     assert healthy.state == ProcessState.RUNNING
 
 
-@pytest.mark.parametrize(('line', 'stream', 'expected'), [
-    ('INFO:settings_manager:Configured apps', 'stderr', 20),
-    ('[2026-11-13] [123] [INFO] Starting gunicorn', 'stderr', 20),
-    ('2026-11-13 INF Registered connection', 'stderr', 20),
-    ('[Note] Ready for connections', 'stderr', 20),
-    ('ERROR:connection failed', 'stdout', 40),
-    ('\x1b[31mERROR\x1b[0m:connection failed', 'stderr', 40),
-    ('WARNING:restricted method', 'stderr', 30),
-    ('unstructured failure details', 'stderr', 30),
-])
+@pytest.mark.parametrize(
+    ("line", "stream", "expected"),
+    [
+        ("INFO:settings_manager:Configured apps", "stderr", 20),
+        ("[2026-11-13] [123] [INFO] Starting gunicorn", "stderr", 20),
+        ("2026-11-13 INF Registered connection", "stderr", 20),
+        ("[Note] Ready for connections", "stderr", 20),
+        ("ERROR:connection failed", "stdout", 40),
+        ("\x1b[31mERROR\x1b[0m:connection failed", "stderr", 40),
+        ("WARNING:restricted method", "stderr", 30),
+        ("unstructured failure details", "stderr", 30),
+    ],
+)
 def test_child_log_level_respects_explicit_severity(line, stream, expected):
     from core.supervisor import _child_log_level
+
     assert _child_log_level(line, stream) == expected
 
 
@@ -247,21 +265,21 @@ async def test_shutdown_restores_power_save_before_stopping_apps(monkeypatch):
     from core.supervisor import ProcessEntry, ProcessSpec
 
     supervisor = ProcessSupervisor.get()
-    entry = ProcessEntry(ProcessSpec('jellyfin', ['valid']), state=ProcessState.RUNNING)
+    entry = ProcessEntry(ProcessSpec("jellyfin", ["valid"]), state=ProcessState.RUNNING)
     order = []
 
     async def restore():
-        order.append('restore')
+        order.append("restore")
         return {}
 
     async def do_stop(item, timeout=None):
-        order.append('stop')
+        order.append("stop")
 
-    monkeypatch.setattr(supervisor, '_entries', {'jellyfin': entry})
-    monkeypatch.setattr(supervisor, '_start_order', ['jellyfin'])
-    monkeypatch.setattr(supervisor, '_shutting_down', False)
-    monkeypatch.setattr(supervisor, '_do_stop', do_stop)
-    monkeypatch.setattr(power_hold, 'restore_for_shutdown', restore)
-    monkeypatch.setattr('core.supervisor.asyncio.get_event_loop', lambda: MagicMock())
+    monkeypatch.setattr(supervisor, "_entries", {"jellyfin": entry})
+    monkeypatch.setattr(supervisor, "_start_order", ["jellyfin"])
+    monkeypatch.setattr(supervisor, "_shutting_down", False)
+    monkeypatch.setattr(supervisor, "_do_stop", do_stop)
+    monkeypatch.setattr(power_hold, "restore_for_shutdown", restore)
+    monkeypatch.setattr("core.supervisor.asyncio.get_event_loop", lambda: MagicMock())
     await supervisor._shutdown(signal.SIGTERM)
-    assert order == ['restore', 'stop']
+    assert order == ["restore", "stop"]

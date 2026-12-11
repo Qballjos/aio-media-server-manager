@@ -10,10 +10,19 @@ from urllib.parse import parse_qs, urlparse
 
 import requests
 
-from core.homepage_shared import _TIMEOUT, _as_int, _finish_source, _http_error_detail, hp, logger
+from core.homepage_shared import (
+    _TIMEOUT,
+    _as_int,
+    _finish_source,
+    _http_error_detail,
+    hp,
+    logger,
+)
 
 
-def homepage_title(host: str, scheme: str, media_type: str, media_id: int) -> dict[str, Any]:
+def homepage_title(
+    host: str, scheme: str, media_type: str, media_id: int
+) -> dict[str, Any]:
     """Overview, ratings and trailer for one Seerr title. Home opens this when a trending tile is clicked."""
     catalog = hp.ApplicationCatalog()
     running = hp._running_names()
@@ -22,7 +31,11 @@ def homepage_title(host: str, scheme: str, media_type: str, media_id: int) -> di
         media_type = "tv"
     if media_type not in {"movie", "tv"} or int(media_id or 0) <= 0:
         return {"ok": False, "detail": "Unknown title."}
-    if not (catalog.has("seerr") and catalog.get("seerr").is_installed() and "seerr" in running):
+    if not (
+        catalog.has("seerr")
+        and catalog.get("seerr").is_installed()
+        and "seerr" in running
+    ):
         return {"ok": False, "detail": "Seerr is not installed or not running."}
     plugin = catalog.get("seerr")
     headers = {
@@ -36,7 +49,9 @@ def homepage_title(host: str, scheme: str, media_type: str, media_id: int) -> di
     pool = ThreadPoolExecutor(max_workers=2)
     try:
         fut_detail = pool.submit(hp._fetch_json, base, headers=headers, timeout=6)
-        fut_ratings = pool.submit(hp._fetch_json, f"{base}/ratings", headers=headers, timeout=3)
+        fut_ratings = pool.submit(
+            hp._fetch_json, f"{base}/ratings", headers=headers, timeout=3
+        )
         try:
             data, error = fut_detail.result(timeout=7)
         except TimeoutError:
@@ -48,15 +63,27 @@ def homepage_title(host: str, scheme: str, media_type: str, media_id: int) -> di
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
     if not isinstance(data, dict):
-        detail = f"Seerr did not return this title ({error})." if error else "Seerr did not return this title."
+        detail = (
+            f"Seerr did not return this title ({error})."
+            if error
+            else "Seerr did not return this title."
+        )
         return {"ok": False, "detail": detail}
     poster = data.get("posterPath") or ""
     year = str(data.get("releaseDate") or data.get("firstAirDate") or "")[:4]
     vote_count = _as_int(data.get("voteCount"))
     path = f"tv/{int(media_id)}" if media_type == "tv" else f"movie/{int(media_id)}"
     status = seerr_media_status(data)
-    rt = ratings.get("rt") if isinstance(ratings, dict) and isinstance(ratings.get("rt"), dict) else {}
-    imdb = ratings.get("imdb") if isinstance(ratings, dict) and isinstance(ratings.get("imdb"), dict) else {}
+    rt = (
+        ratings.get("rt")
+        if isinstance(ratings, dict) and isinstance(ratings.get("rt"), dict)
+        else {}
+    )
+    imdb = (
+        ratings.get("imdb")
+        if isinstance(ratings, dict) and isinstance(ratings.get("imdb"), dict)
+        else {}
+    )
     return {
         "ok": True,
         "watchProviders": data.get("watchProviders"),
@@ -156,7 +183,9 @@ def _seerr_trailer(videos: Any) -> str:
 def homepage_trending(host: str, page: int, scheme: str = "http") -> dict[str, Any]:
     """A further page of Seerr's trending titles; Home's rail loads these as it scrolls."""
     notes: list[dict[str, Any]] = []
-    items = _collect_seerr_trending(hp.ApplicationCatalog(), hp._running_names(), notes, host, scheme, page)
+    items = _collect_seerr_trending(
+        hp.ApplicationCatalog(), hp._running_names(), notes, host, scheme, page
+    )
     error = next((note["detail"] for note in notes if note["state"] == "error"), None)
     return {"page": page, "items": items, "error": error}
 
@@ -164,9 +193,15 @@ def homepage_trending(host: str, page: int, scheme: str = "http") -> dict[str, A
 def homepage_request(payload: dict[str, Any]) -> dict[str, Any]:
     catalog = hp.ApplicationCatalog()
     running = hp._running_names()
-    if not (catalog.has("seerr") and catalog.get("seerr").is_installed() and "seerr" in running):
+    if not (
+        catalog.has("seerr")
+        and catalog.get("seerr").is_installed()
+        and "seerr" in running
+    ):
         return {"ok": False, "detail": "Seerr is not installed or not running."}
-    media_type = str(payload.get("mediaType") or payload.get("media_type") or "").strip().lower()
+    media_type = (
+        str(payload.get("mediaType") or payload.get("media_type") or "").strip().lower()
+    )
     if media_type in {"series", "show", "tv"}:
         media_type = "tv"
     if media_type not in {"movie", "tv"}:
@@ -225,8 +260,16 @@ def homepage_request_options(media_type: str) -> dict[str, Any]:
         return {**empty, "ok": False, "detail": "mediaType must be movie or tv."}
     catalog = hp.ApplicationCatalog()
     running = hp._running_names()
-    if not (catalog.has("seerr") and catalog.get("seerr").is_installed() and "seerr" in running):
-        return {**empty, "ok": False, "detail": "Seerr is not installed or not running."}
+    if not (
+        catalog.has("seerr")
+        and catalog.get("seerr").is_installed()
+        and "seerr" in running
+    ):
+        return {
+            **empty,
+            "ok": False,
+            "detail": "Seerr is not installed or not running.",
+        }
     plugin = catalog.get("seerr")
     headers = {"Content-Type": "application/json"}
     key = hp.get_application_api_key("seerr", plugin.config_dir)
@@ -279,7 +322,9 @@ def _collect_seerr_requests(
     host: str,
     scheme: str = "http",
 ) -> list[dict[str, Any]]:
-    if not hp._source_ready(catalog, running, "seerr", "requests", notes, need_key=True):
+    if not hp._source_ready(
+        catalog, running, "seerr", "requests", notes, need_key=True
+    ):
         return []
     plugin = catalog.get("seerr")
     key = hp.get_application_api_key("seerr", plugin.config_dir) or ""
@@ -301,7 +346,11 @@ def _collect_seerr_requests(
             "no requests yet",
         )
     cutoff = datetime.now().astimezone() - timedelta(days=_REQUEST_DONE_DAYS)
-    rows = [row for row in rows if isinstance(row, dict) and _seerr_request_visible(row, cutoff)]
+    rows = [
+        row
+        for row in rows
+        if isinstance(row, dict) and _seerr_request_visible(row, cutoff)
+    ]
     items = _seerr_request_cards(plugin, headers, rows, host, scheme)
     return _finish_source(
         notes,
@@ -321,7 +370,9 @@ def _collect_seerr_trending(
     scheme: str = "http",
     page: int = 1,
 ) -> list[dict[str, Any]]:
-    if not hp._source_ready(catalog, running, "seerr", "trending", notes, need_key=True):
+    if not hp._source_ready(
+        catalog, running, "seerr", "trending", notes, need_key=True
+    ):
         return []
     plugin = catalog.get("seerr")
     key = hp.get_application_api_key("seerr", plugin.config_dir) or ""
@@ -338,7 +389,8 @@ def _collect_seerr_trending(
             "trending",
             "seerr",
             [],
-            error or (None if isinstance(data, dict) else "unexpected trending payload"),
+            error
+            or (None if isinstance(data, dict) else "unexpected trending payload"),
             "no trending titles",
         )
     items = _seerr_trending_cards(plugin, rows, host, scheme)
@@ -352,7 +404,9 @@ def _collect_seerr_trending(
     )
 
 
-def _seerr_trending_cards(plugin: Any, rows: list[Any], host: str, scheme: str = "http") -> list[dict[str, Any]]:
+def _seerr_trending_cards(
+    plugin: Any, rows: list[Any], host: str, scheme: str = "http"
+) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     seen: set[tuple[str, int]] = set()
     for row in rows:
@@ -384,9 +438,13 @@ def _seerr_trending_cards(plugin: Any, rows: list[Any], host: str, scheme: str =
                 "title": title,
                 "detail": year or ("TV" if media_type == "tv" else "Movie"),
                 "overview": " ".join(str(row.get("overview") or "").split())[:4000],
-                "voteAverage": _score_10(row.get("voteAverage")) if vote_count else None,
+                "voteAverage": (
+                    _score_10(row.get("voteAverage")) if vote_count else None
+                ),
                 "poster": f"https://image.tmdb.org/t/p/w185{poster}" if poster else "",
-                "backdrop": f"https://image.tmdb.org/t/p/w1280{backdrop}" if backdrop else "",
+                "backdrop": (
+                    f"https://image.tmdb.org/t/p/w1280{backdrop}" if backdrop else ""
+                ),
                 "url": f"{hp._web_url(plugin.name, plugin.port, host, scheme)}/{path}",
                 "mediaType": media_type,
                 "mediaId": media_id,
@@ -404,10 +462,14 @@ _REQUEST_DONE_DAYS = 30
 
 def _seerr_request_visible(row: dict[str, Any], cutoff: datetime) -> bool:
     """Unfinished requests stay; available or declined ones drop off after 30 days."""
-    if row.get("status") == 1:  # Pending decisions remain visible even if another request made the title available.
+    if (
+        row.get("status") == 1
+    ):  # Pending decisions remain visible even if another request made the title available.
         return True
     media = row.get("media") if isinstance(row.get("media"), dict) else {}
-    if seerr_media_status(media) != "available" and row.get("status") != 3:  # 3 = declined
+    if (
+        seerr_media_status(media) != "available" and row.get("status") != 3
+    ):  # 3 = declined
         return True
     # updatedAt is when Seerr marked the request completed/declined.
     stamp = str(row.get("updatedAt") or row.get("createdAt") or "")
@@ -445,7 +507,9 @@ def _seerr_request_cards(
     if jobs:
         with ThreadPoolExecutor(max_workers=6) as pool:
             futs = {
-                pool.submit(_seerr_media_details, plugin, headers, media_type, tmdb_id): (media_type, tmdb_id)
+                pool.submit(
+                    _seerr_media_details, plugin, headers, media_type, tmdb_id
+                ): (media_type, tmdb_id)
                 for _row, media_type, tmdb_id in jobs
             }
             for fut in as_completed(futs):
@@ -494,10 +558,14 @@ def _seerr_media_details(
     media_type: str,
     tmdb_id: int,
 ) -> dict[str, Any]:
-    return seerr_catalog_details(f"http://127.0.0.1:{plugin.port}/api/v1", headers, media_type, tmdb_id)
+    return seerr_catalog_details(
+        f"http://127.0.0.1:{plugin.port}/api/v1", headers, media_type, tmdb_id
+    )
 
 
-def seerr_catalog_details(base_url: str, headers: dict[str, str], media_type: str, tmdb_id: int) -> dict:
+def seerr_catalog_details(
+    base_url: str, headers: dict[str, str], media_type: str, tmdb_id: int
+) -> dict:
     data, _error = hp._fetch_json(
         f"{base_url}/{media_type}/{tmdb_id}",
         headers=headers,
@@ -508,7 +576,11 @@ def seerr_catalog_details(base_url: str, headers: dict[str, str], media_type: st
     poster = data.get("posterPath") or ""
     title = data.get("title") or data.get("name") or ""
     original = data.get("originalTitle") or data.get("originalName") or ""
-    if title and title == original and str(data.get("originalLanguage") or "en") != "en":
+    if (
+        title
+        and title == original
+        and str(data.get("originalLanguage") or "en") != "en"
+    ):
         # TMDB had no translation for Seerr's language and fell back to the original
         # (often Japanese or Korean); an English title is easier to recognise.
         english, _error = hp._fetch_json(
@@ -523,14 +595,22 @@ def seerr_catalog_details(base_url: str, headers: dict[str, str], media_type: st
         "seasonCounts": {
             row["seasonNumber"]: row.get("episodeCount")
             for row in (data.get("seasons") or [])
-            if isinstance(row, dict) and type(row.get("seasonNumber")) is int and row["seasonNumber"] >= 0
+            if isinstance(row, dict)
+            and type(row.get("seasonNumber")) is int
+            and row["seasonNumber"] >= 0
         },
         "title": title,
         "poster": f"https://image.tmdb.org/t/p/w185{poster}" if poster else "",
     }
 
 
-_SEERR_MEDIA_STATUS = {2: "requested", 3: "requested", 4: "partial", 5: "available", 7: "deleted"}
+_SEERR_MEDIA_STATUS = {
+    2: "requested",
+    3: "requested",
+    4: "partial",
+    5: "available",
+    7: "deleted",
+}
 
 
 def seerr_media_status(row: dict[str, Any]) -> str:

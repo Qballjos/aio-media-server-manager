@@ -31,7 +31,7 @@ def read_nzbget_conf_server(path: Path) -> dict[str, Any] | None:
     for line in lines:
         key, sep, value = line.partition("=")
         if sep and key.strip().startswith("Server1."):
-            conf[key.strip()[len("Server1."):].lower()] = value.strip()
+            conf[key.strip()[len("Server1.") :].lower()] = value.strip()
     host = conf.get("host", "")
     if not host or host == "my.newsserver.com" or conf.get("active", "yes") != "yes":
         return None
@@ -67,7 +67,11 @@ class NZBGetClient:
         self.auth = (self.username, self.password)
 
     def set_login(self, username: str, password: str) -> bool:
-        candidates = [(self.username, self.password), nzbget_credentials(), ("nzbget", "tegbzn6789")]
+        candidates = [
+            (self.username, self.password),
+            nzbget_credentials(),
+            ("nzbget", "tegbzn6789"),
+        ]
         seen: set[tuple[str, str]] = set()
         for user, pw in candidates:
             if (user, pw) in seen:
@@ -78,7 +82,12 @@ class NZBGetClient:
                 continue
             name_ok = self._call("configset", ["ControlUsername", username])
             pass_ok = self._call("configset", ["ControlPassword", password])
-            if name_ok is not None and name_ok is not False and pass_ok is not None and pass_ok is not False:
+            if (
+                name_ok is not None
+                and name_ok is not False
+                and pass_ok is not None
+                and pass_ok is not False
+            ):
                 self.username = username
                 self.password = password
                 self.auth = (username, password)
@@ -103,7 +112,9 @@ class NZBGetClient:
         config = self._call("config")
         if not isinstance(config, list):
             raise RuntimeError("NZBGet config unreadable")
-        by_name = {str(i.get("Name")): i.get("Value") for i in config if isinstance(i, dict)}
+        by_name = {
+            str(i.get("Name")): i.get("Value") for i in config if isinstance(i, dict)
+        }
         missing = [k for k in keys if k not in by_name]
         if missing:
             raise ConfigUnsupported(f"NZBGet has no {', '.join(missing)}")
@@ -129,7 +140,8 @@ class NZBGetClient:
         existing_slots = {
             int(str(item.get("Name", "")).split("Category")[-1].split(".")[0])
             for item in config
-            if isinstance(item, dict) and str(item.get("Name", "")).startswith("Category")
+            if isinstance(item, dict)
+            and str(item.get("Name", "")).startswith("Category")
         }
         while slot in existing_slots:
             slot += 1
@@ -141,7 +153,12 @@ class NZBGetClient:
     def set_download_dirs(self, complete_dir: str, incomplete_dir: str) -> bool:
         dest = self._call("configset", ["DestDir", complete_dir])
         inter = self._call("configset", ["InterDir", incomplete_dir])
-        return dest is not None and dest is not False and inter is not None and inter is not False
+        return (
+            dest is not None
+            and dest is not False
+            and inter is not None
+            and inter is not False
+        )
 
     def add_news_server(
         self,

@@ -89,7 +89,9 @@ def test_missing_shared_credentials_skip_the_login(monkeypatch):
     http.post.assert_not_called()
 
 
-def test_session_endpoint_sets_the_app_cookie_and_returns_its_url(monkeypatch, signed_in):
+def test_session_endpoint_sets_the_app_cookie_and_returns_its_url(
+    monkeypatch, signed_in
+):
     jar = requests.cookies.RequestsCookieJar()
     jar.set("SonarrAuth", "abc", path="/")
     monkeypatch.setattr(applications_router, "app_session_cookies", lambda *a, **k: jar)
@@ -107,23 +109,39 @@ def test_session_endpoint_sets_the_app_cookie_and_returns_its_url(monkeypatch, s
 def test_session_endpoint_rejects_unknown_apps(signed_in):
     client = TestClient(create_app())
     headers = signed_in(client)
-    assert client.post("/api/applications/nope/session", headers=headers).status_code == 404
+    assert (
+        client.post("/api/applications/nope/session", headers=headers).status_code
+        == 404
+    )
 
 
-def test_cleanuparr_session_requires_auth_and_never_returns_api_keys(monkeypatch, setup_complete):
+def test_cleanuparr_session_requires_auth_and_never_returns_api_keys(
+    monkeypatch, setup_complete
+):
     from core.integrations.cleanuparr import CleanuparrClient
     from core.shared_credentials import save_shared_admin_credentials
     from fastapi import HTTPException
 
     client = TestClient(create_app())
-    monkeypatch.setattr(applications_router.auth_manager, "authenticate_request",
-                        lambda request: (_ for _ in ()).throw(HTTPException(status_code=401)))
+    monkeypatch.setattr(
+        applications_router.auth_manager,
+        "authenticate_request",
+        lambda request: (_ for _ in ()).throw(HTTPException(status_code=401)),
+    )
     assert client.post("/api/applications/cleanuparr/session").status_code == 401
-    monkeypatch.setattr(applications_router.auth_manager, "authenticate_request", lambda request: "admin")
+    monkeypatch.setattr(
+        applications_router.auth_manager,
+        "authenticate_request",
+        lambda request: "admin",
+    )
     plugin = applications_router.catalog.get("cleanuparr")
     monkeypatch.setattr(plugin, "prepare_browser_login", lambda: True)
     save_shared_admin_credentials("admin", "Password123!")
-    monkeypatch.setattr(CleanuparrClient, "login", lambda self, *args: {"accessToken": "session", "refreshToken": "refresh"})
+    monkeypatch.setattr(
+        CleanuparrClient,
+        "login",
+        lambda self, *args: {"accessToken": "session", "refreshToken": "refresh"},
+    )
     result = client.post("/api/applications/cleanuparr/session")
     assert result.status_code == 200
     assert result.json()["handoff"] == "cleanuparr-session"
@@ -134,21 +152,50 @@ def test_cleanuparr_session_requires_auth_and_never_returns_api_keys(monkeypatch
 
 def test_cleanuparr_public_url_keeps_its_own_login(monkeypatch, setup_complete):
     from core.integrations.cleanuparr import CleanuparrClient
-    monkeypatch.setattr(applications_router.auth_manager, "authenticate_request", lambda request: "admin")
-    monkeypatch.setattr(applications_router, "app_web_ui_url_for_request", lambda *args, **kwargs: "https://cleanuparr.example.com")
-    monkeypatch.setattr(CleanuparrClient, "login", lambda *args: pytest.fail("Public URL must not receive a shared session"))
+
+    monkeypatch.setattr(
+        applications_router.auth_manager,
+        "authenticate_request",
+        lambda request: "admin",
+    )
+    monkeypatch.setattr(
+        applications_router,
+        "app_web_ui_url_for_request",
+        lambda *args, **kwargs: "https://cleanuparr.example.com",
+    )
+    monkeypatch.setattr(
+        CleanuparrClient,
+        "login",
+        lambda *args: pytest.fail("Public URL must not receive a shared session"),
+    )
     result = TestClient(create_app()).post("/api/applications/cleanuparr/session")
-    assert result.json() == {"url": "https://cleanuparr.example.com", "signed_in": False}
+    assert result.json() == {
+        "url": "https://cleanuparr.example.com",
+        "signed_in": False,
+    }
 
 
-def test_cleanuparr_two_factor_login_keeps_the_manual_login(monkeypatch, setup_complete):
+def test_cleanuparr_two_factor_login_keeps_the_manual_login(
+    monkeypatch, setup_complete
+):
     from core.integrations.cleanuparr import CleanuparrClient, CleanuparrError
     from core.shared_credentials import save_shared_admin_credentials
-    monkeypatch.setattr(applications_router.auth_manager, "authenticate_request", lambda request: "admin")
-    monkeypatch.setattr(applications_router.catalog.get("cleanuparr"), "prepare_browser_login", lambda: True)
+
+    monkeypatch.setattr(
+        applications_router.auth_manager,
+        "authenticate_request",
+        lambda request: "admin",
+    )
+    monkeypatch.setattr(
+        applications_router.catalog.get("cleanuparr"),
+        "prepare_browser_login",
+        lambda: True,
+    )
     save_shared_admin_credentials("admin", "Password123!")
+
     def requires_two_factor(*args):
         raise CleanuparrError("Two-factor sign-in required")
+
     monkeypatch.setattr(CleanuparrClient, "login", requires_two_factor)
     result = TestClient(create_app()).post("/api/applications/cleanuparr/session")
     assert result.status_code == 200
@@ -164,4 +211,7 @@ def test_service_worker_and_manifest_are_never_cached():
 
     client = TestClient(create_app())
     for path in ("/sw.js", "/manifest.json"):
-        assert client.get(path).headers.get("cache-control") == "no-cache, no-store, must-revalidate", path
+        assert (
+            client.get(path).headers.get("cache-control")
+            == "no-cache, no-store, must-revalidate"
+        ), path

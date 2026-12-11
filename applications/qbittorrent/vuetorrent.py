@@ -33,7 +33,9 @@ def vuetorrent_dir(config_dir: Path) -> Path:
 
 def vuetorrent_enabled(*, app_settings=None) -> bool:
     # Default on: stock WebUI remains available by turning the setting off.
-    return app_option("qbittorrent", "vuetorrent", default=True, app_settings=app_settings)
+    return app_option(
+        "qbittorrent", "vuetorrent", default=True, app_settings=app_settings
+    )
 
 
 def ui_ready(config_dir: Path) -> bool:
@@ -41,7 +43,9 @@ def ui_ready(config_dir: Path) -> bool:
     return (vuetorrent_dir(config_dir) / "public" / "index.html").is_file()
 
 
-def ensure_vuetorrent(config_dir: Path, *, app_settings=None, force: bool = False) -> bool:
+def ensure_vuetorrent(
+    config_dir: Path, *, app_settings=None, force: bool = False
+) -> bool:
     """Install VueTorrent when the option is on and files are missing.
 
     With ``force=True``, replace the existing tree with the latest GitHub release
@@ -124,16 +128,23 @@ def _pick_zip(release: dict[str, Any]) -> dict[str, Any]:
     assets = release.get("assets") or []
     for pattern in _ASSET_PATTERNS:
         for asset in assets:
-            if isinstance(asset, dict) and re.search(pattern, str(asset.get("name") or ""), re.I):
+            if isinstance(asset, dict) and re.search(
+                pattern, str(asset.get("name") or ""), re.I
+            ):
                 return asset
     names = [str(item.get("name") or "") for item in assets if isinstance(item, dict)]
-    raise RuntimeError(f"No vuetorrent.zip in VueTorrent release {release.get('tag_name')}. Assets: {names}")
+    raise RuntimeError(
+        f"No vuetorrent.zip in VueTorrent release {release.get('tag_name')}. Assets: {names}"
+    )
 
 
 def _download(url: str, destination: Path, *, token: str | None) -> None:
     import requests
 
-    headers = {"User-Agent": f"AIO-Media-Server-Manager/{app_version()}", "Accept": "application/octet-stream"}
+    headers = {
+        "User-Agent": f"AIO-Media-Server-Manager/{app_version()}",
+        "Accept": "application/octet-stream",
+    }
     if token:
         headers["Authorization"] = f"Bearer {token}"
     with requests.get(url, headers=headers, stream=True, timeout=(15, 120)) as resp:
@@ -151,7 +162,9 @@ def _make_webui_readable(root: Path) -> None:
             mode = path.lstat().st_mode
             if stat.S_ISLNK(mode):
                 continue
-            chmod_nofollow(path, stat.S_IMODE(mode) | (0o755 if stat.S_ISDIR(mode) else 0o644))
+            chmod_nofollow(
+                path, stat.S_IMODE(mode) | (0o755 if stat.S_ISDIR(mode) else 0o644)
+            )
         except OSError:
             continue
 
@@ -179,7 +192,9 @@ def _chown_for_qbittorrent(root: Path) -> None:
         for path in [root, *root.rglob("*")]:
             os.chown(path, uid, gid, follow_symlinks=False)
     except Exception:
-        logger.debug("Could not chown VueTorrent files to %s:%s", uid, gid, exc_info=True)
+        logger.debug(
+            "Could not chown VueTorrent files to %s:%s", uid, gid, exc_info=True
+        )
 
 
 def _find_ui_root(extracted: Path) -> Path:

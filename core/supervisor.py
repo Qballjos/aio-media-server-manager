@@ -37,18 +37,19 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
-_LOG_RING_MAXLEN = 500          # Lines kept in-memory per process
-_STOP_TIMEOUT = 10.0            # Seconds before SIGKILL is sent
-_RESTART_MAX_ATTEMPTS = 5       # Give up after this many consecutive failures
-_RESTART_BASE_DELAY = 2.0       # First backoff delay (seconds)
-_RESTART_MAX_DELAY = 60.0       # Upper cap for backoff delay
-_CRASH_WINDOW_SECONDS = 600.0   # 10 minutes sliding window
-_CRASH_THRESHOLD = 5            # Halt auto-restart if >= 5 crashes in window
+_LOG_RING_MAXLEN = 500  # Lines kept in-memory per process
+_STOP_TIMEOUT = 10.0  # Seconds before SIGKILL is sent
+_RESTART_MAX_ATTEMPTS = 5  # Give up after this many consecutive failures
+_RESTART_BASE_DELAY = 2.0  # First backoff delay (seconds)
+_RESTART_MAX_DELAY = 60.0  # Upper cap for backoff delay
+_CRASH_WINDOW_SECONDS = 600.0  # 10 minutes sliding window
+_CRASH_THRESHOLD = 5  # Halt auto-restart if >= 5 crashes in window
 
 
 # ---------------------------------------------------------------------------
 # Types
 # ---------------------------------------------------------------------------
+
 
 class ProcessState(str, enum.Enum):
     STOPPED = "stopped"
@@ -60,9 +61,9 @@ class ProcessState(str, enum.Enum):
 
 
 class RestartPolicy(str, enum.Enum):
-    NEVER = "never"         # Never restart automatically
+    NEVER = "never"  # Never restart automatically
     ON_FAILURE = "on_failure"  # Restart only if exit code != 0
-    ALWAYS = "always"       # Always restart
+    ALWAYS = "always"  # Always restart
 
 
 @dataclass
@@ -158,9 +159,13 @@ class ProcessSupervisor:
         try:
             loop = asyncio.get_event_loop()
             for sig in (signal.SIGTERM, signal.SIGINT):
-                loop.add_signal_handler(sig, lambda s=sig: asyncio.ensure_future(self._shutdown(s)))
+                loop.add_signal_handler(
+                    sig, lambda s=sig: asyncio.ensure_future(self._shutdown(s))
+                )
         except (ValueError, RuntimeError, NotImplementedError):
-            logger.debug("Signal handlers could not be installed (not running in main thread).")
+            logger.debug(
+                "Signal handlers could not be installed (not running in main thread)."
+            )
 
         # Background auto-restart task
         self._restart_task: asyncio.Task | None = None
@@ -236,7 +241,10 @@ class ProcessSupervisor:
         """Gracefully stop a named process (SIGTERM then SIGKILL)."""
         async with self._locked():
             entry = self._entries.get(name)
-            if entry is None or entry.state in (ProcessState.STOPPED, ProcessState.STOPPING):
+            if entry is None or entry.state in (
+                ProcessState.STOPPED,
+                ProcessState.STOPPING,
+            ):
                 logger.debug("stop(%s): already stopped", name)
                 if entry is not None:
                     entry.state = ProcessState.STOPPED
@@ -321,7 +329,7 @@ class ProcessSupervisor:
 
     async def _do_start(self, entry: ProcessEntry) -> None:
         """Low-level start (must be called with self._lock held)."""
-        from core.vpn import VPN_TUNNELED_APPS, VpnIsolationError, vpn_manager
+        from core.vpn import VPN_TUNNELED_APPS, vpn_manager
 
         spec = entry.spec
         if spec.name in VPN_TUNNELED_APPS:
@@ -344,7 +352,9 @@ class ProcessSupervisor:
         try:
             from core.process_identity import prepare_process_identity
 
-            spawn_options = await asyncio.to_thread(prepare_process_identity, spec.name, process_env)
+            spawn_options = await asyncio.to_thread(
+                prepare_process_identity, spec.name, process_env
+            )
             proc = await asyncio.create_subprocess_exec(
                 *spec.cmd,
                 cwd=str(spec.cwd) if spec.cwd else None,
@@ -358,7 +368,9 @@ class ProcessSupervisor:
             logger.error("Cannot start '%s': executable not found — %s", spec.name, exc)
             entry.state = ProcessState.FAILED
             entry.exit_code = -1
-            raise RuntimeError(f"Cannot start '{spec.name}': executable not found — {exc}") from exc
+            raise RuntimeError(
+                f"Cannot start '{spec.name}': executable not found — {exc}"
+            ) from exc
         except OSError as exc:
             logger.error("Cannot start '%s': %s", spec.name, exc)
             entry.state = ProcessState.FAILED
@@ -386,7 +398,9 @@ class ProcessSupervisor:
         asyncio.ensure_future(self._watch_exit(entry))
         logger.info("Process '%s' started (PID %d)", spec.name, proc.pid)
 
-    async def _do_stop(self, entry: ProcessEntry, timeout: float = _STOP_TIMEOUT) -> None:
+    async def _do_stop(
+        self, entry: ProcessEntry, timeout: float = _STOP_TIMEOUT
+    ) -> None:
         """Low-level stop (must be called with self._lock held). Never hangs forever."""
         proc = entry.process
         if proc is None or entry.state == ProcessState.STOPPED:
@@ -402,7 +416,9 @@ class ProcessSupervisor:
         try:
             if not _pid_alive(pid) and proc.returncode is not None:
                 entry.exit_code = proc.returncode
-                logger.info("Process '%s' was already exited (code %s).", name, entry.exit_code)
+                logger.info(
+                    "Process '%s' was already exited (code %s).", name, entry.exit_code
+                )
                 return
 
             _signal_tree(pid, signal.SIGTERM)
@@ -415,7 +431,9 @@ class ProcessSupervisor:
                 await _await_proc_exit(proc, timeout)
             except asyncio.TimeoutError:
                 logger.warning(
-                    "Process '%s' did not exit within %.0fs — sending SIGKILL.", name, timeout
+                    "Process '%s' did not exit within %.0fs — sending SIGKILL.",
+                    name,
+                    timeout,
                 )
                 _signal_tree(pid, signal.SIGKILL)
                 try:
@@ -453,7 +471,12 @@ class ProcessSupervisor:
         except RuntimeError:
             loop = None
         stored = self._loop
-        if stored is not None and loop is not None and stored is not loop and stored.is_closed():
+        if (
+            stored is not None
+            and loop is not None
+            and stored is not loop
+            and stored.is_closed()
+        ):
             lock = asyncio.Lock()
             self._lock = lock
             self._loop = loop
@@ -487,7 +510,9 @@ class ProcessSupervisor:
             log_dir.mkdir(parents=True, exist_ok=True)
             log_path = log_dir / f"{entry.spec.name}.log"
             try:
-                log_file = open(log_path, "a", encoding="utf-8", errors="replace")  # noqa: ASYNC101
+                log_file = open(
+                    log_path, "a", encoding="utf-8", errors="replace"
+                )  # noqa: ASYNC101
             except OSError as exc:
                 logger.warning("Cannot open log file %s: %s", log_path, exc)
 
@@ -514,7 +539,12 @@ class ProcessSupervisor:
                             except asyncio.QueueFull:
                                 pass
 
-                logger.log(_child_log_level(line, stream_name), "[%s] %s", entry.spec.name, line)
+                logger.log(
+                    _child_log_level(line, stream_name),
+                    "[%s] %s",
+                    entry.spec.name,
+                    line,
+                )
         finally:
             if log_file:
                 log_file.close()
@@ -588,7 +618,7 @@ class ProcessSupervisor:
                             continue
                         # Calculate next backoff delay
                         delay = min(
-                            _RESTART_BASE_DELAY * (2 ** entry.restart_attempts),
+                            _RESTART_BASE_DELAY * (2**entry.restart_attempts),
                             _RESTART_MAX_DELAY,
                         )
                         entry.restart_attempts += 1
@@ -641,11 +671,16 @@ class ProcessSupervisor:
 
             await asyncio.wait_for(power_hold.restore_for_shutdown(), 5)
         except Exception as exc:  # startup repair covers a miss
-            logger.warning("Power save restore at shutdown failed: %s", type(exc).__name__)
+            logger.warning(
+                "Power save restore at shutdown failed: %s", type(exc).__name__
+            )
 
         for name in reversed(self._start_order):
             entry = self._entries.get(name)
-            if entry and entry.state not in (ProcessState.STOPPED, ProcessState.STOPPING):
+            if entry and entry.state not in (
+                ProcessState.STOPPED,
+                ProcessState.STOPPING,
+            ):
                 try:
                     await self._do_stop(entry)
                 except Exception as exc:  # noqa: BLE001

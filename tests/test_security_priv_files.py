@@ -90,7 +90,9 @@ def _catalog(tmp_path: Path) -> ApplicationCatalog:
     )
 
 
-def test_sabnzbd_own_config_ignores_symlinked_ini(tmp_path: Path, secret: Path, monkeypatch):
+def test_sabnzbd_own_config_ignores_symlinked_ini(
+    tmp_path: Path, secret: Path, monkeypatch
+):
     calls: list[tuple] = []
     monkeypatch.setattr(storage.os, "chown", lambda *a, **kw: calls.append(a))
     app = _catalog(tmp_path).get("sabnzbd")
@@ -98,18 +100,25 @@ def test_sabnzbd_own_config_ignores_symlinked_ini(tmp_path: Path, secret: Path, 
     (app.config_dir / "sabnzbd.ini").symlink_to(secret)
     app._own_config()
     assert stat.S_IMODE(secret.stat().st_mode) == 0o600
-    assert all(Path(call[0]) != secret and Path(call[0]).name != "sabnzbd.ini" for call in calls)
+    assert all(
+        Path(call[0]) != secret and Path(call[0]).name != "sabnzbd.ini"
+        for call in calls
+    )
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("root", ["media", "downloads", "backups"])
-async def test_uninstall_refuses_targets_that_contain_library_roots(tmp_path: Path, root: str):
+async def test_uninstall_refuses_targets_that_contain_library_roots(
+    tmp_path: Path, root: str
+):
     catalog = _catalog(tmp_path)
     (tmp_path / root).mkdir(parents=True, exist_ok=True)
     plugin = catalog.get("sonarr")
     plugin.data_dir = tmp_path  # contains media, downloads and backups
     with pytest.raises(UninstallError, match="contains"):
-        await uninstall_application(plugin, remove_data=True, app_settings=catalog._settings)
+        await uninstall_application(
+            plugin, remove_data=True, app_settings=catalog._settings
+        )
     assert (tmp_path / root).is_dir()
 
 
@@ -170,9 +179,12 @@ def test_own_tree_skips_sockets(monkeypatch):
     except OSError:
         server.close()
         import pytest
+
         pytest.skip("unix socket path not bindable here")
     chowned = []
-    monkeypatch.setattr(process_identity.os, "chown", lambda p, *a, **k: chowned.append(str(p)))
+    monkeypatch.setattr(
+        process_identity.os, "chown", lambda p, *a, **k: chowned.append(str(p))
+    )
     try:
         process_identity._own_tree(app_dir, 4242, 4242)
     finally:

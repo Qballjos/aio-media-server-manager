@@ -9,18 +9,25 @@ from applications import shelfmark_mirrors
 
 @pytest.fixture
 def shared_login(monkeypatch):
-    monkeypatch.setattr("core.shared_credentials.shared_admin_credentials", lambda: ("amm", "SharedPass123!"))
+    monkeypatch.setattr(
+        "core.shared_credentials.shared_admin_credentials",
+        lambda: ("amm", "SharedPass123!"),
+    )
 
 
 def _security(config_dir: Path) -> dict:
-    return json.loads((config_dir / "plugins" / "security.json").read_text(encoding="utf-8"))
+    return json.loads(
+        (config_dir / "plugins" / "security.json").read_text(encoding="utf-8")
+    )
 
 
 @pytest.mark.parametrize("existing", [None, {"AUTH_METHOD": "none"}])
 def test_open_shelfmark_gets_the_shared_login(tmp_path: Path, shared_login, existing):
     if existing:
         (tmp_path / "plugins").mkdir()
-        (tmp_path / "plugins" / "security.json").write_text(json.dumps(existing), encoding="utf-8")
+        (tmp_path / "plugins" / "security.json").write_text(
+            json.dumps(existing), encoding="utf-8"
+        )
 
     shelfmark_mirrors.require_shelfmark_login(tmp_path)
 
@@ -31,7 +38,12 @@ def test_open_shelfmark_gets_the_shared_login(tmp_path: Path, shared_login, exis
     # Werkzeug's format, which Shelfmark verifies against.
     method, salt, digest = data["BUILTIN_PASSWORD_HASH"].split("$")
     _, algorithm, rounds = method.split(":")
-    assert hashlib.pbkdf2_hmac(algorithm, b"SharedPass123!", salt.encode(), int(rounds)).hex() == digest
+    assert (
+        hashlib.pbkdf2_hmac(
+            algorithm, b"SharedPass123!", salt.encode(), int(rounds)
+        ).hex()
+        == digest
+    )
 
 
 @pytest.mark.parametrize("method", ["builtin", "oidc", "proxy", "cwa"])
@@ -47,7 +59,9 @@ def test_operator_chosen_login_is_left_alone(tmp_path: Path, shared_login, metho
 
 def test_without_a_shared_login_nothing_is_written(tmp_path: Path, monkeypatch, caplog):
     # Enabling login with no account would lock the operator out.
-    monkeypatch.setattr("core.shared_credentials.shared_admin_credentials", lambda: None)
+    monkeypatch.setattr(
+        "core.shared_credentials.shared_admin_credentials", lambda: None
+    )
 
     shelfmark_mirrors.require_shelfmark_login(tmp_path)
 
@@ -56,7 +70,9 @@ def test_without_a_shared_login_nothing_is_written(tmp_path: Path, monkeypatch, 
 
 
 def test_every_start_applies_the_login(tmp_path: Path, shared_login):
-    shelfmark_mirrors.prepare_shelfmark_runtime(tmp_path, tmp_path / "install", port=8084)
+    shelfmark_mirrors.prepare_shelfmark_runtime(
+        tmp_path, tmp_path / "install", port=8084
+    )
 
     assert _security(tmp_path)["AUTH_METHOD"] == "builtin"
 
@@ -77,7 +93,9 @@ def test_symlinked_settings_are_not_read(tmp_path: Path, shared_login):
 def test_changed_aio_password_reaches_shelfmark(tmp_path: Path, monkeypatch):
     # Shelfmark re-applies the stored hash at every start, so a stale one would pin the old password.
     login = ["amm", "SharedPass123!"]
-    monkeypatch.setattr("core.shared_credentials.shared_admin_credentials", lambda: tuple(login))
+    monkeypatch.setattr(
+        "core.shared_credentials.shared_admin_credentials", lambda: tuple(login)
+    )
     shelfmark_mirrors.require_shelfmark_login(tmp_path)
     path = tmp_path / "plugins" / "security.json"
     first = path.read_text(encoding="utf-8")
@@ -88,13 +106,22 @@ def test_changed_aio_password_reaches_shelfmark(tmp_path: Path, monkeypatch):
     login[1] = "NewPass456!"
     shelfmark_mirrors.require_shelfmark_login(tmp_path)
     method, salt, digest = _security(tmp_path)["BUILTIN_PASSWORD_HASH"].split("$")
-    assert hashlib.pbkdf2_hmac("sha256", b"NewPass456!", salt.encode(), int(method.split(":")[2])).hex() == digest
+    assert (
+        hashlib.pbkdf2_hmac(
+            "sha256", b"NewPass456!", salt.encode(), int(method.split(":")[2])
+        ).hex()
+        == digest
+    )
 
 
 def test_another_builtin_account_is_left_alone(tmp_path: Path, shared_login):
     (tmp_path / "plugins").mkdir()
     path = tmp_path / "plugins" / "security.json"
-    existing = {"AUTH_METHOD": "builtin", "BUILTIN_USERNAME": "someone", "BUILTIN_PASSWORD_HASH": "x"}
+    existing = {
+        "AUTH_METHOD": "builtin",
+        "BUILTIN_USERNAME": "someone",
+        "BUILTIN_PASSWORD_HASH": "x",
+    }
     path.write_text(json.dumps(existing), encoding="utf-8")
 
     shelfmark_mirrors.require_shelfmark_login(tmp_path)

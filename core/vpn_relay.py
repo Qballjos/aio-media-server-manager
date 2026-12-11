@@ -25,7 +25,9 @@ class WgEndpointRelay:
         self._listen: tuple[str, int] | None = None
         self._dest: tuple[str, int] | None = None
 
-    def ensure(self, *, listen_host: str, listen_port: int, dest_host: str, dest_port: int) -> bool:
+    def ensure(
+        self, *, listen_host: str, listen_port: int, dest_host: str, dest_port: int
+    ) -> bool:
         listen = (listen_host, int(listen_port))
         dest = (dest_host, int(dest_port))
         with self._lock:
@@ -44,7 +46,12 @@ class WgEndpointRelay:
                 sock.bind(listen)
                 sock.settimeout(1.0)
             except OSError as exc:
-                logger.warning("VPN endpoint relay could not bind %s:%s: %s", listen[0], listen[1], exc)
+                logger.warning(
+                    "VPN endpoint relay could not bind %s:%s: %s",
+                    listen[0],
+                    listen[1],
+                    exc,
+                )
                 try:
                     sock.close()
                 except OSError:
@@ -86,7 +93,11 @@ class WgEndpointRelay:
                 sock.close()
             except OSError:
                 pass
-        if thread is not None and thread.is_alive() and thread is not threading.current_thread():
+        if (
+            thread is not None
+            and thread.is_alive()
+            and thread is not threading.current_thread()
+        ):
             thread.join(timeout=2.0)
 
     def _serve(self, sock: socket.socket, dest: tuple[str, int]) -> None:

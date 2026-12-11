@@ -11,16 +11,28 @@ from core.vpn_dns import VpnDnsForwarder, answer_ttl, question_key
 
 
 def _query(name: str, qid: int = 0x1234) -> bytes:
-    labels = b"".join(bytes([len(part)]) + part.encode() for part in name.split(".")) + b"\0"
-    return struct.pack("!HHHHHH", qid, 0x0100, 1, 0, 0, 0) + labels + struct.pack("!HH", 1, 1)
+    labels = (
+        b"".join(bytes([len(part)]) + part.encode() for part in name.split(".")) + b"\0"
+    )
+    return (
+        struct.pack("!HHHHHH", qid, 0x0100, 1, 0, 0, 0)
+        + labels
+        + struct.pack("!HH", 1, 1)
+    )
 
 
-def _answer(query: bytes, ip: str = "203.0.113.7", ttl: int = 300, rcode: int = 0) -> bytes:
+def _answer(
+    query: bytes, ip: str = "203.0.113.7", ttl: int = 300, rcode: int = 0
+) -> bytes:
     key = question_key(query)
     assert key
     question = query[12 : key[1]]
     header = query[:2] + struct.pack("!HHHHH", 0x8180 | rcode, 1, 1, 0, 0)
-    record = b"\xc0\x0c" + struct.pack("!HHIH", 1, 1, ttl, 4) + bytes(int(p) for p in ip.split("."))
+    record = (
+        b"\xc0\x0c"
+        + struct.pack("!HHIH", 1, 1, ttl, 4)
+        + bytes(int(p) for p in ip.split("."))
+    )
     return header + question + record
 
 
@@ -57,7 +69,9 @@ def test_answers_are_cached_and_keep_the_client_id(forwarder, monkeypatch):
 
 
 def test_last_good_answer_is_used_when_upstream_fails(forwarder, monkeypatch):
-    monkeypatch.setattr(vpn_dns, "_udp_exchange", lambda server, query, iface: _answer(query))
+    monkeypatch.setattr(
+        vpn_dns, "_udp_exchange", lambda server, query, iface: _answer(query)
+    )
     good = forwarder.resolve(_query("www.usenet-crawler.com"), tcp=False)
 
     key = question_key(_query("www.usenet-crawler.com"))[0]
@@ -89,9 +103,15 @@ def test_other_resolvers_answer_when_the_first_ones_fail(forwarder, monkeypatch)
     assert sum(forwarder.status()["upstream_errors"].values()) >= 2
 
 
-def test_servfail_from_upstream_is_not_cached_and_returns_servfail(forwarder, monkeypatch):
-    monkeypatch.setattr(vpn_dns, "_udp_exchange", lambda server, query, iface: _answer(query, rcode=2))
-    monkeypatch.setattr(vpn_dns, "_tcp_exchange", lambda server, query, iface: _answer(query, rcode=2))
+def test_servfail_from_upstream_is_not_cached_and_returns_servfail(
+    forwarder, monkeypatch
+):
+    monkeypatch.setattr(
+        vpn_dns, "_udp_exchange", lambda server, query, iface: _answer(query, rcode=2)
+    )
+    monkeypatch.setattr(
+        vpn_dns, "_tcp_exchange", lambda server, query, iface: _answer(query, rcode=2)
+    )
     reply = forwarder.resolve(_query("nyaa.si"), tcp=False)
     assert reply[3] & 0x0F == 2
     assert reply[:2] == _query("nyaa.si")[:2]
@@ -99,7 +119,9 @@ def test_servfail_from_upstream_is_not_cached_and_returns_servfail(forwarder, mo
 
 
 def test_nxdomain_is_a_real_answer(forwarder, monkeypatch):
-    monkeypatch.setattr(vpn_dns, "_udp_exchange", lambda server, query, iface: _answer(query, rcode=3))
+    monkeypatch.setattr(
+        vpn_dns, "_udp_exchange", lambda server, query, iface: _answer(query, rcode=3)
+    )
     reply = forwarder.resolve(_query("missing.example"), tcp=False)
     assert reply[3] & 0x0F == 3
 
@@ -123,6 +145,10 @@ def test_truncated_udp_retries_over_tcp(forwarder, monkeypatch):
         return bytes(reply)
 
     monkeypatch.setattr(vpn_dns, "_udp_exchange", udp)
-    monkeypatch.setattr(vpn_dns, "_tcp_exchange", lambda server, query, iface: _answer(query, ip="198.51.100.1"))
+    monkeypatch.setattr(
+        vpn_dns,
+        "_tcp_exchange",
+        lambda server, query, iface: _answer(query, ip="198.51.100.1"),
+    )
     reply = forwarder.resolve(_query("nyaa.si"), tcp=False)
     assert reply.endswith(bytes([198, 51, 100, 1]))

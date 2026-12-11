@@ -28,7 +28,9 @@ MANAGED_DIR = Path("/var/lib/amm-cloudflared")
 @lru_cache(maxsize=8)
 def _probe_version(path: str, modified: int) -> Version | None:
     try:
-        out = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=10).stdout
+        out = subprocess.run(
+            [path, "--version"], capture_output=True, text=True, timeout=10
+        ).stdout
     except (OSError, subprocess.SubprocessError):
         return None
     found = re.search(r"version (\d+\.\d+\.\d+)", out)
@@ -43,14 +45,20 @@ def version_of(path: str | Path | None) -> Version | None:
 
 
 class CloudflareTunnelManager:
-    def __init__(self, app_settings: Settings | None = None, *, managed_dir: Path = MANAGED_DIR) -> None:
+    def __init__(
+        self, app_settings: Settings | None = None, *, managed_dir: Path = MANAGED_DIR
+    ) -> None:
         self.settings = app_settings or settings
         self.managed_binary = managed_dir / "cloudflared"
 
     @property
     def token_file(self) -> Path:
         path = self.settings.cloudflare_tunnel_token_file
-        return Path(path) if path else self.settings.config_dir / "cloudflare" / "tunnel.token"
+        return (
+            Path(path)
+            if path
+            else self.settings.config_dir / "cloudflare" / "tunnel.token"
+        )
 
     def persist_token(self) -> Path | None:
         token = self.settings.cloudflare_tunnel_token
@@ -171,7 +179,11 @@ class CloudflareTunnelManager:
             return {"status": "disabled", **self.status()}
         cmd = self.command()
         if not cmd:
-            detail = "cloudflared is not installed" if not self.binary_path() else "tunnel token missing"
+            detail = (
+                "cloudflared is not installed"
+                if not self.binary_path()
+                else "tunnel token missing"
+            )
             return {"status": "error", "detail": detail, **self.status()}
         supervisor = ProcessSupervisor.get()
         if supervisor.status(PROCESS_NAME) == ProcessState.RUNNING:

@@ -1,4 +1,5 @@
 """Streaming authenticated encryption and HTTPS/WebDAV configuration backups."""
+
 from __future__ import annotations
 
 import hashlib
@@ -29,7 +30,9 @@ _NAME = re.compile(r"^amm-[A-Za-z0-9_-]+\.tar\.gz\.aioenc$")
 
 
 def _key(password, salt):
-    return PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=600000).derive(password.encode())
+    return PBKDF2HMAC(
+        algorithm=hashes.SHA256(), length=32, salt=salt, iterations=600000
+    ).derive(password.encode())
 
 
 def encrypt_archive(source: Path, target: Path, password: str):
@@ -57,11 +60,13 @@ def decrypt_archive(source: Path, target: Path, password: str):
             header = src.read(header_size)
             if not header.startswith(_MAGIC):
                 raise ValueError("Unknown encrypted backup format")
-            salt, iv = header[len(_MAGIC):len(_MAGIC)+16], header[-12:]
+            salt, iv = header[len(_MAGIC) : len(_MAGIC) + 16], header[-12:]
             src.seek(-16, 2)
             tag = src.read(16)
             src.seek(header_size)
-            cipher = Cipher(algorithms.AES(_key(password, salt)), modes.GCM(iv, tag)).decryptor()
+            cipher = Cipher(
+                algorithms.AES(_key(password, salt)), modes.GCM(iv, tag)
+            ).decryptor()
             cipher.authenticate_additional_data(header)
             remaining = length - header_size - 16
             while remaining:
@@ -73,7 +78,9 @@ def decrypt_archive(source: Path, target: Path, password: str):
             dst.write(cipher.finalize())
     except Exception:
         target.unlink(missing_ok=True)
-        raise ValueError("Backup could not be decrypted; check its integrity and encryption password") from None
+        raise ValueError(
+            "Backup could not be decrypted; check its integrity and encryption password"
+        ) from None
 
 
 class ExternalBackups:
@@ -92,22 +99,54 @@ class ExternalBackups:
 
     def public(self):
         data = self.config()
-        return {"enabled": bool(data.get("enabled")), "url": data.get("url", ""),
-                "username": data.get("username", ""),
-                "password_saved": bool(self.secrets.get_secret("webdav_password")),
-                "encryption_password_saved": bool(self.secrets.get_secret("backup_encryption_password")),
-                "last_transfer": data.get("last_transfer"), "last_drill": data.get("last_drill")}
+        return {
+            "enabled": bool(data.get("enabled")),
+            "url": data.get("url", ""),
+            "username": data.get("username", ""),
+            "password_saved": bool(self.secrets.get_secret("webdav_password")),
+            "encryption_password_saved": bool(
+                self.secrets.get_secret("backup_encryption_password")
+            ),
+            "last_transfer": data.get("last_transfer"),
+            "last_drill": data.get("last_drill"),
+        }
 
-    def save(self, *, enabled=False, url="", username="", password=None, encryption_password=None):
+    def save(
+        self,
+        *,
+        enabled=False,
+        url="",
+        username="",
+        password=None,
+        encryption_password=None,
+    ):
         parsed = urlsplit(url.strip())
-        if url and (parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment):
-            raise ValueError("Use an HTTPS/WebDAV folder URL without credentials, query or fragment")
+        if url and (
+            parsed.scheme != "https"
+            or not parsed.hostname
+            or parsed.username
+            or parsed.password
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise ValueError(
+                "Use an HTTPS/WebDAV folder URL without credentials, query or fragment"
+            )
         if encryption_password is not None and len(encryption_password) < 16:
-            raise ValueError("Use an encryption password of at least 16 characters and keep an offline copy")
+            raise ValueError(
+                "Use an encryption password of at least 16 characters and keep an offline copy"
+            )
         existing_key = self.secrets.get_secret("backup_encryption_password")
         if enabled and (not url or not (encryption_password or existing_key)):
-            raise ValueError("Configure a WebDAV folder and encryption password before enabling external backups")
-        data = {**self.config(), "enabled": bool(enabled), "url": url.strip().rstrip("/"), "username": username}
+            raise ValueError(
+                "Configure a WebDAV folder and encryption password before enabling external backups"
+            )
+        data = {
+            **self.config(),
+            "enabled": bool(enabled),
+            "url": url.strip().rstrip("/"),
+            "username": username,
+        }
         if password is not None:
             self.secrets.save_secret("webdav_password", password)
         if encryption_password is not None:
@@ -128,30 +167,48 @@ class ExternalBackups:
         session = requests.Session()
         session.trust_env = False
         config = self.config()
-        session.auth = (config.get("username", ""), self.secrets.get_secret("webdav_password") or "")
+        session.auth = (
+            config.get("username", ""),
+            self.secrets.get_secret("webdav_password") or "",
+        )
         return session
 
     def _url(self, name):
         if not _NAME.fullmatch(name):
-            raise ValueError("Use the encrypted filename returned by an external backup export")
+            raise ValueError(
+                "Use the encrypted filename returned by an external backup export"
+            )
         base = self.config().get("url", "")
         parsed = urlsplit(base)
-        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
+        if (
+            parsed.scheme != "https"
+            or not parsed.hostname
+            or parsed.username
+            or parsed.password
+            or parsed.query
+            or parsed.fragment
+        ):
             raise ValueError("Configure an HTTPS/WebDAV destination first")
         return base.rstrip("/") + "/" + quote(name, safe="")
 
     def _download(self, session, name, target=None):
         digest, total = hashlib.sha256(), 0
-        with session.get(self._url(name), stream=True, timeout=(5, 60), allow_redirects=False) as response:
+        with session.get(
+            self._url(name), stream=True, timeout=(5, 60), allow_redirects=False
+        ) as response:
             if response.status_code != 200:
-                raise ValueError(f"WebDAV download failed (HTTP {response.status_code}); redirects are not followed")
-            with (target.open("wb") if target else nullcontext(None)) as output:
+                raise ValueError(
+                    f"WebDAV download failed (HTTP {response.status_code}); redirects are not followed"
+                )
+            with target.open("wb") if target else nullcontext(None) as output:
                 if target:
                     os.chmod(target, 0o600)
                 for chunk in response.iter_content(_CHUNK):
                     total += len(chunk)
                     if total > _LIMIT:
-                        raise ValueError("External backup exceeds the 20 GiB download limit")
+                        raise ValueError(
+                            "External backup exceeds the 20 GiB download limit"
+                        )
                     digest.update(chunk)
                     if output is not None:
                         output.write(chunk)
@@ -170,14 +227,25 @@ class ExternalBackups:
             if not password:
                 raise ValueError("Encryption password is unavailable")
             self.cfg.cache_dir.mkdir(parents=True, exist_ok=True)
-            with tempfile.TemporaryDirectory(dir=self.cfg.cache_dir) as directory, self._session() as session:
+            with (
+                tempfile.TemporaryDirectory(dir=self.cfg.cache_dir) as directory,
+                self._session() as session,
+            ):
                 encrypted = Path(directory) / "backup.aioenc"
                 encrypt_archive(source, encrypted, password)
                 remote = name + ".aioenc"
                 with encrypted.open("rb") as stream:
-                    response = session.put(self._url(remote), data=stream, headers={"Content-Type": "application/octet-stream"}, timeout=(5, 60), allow_redirects=False)
+                    response = session.put(
+                        self._url(remote),
+                        data=stream,
+                        headers={"Content-Type": "application/octet-stream"},
+                        timeout=(5, 60),
+                        allow_redirects=False,
+                    )
                 if response.status_code not in {200, 201, 204}:
-                    raise ValueError(f"WebDAV upload failed (HTTP {response.status_code})")
+                    raise ValueError(
+                        f"WebDAV upload failed (HTTP {response.status_code})"
+                    )
                 with encrypted.open("rb") as stream:
                     expected = hashlib.file_digest(stream, "sha256").hexdigest()
                 if self._download(session, remote) != expected:
@@ -186,27 +254,45 @@ class ExternalBackups:
             self._record("last_transfer", result)
             return result
         except Exception:
-            self._record("last_transfer", {"status": "failed", "error": "External transfer failed; check destination and credentials"})
+            self._record(
+                "last_transfer",
+                {
+                    "status": "failed",
+                    "error": "External transfer failed; check destination and credentials",
+                },
+            )
             raise
 
     def import_backup(self, name):
         self._url(name)
         password = self.secrets.get_secret("backup_encryption_password")
         if not password:
-            raise ValueError("Configure the original encryption password before importing")
+            raise ValueError(
+                "Configure the original encryption password before importing"
+            )
         self.cfg.backup_dir.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=self.cfg.backup_dir) as directory, self._session() as session:
+        with (
+            tempfile.TemporaryDirectory(dir=self.cfg.backup_dir) as directory,
+            self._session() as session,
+        ):
             encrypted = Path(directory) / "remote.aioenc"
             archive = Path(directory) / "amm-import.tar.gz"
             self._download(session, name, encrypted)
             decrypt_archive(encrypted, archive, password)
             # Verify before importing into the real backup directory.
             from core.settings import Settings
-            isolated = BackupManager(Settings(config_dir=Path(directory) / "config", backup_dir=Path(directory)))
+
+            isolated = BackupManager(
+                Settings(
+                    config_dir=Path(directory) / "config", backup_dir=Path(directory)
+                )
+            )
             isolated.ensure_sidecar(archive)
             if not isolated.verify_backup(archive.name).get("ok"):
                 raise ValueError("Imported backup failed verification")
-            destination = self.cfg.backup_dir / f"amm-imported-{uuid.uuid4().hex[:12]}.tar.gz"
+            destination = (
+                self.cfg.backup_dir / f"amm-imported-{uuid.uuid4().hex[:12]}.tar.gz"
+            )
             archive.replace(destination)
             self.manager.ensure_sidecar(destination)
         return {"status": "imported", "name": destination.name}
@@ -223,6 +309,7 @@ class ExternalBackups:
         if not self.manager.verify_backup(name).get("ok"):
             raise ValueError("Backup failed verification")
         from core.settings import Settings
+
         self.cfg.cache_dir.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=self.cfg.cache_dir) as directory:
             root = Path(directory)
@@ -243,7 +330,10 @@ class ExternalBackups:
                 if not path.resolve().is_relative_to(cfg.config_dir.resolve()):
                     raise ValueError("Unsafe restored path")
                 with path.open("rb") as stream:
-                    if hashlib.file_digest(stream, "sha256").hexdigest() != entry["sha256"]:
+                    if (
+                        hashlib.file_digest(stream, "sha256").hexdigest()
+                        != entry["sha256"]
+                    ):
                         raise ValueError("Restored file differs from backup")
         result = {"status": "verified", "name": name, "files": result["files"]}
         self._record("last_drill", result)

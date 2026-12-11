@@ -22,7 +22,9 @@ from core.storage import read_text_nofollow
 logger = logging.getLogger(__name__)
 
 
-def get_application_api_key(app_name: str, app_config_dir: Optional[Path] = None) -> Optional[str]:
+def get_application_api_key(
+    app_name: str, app_config_dir: Optional[Path] = None
+) -> Optional[str]:
     """
     Retrieve API key for a given application from the live config file, then SecretStore.
     """
@@ -32,7 +34,11 @@ def get_application_api_key(app_name: str, app_config_dir: Optional[Path] = None
         stored = secret_store.get_secret(secret_key_name)
         if stored:
             return stored
-    if not cfg_dir.exists() and app_name.lower() not in {"sabnzbd", "jellyfin", "seerr"}:
+    if not cfg_dir.exists() and app_name.lower() not in {
+        "sabnzbd",
+        "jellyfin",
+        "seerr",
+    }:
         stored = secret_store.get_secret(secret_key_name)
         return stored
 
@@ -53,7 +59,9 @@ def get_application_api_key(app_name: str, app_config_dir: Optional[Path] = None
     if app_name.lower() == "sabnzbd":
         from core.integrations.sabnzbd import read_sabnzbd_ini
 
-        parsed = read_sabnzbd_ini(cfg_dir if cfg_dir.exists() else settings.config_dir / "sabnzbd")
+        parsed = read_sabnzbd_ini(
+            cfg_dir if cfg_dir.exists() else settings.config_dir / "sabnzbd"
+        )
         if parsed.get("api_key"):
             api_key = parsed["api_key"]
 
@@ -64,7 +72,9 @@ def get_application_api_key(app_name: str, app_config_dir: Optional[Path] = None
         api_key = read_seerr_api_key(seerr_dir)
 
     if app_name.lower() == "bazarr" and not api_key:
-        api_key = _read_bazarr_api_key(cfg_dir if cfg_dir.exists() else settings.config_dir / "bazarr")
+        api_key = _read_bazarr_api_key(
+            cfg_dir if cfg_dir.exists() else settings.config_dir / "bazarr"
+        )
 
     # Fallback: secret store (after disk so regenerated SAB keys win).
     if not api_key:
@@ -121,7 +131,9 @@ APPS_WITH_FILE_API_KEYS = frozenset(
 )
 
 
-async def wait_for_application_api_key(app_name: str, timeout: float = 90.0) -> Optional[str]:
+async def wait_for_application_api_key(
+    app_name: str, timeout: float = 90.0
+) -> Optional[str]:
     """Poll config.xml / secret store until the app has generated an API key.
 
     Discovery may sign in to the app or even restart it (Jellyfin), so it runs in

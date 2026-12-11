@@ -158,7 +158,11 @@ def sync_seerr_external_links(host: str) -> None:
     from core.integrations.credentials import get_application_api_key
 
     host = (host or "").strip().lower()
-    if host in {"", "127.0.0.1", "localhost", "::1"} or not is_lan_hostname(host) or host == _external_links_host:
+    if (
+        host in {"", "127.0.0.1", "localhost", "::1"}
+        or not is_lan_hostname(host)
+        or host == _external_links_host
+    ):
         return
     catalog = ApplicationCatalog()
     if not catalog.has("seerr") or not catalog.get("seerr").is_installed():
@@ -176,24 +180,51 @@ def sync_seerr_external_links(host: str) -> None:
         current = str(current or "").strip()
         if current == want:
             return False
-        link_host = current.split("://", 1)[-1].split("/", 1)[0].rsplit(":", 1)[0].strip("[]").lower()
+        link_host = (
+            current.split("://", 1)[-1]
+            .split("/", 1)[0]
+            .rsplit(":", 1)[0]
+            .strip("[]")
+            .lower()
+        )
         return not current or is_lan_hostname(link_host)
 
     try:
         for kind in ("radarr", "sonarr"):
-            for server in requests.get(f"{base}/settings/{kind}", headers=headers, timeout=10).json():
+            for server in requests.get(
+                f"{base}/settings/{kind}", headers=headers, timeout=10
+            ).json():
                 want = f"http://{host}:{server.get('port')}"
                 if not ours(server.get("externalUrl"), want):
                     continue
                 server_id = server.pop("id")
                 server["externalUrl"] = want
-                requests.put(f"{base}/settings/{kind}/{server_id}", headers=headers, json=server, timeout=15).raise_for_status()
-        jellyfin = requests.get(f"{base}/settings/jellyfin", headers=headers, timeout=10).json()
+                requests.put(
+                    f"{base}/settings/{kind}/{server_id}",
+                    headers=headers,
+                    json=server,
+                    timeout=15,
+                ).raise_for_status()
+        jellyfin = requests.get(
+            f"{base}/settings/jellyfin", headers=headers, timeout=10
+        ).json()
         want = f"http://{host}:{jellyfin.get('port') or 8096}"
         if jellyfin.get("ip") and ours(jellyfin.get("externalHostname"), want):
-            body = {k: jellyfin[k] for k in ("ip", "port", "useSsl", "urlBase", "jellyfinForgotPasswordUrl") if k in jellyfin}
+            body = {
+                k: jellyfin[k]
+                for k in (
+                    "ip",
+                    "port",
+                    "useSsl",
+                    "urlBase",
+                    "jellyfinForgotPasswordUrl",
+                )
+                if k in jellyfin
+            }
             body["externalHostname"] = want
-            requests.post(f"{base}/settings/jellyfin", headers=headers, json=body, timeout=15).raise_for_status()
+            requests.post(
+                f"{base}/settings/jellyfin", headers=headers, json=body, timeout=15
+            ).raise_for_status()
     except (requests.RequestException, ValueError, TypeError, AttributeError) as exc:
         logger.debug("Seerr external links not updated yet: %s", exc)
         return
@@ -230,13 +261,26 @@ def ensure_member_webhook(url: str, auth_header: str) -> str:
             current = client.webhook_settings()
         except (requests.ConnectionError, requests.Timeout):
             return "not_connected"
-        except (requests.RequestException, ValueError, TypeError, AttributeError) as exc:
+        except (
+            requests.RequestException,
+            ValueError,
+            TypeError,
+            AttributeError,
+        ) as exc:
             logger.warning("Seerr webhook settings unreadable: %s", type(exc).__name__)
             return "error"
-        options = current.get("options") if isinstance(current.get("options"), dict) else {}
+        options = (
+            current.get("options") if isinstance(current.get("options"), dict) else {}
+        )
         existing = str(options.get("webhookUrl") or "")
-        if current.get("enabled") and existing and not existing.split("?", 1)[0].endswith(MEMBER_WEBHOOK_PATH):
-            logger.warning("Seerr already sends its webhook elsewhere; member request alerts are off.")
+        if (
+            current.get("enabled")
+            and existing
+            and not existing.split("?", 1)[0].endswith(MEMBER_WEBHOOK_PATH)
+        ):
+            logger.warning(
+                "Seerr already sends its webhook elsewhere; member request alerts are off."
+            )
             return "error"
         wanted = {
             "enabled": True,
@@ -286,16 +330,27 @@ class SeerrClient:
     def __exit__(self, *_exc):
         self.http.close()
 
-    def _media_users_api(self, path: str, payload: dict | None = None, *, as_user: int | None = None) -> Any:
+    def _media_users_api(
+        self, path: str, payload: dict | None = None, *, as_user: int | None = None
+    ) -> Any:
         headers = self._headers()
         if as_user is not None:
             headers["X-API-User"] = str(as_user)
         try:
             response = self.http.request(
-                "GET" if payload is None else "POST", f"{self.base_url}{path}",
-                headers=headers, json=payload, timeout=20, allow_redirects=False,
+                "GET" if payload is None else "POST",
+                f"{self.base_url}{path}",
+                headers=headers,
+                json=payload,
+                timeout=20,
+                allow_redirects=False,
             )
-            if as_user is not None and payload is not None and path == "/request" and response.status_code == 403:
+            if (
+                as_user is not None
+                and payload is not None
+                and path == "/request"
+                and response.status_code == 403
+            ):
                 raise HTTPException(403, "Request permission or limit reached.")
             if as_user is not None and 400 <= response.status_code < 500:
                 raise HTTPException(409, "This title could not be requested.")
@@ -303,7 +358,9 @@ class SeerrClient:
                 raise ValueError("Unexpected Seerr response status")
             return response.json()
         except (requests.RequestException, ValueError) as exc:
-            raise HTTPException(502, "Seerr could not complete the media user operation.") from exc
+            raise HTTPException(
+                502, "Seerr could not complete the media user operation."
+            ) from exc
 
     def watch_provider_regions(self):
         return self._media_users_api("/watchproviders/regions")
@@ -321,7 +378,11 @@ class SeerrClient:
             raise HTTPException(409, "Connect Jellyfin or Plex in Seerr first.")
         provider, key = ("plex", "machineId") if kind == 1 else ("jellyfin", "serverID")
         source = self._media_users_api(f"/settings/{provider}")
-        server_id = source.get(key) if provider == "plex" else source.get("serverId") or source.get(key)
+        server_id = (
+            source.get(key)
+            if provider == "plex"
+            else source.get("serverId") or source.get(key)
+        )
         if not isinstance(server_id, str) or not server_id:
             raise HTTPException(409, "Seerr did not identify its media server.")
         return provider, server_id
@@ -338,33 +399,49 @@ class SeerrClient:
 
     @staticmethod
     def _provider_user(provider: str, row: dict) -> str:
-        id_key, user_type = ("plexId", 1) if provider == "plex" else ("jellyfinUserId", 3)
+        id_key, user_type = (
+            ("plexId", 1) if provider == "plex" else ("jellyfinUserId", 3)
+        )
         account_id = row.get(id_key)
         if row.get("userType") == user_type and account_id and row.get("id") != 1:
             return str(account_id)
         return ""
 
-    def media_user_accounts(self, provider: str) -> tuple[dict[str, str], dict[str, str]]:
+    def media_user_accounts(
+        self, provider: str
+    ) -> tuple[dict[str, str], dict[str, str]]:
         candidates = {}
         for row in self._media_users_api(f"/settings/{provider}/users"):
             if row.get("id") is not None:
-                candidates[str(row["id"])] = row.get("username") or row.get("title") or str(row["id"])
+                candidates[str(row["id"])] = (
+                    row.get("username") or row.get("title") or str(row["id"])
+                )
         imported = {}
         for row in self._users():
             account_id = self._provider_user(provider, row)
             if account_id:
                 imported[account_id] = (
-                    row.get("displayName") or row.get("username") or row.get("plexUsername") or account_id
+                    row.get("displayName")
+                    or row.get("username")
+                    or row.get("plexUsername")
+                    or account_id
                 )
             elif row.get("id") == 1:
-                candidates.pop(str(row.get("plexId" if provider == "plex" else "jellyfinUserId")), None)
+                candidates.pop(
+                    str(row.get("plexId" if provider == "plex" else "jellyfinUserId")),
+                    None,
+                )
         return candidates, imported
 
     def _linked_member(self, provider: str, server_id: str, account_id: str) -> dict:
         if self.media_user_source() == (provider, server_id):
             for row in self._users():
                 user_id = row.get("id")
-                if self._provider_user(provider, row) == account_id and type(user_id) is int and user_id > 1:
+                if (
+                    self._provider_user(provider, row) == account_id
+                    and type(user_id) is int
+                    and user_id > 1
+                ):
                     return row
         raise HTTPException(403, "The media account is no longer linked to Seerr.")
 
@@ -379,16 +456,25 @@ class SeerrClient:
     def request_owner(self, request_id: int) -> tuple[str, str, str] | None:
         """The AIO member (provider, server_id, account_id) who made a Seerr request, if any."""
         request = self._media_users_api(f"/request/{int(request_id)}")
-        user_id = (request.get("requestedBy") or {}).get("id") if isinstance(request, dict) else None
+        user_id = (
+            (request.get("requestedBy") or {}).get("id")
+            if isinstance(request, dict)
+            else None
+        )
         if type(user_id) is not int or user_id <= 1:
             return None
         provider, server_id = self.media_user_source()
-        account_id = self._provider_user(provider, self._media_users_api(f"/user/{user_id}"))
+        account_id = self._provider_user(
+            provider, self._media_users_api(f"/user/{user_id}")
+        )
         return (provider, server_id, account_id) if account_id else None
 
     def webhook_settings(self) -> dict:
         response = self.http.get(
-            f"{self.base_url}/settings/notifications/webhook", headers=self._headers(), timeout=10, allow_redirects=False
+            f"{self.base_url}/settings/notifications/webhook",
+            headers=self._headers(),
+            timeout=10,
+            allow_redirects=False,
         )
         response.raise_for_status()
         data = response.json()
@@ -399,18 +485,30 @@ class SeerrClient:
     def save_webhook_settings(self, body: dict) -> None:
         response = self.http.post(
             f"{self.base_url}/settings/notifications/webhook",
-            headers=self._headers(), json=body, timeout=15, allow_redirects=False,
+            headers=self._headers(),
+            json=body,
+            timeout=15,
+            allow_redirects=False,
         )
         response.raise_for_status()
 
     def member_username(self, provider: str, server_id: str, account_id: str) -> str:
         row = self._linked_member(provider, server_id, account_id)
-        return row.get("plexUsername") or row.get("username") or row.get("displayName") or ""
+        return (
+            row.get("plexUsername")
+            or row.get("username")
+            or row.get("displayName")
+            or ""
+        )
 
     def user_requests(self, user_id: int, take: int, skip: int) -> dict:
-        return self._media_users_api(f"/user/{user_id}/requests?take={take}&skip={skip}")
+        return self._media_users_api(
+            f"/user/{user_id}/requests?take={take}&skip={skip}"
+        )
 
-    def calendar_request_coverage(self, user_id: int) -> dict[tuple[str, int], set[int]]:
+    def calendar_request_coverage(
+        self, user_id: int
+    ) -> dict[tuple[str, int], set[int]]:
         coverage: dict[tuple[str, int], set[int]] = {}
         unresolved: dict[int, set[int]] = {}
         skip = 0
@@ -418,7 +516,9 @@ class SeerrClient:
             page = self.user_requests(user_id, 100, skip)
             rows = page["results"]
             for row in rows:
-                if (row.get("requestedBy") or {}).get("id") != user_id or row.get("status") not in (1, 2, 4, 5):
+                if (row.get("requestedBy") or {}).get("id") != user_id or row.get(
+                    "status"
+                ) not in (1, 2, 4, 5):
                     continue
                 media = row.get("media") or {}
                 kind = row.get("type") or media.get("mediaType")
@@ -428,8 +528,10 @@ class SeerrClient:
                 if kind != "tv":
                     continue
                 seasons = {
-                    season["seasonNumber"] for season in (row.get("seasons") or [])
-                    if isinstance(season, dict) and type(season.get("seasonNumber")) is int
+                    season["seasonNumber"]
+                    for season in (row.get("seasons") or [])
+                    if isinstance(season, dict)
+                    and type(season.get("seasonNumber")) is int
                     and season.get("status") != 3
                 }
                 tvdb = media.get("tvdbId")
@@ -450,10 +552,16 @@ class SeerrClient:
     def review_request(self, request_id: int, action: str) -> None:
         result = self._media_users_api(f"/request/{request_id}/{action}", {})
         expected = 2 if action == "approve" else 3
-        if not isinstance(result, dict) or result.get("id") != request_id or result.get("status") != expected:
+        if (
+            not isinstance(result, dict)
+            or result.get("id") != request_id
+            or result.get("status") != expected
+        ):
             raise HTTPException(502, "Seerr did not confirm the decision.")
 
-    def trending_request_coverage(self, titles: set[tuple[str, int]]) -> dict[tuple[str, int], set[int]]:
+    def trending_request_coverage(
+        self, titles: set[tuple[str, int]]
+    ) -> dict[tuple[str, int], set[int]]:
         """Match pending and approved requests without returning request identities."""
         covered: dict[tuple[str, int], set[int]] = {}
         skip = 0
@@ -469,8 +577,11 @@ class SeerrClient:
                     continue
                 seasons = covered.setdefault(key, set())
                 seasons.update(
-                    season["seasonNumber"] for season in (row.get("seasons") or [])
-                    if isinstance(season, dict) and type(season.get("seasonNumber")) is int and season["seasonNumber"] >= 0
+                    season["seasonNumber"]
+                    for season in (row.get("seasons") or [])
+                    if isinstance(season, dict)
+                    and type(season.get("seasonNumber")) is int
+                    and season["seasonNumber"] >= 0
                 )
             skip += len(rows)
             if not rows or skip >= payload["pageInfo"]["results"]:
@@ -484,19 +595,27 @@ class SeerrClient:
         return details.get("name") or "", {
             season["seasonNumber"]: season.get("episodeCount")
             for season in details.get("seasons", [])
-            if isinstance(season, dict) and type(season.get("seasonNumber")) is int and season["seasonNumber"] >= 0
+            if isinstance(season, dict)
+            and type(season.get("seasonNumber")) is int
+            and season["seasonNumber"] >= 0
         }
 
     def admin_requestable_seasons(self, media_id: int) -> list[int]:
         details = self._media_users_api(f"/tv/{media_id}")
         seasons = {
-            row["seasonNumber"] for row in details.get("seasons", [])
-            if isinstance(row, dict) and type(row.get("seasonNumber")) is int and row["seasonNumber"] >= 0
+            row["seasonNumber"]
+            for row in details.get("seasons", [])
+            if isinstance(row, dict)
+            and type(row.get("seasonNumber")) is int
+            and row["seasonNumber"] >= 0
         }
-        requested = self.trending_request_coverage({("tv", media_id)}).get(("tv", media_id), set())
+        requested = self.trending_request_coverage({("tv", media_id)}).get(
+            ("tv", media_id), set()
+        )
         media = details.get("mediaInfo") or {}
         available = {
-            row.get("seasonNumber") for row in media.get("seasons", [])
+            row.get("seasonNumber")
+            for row in media.get("seasons", [])
             if isinstance(row, dict) and row.get("status") == 5
         }
         return sorted((seasons - {0} or seasons) - requested - available)
@@ -508,7 +627,11 @@ class SeerrClient:
         request = self._media_users_api("/request", payload, as_user=user_id)
         owner = request.get("requestedBy") if isinstance(request, dict) else None
         request_id = request.get("id") if isinstance(request, dict) else None
-        if not isinstance(owner, dict) or owner.get("id") != user_id or type(request_id) is not int:
+        if (
+            not isinstance(owner, dict)
+            or owner.get("id") != user_id
+            or type(request_id) is not int
+        ):
             raise HTTPException(502, "Seerr could not confirm the request.")
         return request_id
 
@@ -527,10 +650,15 @@ class SeerrClient:
             headers["X-Api-Key"] = self.api_key
         return headers
 
-    def _post(self, path: str, payload: Any, timeout: float = 8.0) -> requests.Response | None:
+    def _post(
+        self, path: str, payload: Any, timeout: float = 8.0
+    ) -> requests.Response | None:
         try:
             return self.http.post(
-                f"{self.base_url}{path}", headers=self._headers(), json=payload, timeout=timeout
+                f"{self.base_url}{path}",
+                headers=self._headers(),
+                json=payload,
+                timeout=timeout,
             )
         except Exception as exc:
             logger.debug("Seerr POST %s error: %s", path, exc)
@@ -583,7 +711,9 @@ class SeerrClient:
 
     def main_api_key(self) -> str:
         try:
-            resp = self.http.get(f"{self.base_url}/settings/main", headers=self._headers(), timeout=8.0)
+            resp = self.http.get(
+                f"{self.base_url}/settings/main", headers=self._headers(), timeout=8.0
+            )
         except Exception as exc:
             logger.debug("Seerr settings/main error: %s", exc)
             return ""
@@ -619,12 +749,17 @@ class SeerrClient:
 
     def _connect_arr(self, kind: str, payload: dict[str, Any]) -> bool:
         try:
-            existing = self.http.get(f"{self.base_url}/settings/{kind}", headers=self._headers(), timeout=5.0)
+            existing = self.http.get(
+                f"{self.base_url}/settings/{kind}", headers=self._headers(), timeout=5.0
+            )
             if existing.status_code == 200 and len(existing.json()) > 0:
                 logger.info("Seerr %s integration already configured.", kind.title())
                 return True
             resp = self.http.post(
-                f"{self.base_url}/settings/{kind}", headers=self._headers(), json=payload, timeout=5.0
+                f"{self.base_url}/settings/{kind}",
+                headers=self._headers(),
+                json=payload,
+                timeout=5.0,
             )
             return resp.status_code in (200, 201)
         except Exception as exc:
@@ -692,7 +827,13 @@ class SeerrClient:
         """Link Jellyfin media server into Seerr (the Jellyfin sign-in normally does this)."""
         resp = self._post(
             "/settings/jellyfin",
-            {"hostname": host, "port": port, "useSsl": False, "urlBase": "", "apiKey": api_key},
+            {
+                "hostname": host,
+                "port": port,
+                "useSsl": False,
+                "urlBase": "",
+                "apiKey": api_key,
+            },
             timeout=5.0,
         )
         return resp is not None and resp.status_code in (200, 201)
@@ -703,5 +844,7 @@ class SeerrClient:
         port: int = 32400,
     ) -> bool:
         """Link Plex Media Server into Seerr."""
-        resp = self._post("/settings/plex", {"ip": host, "port": port, "useSsl": False}, timeout=5.0)
+        resp = self._post(
+            "/settings/plex", {"ip": host, "port": port, "useSsl": False}, timeout=5.0
+        )
         return resp is not None and resp.status_code in (200, 201)

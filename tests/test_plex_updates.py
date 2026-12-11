@@ -4,8 +4,16 @@ import pytest
 
 from applications.plex import plex_linux_download
 
-PAYLOAD = {"computer": {"Linux": {"version": "1.42.0.1-abc", "releases": [
-    {"build": "linux-x86_64", "distro": "debian", "url": "https://x/p.deb"}]}}}
+PAYLOAD = {
+    "computer": {
+        "Linux": {
+            "version": "1.42.0.1-abc",
+            "releases": [
+                {"build": "linux-x86_64", "distro": "debian", "url": "https://x/p.deb"}
+            ],
+        }
+    }
+}
 
 
 def _resp():

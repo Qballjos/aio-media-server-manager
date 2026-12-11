@@ -45,7 +45,9 @@ def test_internal_services_keep_manager_privileges(identity_context):
     assert env == {"HOME": "/root"}
 
 
-def test_unprivileged_manager_can_launch_with_its_configured_identity(identity_context, monkeypatch):
+def test_unprivileged_manager_can_launch_with_its_configured_identity(
+    identity_context, monkeypatch
+):
     module, _ = identity_context
     monkeypatch.setattr(module.os, "geteuid", lambda: 99)
     monkeypatch.setattr(module.os, "getegid", lambda: 100)
@@ -53,7 +55,9 @@ def test_unprivileged_manager_can_launch_with_its_configured_identity(identity_c
 
 
 @pytest.mark.parametrize("uid,gid", [(1001, 100), (99, 1001)])
-def test_unprivileged_manager_rejects_mismatched_identity(identity_context, monkeypatch, uid, gid):
+def test_unprivileged_manager_rejects_mismatched_identity(
+    identity_context, monkeypatch, uid, gid
+):
     module, _ = identity_context
     monkeypatch.setattr(module.os, "geteuid", lambda: uid)
     monkeypatch.setattr(module.os, "getegid", lambda: gid)
@@ -61,7 +65,9 @@ def test_unprivileged_manager_rejects_mismatched_identity(identity_context, monk
         module.prepare_process_identity("sonarr", {})
 
 
-def test_wireguard_wrapper_retains_privilege_to_enter_its_mount_namespace(identity_context, monkeypatch):
+def test_wireguard_wrapper_retains_privilege_to_enter_its_mount_namespace(
+    identity_context, monkeypatch
+):
     from core.vpn import vpn_manager
 
     module, _ = identity_context
@@ -100,7 +106,9 @@ async def test_identity_preparation_failure_marks_process_failed(monkeypatch):
     assert supervisor.status("identity-failure") == ProcessState.FAILED
 
 
-@pytest.mark.skipif(sys.platform != "linux" or os.geteuid() != 0, reason="Linux root appliance check")
+@pytest.mark.skipif(
+    sys.platform != "linux" or os.geteuid() != 0, reason="Linux root appliance check"
+)
 @pytest.mark.asyncio
 async def test_supervised_child_creates_files_as_configured_uid(tmp_path, monkeypatch):
     from core import process_identity
@@ -116,7 +124,11 @@ async def test_supervised_child_creates_files_as_configured_uid(tmp_path, monkey
     supervisor = ProcessSupervisor.get()
     await supervisor.start(
         "sonarr",
-        [sys.executable, "-c", "import os,pathlib; p=pathlib.Path(os.environ['HOME']); (p/'new').mkdir(); (p/'new'/'file').write_text('test')"],
+        [
+            sys.executable,
+            "-c",
+            "import os,pathlib; p=pathlib.Path(os.environ['HOME']); (p/'new').mkdir(); (p/'new'/'file').write_text('test')",
+        ],
         restart_policy=RestartPolicy.NEVER,
     )
     proc = supervisor._entries["sonarr"].process

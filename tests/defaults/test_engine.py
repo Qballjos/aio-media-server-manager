@@ -7,7 +7,9 @@ from core.defaults.rules import Rule
 
 
 def _facts(*apps):
-    return Facts(installed=frozenset(apps), running=frozenset(apps), ports={a: 1 for a in apps})
+    return Facts(
+        installed=frozenset(apps), running=frozenset(apps), ports={a: 1 for a in apps}
+    )
 
 
 class Store:
@@ -23,15 +25,21 @@ class Store:
             self.writes += 1
 
         return Rule(
-            id="t.rule", version=version, target=target,
-            requires=lambda f: True, desired=lambda f: {"a": 2},
-            read=lambda f: dict(self.value), apply=apply,
+            id="t.rule",
+            version=version,
+            target=target,
+            requires=lambda f: True,
+            desired=lambda f: {"a": 2},
+            read=lambda f: dict(self.value),
+            apply=apply,
         )
 
 
 def _run(tmp_path, store, counts, facts=None, **kw):
     ledger = Ledger(tmp_path / "defaults_state.json")
-    steps = run_defaults(facts or _facts("sonarr", "radarr"), [store.rule(**kw)], ledger, lambda: counts)
+    steps = run_defaults(
+        facts or _facts("sonarr", "radarr"), [store.rule(**kw)], ledger, lambda: counts
+    )
     return ledger, steps
 
 
@@ -51,7 +59,13 @@ def test_existing_install_without_ledger_goes_to_review(tmp_path):
 
 def test_non_media_target_on_existing_appliance_goes_to_review(tmp_path):
     store = Store({"a": 1})
-    ledger, _ = _run(tmp_path, store, {"sonarr": 40}, facts=_facts("sonarr", "sabnzbd"), target="sabnzbd")
+    ledger, _ = _run(
+        tmp_path,
+        store,
+        {"sonarr": 40},
+        facts=_facts("sonarr", "sabnzbd"),
+        target="sabnzbd",
+    )
     assert ledger.get("t.rule")["outcome"] == "pending_review"
 
 
@@ -88,7 +102,13 @@ def test_failure_is_recorded_and_retried(tmp_path):
 def test_app_added_later_is_fresh_for_its_own_rules(tmp_path):
     store = Store({"a": 1})
     Ledger(tmp_path / "defaults_state.json").mark_apps_seen({"sonarr"})
-    ledger, _ = _run(tmp_path, store, {"sonarr": 40}, facts=_facts("sonarr", "sabnzbd"), target="sabnzbd")
+    ledger, _ = _run(
+        tmp_path,
+        store,
+        {"sonarr": 40},
+        facts=_facts("sonarr", "sabnzbd"),
+        target="sabnzbd",
+    )
     assert ledger.get("t.rule")["outcome"] == "applied"
 
 
@@ -126,7 +146,10 @@ def test_read_failure_on_fresh_install_still_applies_on_retry(tmp_path):
 
 
 def test_disruptive_rule_needs_known_empty_library(tmp_path):
-    for counts, outcome in (({"sonarr": 0, "radarr": 0}, "applied"), ({"sonarr": None, "radarr": 0}, "pending_review")):
+    for counts, outcome in (
+        ({"sonarr": 0, "radarr": 0}, "applied"),
+        ({"sonarr": None, "radarr": 0}, "pending_review"),
+    ):
         rule = Rule(**{**Store({"a": 1}).rule().__dict__, "risk": "disruptive"})
         path = tmp_path / outcome
         ledger = Ledger(path / "defaults_state.json")

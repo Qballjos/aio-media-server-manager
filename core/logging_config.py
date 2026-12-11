@@ -21,6 +21,7 @@ from pathlib import Path
 
 try:
     import colorlog  # type: ignore
+
     _HAS_COLORLOG = True
 except ImportError:  # pragma: no cover — colorlog is a hard dep but handle gracefully
     _HAS_COLORLOG = False
@@ -108,9 +109,7 @@ def configure_logging(
             encoding="utf-8",
         )
         file_handler.setLevel(numeric_level)
-        file_handler.setFormatter(
-            logging.Formatter(_FILE_FORMAT, datefmt=_DATE_FORMAT)
-        )
+        file_handler.setFormatter(logging.Formatter(_FILE_FORMAT, datefmt=_DATE_FORMAT))
         file_handler.addFilter(redactor)
         root.addHandler(file_handler)
 

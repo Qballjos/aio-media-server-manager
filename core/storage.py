@@ -180,7 +180,9 @@ class StorageManager:
         path = Path(path)
         if recursive:
             for root, dirs, files in os.walk(path):
-                for entry_name in [root] + [os.path.join(root, f) for f in files + dirs]:
+                for entry_name in [root] + [
+                    os.path.join(root, f) for f in files + dirs
+                ]:
                     _safe_chown(Path(entry_name), puid, pgid)
         else:
             _safe_chown(path, puid, pgid)
@@ -217,7 +219,9 @@ class StorageManager:
         if exists and is_dir:
             try:
                 # Concurrent status requests must not delete each other's probe.
-                with tempfile.NamedTemporaryFile(dir=path, prefix=".amm-write-") as test_file:
+                with tempfile.NamedTemporaryFile(
+                    dir=path, prefix=".amm-write-"
+                ) as test_file:
                     test_file.write(b"1")
                     test_file.flush()
                 writable = True
@@ -269,13 +273,9 @@ class StorageManager:
     @staticmethod
     def _log_path_info(label: str, info: PathInfo) -> None:
         if not info.exists:
-            logger.warning(
-                "[%s] Path does not exist: %s", label, info.path
-            )
+            logger.warning("[%s] Path does not exist: %s", label, info.path)
         elif not info.is_dir:
-            logger.error(
-                "[%s] Path is not a directory: %s", label, info.path
-            )
+            logger.error("[%s] Path is not a directory: %s", label, info.path)
         elif not info.writable:
             logger.error(
                 "[%s] Path is not writable: %s — check PUID/PGID permissions.",
@@ -328,7 +328,9 @@ def _fs_type_linux(path: Path) -> str:
                 mountpoint = parts[1]
                 fs_type = parts[2]
                 # Match the longest (most specific) mountpoint prefix
-                if resolved.startswith(mountpoint) and len(mountpoint) > len(best_mount):
+                if resolved.startswith(mountpoint) and len(mountpoint) > len(
+                    best_mount
+                ):
                     best_mount = mountpoint
                     best_type = fs_type
         return best_type
@@ -418,7 +420,12 @@ def read_text_nofollow(path: Path) -> str:
 
     Raises OSError (ELOOP) for a symlink, like any other unreadable file.
     """
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+        | getattr(os, "O_CLOEXEC", 0)
+    )
     fd = os.open(path, flags)
     with os.fdopen(fd, "r", encoding="utf-8", errors="replace") as stream:
         if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
@@ -432,7 +439,12 @@ def chmod_nofollow(path: Path, mode: int) -> bool:
     Returns False (and changes nothing) for symlinks, hardlinked files, special
     files and missing paths.
     """
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+        | getattr(os, "O_CLOEXEC", 0)
+    )
     try:
         fd = os.open(path, flags)
     except OSError:
@@ -471,7 +483,10 @@ def write_text_nofollow(path: Path, text: str, *, mode: int = 0o644) -> Path:
             if previous is not None:
                 os.fchmod(stream.fileno(), stat.S_IMODE(previous.st_mode))
                 current = os.fstat(stream.fileno())
-                if (current.st_uid, current.st_gid) != (previous.st_uid, previous.st_gid):
+                if (current.st_uid, current.st_gid) != (
+                    previous.st_uid,
+                    previous.st_gid,
+                ):
                     try:
                         os.fchown(stream.fileno(), previous.st_uid, previous.st_gid)
                     except PermissionError:

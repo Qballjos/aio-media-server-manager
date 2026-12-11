@@ -11,7 +11,9 @@ _jobs: dict[str, dict[str, Any]] = {}
 _wiring_progress: dict[str, Any] = {}
 
 
-def set_job(name: str, status: str, message: str = "", *, wiring: bool = False) -> dict[str, Any]:
+def set_job(
+    name: str, status: str, message: str = "", *, wiring: bool = False
+) -> dict[str, Any]:
     row = {
         "name": name,
         "status": status,
@@ -24,12 +26,32 @@ def set_job(name: str, status: str, message: str = "", *, wiring: bool = False) 
         # An update runs the app's own install steps; they count as part of the update.
         if previous and previous["status"] == "updating" and status == "installing":
             row["status"] = "updating"
-        if previous and all(previous.get(key) == row[key] for key in ("status", "message", "wiring")):
+        if previous and all(
+            previous.get(key) == row[key] for key in ("status", "message", "wiring")
+        ):
             row["updated_at"] = previous["updated_at"]
-        row["operation"] = "update" if row["status"] == "updating" else "install" if row["status"] in {"queued", "installing"} else (previous or {}).get("operation", "install")
+        row["operation"] = (
+            "update"
+            if row["status"] == "updating"
+            else (
+                "install"
+                if row["status"] in {"queued", "installing"}
+                else (previous or {}).get("operation", "install")
+            )
+        )
         history = list((previous or {}).get("history") or [])
-        if not previous or previous.get("message") != row["message"] or previous.get("status") != row["status"]:
-            history.append({"status": row["status"], "message": row["message"], "at": row["updated_at"]})
+        if (
+            not previous
+            or previous.get("message") != row["message"]
+            or previous.get("status") != row["status"]
+        ):
+            history.append(
+                {
+                    "status": row["status"],
+                    "message": row["message"],
+                    "at": row["updated_at"],
+                }
+            )
         row["history"] = history[-100:]
         _jobs[name] = row
         return _public_job(row)
@@ -38,9 +60,16 @@ def set_job(name: str, status: str, message: str = "", *, wiring: bool = False) 
 def update_job(name: str, message: str) -> None:
     with _lock:
         row = _jobs.get(name)
-        if row and row["status"] in {"queued", "installing", "configuring", "updating"} and row["message"] != message:
+        if (
+            row
+            and row["status"] in {"queued", "installing", "configuring", "updating"}
+            and row["message"] != message
+        ):
             row.update(message=message, updated_at=time.time())
-            row["history"] = [*(row.get("history") or []), {"status": row["status"], "message": message, "at": row["updated_at"]}][-100:]
+            row["history"] = [
+                *(row.get("history") or []),
+                {"status": row["status"], "message": message, "at": row["updated_at"]},
+            ][-100:]
 
 
 def set_wiring_progress(message: str) -> None:

@@ -7,7 +7,11 @@ from pathlib import Path
 import pytest
 
 from core.app_web_url import app_web_ui_url
-from core.cloudflare_api import decode_tunnel_token, managed_hostnames_for_publish, _merge_ingress
+from core.cloudflare_api import (
+    decode_tunnel_token,
+    managed_hostnames_for_publish,
+    _merge_ingress,
+)
 from core.cloudflare_tunnel import CloudflareTunnelManager
 from core.public_hostnames import (
     PublicHostnameError,
@@ -52,7 +56,9 @@ def test_open_ui_uses_custom_subdomain(tmp_path: Path, monkeypatch):
     monkeypatch.setattr("core.app_web_url.settings", cfg)
     monkeypatch.setattr("core.public_hostnames.settings", cfg)
     assert (
-        app_web_ui_url(app_name="sonarr", port=8989, hostname="media.example.com", scheme="https")
+        app_web_ui_url(
+            app_name="sonarr", port=8989, hostname="media.example.com", scheme="https"
+        )
         == "https://tv.example.com"
     )
 
@@ -77,7 +83,9 @@ def test_decode_tunnel_token(tmp_path: Path):
     path = tmp_path / "cloudflare" / "tunnel.token"
     path.parent.mkdir(parents=True)
     path.write_text(jwt_token + "\n", encoding="utf-8")
-    mgr = CloudflareTunnelManager(Settings(config_dir=tmp_path, cloudflare_tunnel_token_file=path))
+    mgr = CloudflareTunnelManager(
+        Settings(config_dir=tmp_path, cloudflare_tunnel_token_file=path)
+    )
     assert mgr.read_token().startswith("eyJ")
     ids = decode_tunnel_token(mgr.read_token())
     assert ids["account_id"] == "account123"
@@ -109,11 +117,23 @@ def test_set_api_token_rejects_connector_token(tmp_path: Path, monkeypatch):
 
     from core import cloudflare_api as cf_api
 
-    monkeypatch.setattr(cf_api, "secret_store", type("S", (), {
-        "save_secret": staticmethod(lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("should not save"))),
-        "delete_secret": staticmethod(lambda *_a, **_k: None),
-        "get_secret": staticmethod(lambda *_a, **_k: None),
-    })())
+    monkeypatch.setattr(
+        cf_api,
+        "secret_store",
+        type(
+            "S",
+            (),
+            {
+                "save_secret": staticmethod(
+                    lambda *_a, **_k: (_ for _ in ()).throw(
+                        AssertionError("should not save")
+                    )
+                ),
+                "delete_secret": staticmethod(lambda *_a, **_k: None),
+                "get_secret": staticmethod(lambda *_a, **_k: None),
+            },
+        )(),
+    )
     creds = {"a": "acct", "t": "tun", "s": "x"}
     connector = base64.b64encode(json.dumps(creds).encode()).decode().rstrip("=")
     with pytest.raises(cf_api.CloudflareApiError, match="tunnel connector"):
@@ -126,7 +146,13 @@ def test_merge_ingress_keeps_unrelated():
         {"hostname": "sonarr.example.com", "service": "http://127.0.0.1:8989"},
         {"service": "http_status:404"},
     ]
-    desired = [{"hostname": "tv.example.com", "service": "http://127.0.0.1:8989", "originRequest": {}}]
+    desired = [
+        {
+            "hostname": "tv.example.com",
+            "service": "http://127.0.0.1:8989",
+            "originRequest": {},
+        }
+    ]
     merged = _merge_ingress(
         existing,
         desired,
@@ -156,20 +182,31 @@ def test_managed_hostnames_do_not_claim_never_published_defaults():
         },
     ]
     stored = {
-        "sonarr": {"subdomain": "tv", "enabled": True, "last_published": "sonarr.example.com"},
+        "sonarr": {
+            "subdomain": "tv",
+            "enabled": True,
+            "last_published": "sonarr.example.com",
+        },
         "radarr": {"subdomain": "radarr", "enabled": False},
     }
     managed = managed_hostnames_for_publish(routes, stored=stored)
-    assert managed == {"tv.example.com", "sonarr.example.com"}  # Includes the old name for rename cleanup.
+    assert managed == {
+        "tv.example.com",
+        "sonarr.example.com",
+    }  # Includes the old name for rename cleanup.
 
 
 def test_mark_published_and_preserve_on_save(tmp_path: Path):
     cfg = Settings(config_dir=tmp_path)
     save_hostnames({"sonarr": {"subdomain": "tv", "enabled": True}}, app_settings=cfg)
-    mark_published({"sonarr": "tv.example.com"}, ports={"sonarr": 8989}, app_settings=cfg)
+    mark_published(
+        {"sonarr": "tv.example.com"}, ports={"sonarr": 8989}, app_settings=cfg
+    )
     assert load_hostnames(cfg)["sonarr"]["last_published"] == "tv.example.com"
     assert load_hostnames(cfg)["sonarr"]["last_published_port"] == 8989
-    save_hostnames({"sonarr": {"subdomain": "shows", "enabled": True}}, app_settings=cfg)
+    save_hostnames(
+        {"sonarr": {"subdomain": "shows", "enabled": True}}, app_settings=cfg
+    )
     assert load_hostnames(cfg)["sonarr"]["last_published"] == "tv.example.com"
     assert load_hostnames(cfg)["sonarr"]["last_published_port"] == 8989
 

@@ -9,21 +9,43 @@ from urllib.parse import quote
 import requests
 
 from core.crypto import secret_store
-from core.homepage_shared import _TIMEOUT, _as_int, _finish_source, _note, _when_sort_key, hp, logger
+from core.homepage_shared import (
+    _TIMEOUT,
+    _as_int,
+    _finish_source,
+    _note,
+    _when_sort_key,
+    hp,
+    logger,
+)
 from core.integrations.jellyfin import jellyfin_auth_headers
 from core.integrations.plex import PlexClient
 
 
-def homepage_recent(host: str, page: int, scheme: str = "http", media_type: str = "") -> dict[str, Any]:
+def homepage_recent(
+    host: str, page: int, scheme: str = "http", media_type: str = ""
+) -> dict[str, Any]:
     """Every Jellyfin show and movie, newest first, a page at a time; Home's rail loads these as it scrolls."""
     notes: list[dict[str, Any]] = []
-    items = _collect_jellyfin_titles(hp.ApplicationCatalog(), hp._running_names(), notes, host, scheme, page, media_type)
+    items = _collect_jellyfin_titles(
+        hp.ApplicationCatalog(),
+        hp._running_names(),
+        notes,
+        host,
+        scheme,
+        page,
+        media_type,
+    )
     error = next((note["detail"] for note in notes if note["state"] == "error"), None)
     return {"page": page, "items": items, "error": error}
 
 
 def homepage_art(
-    source: str, item_id: str, image: str = "Primary", fill_width: int = 240, fill_height: int = 360
+    source: str,
+    item_id: str,
+    image: str = "Primary",
+    fill_width: int = 240,
+    fill_height: int = 360,
 ) -> tuple[bytes | None, str]:
     """Artwork for poster rails and TV cards; callers select a bounded shape through the API."""
     catalog = hp.ApplicationCatalog()
@@ -38,7 +60,11 @@ def homepage_art(
         body, ctype, error = hp._fetch_bytes(
             base + image,
             headers=jellyfin_auth_headers(key),
-            params={"fillWidth": str(fill_width), "fillHeight": str(fill_height), "quality": "90"},
+            params={
+                "fillWidth": str(fill_width),
+                "fillHeight": str(fill_height),
+                "quality": "90",
+            },
         )
         if error == "HTTP 404" and image != "Primary":
             # Keep a full-resolution poster when this title has no landscape art.
@@ -79,12 +105,18 @@ def _public_recent(item: dict[str, Any]) -> dict[str, Any]:
     # The rail drops a title it already shows when a later page brings it again.
     public["id"] = item.get("_series_id") or item.get("_id") or ""
     kind = item.get("_kind")
-    public["mediaType"] = "tv" if kind in ("season", "episode", "show") else "movie" if kind == "movie" else ""
+    public["mediaType"] = (
+        "tv"
+        if kind in ("season", "episode", "show")
+        else "movie" if kind == "movie" else ""
+    )
     return public
 
 
 def _episode_numbers(items: list[dict[str, Any]]) -> list[int]:
-    nums = sorted({num for item in items if (num := _as_int(item.get("_episode"))) is not None})
+    nums = sorted(
+        {num for item in items if (num := _as_int(item.get("_episode"))) is not None}
+    )
     return nums
 
 
@@ -92,7 +124,14 @@ def _is_full_season_add(items: list[dict[str, Any]]) -> bool:
     nums = _episode_numbers(items)
     if len(nums) < 2:
         return False
-    child = next((count for item in items if (count := _as_int(item.get("_child_count"))) is not None), None)
+    child = next(
+        (
+            count
+            for item in items
+            if (count := _as_int(item.get("_child_count"))) is not None
+        ),
+        None,
+    )
     contiguous = nums == list(range(nums[0], nums[-1] + 1))
     starts_at_one = nums[0] == 1
     unique = len(nums)
@@ -119,13 +158,27 @@ def _series_tile(group: list[dict[str, Any]]) -> dict[str, Any]:
     newest = max(group, key=_when_sort_key)
     episodes = [item for item in group if item.get("_kind") == "episode"]
     if len(group) == 1 and episodes:
-        tile = _public_recent(newest)  # one new episode keeps its "S01E05 Name" detail for the tooltip
-        season, episode = _as_int(newest.get("_season")), _as_int(newest.get("_episode"))
+        tile = _public_recent(
+            newest
+        )  # one new episode keeps its "S01E05 Name" detail for the tooltip
+        season, episode = _as_int(newest.get("_season")), _as_int(
+            newest.get("_episode")
+        )
         if season is not None and episode is not None:
-            tile["seasonNumber"], tile["episodeFrom"], tile["episodeTo"] = season, episode, episode
+            tile["seasonNumber"], tile["episodeFrom"], tile["episodeTo"] = (
+                season,
+                episode,
+                episode,
+            )
         return tile
     tile = _public_recent(newest)
-    seasons = sorted({season for item in group if (season := _as_int(item.get("_season"))) is not None})
+    seasons = sorted(
+        {
+            season
+            for item in group
+            if (season := _as_int(item.get("_season"))) is not None
+        }
+    )
     # Numbers alongside the English detail let the dashboard translate the line.
     if len(seasons) > 1:
         tile["seasonCount"] = len(seasons)
@@ -146,7 +199,10 @@ def _series_tile(group: list[dict[str, Any]]) -> dict[str, Any]:
     if native:
         tile["url"] = native.get("url") or tile["url"]
     else:
-        tile["url"] = _relink(newest, next((str(e["_season_id"]) for e in episodes if e.get("_season_id")), ""))
+        tile["url"] = _relink(
+            newest,
+            next((str(e["_season_id"]) for e in episodes if e.get("_season_id")), ""),
+        )
     return tile
 
 
@@ -156,7 +212,10 @@ def collapse_recent_series(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     public: list[dict[str, Any]] = []
     for item in items:
         if item.get("_kind") in ("season", "episode"):
-            key = (str(item.get("source") or ""), str(item.get("_series_id") or item.get("title") or ""))
+            key = (
+                str(item.get("source") or ""),
+                str(item.get("_series_id") or item.get("title") or ""),
+            )
             series.setdefault(key, []).append(item)
         else:
             public.append(_public_recent(item))
@@ -177,26 +236,44 @@ def _jellyfin_recent_row(row: dict[str, Any], web: str) -> dict[str, Any]:
             "title": row.get("SeriesName") or row.get("Name") or "Series",
             "detail": _season_label(season),
             "when": str(row.get("DateCreated") or "")[:16],
-            "poster": f"/api/homepage/art?source=jellyfin&item_id={quote(poster_id, safe='')}" if poster_id else "",
-            "url": f"{web}/web/#/details?id={quote(item_id, safe='')}" if item_id else "",
+            "poster": (
+                f"/api/homepage/art?source=jellyfin&item_id={quote(poster_id, safe='')}"
+                if poster_id
+                else ""
+            ),
+            "url": (
+                f"{web}/web/#/details?id={quote(item_id, safe='')}" if item_id else ""
+            ),
             "_kind": "season",
             "_series_id": series_id,
             "_season": season,
             "_season_id": item_id,
-            "_child_count": _as_int(row.get("ChildCount") or row.get("RecursiveItemCount")),
+            "_child_count": _as_int(
+                row.get("ChildCount") or row.get("RecursiveItemCount")
+            ),
         }
     if kind == "Episode":
         season = _as_int(row.get("ParentIndexNumber"))
         episode = _as_int(row.get("IndexNumber"))
-        ep = f"S{season:02d}E{episode:02d}" if season is not None and episode is not None else ""
+        ep = (
+            f"S{season:02d}E{episode:02d}"
+            if season is not None and episode is not None
+            else ""
+        )
         poster_id = series_id or item_id
         return {
             "source": "jellyfin",
             "title": row.get("SeriesName") or row.get("Name") or "Episode",
             "detail": " ".join(part for part in (ep, row.get("Name") or "") if part),
             "when": str(row.get("DateCreated") or "")[:16],
-            "poster": f"/api/homepage/art?source=jellyfin&item_id={quote(poster_id, safe='')}" if poster_id else "",
-            "url": f"{web}/web/#/details?id={quote(item_id, safe='')}" if item_id else "",
+            "poster": (
+                f"/api/homepage/art?source=jellyfin&item_id={quote(poster_id, safe='')}"
+                if poster_id
+                else ""
+            ),
+            "url": (
+                f"{web}/web/#/details?id={quote(item_id, safe='')}" if item_id else ""
+            ),
             "_kind": "episode",
             "_series_id": series_id,
             "_season": season,
@@ -210,7 +287,11 @@ def _jellyfin_recent_row(row: dict[str, Any], web: str) -> dict[str, Any]:
         "title": row.get("Name") or "Movie",
         "detail": str(row.get("ProductionYear") or "Movie"),
         "when": str(row.get("DateCreated") or "")[:16],
-        "poster": f"/api/homepage/art?source=jellyfin&item_id={quote(poster_id, safe='')}" if poster_id else "",
+        "poster": (
+            f"/api/homepage/art?source=jellyfin&item_id={quote(poster_id, safe='')}"
+            if poster_id
+            else ""
+        ),
         "url": f"{web}/web/#/details?id={quote(item_id, safe='')}" if item_id else "",
         "_kind": "show" if kind == "Series" else "movie",
         "_id": item_id,
@@ -230,14 +311,31 @@ def homepage_resume() -> dict[str, Any]:
     if error or not isinstance(users, list):
         return {"items": []}
     buckets = []
-    fields = {"Id", "Name", "Type", "SeriesName", "SeriesId", "ParentIndexNumber", "IndexNumber", "ProductionYear"}
+    fields = {
+        "Id",
+        "Name",
+        "Type",
+        "SeriesName",
+        "SeriesId",
+        "ParentIndexNumber",
+        "IndexNumber",
+        "ProductionYear",
+    }
     for user in users[:16]:
         user_id = str(user.get("Id", "")) if isinstance(user, dict) else ""
         if not re.fullmatch(r"[a-fA-F0-9-]{32,36}", user_id):
             continue
         rows = []
         for path in (f"/Users/{user_id}/Items/Resume", "/Shows/NextUp"):
-            data, error = hp._fetch_json(base + path, headers=headers, params={"userId": user_id, "Limit": 24, "Fields": "ProductionYear,SeriesName"})
+            data, error = hp._fetch_json(
+                base + path,
+                headers=headers,
+                params={
+                    "userId": user_id,
+                    "Limit": 24,
+                    "Fields": "ProductionYear,SeriesName",
+                },
+            )
             if error:
                 break
             for row in (data.get("Items", []) if isinstance(data, dict) else []):
@@ -268,10 +366,16 @@ def _collect_jellyfin_recent(
     *,
     read_only: bool = False,
 ) -> list[dict[str, Any]]:
-    if not hp._source_ready(catalog, running, "jellyfin", "recent", notes, need_key=not read_only):
+    if not hp._source_ready(
+        catalog, running, "jellyfin", "recent", notes, need_key=not read_only
+    ):
         return []
     plugin = catalog.get("jellyfin")
-    key = secret_store.get_secret("jellyfin_api_key") if read_only else hp.get_application_api_key("jellyfin", plugin.config_dir)
+    key = (
+        secret_store.get_secret("jellyfin_api_key")
+        if read_only
+        else hp.get_application_api_key("jellyfin", plugin.config_dir)
+    )
     if read_only and not key:
         _note(notes, "recent", "jellyfin", "error", "stored API key unavailable")
         return []
@@ -280,7 +384,15 @@ def _collect_jellyfin_recent(
     data, error = None, None
     # A whole series added at once fills page after page with its episodes; keep paging until
     # there are enough tiles. ponytail: capped at _JELLYFIN_RECENT_MAX rows (10 requests).
-    for start in range(0, min(_JELLYFIN_RECENT_MAX, 2 * _JELLYFIN_RECENT_PAGE) if read_only else _JELLYFIN_RECENT_MAX, _JELLYFIN_RECENT_PAGE):
+    for start in range(
+        0,
+        (
+            min(_JELLYFIN_RECENT_MAX, 2 * _JELLYFIN_RECENT_PAGE)
+            if read_only
+            else _JELLYFIN_RECENT_MAX
+        ),
+        _JELLYFIN_RECENT_PAGE,
+    ):
         page, page_error = hp._fetch_json(
             f"http://127.0.0.1:{plugin.port}/Items",
             headers=jellyfin_auth_headers(key),
@@ -302,9 +414,14 @@ def _collect_jellyfin_recent(
         if not isinstance(rows, list):
             break
         items.extend(
-            _jellyfin_recent_row(row, web) for row in rows if isinstance(row, dict) and row.get("LocationType") != "Virtual"
+            _jellyfin_recent_row(row, web)
+            for row in rows
+            if isinstance(row, dict) and row.get("LocationType") != "Virtual"
         )
-        if len(rows) < _JELLYFIN_RECENT_PAGE or len(collapse_recent_series(items)) >= 20:
+        if (
+            len(rows) < _JELLYFIN_RECENT_PAGE
+            or len(collapse_recent_series(items)) >= 20
+        ):
             break
     items = collapse_recent_series(items)[:20]
     payload_error = None if isinstance(data, dict) else "unexpected items payload"
@@ -330,18 +447,26 @@ def _collect_jellyfin_titles(
     media_type: str = "",
 ) -> list[dict[str, Any]]:
     """One tile per show or movie, by when it entered the library (a show's episodes don't count)."""
-    if not hp._source_ready(catalog, running, "jellyfin", "recent", notes, need_key=True):
+    if not hp._source_ready(
+        catalog, running, "jellyfin", "recent", notes, need_key=True
+    ):
         return []
     plugin = catalog.get("jellyfin")
     data, error = hp._fetch_json(
         f"http://127.0.0.1:{plugin.port}/Items",
-        headers=jellyfin_auth_headers(hp.get_application_api_key("jellyfin", plugin.config_dir)),
+        headers=jellyfin_auth_headers(
+            hp.get_application_api_key("jellyfin", plugin.config_dir)
+        ),
         params={
             "Recursive": "true",
             # DateLastContentAdded would follow a show's newest episode, but movies lack it and sort by name.
             "SortBy": "DateCreated,SortName",
             "SortOrder": "Descending",
-            "IncludeItemTypes": "Movie" if media_type == "movie" else "Series" if media_type == "tv" else "Series,Movie",
+            "IncludeItemTypes": (
+                "Movie"
+                if media_type == "movie"
+                else "Series" if media_type == "tv" else "Series,Movie"
+            ),
             "StartIndex": str((page - 1) * _JELLYFIN_TITLES_PAGE),
             "Limit": str(_JELLYFIN_TITLES_PAGE),
             "Fields": "DateCreated,ProductionYear",
@@ -349,7 +474,11 @@ def _collect_jellyfin_titles(
     )
     rows = data.get("Items") if isinstance(data, dict) else None
     web = hp._web_url(plugin.name, plugin.port, host, scheme)
-    items = [_public_recent(_jellyfin_recent_row(row, web)) for row in rows or [] if isinstance(row, dict)]
+    items = [
+        _public_recent(_jellyfin_recent_row(row, web))
+        for row in rows or []
+        if isinstance(row, dict)
+    ]
     return _finish_source(
         notes,
         "recent",
@@ -378,7 +507,9 @@ def _collect_plex_recent(
             timeout=_TIMEOUT,
         )
         if resp.status_code != 200:
-            return _finish_source(notes, "recent", "plex", [], f"HTTP {resp.status_code}", "")
+            return _finish_source(
+                notes, "recent", "plex", [], f"HTTP {resp.status_code}", ""
+            )
         payload = resp.json()
     except Exception as exc:
         logger.debug("Plex recently added failed: %s", exc)
@@ -401,9 +532,19 @@ def _collect_plex_recent(
                         "source": "plex",
                         "title": row.get("parentTitle") or row.get("title") or "Series",
                         "detail": _season_label(season),
-                        "when": str(row.get("addedAt") or row.get("originallyAvailableAt") or ""),
-                        "poster": f"/api/homepage/art?source=plex&item_id={quote(poster_id, safe='')}" if poster_id else "",
-                        "url": f"{hp._web_url(plugin.name, plugin.port, host, scheme)}/web/index.html#!/server/library/metadata/{quote(item_key, safe='')}" if item_key else "",
+                        "when": str(
+                            row.get("addedAt") or row.get("originallyAvailableAt") or ""
+                        ),
+                        "poster": (
+                            f"/api/homepage/art?source=plex&item_id={quote(poster_id, safe='')}"
+                            if poster_id
+                            else ""
+                        ),
+                        "url": (
+                            f"{hp._web_url(plugin.name, plugin.port, host, scheme)}/web/index.html#!/server/library/metadata/{quote(item_key, safe='')}"
+                            if item_key
+                            else ""
+                        ),
                         "_kind": "season",
                         "_series_id": series_id,
                         "_season": season,
@@ -416,22 +557,42 @@ def _collect_plex_recent(
                 series_id = str(row.get("grandparentRatingKey") or "")
                 season = _as_int(row.get("parentIndex"))
                 episode = _as_int(row.get("index"))
-                ep = f"S{season:02d}E{episode:02d}" if season is not None and episode is not None else ""
+                ep = (
+                    f"S{season:02d}E{episode:02d}"
+                    if season is not None and episode is not None
+                    else ""
+                )
                 poster_id = series_id or item_key
                 items.append(
                     {
                         "source": "plex",
-                        "title": row.get("grandparentTitle") or row.get("title") or "Episode",
-                        "detail": " ".join(part for part in (ep, row.get("title") or "") if part),
-                        "when": str(row.get("addedAt") or row.get("originallyAvailableAt") or ""),
-                        "poster": f"/api/homepage/art?source=plex&item_id={quote(poster_id, safe='')}" if poster_id else "",
-                        "url": f"{hp._web_url(plugin.name, plugin.port, host, scheme)}/web/index.html#!/server/library/metadata/{quote(item_key, safe='')}" if item_key else "",
+                        "title": row.get("grandparentTitle")
+                        or row.get("title")
+                        or "Episode",
+                        "detail": " ".join(
+                            part for part in (ep, row.get("title") or "") if part
+                        ),
+                        "when": str(
+                            row.get("addedAt") or row.get("originallyAvailableAt") or ""
+                        ),
+                        "poster": (
+                            f"/api/homepage/art?source=plex&item_id={quote(poster_id, safe='')}"
+                            if poster_id
+                            else ""
+                        ),
+                        "url": (
+                            f"{hp._web_url(plugin.name, plugin.port, host, scheme)}/web/index.html#!/server/library/metadata/{quote(item_key, safe='')}"
+                            if item_key
+                            else ""
+                        ),
                         "_kind": "episode",
                         "_series_id": series_id,
                         "_season": season,
                         "_episode": episode,
                         "_season_id": str(row.get("parentRatingKey") or ""),
-                        "_child_count": _as_int(row.get("parentLeafCount") or row.get("leafCount")),
+                        "_child_count": _as_int(
+                            row.get("parentLeafCount") or row.get("leafCount")
+                        ),
                     }
                 )
                 continue
@@ -441,9 +602,19 @@ def _collect_plex_recent(
                     "source": "plex",
                     "title": row.get("title") or "Item",
                     "detail": str(row.get("year") or kind),
-                    "when": str(row.get("addedAt") or row.get("originallyAvailableAt") or ""),
-                    "poster": f"/api/homepage/art?source=plex&item_id={quote(poster_id, safe='')}" if poster_id else "",
-                    "url": f"{hp._web_url(plugin.name, plugin.port, host, scheme)}/web/index.html#!/server/library/metadata/{quote(item_key, safe='')}" if item_key else "",
+                    "when": str(
+                        row.get("addedAt") or row.get("originallyAvailableAt") or ""
+                    ),
+                    "poster": (
+                        f"/api/homepage/art?source=plex&item_id={quote(poster_id, safe='')}"
+                        if poster_id
+                        else ""
+                    ),
+                    "url": (
+                        f"{hp._web_url(plugin.name, plugin.port, host, scheme)}/web/index.html#!/server/library/metadata/{quote(item_key, safe='')}"
+                        if item_key
+                        else ""
+                    ),
                     "_kind": "movie" if kind == "movie" else kind or "movie",
                 }
             )

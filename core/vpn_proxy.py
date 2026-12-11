@@ -34,7 +34,11 @@ class VpnWebUiProxy:
         dest_host: str = "10.200.200.2",
     ) -> list[int]:
         if isinstance(ports, Mapping):
-            mapping = {int(listen): int(dest) for listen, dest in ports.items() if int(listen) > 0}
+            mapping = {
+                int(listen): int(dest)
+                for listen, dest in ports.items()
+                if int(listen) > 0
+            }
         else:
             mapping = {int(p): int(p) for p in ports if int(p) > 0}
         with self._lock:
@@ -46,7 +50,10 @@ class VpnWebUiProxy:
             ready: list[int] = []
             for listen_port, dest_port in sorted(mapping.items()):
                 self._targets[listen_port] = (dest_host, dest_port)
-                if listen_port in self._threads and self._threads[listen_port].is_alive():
+                if (
+                    listen_port in self._threads
+                    and self._threads[listen_port].is_alive()
+                ):
                     ready.append(listen_port)
                     continue
                 if self._start_one(listen_port):
@@ -76,7 +83,11 @@ class VpnWebUiProxy:
                 sock.close()
             except OSError:
                 pass
-        if thread is not None and thread.is_alive() and thread is not threading.current_thread():
+        if (
+            thread is not None
+            and thread.is_alive()
+            and thread is not threading.current_thread()
+        ):
             thread.join(timeout=2.0)
 
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -103,7 +114,12 @@ class VpnWebUiProxy:
         self._threads[port] = thread
         self._targets[port] = target
         thread.start()
-        logger.info("VPN WebUI proxy listening on 0.0.0.0:%s → %s:%s", port, target[0], target[1])
+        logger.info(
+            "VPN WebUI proxy listening on 0.0.0.0:%s → %s:%s",
+            port,
+            target[0],
+            target[1],
+        )
         return True
 
     def _stop_one(self, port: int) -> None:
@@ -115,7 +131,11 @@ class VpnWebUiProxy:
                 sock.close()
             except OSError:
                 pass
-        if thread is not None and thread.is_alive() and thread is not threading.current_thread():
+        if (
+            thread is not None
+            and thread.is_alive()
+            and thread is not threading.current_thread()
+        ):
             thread.join(timeout=2.0)
 
     def _serve(self, port: int, server: socket.socket, target: tuple[str, int]) -> None:

@@ -11,8 +11,13 @@ from urllib.parse import quote
 import requests
 
 from core.homepage_seerr import seerr_media_status
-from core.homepage_shared import _arr_headers, _format_bytes, _http_error_detail, hp, logger
-
+from core.homepage_shared import (
+    _arr_headers,
+    _format_bytes,
+    _http_error_detail,
+    hp,
+    logger,
+)
 
 _grab_guard = threading.Lock()
 _grab_releases: dict[str, tuple[float, dict[str, Any]]] = {}
@@ -30,26 +35,60 @@ def homepage_search(host: str, query: str, provider: str = "seerr") -> dict[str,
     running = hp._running_names()
     term = (query or "").strip()
     if len(term) < 2:
-        return {"query": term, "results": [], "seerr": False, "provider": "seerr", "error": None}
+        return {
+            "query": term,
+            "results": [],
+            "seerr": False,
+            "provider": "seerr",
+            "error": None,
+        }
     if (provider or "").strip().lower() in {"prowlarr", "other"}:
         return _prowlarr_search(catalog, running, term)
     seerr_error: str | None = None
-    if catalog.has("seerr") and catalog.get("seerr").is_installed() and "seerr" in running:
+    if (
+        catalog.has("seerr")
+        and catalog.get("seerr").is_installed()
+        and "seerr" in running
+    ):
         results, seerr_error = _seerr_search(catalog, term)
         if not seerr_error:
-            return {"query": term, "results": results, "seerr": True, "provider": "seerr", "error": None}
+            return {
+                "query": term,
+                "results": results,
+                "seerr": True,
+                "provider": "seerr",
+                "error": None,
+            }
     results = []
-    if catalog.has("sonarr") and catalog.get("sonarr").is_installed() and "sonarr" in running:
+    if (
+        catalog.has("sonarr")
+        and catalog.get("sonarr").is_installed()
+        and "sonarr" in running
+    ):
         results.extend(_sonarr_lookup(catalog, term))
-    if catalog.has("radarr") and catalog.get("radarr").is_installed() and "radarr" in running:
+    if (
+        catalog.has("radarr")
+        and catalog.get("radarr").is_installed()
+        and "radarr" in running
+    ):
         results.extend(_radarr_lookup(catalog, term))
     error = f"Seerr search failed ({seerr_error})" if seerr_error else None
-    if not results and not seerr_error and not any(
-        catalog.has(name) and catalog.get(name).is_installed() and name in running
-        for name in ("seerr", "sonarr", "radarr")
+    if (
+        not results
+        and not seerr_error
+        and not any(
+            catalog.has(name) and catalog.get(name).is_installed() and name in running
+            for name in ("seerr", "sonarr", "radarr")
+        )
     ):
         error = "Start Seerr, Sonarr or Radarr to search."
-    return {"query": term, "results": results[:20], "seerr": False, "provider": "seerr", "error": error}
+    return {
+        "query": term,
+        "results": results[:20],
+        "seerr": False,
+        "provider": "seerr",
+        "error": error,
+    }
 
 
 def homepage_prowlarr_grab(token: str) -> dict[str, Any]:
@@ -59,7 +98,11 @@ def homepage_prowlarr_grab(token: str) -> dict[str, Any]:
         return {"ok": False, "detail": "That result expired. Search again."}
     catalog = hp.ApplicationCatalog()
     running = hp._running_names()
-    if not (catalog.has("prowlarr") and catalog.get("prowlarr").is_installed() and "prowlarr" in running):
+    if not (
+        catalog.has("prowlarr")
+        and catalog.get("prowlarr").is_installed()
+        and "prowlarr" in running
+    ):
         return {"ok": False, "detail": "Prowlarr is not installed or not running."}
     plugin = catalog.get("prowlarr")
     headers = _arr_headers("prowlarr", plugin.config_dir)
@@ -78,8 +121,14 @@ def homepage_prowlarr_grab(token: str) -> dict[str, Any]:
     return {"ok": False, "detail": _http_error_detail(resp, "Prowlarr")}
 
 
-def _prowlarr_search(catalog: hp.ApplicationCatalog, running: set[str], term: str) -> dict[str, Any]:
-    if not (catalog.has("prowlarr") and catalog.get("prowlarr").is_installed() and "prowlarr" in running):
+def _prowlarr_search(
+    catalog: hp.ApplicationCatalog, running: set[str], term: str
+) -> dict[str, Any]:
+    if not (
+        catalog.has("prowlarr")
+        and catalog.get("prowlarr").is_installed()
+        and "prowlarr" in running
+    ):
         return {
             "query": term,
             "results": [],
@@ -95,7 +144,13 @@ def _prowlarr_search(catalog: hp.ApplicationCatalog, running: set[str], term: st
         timeout=_PROWLARR_SEARCH_TIMEOUT,
     )
     if error:
-        return {"query": term, "results": [], "seerr": False, "provider": "prowlarr", "error": f"Prowlarr search failed ({error})"}
+        return {
+            "query": term,
+            "results": [],
+            "seerr": False,
+            "provider": "prowlarr",
+            "error": f"Prowlarr search failed ({error})",
+        }
     rows = data if isinstance(data, list) else None
     if rows is None and isinstance(data, dict):
         rows = data.get("releases") or data.get("results")
@@ -123,7 +178,13 @@ def _prowlarr_search(catalog: hp.ApplicationCatalog, running: set[str], term: st
             )
             if len(items) >= 20:
                 break
-    return {"query": term, "results": items, "seerr": False, "provider": "prowlarr", "error": None}
+    return {
+        "query": term,
+        "results": items,
+        "seerr": False,
+        "provider": "prowlarr",
+        "error": None,
+    }
 
 
 def _prowlarr_detail(row: dict[str, Any]) -> str:
@@ -151,7 +212,11 @@ def _remember_release(release: dict[str, Any]) -> str:
     token = secrets.token_urlsafe(16)
     now = time.monotonic()
     with _grab_guard:
-        expired = [key for key, (stored, _row) in _grab_releases.items() if now - stored > _GRAB_TTL]
+        expired = [
+            key
+            for key, (stored, _row) in _grab_releases.items()
+            if now - stored > _GRAB_TTL
+        ]
         for key in expired:
             _grab_releases.pop(key, None)
         _grab_releases[token] = (now, release)
@@ -171,7 +236,9 @@ def _cached_release(token: str) -> dict[str, Any] | None:
         return release
 
 
-def _seerr_search(catalog: hp.ApplicationCatalog, term: str) -> tuple[list[dict[str, Any]], str | None]:
+def _seerr_search(
+    catalog: hp.ApplicationCatalog, term: str
+) -> tuple[list[dict[str, Any]], str | None]:
     plugin = catalog.get("seerr")
     key = hp.get_application_api_key("seerr", plugin.config_dir)
     if not key:

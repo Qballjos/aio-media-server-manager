@@ -102,7 +102,13 @@ def qbittorrent_credentials() -> tuple[str, str]:
 
 
 class QBittorrentClient:
-    def __init__(self, host: str = "127.0.0.1", port: int = 8081, username: str | None = None, password: str | None = None):
+    def __init__(
+        self,
+        host: str = "127.0.0.1",
+        port: int = 8081,
+        username: str | None = None,
+        password: str | None = None,
+    ):
         stored_user, stored_pass = qbittorrent_credentials()
         origin = f"http://{host}:{port}"
         self.base_url = f"{origin}/api/v2"
@@ -137,7 +143,11 @@ class QBittorrentClient:
                     data={"username": username, "password": password},
                     timeout=5.0,
                 )
-                cookie = resp.headers.get("Set-Cookie") or resp.headers.get("set-cookie") or ""
+                cookie = (
+                    resp.headers.get("Set-Cookie")
+                    or resp.headers.get("set-cookie")
+                    or ""
+                )
                 sid = self.session.cookies.get("SID") or ""
                 ok_body = resp.text.strip() in {"Ok.", "Ok"}
                 if resp.status_code == 200 and (ok_body or "SID" in cookie or sid):
@@ -150,7 +160,9 @@ class QBittorrentClient:
                     self.relax_local_auth()
                     return True
                 if resp.status_code == 403:
-                    logger.warning("qBittorrent login blocked (banned or CSRF); skipping further attempts")
+                    logger.warning(
+                        "qBittorrent login blocked (banned or CSRF); skipping further attempts"
+                    )
                     return self.app_accessible()
             except Exception as exc:
                 logger.debug("qBittorrent login failed: %s", exc)
@@ -230,10 +242,14 @@ class QBittorrentClient:
         if not self.login():
             raise RuntimeError("qBittorrent login failed")
         resp = self.session.post(
-            f"{self.base_url}/app/setPreferences", data={"json": json.dumps(values)}, timeout=8.0
+            f"{self.base_url}/app/setPreferences",
+            data={"json": json.dumps(values)},
+            timeout=8.0,
         )
         if resp.status_code != 200:
-            raise RuntimeError(f"qBittorrent preferences update failed ({resp.status_code})")
+            raise RuntimeError(
+                f"qBittorrent preferences update failed ({resp.status_code})"
+            )
 
     def get_categories(self) -> dict[str, Any]:
         """Fetch existing categories."""
@@ -260,7 +276,9 @@ class QBittorrentClient:
             )
             success = resp.status_code in (200, 201)
             if success:
-                logger.info("Created qBittorrent category '%s' -> '%s'", name, save_path)
+                logger.info(
+                    "Created qBittorrent category '%s' -> '%s'", name, save_path
+                )
             return success
         except Exception as exc:
             logger.debug("qBittorrent createCategory error: %s", exc)
@@ -284,7 +302,10 @@ class QBittorrentClient:
                     prefs["current_network_interface"] = iface
                     prefs["current_interface_address"] = ""
             except Exception:
-                logger.debug("Could not resolve VPN interface for qBittorrent prefs", exc_info=True)
+                logger.debug(
+                    "Could not resolve VPN interface for qBittorrent prefs",
+                    exc_info=True,
+                )
             payload = json.dumps(prefs)
             resp = self.session.post(
                 f"{self.base_url}/app/setPreferences",
@@ -297,7 +318,9 @@ class QBittorrentClient:
             return False
 
 
-def apply_qbittorrent_webui_login(config_dir, port: int, *, restart_if_needed: bool = True) -> bool:
+def apply_qbittorrent_webui_login(
+    config_dir, port: int, *, restart_if_needed: bool = True
+) -> bool:
     """Persist the manager (or wizard) WebUI login via API, then conf + restart if needed."""
     username, password = target_webui_credentials()
     if not username or not password:
@@ -306,7 +329,9 @@ def apply_qbittorrent_webui_login(config_dir, port: int, *, restart_if_needed: b
     secret_store.save_secret("qbittorrent_password", password)
 
     client = QBittorrentClient(port=port, username=username, password=password)
-    if (client.login() or client.app_accessible()) and client.set_webui_login(username, password):
+    if (client.login() or client.app_accessible()) and client.set_webui_login(
+        username, password
+    ):
         _persist_webui(config_dir, username=username, password=password)
         return True
     if not restart_if_needed:
@@ -361,6 +386,8 @@ def _rewrite_login_and_restart(config_dir, username: str, password: str) -> bool
         supervisor.run_coroutine_sync(_cycle(), timeout=90.0)
         return True
     except Exception as exc:
-        logger.warning("Could not restart qBittorrent after writing WebUI login: %s", exc)
+        logger.warning(
+            "Could not restart qBittorrent after writing WebUI login: %s", exc
+        )
         _persist_webui(config_dir, username=username, password=password)
         return False

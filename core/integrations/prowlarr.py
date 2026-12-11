@@ -39,11 +39,15 @@ FLARESOLVERR_TAG = "flaresolverr"
 # Prowlarr's own default. Grabs from Prowlarr land here, not in an *Arr library.
 PROWLARR_DOWNLOAD_CATEGORY = "prowlarr"
 _CLOUDFLARE_MARKERS = ("cloudflare", "flaresolverr")
-_MIN_PUBLIC_DEFINITIONS = 20  # fewer means Prowlarr has not downloaded its Cardigann catalog yet
+_MIN_PUBLIC_DEFINITIONS = (
+    20  # fewer means Prowlarr has not downloaded its Cardigann catalog yet
+)
 
 
 class ProwlarrClient:
-    def __init__(self, host: str = "127.0.0.1", port: int = 9696, api_key: Optional[str] = None):
+    def __init__(
+        self, host: str = "127.0.0.1", port: int = 9696, api_key: Optional[str] = None
+    ):
         self.base_url = f"http://{host}:{port}/api/v1"
         self.host = host
         self.port = port
@@ -57,17 +61,24 @@ class ProwlarrClient:
 
     def _get(self, path: str, timeout: float = 5.0) -> Any:
         try:
-            resp = requests.get(f"{self.base_url}{path}", headers=self._headers(), timeout=timeout)
+            resp = requests.get(
+                f"{self.base_url}{path}", headers=self._headers(), timeout=timeout
+            )
             if resp.status_code == 200:
                 return resp.json()
         except Exception as exc:
             logger.debug("Prowlarr GET %s error: %s", path, exc)
         return None
 
-    def _post(self, path: str, payload: Any, timeout: float = 5.0) -> requests.Response | None:
+    def _post(
+        self, path: str, payload: Any, timeout: float = 5.0
+    ) -> requests.Response | None:
         try:
             return requests.post(
-                f"{self.base_url}{path}", headers=self._headers(), json=payload, timeout=timeout
+                f"{self.base_url}{path}",
+                headers=self._headers(),
+                json=payload,
+                timeout=timeout,
             )
         except Exception as exc:
             logger.debug("Prowlarr POST %s error: %s", path, exc)
@@ -76,7 +87,10 @@ class ProwlarrClient:
     def _put(self, path: str, payload: Any, timeout: float = 30.0) -> bool:
         try:
             resp = requests.put(
-                f"{self.base_url}{path}", headers=self._headers(), json=payload, timeout=timeout
+                f"{self.base_url}{path}",
+                headers=self._headers(),
+                json=payload,
+                timeout=timeout,
             )
             return resp.status_code in (200, 201, 202)
         except Exception as exc:
@@ -97,7 +111,11 @@ class ProwlarrClient:
             return defs
         report("Updating Prowlarr's indexer catalog")
         resp = self._post("/command", {"name": "IndexerDefinitionUpdate"})
-        command_id = resp.json().get("id") if resp is not None and resp.status_code in (200, 201) else None
+        command_id = (
+            resp.json().get("id")
+            if resp is not None and resp.status_code in (200, 201)
+            else None
+        )
         deadline = time.monotonic() + wait
         while command_id is not None and time.monotonic() < deadline:
             time.sleep(3.0)
@@ -152,7 +170,11 @@ class ProwlarrClient:
             return False
         if resp.status_code in (200, 201):
             return True
-        logger.info("Prowlarr did not accept indexer '%s': %s", body.get("name"), (resp.text or "")[:200])
+        logger.info(
+            "Prowlarr did not accept indexer '%s': %s",
+            body.get("name"),
+            (resp.text or "")[:200],
+        )
         return False
 
     def ensure_seed_settings(self, names: Iterable[str]) -> list[str]:
@@ -160,7 +182,10 @@ class ProwlarrClient:
         wanted = set(names)
         updated: list[str] = []
         for indexer in self.list_indexers():
-            if indexer.get("name") not in wanted or indexer.get("protocol") != "torrent":
+            if (
+                indexer.get("name") not in wanted
+                or indexer.get("protocol") != "torrent"
+            ):
                 continue
             if not _fill_seed_defaults(indexer.get("fields") or []):
                 continue
@@ -184,7 +209,9 @@ class ProwlarrClient:
         if tag_id is None:
             return None
         for proxy in self._get("/indexerProxy") or []:
-            if proxy.get("implementation") != "FlareSolverr" or tag_id in (proxy.get("tags") or []):
+            if proxy.get("implementation") != "FlareSolverr" or tag_id in (
+                proxy.get("tags") or []
+            ):
                 continue
             proxy["tags"] = list(proxy.get("tags") or []) + [tag_id]
             # forceSave skips Prowlarr's proxy test; FlareSolverr may still be starting.
@@ -203,13 +230,17 @@ class ProwlarrClient:
             return []
         tagged: list[str] = []
         for indexer in self.list_indexers():
-            if indexer.get("name") not in wanted or tag_id in (indexer.get("tags") or []):
+            if indexer.get("name") not in wanted or tag_id in (
+                indexer.get("tags") or []
+            ):
                 continue
             report(f"Checking whether {indexer['name']} needs FlareSolverr")
             resp = self._post("/indexer/test", indexer, timeout=60.0)
             if resp is None or resp.status_code < 400:
                 continue
-            if not any(marker in (resp.text or "").lower() for marker in _CLOUDFLARE_MARKERS):
+            if not any(
+                marker in (resp.text or "").lower() for marker in _CLOUDFLARE_MARKERS
+            ):
                 continue
             indexer["tags"] = list(indexer.get("tags") or []) + [tag_id]
             indexer["enable"] = True
@@ -220,7 +251,9 @@ class ProwlarrClient:
 
     def get_download_clients(self) -> list[dict[str, Any]]:
         try:
-            resp = requests.get(f"{self.base_url}/downloadclient", headers=self._headers(), timeout=5.0)
+            resp = requests.get(
+                f"{self.base_url}/downloadclient", headers=self._headers(), timeout=5.0
+            )
             if resp.status_code == 200:
                 data = resp.json()
                 return data if isinstance(data, list) else []
@@ -237,7 +270,10 @@ class ProwlarrClient:
         username: str = "",
         password: str = "",
     ) -> bool:
-        if any(item.get("implementation") == "Sabnzbd" for item in self.get_download_clients()):
+        if any(
+            item.get("implementation") == "Sabnzbd"
+            for item in self.get_download_clients()
+        ):
             logger.info("Prowlarr SABnzbd download client already registered.")
             return True
         return self._post_download_client(
@@ -264,7 +300,10 @@ class ProwlarrClient:
         password: str = "tegbzn6789",
         category: str = PROWLARR_DOWNLOAD_CATEGORY,
     ) -> bool:
-        if any(item.get("implementation") == "Nzbget" for item in self.get_download_clients()):
+        if any(
+            item.get("implementation") == "Nzbget"
+            for item in self.get_download_clients()
+        ):
             logger.info("Prowlarr NZBGet download client already registered.")
             return True
         return self._post_download_client(
@@ -289,7 +328,10 @@ class ProwlarrClient:
         password: str = "adminadmin",
         category: str = PROWLARR_DOWNLOAD_CATEGORY,
     ) -> bool:
-        if any(item.get("implementation") == "QBittorrent" for item in self.get_download_clients()):
+        if any(
+            item.get("implementation") == "QBittorrent"
+            for item in self.get_download_clients()
+        ):
             logger.info("Prowlarr qBittorrent download client already registered.")
             return True
         return self._post_download_client(
@@ -325,14 +367,18 @@ class ProwlarrClient:
 
     def get_applications(self) -> list[dict[str, Any]]:
         try:
-            resp = requests.get(f"{self.base_url}/applications", headers=self._headers(), timeout=5.0)
+            resp = requests.get(
+                f"{self.base_url}/applications", headers=self._headers(), timeout=5.0
+            )
             if resp.status_code == 200:
                 return resp.json()
         except Exception as exc:
             logger.debug("Prowlarr get_applications error: %s", exc)
         return []
 
-    def sync_sonarr(self, sonarr_url: str = "http://127.0.0.1:8989", sonarr_api_key: str = "") -> bool:
+    def sync_sonarr(
+        self, sonarr_url: str = "http://127.0.0.1:8989", sonarr_api_key: str = ""
+    ) -> bool:
         apps = self.get_applications()
         if any(a.get("implementation") == "Sonarr" for a in apps):
             logger.info("Prowlarr Sonarr sync application already registered.")
@@ -349,17 +395,27 @@ class ProwlarrClient:
                 {"name": "prowlarrUrl", "value": prowlarr_url},
                 {"name": "baseUrl", "value": sonarr_url},
                 {"name": "apiKey", "value": sonarr_api_key},
-                {"name": "syncCategories", "value": [5000, 5010, 5020, 5030, 5040, 5045, 5050]},
+                {
+                    "name": "syncCategories",
+                    "value": [5000, 5010, 5020, 5030, 5040, 5045, 5050],
+                },
             ],
         }
         try:
-            resp = requests.post(f"{self.base_url}/applications", headers=self._headers(), json=payload, timeout=5.0)
+            resp = requests.post(
+                f"{self.base_url}/applications",
+                headers=self._headers(),
+                json=payload,
+                timeout=5.0,
+            )
             return resp.status_code in (200, 201)
         except Exception as exc:
             logger.debug("Prowlarr sync_sonarr error: %s", exc)
             return False
 
-    def sync_radarr(self, radarr_url: str = "http://127.0.0.1:7878", radarr_api_key: str = "") -> bool:
+    def sync_radarr(
+        self, radarr_url: str = "http://127.0.0.1:7878", radarr_api_key: str = ""
+    ) -> bool:
         apps = self.get_applications()
         if any(a.get("implementation") == "Radarr" for a in apps):
             logger.info("Prowlarr Radarr sync application already registered.")
@@ -376,17 +432,27 @@ class ProwlarrClient:
                 {"name": "prowlarrUrl", "value": prowlarr_url},
                 {"name": "baseUrl", "value": radarr_url},
                 {"name": "apiKey", "value": radarr_api_key},
-                {"name": "syncCategories", "value": [2000, 2010, 2020, 2030, 2040, 2045, 2050]},
+                {
+                    "name": "syncCategories",
+                    "value": [2000, 2010, 2020, 2030, 2040, 2045, 2050],
+                },
             ],
         }
         try:
-            resp = requests.post(f"{self.base_url}/applications", headers=self._headers(), json=payload, timeout=5.0)
+            resp = requests.post(
+                f"{self.base_url}/applications",
+                headers=self._headers(),
+                json=payload,
+                timeout=5.0,
+            )
             return resp.status_code in (200, 201)
         except Exception as exc:
             logger.debug("Prowlarr sync_radarr error: %s", exc)
             return False
 
-    def sync_lidarr(self, lidarr_url: str = "http://127.0.0.1:8686", lidarr_api_key: str = "") -> bool:
+    def sync_lidarr(
+        self, lidarr_url: str = "http://127.0.0.1:8686", lidarr_api_key: str = ""
+    ) -> bool:
         return self._sync_app(
             "Lidarr",
             "LidarrSettings",
@@ -407,7 +473,9 @@ class ProwlarrClient:
     ) -> bool:
         apps = self.get_applications()
         if any(item.get("implementation") == implementation for item in apps):
-            logger.info("Prowlarr %s sync application already registered.", implementation)
+            logger.info(
+                "Prowlarr %s sync application already registered.", implementation
+            )
             return True
         payload = {
             "enable": True,
@@ -491,7 +559,9 @@ def _public_count(definitions: list[dict[str, Any]]) -> int:
 
 def _starter_body(definition: dict[str, Any]) -> dict[str, Any]:
     """Turn a schema template into an add request the way the Prowlarr UI does."""
-    body = {key: value for key, value in definition.items() if key not in ("presets", "id")}
+    body = {
+        key: value for key, value in definition.items() if key not in ("presets", "id")
+    }
     body["name"] = definition.get("name")
     body["enable"] = True
     body["appProfileId"] = 1

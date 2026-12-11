@@ -80,7 +80,11 @@ class JellyfinCfOrigin:
     async def start(self, *, upstream_port: int = 8096) -> dict[str, Any]:
         cmd = self.command(upstream_port=upstream_port)
         if not cmd:
-            detail = "nginx missing" if not self.binary_path() else f"template missing: {self.template_path}"
+            detail = (
+                "nginx missing"
+                if not self.binary_path()
+                else f"template missing: {self.template_path}"
+            )
             return {"status": "error", "detail": detail, **self.status()}
         supervisor = ProcessSupervisor.get()
         if supervisor.status(PROCESS_NAME) == ProcessState.RUNNING:
@@ -96,7 +100,11 @@ class JellyfinCfOrigin:
             CF_ORIGIN_PORT,
             upstream_port,
         )
-        return {"status": "started", "upstream_port": int(upstream_port), **self.status()}
+        return {
+            "status": "started",
+            "upstream_port": int(upstream_port),
+            **self.status(),
+        }
 
     async def stop(self) -> dict[str, Any]:
         await ProcessSupervisor.get().stop(PROCESS_NAME)

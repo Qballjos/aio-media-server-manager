@@ -19,7 +19,12 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from applications.catalog import ApplicationCatalog, refresh_live_catalogs
-from core.app_prefs import AppPrefsError, autostart_for, set_app_option, update_app_prefs
+from core.app_prefs import (
+    AppPrefsError,
+    autostart_for,
+    set_app_option,
+    update_app_prefs,
+)
 from core.app_web_url import app_launch_url, app_web_ui_url_for_request
 from core.auth import auth_manager
 from core.integrations.sessions import app_session_cookies
@@ -85,7 +90,11 @@ async def list_applications(request: Request) -> dict[str, Any]:
         state = proc_info["state"] if proc_info else "stopped"
         pid = proc_info["pid"] if proc_info else None
         started_at = proc_info["started_at"] if proc_info else None
-        uptime = int(time.monotonic() - started_at) if (started_at and state == "running") else 0
+        uptime = (
+            int(time.monotonic() - started_at)
+            if (started_at and state == "running")
+            else 0
+        )
         is_crash_loop = proc_info.get("is_crash_loop", False) if proc_info else False
         recent_crashes = proc_info.get("recent_crashes", 0) if proc_info else 0
         autostart = autostart_for(name, default=plugin.manifest.daemon)
@@ -108,7 +117,10 @@ async def list_applications(request: Request) -> dict[str, Any]:
                 "recent_crashes": recent_crashes,
                 "health_url": plugin.health_check_url(),
                 "web_ui_url": app_launch_url(
-                    plugin.name, app_web_ui_url_for_request(request, app_name=plugin.name, port=plugin.port)
+                    plugin.name,
+                    app_web_ui_url_for_request(
+                        request, app_name=plugin.name, port=plugin.port
+                    ),
                 ),
                 "daemon": plugin.manifest.daemon,
             }
@@ -117,7 +129,9 @@ async def list_applications(request: Request) -> dict[str, Any]:
     return {"applications": results}
 
 
-@router.post("/{name}/session", summary="Sign the manager admin in to an app for this browser")
+@router.post(
+    "/{name}/session", summary="Sign the manager admin in to an app for this browser"
+)
 async def app_session(name: str, request: Request) -> JSONResponse:
     """Log the shared admin in to the app server-side and hand the browser the session.
 
@@ -130,7 +144,9 @@ async def app_session(name: str, request: Request) -> JSONResponse:
     try:
         plugin = catalog.get(name)
     except KeyError as exc:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
     target = app_web_ui_url_for_request(request, app_name=plugin.name, port=plugin.port)
     if plugin.name == "jellyfin":
         try:
@@ -138,16 +154,20 @@ async def app_session(name: str, request: Request) -> JSONResponse:
         except OSError:
             ready = False
         if ready:
-            return JSONResponse({
-                "url": f"{target.rstrip('/')}/web/aio-login.html",
+            return JSONResponse(
+                {
+                    "url": f"{target.rstrip('/')}/web/aio-login.html",
+                    "signed_in": False,
+                    "handoff": "jellyfin-quick-connect",
+                }
+            )
+        return JSONResponse(
+            {
+                "url": target,
                 "signed_in": False,
-                "handoff": "jellyfin-quick-connect",
-            })
-        return JSONResponse({
-            "url": target,
-            "signed_in": False,
-            "detail": "Automatic Jellyfin sign-in is unavailable. Sign in directly in Jellyfin.",
-        })
+                "detail": "Automatic Jellyfin sign-in is unavailable. Sign in directly in Jellyfin.",
+            }
+        )
     same_host = (urlparse(target).hostname or "") == (request.url.hostname or "")
     if plugin.name == "cleanuparr":
         # Unlike status/settings, this authenticated endpoint hands a browser its session.
@@ -161,21 +181,36 @@ async def app_session(name: str, request: Request) -> JSONResponse:
                 ready = await asyncio.to_thread(plugin.prepare_browser_login)
                 if not ready or not creds:
                     raise CleanuparrError("Open Cleanuparr to complete its sign-in.")
-                tokens = await asyncio.to_thread(CleanuparrClient(port=plugin.port).login, *creds)
-                return JSONResponse({"url": f"{target.rstrip('/')}/aio-login.html", "signed_in": False,
-                                     "handoff": "cleanuparr-session", "tokens": tokens},
-                                    headers={"Cache-Control": "no-store"})
+                tokens = await asyncio.to_thread(
+                    CleanuparrClient(port=plugin.port).login, *creds
+                )
+                return JSONResponse(
+                    {
+                        "url": f"{target.rstrip('/')}/aio-login.html",
+                        "signed_in": False,
+                        "handoff": "cleanuparr-session",
+                        "tokens": tokens,
+                    },
+                    headers={"Cache-Control": "no-store"},
+                )
             except (CleanuparrError, OSError):
-                return JSONResponse({"url": target, "signed_in": False,
-                                     "detail": "Automatic Cleanuparr sign-in is unavailable. Sign in directly in Cleanuparr."},
-                                    headers={"Cache-Control": "no-store"})
+                return JSONResponse(
+                    {
+                        "url": target,
+                        "signed_in": False,
+                        "detail": "Automatic Cleanuparr sign-in is unavailable. Sign in directly in Cleanuparr.",
+                    },
+                    headers={"Cache-Control": "no-store"},
+                )
     jar = None
     if same_host:
         plex_dir = catalog.get("plex").config_dir if catalog.has("plex") else None
         jar = await asyncio.to_thread(
             app_session_cookies, plugin.name, plugin.port, plex_config_dir=plex_dir
         )
-    response = JSONResponse({"url": app_launch_url(plugin.name, target), "signed_in": bool(jar)})
+    response = JSONResponse(
+        {"url": app_launch_url(plugin.name, target), "signed_in": bool(jar)}
+    )
     for cookie in jar or []:
         max_age = None
         if cookie.expires:
@@ -192,18 +227,31 @@ async def app_session(name: str, request: Request) -> JSONResponse:
     return response
 
 
-@router.post("/jellyfin/quick-connect", summary="Authorize this browser's Jellyfin sign-in")
-async def jellyfin_quick_connect(payload: JellyfinQuickConnectRequest, request: Request) -> dict[str, bool]:
+@router.post(
+    "/jellyfin/quick-connect", summary="Authorize this browser's Jellyfin sign-in"
+)
+async def jellyfin_quick_connect(
+    payload: JellyfinQuickConnectRequest, request: Request
+) -> dict[str, bool]:
     auth_manager.authenticate_request(request)
     creds = shared_admin_credentials()
     if not creds:
-        raise HTTPException(status_code=409, detail="The shared AIO account is not available for Jellyfin sign-in.")
+        raise HTTPException(
+            status_code=409,
+            detail="The shared AIO account is not available for Jellyfin sign-in.",
+        )
     plugin = catalog.get("jellyfin")
     client = JellyfinClient(port=plugin.port, config_dir=plugin.config_dir)
     if not await asyncio.to_thread(client.authenticate, *creds):
-        raise HTTPException(status_code=502, detail="Jellyfin could not sign in with the shared AIO account.")
+        raise HTTPException(
+            status_code=502,
+            detail="Jellyfin could not sign in with the shared AIO account.",
+        )
     if not await asyncio.to_thread(client.authorize_quick_connect, payload.code):
-        raise HTTPException(status_code=502, detail="Jellyfin could not authorize this sign-in. Open Jellyfin to sign in manually.")
+        raise HTTPException(
+            status_code=502,
+            detail="Jellyfin could not authorize this sign-in. Open Jellyfin to sign in manually.",
+        )
     return {"authorized": True}
 
 
@@ -233,13 +281,19 @@ async def start_application(name: str, request: Request) -> dict[str, Any]:
         try:
             vpn_manager.assert_can_start_tunneled_app(name)
         except VpnIsolationError as err:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(err)) from err
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail=str(err)
+            ) from err
 
     supervisor = ProcessSupervisor.get()
     from core.install_jobs import get_job, set_job
+
     pending_restart = (get_job(name) or {}).get("status") == "restart_required"
     if pending_restart and supervisor.status(name).value == "running":
-        raise HTTPException(status_code=409, detail="Restart this application to apply its saved settings")
+        raise HTTPException(
+            status_code=409,
+            detail="Restart this application to apply its saved settings",
+        )
     cmd = plugin.start_command()
     env = plugin.extra_env()
     cwd = plugin.working_directory()
@@ -310,9 +364,12 @@ async def restart_application(name: str, request: Request) -> dict[str, Any]:
         try:
             vpn_manager.assert_can_start_tunneled_app(name)
         except VpnIsolationError as err:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(err)) from err
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail=str(err)
+            ) from err
 
     from core.install_jobs import get_job, set_job
+
     pending_restart = (get_job(name) or {}).get("status") == "restart_required"
     try:
         if pending_restart:
@@ -330,7 +387,9 @@ async def restart_application(name: str, request: Request) -> dict[str, Any]:
         else:
             await supervisor.restart(name)
     except VpnIsolationError as err:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(err)) from err
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(err)
+        ) from err
 
     if pending_restart:
         set_job(name, "started", "Saved settings are active")
@@ -425,7 +484,8 @@ def _application_settings(plugin, request: Request) -> dict[str, Any]:
         "install_dir": str(plugin.install_dir),
         "data_dir": str(plugin.data_dir),
         "health_url": plugin.health_check_url(),
-        "help_url": plugin.manifest.to_dict().get("help_url") or plugin.manifest.upstream_url,
+        "help_url": plugin.manifest.to_dict().get("help_url")
+        or plugin.manifest.upstream_url,
         "vpn_tunneled": plugin.name in VPN_TUNNELED_APPS,
         "notes": notes,
     }
@@ -450,7 +510,9 @@ def _application_settings(plugin, request: Request) -> dict[str, Any]:
     if plugin.name in API_KEY_APPS:
         from core.crypto import secret_store
 
-        payload["api_key_configured"] = bool(secret_store.get_secret(f"{plugin.name}_api_key"))
+        payload["api_key_configured"] = bool(
+            secret_store.get_secret(f"{plugin.name}_api_key")
+        )
     if plugin.name == "neutarr":
         from core.integrations.local_auth import read_neutarr_setup_token
 
@@ -487,7 +549,9 @@ async def patch_application_settings(
         and body.plex_beta is None
         and body.api_key is None
     ):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No settings to change.")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="No settings to change."
+        )
 
     taken = {item.name: item.port for item in catalog.all_plugins()}
     try:
@@ -500,7 +564,9 @@ async def patch_application_settings(
                 taken_by=taken,
             )
     except AppPrefsError as err:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(err)) from err
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(err)
+        ) from err
 
     refresh_live_catalogs()
     plugin = catalog.get(name)
@@ -607,8 +673,11 @@ async def patch_application_settings(
     restarted = False
     supervisor = ProcessSupervisor.get()
     running = supervisor.status(name).value == "running"
-    should_restart = body.restart and running and plugin.manifest.daemon and (
-        body.port is not None or vuetorrent_changed
+    should_restart = (
+        body.restart
+        and running
+        and plugin.manifest.daemon
+        and (body.port is not None or vuetorrent_changed)
     )
     if should_restart:
         await supervisor.stop(name)
@@ -627,9 +696,16 @@ async def patch_application_settings(
             logger.warning("Left '%s' stopped after settings change: %s", name, err)
 
     from core.install_jobs import set_job, get_job
-    pending_restart = running and not restarted and (body.port is not None or vuetorrent_changed)
+
+    pending_restart = (
+        running and not restarted and (body.port is not None or vuetorrent_changed)
+    )
     if pending_restart:
-        set_job(name, "restart_required", "Restart this application to apply its saved settings before updating")
+        set_job(
+            name,
+            "restart_required",
+            "Restart this application to apply its saved settings before updating",
+        )
     elif restarted and (get_job(name) or {}).get("status") == "restart_required":
         set_job(name, "started", "Saved settings are active")
     payload = _application_settings(plugin, request)
@@ -662,7 +738,9 @@ async def reset_application_crash_loop(name: str, request: Request) -> dict[str,
     }
 
 
-@router.get("/{name}/updates", summary="Check whether an application update is available")
+@router.get(
+    "/{name}/updates", summary="Check whether an application update is available"
+)
 async def check_application_update(name: str, request: Request) -> dict[str, Any]:
     _ensure_authenticated(request)
     try:
@@ -687,6 +765,7 @@ async def update_application(name: str, request: Request) -> dict[str, Any]:
     from core.maintenance import update_in_progress
 
     from core.preflight import PreflightError
+
     try:
         with update_in_progress():
             from core.power_hold import release_for_maintenance
@@ -724,7 +803,9 @@ async def uninstall_managed_application(
             remove_data=payload.remove_data,
         )
     except UninstallError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
     except Exception as exc:  # noqa: BLE001
         logger.exception("Uninstall of %s failed: %s", name, exc)
         raise HTTPException(

@@ -11,13 +11,18 @@ import logging
 from typing import Any, Optional
 import requests
 
-from core.integrations.arr_app import post_servarr_download_client, sabnzbd_download_client_fields
+from core.integrations.arr_app import (
+    post_servarr_download_client,
+    sabnzbd_download_client_fields,
+)
 
 logger = logging.getLogger(__name__)
 
 
 class RadarrClient:
-    def __init__(self, host: str = "127.0.0.1", port: int = 7878, api_key: Optional[str] = None):
+    def __init__(
+        self, host: str = "127.0.0.1", port: int = 7878, api_key: Optional[str] = None
+    ):
         self.base_url = f"http://{host}:{port}/api/v3"
         self.api_key = api_key
 
@@ -29,7 +34,9 @@ class RadarrClient:
 
     def get_root_folders(self) -> list[dict[str, Any]]:
         try:
-            resp = requests.get(f"{self.base_url}/rootfolder", headers=self._headers(), timeout=5.0)
+            resp = requests.get(
+                f"{self.base_url}/rootfolder", headers=self._headers(), timeout=5.0
+            )
             if resp.status_code == 200:
                 return resp.json()
         except Exception as exc:
@@ -59,7 +66,9 @@ class RadarrClient:
 
     def get_download_clients(self) -> list[dict[str, Any]]:
         try:
-            resp = requests.get(f"{self.base_url}/downloadclient", headers=self._headers(), timeout=5.0)
+            resp = requests.get(
+                f"{self.base_url}/downloadclient", headers=self._headers(), timeout=5.0
+            )
             if resp.status_code == 200:
                 return resp.json()
         except Exception as exc:
@@ -96,7 +105,14 @@ class RadarrClient:
             label="Radarr",
         )
 
-    def add_qbittorrent_client(self, host: str = "127.0.0.1", port: int = 8081, username: str = "admin", password: str = "adminadmin", category: str = "radarr") -> bool:
+    def add_qbittorrent_client(
+        self,
+        host: str = "127.0.0.1",
+        port: int = 8081,
+        username: str = "admin",
+        password: str = "adminadmin",
+        category: str = "radarr",
+    ) -> bool:
         clients = self.get_download_clients()
         if any(c.get("implementation") == "QBittorrent" for c in clients):
             logger.info("Radarr qBittorrent download client already exists.")
@@ -165,13 +181,22 @@ class RadarrClient:
     def configure_naming_defaults(self) -> bool:
         """Set standard movie naming format."""
         try:
-            resp = requests.get(f"{self.base_url}/config/naming", headers=self._headers(), timeout=5.0)
+            resp = requests.get(
+                f"{self.base_url}/config/naming", headers=self._headers(), timeout=5.0
+            )
             if resp.status_code != 200:
                 return False
             cfg = resp.json()
             cfg["renameMovies"] = True
-            cfg["standardMovieFormat"] = "{Movie CleanTitle} ({Release Year}) [imdbid-{ImdbId}] - [{Quality Full}]"
-            put_resp = requests.put(f"{self.base_url}/config/naming", headers=self._headers(), json=cfg, timeout=5.0)
+            cfg["standardMovieFormat"] = (
+                "{Movie CleanTitle} ({Release Year}) [imdbid-{ImdbId}] - [{Quality Full}]"
+            )
+            put_resp = requests.put(
+                f"{self.base_url}/config/naming",
+                headers=self._headers(),
+                json=cfg,
+                timeout=5.0,
+            )
             return put_resp.status_code in (200, 202)
         except Exception as exc:
             logger.debug("Radarr configure_naming_defaults error: %s", exc)

@@ -148,7 +148,11 @@ class VpnStatusMixin:
         if self.settings.vpn_protocol == "openvpn":
             # Only our own device, and only once OpenVPN has given it an address.
             result = self._ip(["-4", "-o", "addr", "show", "dev", OPENVPN_IFACE])
-            return [OPENVPN_IFACE] if result.returncode == 0 and " inet " in (result.stdout or "") else []
+            return (
+                [OPENVPN_IFACE]
+                if result.returncode == 0 and " inet " in (result.stdout or "")
+                else []
+            )
         names: list[str] = []
         wg = shutil.which("wg")
         if wg:
@@ -176,14 +180,18 @@ class VpnStatusMixin:
                 if len(parts) < 2:
                     continue
                 name = parts[1].strip().split("@", 1)[0]
-                if (name.startswith("wg") or name.startswith("tun")) and name not in names:
+                if (
+                    name.startswith("wg") or name.startswith("tun")
+                ) and name not in names:
                     names.append(name)
             if names:
                 break
         return names
 
     def _tunnel_interface_names(self) -> list[str]:
-        result = self._ip(["netns", "exec", TORRENT_NETNS, "ip", "-o", "link", "show", "up"])
+        result = self._ip(
+            ["netns", "exec", TORRENT_NETNS, "ip", "-o", "link", "show", "up"]
+        )
         names: list[str] = []
         for line in (result.stdout or "").splitlines():
             parts = line.split(":", 2)
@@ -197,7 +205,10 @@ class VpnStatusMixin:
     def _wireguard_handshake_fresh(self, max_age_seconds: int = 180) -> bool:
         """True when wg in the main netns reports a recent peer handshake."""
         now_mono = time.monotonic()
-        if self._handshake_cache is not None and (now_mono - self._handshake_cache_at) < 2.0:
+        if (
+            self._handshake_cache is not None
+            and (now_mono - self._handshake_cache_at) < 2.0
+        ):
             return self._handshake_cache
         if not shutil.which("wg"):
             self._handshake_cache = False
@@ -248,8 +259,13 @@ class VpnStatusMixin:
         if not self._is_linux():
             return False
         if self.settings.vpn_protocol == "wireguard":
-            return bool(self._main_tunnel_interface_names()) and self._wireguard_handshake_fresh()
-        return bool(self._main_tunnel_interface_names()) and self._openvpn_daemon_alive()
+            return (
+                bool(self._main_tunnel_interface_names())
+                and self._wireguard_handshake_fresh()
+            )
+        return (
+            bool(self._main_tunnel_interface_names()) and self._openvpn_daemon_alive()
+        )
 
     def tunnel_interface_name(self) -> str | None:
         """Primary WireGuard/tun device used for torrent isolation, if any."""

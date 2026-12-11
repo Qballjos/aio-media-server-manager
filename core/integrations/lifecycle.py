@@ -54,7 +54,11 @@ async def schedule_full_wiring(*, wait_for_apps: bool = False) -> dict[str, Any]
             return {"status": "coalesced"}
         _pending_wiring = 0
         try:
-            set_wiring_progress("Waiting for applications to start" if wait_for_apps else "Preparing application connections")
+            set_wiring_progress(
+                "Waiting for applications to start"
+                if wait_for_apps
+                else "Preparing application connections"
+            )
             if wait_for_apps:
                 await _wait_wiring_prereqs()
             return await asyncio.to_thread(integration_engine.run_full_wiring)
@@ -100,7 +104,9 @@ async def finalize_application_install(plugin: BaseApplication) -> dict[str, Any
                     api_key_for=lambda _name: key,
                     config_dir_for=lambda _name: plugin.config_dir,
                 )
-                report["shared_login"] = bool(login_steps) and all(step["status"] == "success" for step in login_steps)
+                report["shared_login"] = bool(login_steps) and all(
+                    step["status"] == "success" for step in login_steps
+                )
                 # Changing Servarr's auth method restarts the app.
                 report["healthy"] = await _wait_healthy(plugin)
         else:
@@ -118,11 +124,17 @@ async def finalize_application_install(plugin: BaseApplication) -> dict[str, Any
         report["wiring"] = await schedule_full_wiring()
         report["wired"] = True
         if plugin.name == "cleanuparr":
-            failed = [step for step in report["wiring"].get("steps", [])
-                      if step.get("target") == "cleanuparr" and step.get("status") != "success"]
+            failed = [
+                step
+                for step in report["wiring"].get("steps", [])
+                if step.get("target") == "cleanuparr"
+                and step.get("status") != "success"
+            ]
             if failed:
                 report["wired"] = False
-                report["wiring_error"] = failed[0].get("detail") or "Cleanuparr setup is incomplete"
+                report["wiring_error"] = (
+                    failed[0].get("detail") or "Cleanuparr setup is incomplete"
+                )
     except Exception as exc:
         logger.error("Wiring after '%s' failed: %s", plugin.name, exc, exc_info=True)
         report["wiring_error"] = str(exc)
@@ -231,7 +243,12 @@ async def enforce_vpn_isolation(grace: int = 0) -> list[str]:
     global _down_checks, _vpn_retry_delay, _vpn_retry_at, _vpn_retry_cancelled, _wire_after_tunnel
     # The checks shell out (wg, ip, iptables); keep them off the event loop.
     allowed = await asyncio.to_thread(vpn_manager.tunneled_apps_allowed)
-    if not allowed and _vpn_retry_delay and settings.vpn_enabled and time.monotonic() >= _vpn_retry_at:
+    if (
+        not allowed
+        and _vpn_retry_delay
+        and settings.vpn_enabled
+        and time.monotonic() >= _vpn_retry_at
+    ):
         allowed = await _retry_vpn_start()
     if allowed:
         _down_checks = 0
@@ -253,7 +270,9 @@ async def enforce_vpn_isolation(grace: int = 0) -> list[str]:
                     asyncio.create_task(schedule_full_wiring(wait_for_apps=True))
         # Kill any leftover clearnet copies that bypass WireGuard UID routing.
         try:
-            leaked = await asyncio.to_thread(vpn_manager.reclaim_clearnet_tunneled_processes)
+            leaked = await asyncio.to_thread(
+                vpn_manager.reclaim_clearnet_tunneled_processes
+            )
         except Exception as exc:
             logger.warning("Clearnet tunneled-process reclaim failed: %s", exc)
             leaked = []
@@ -268,7 +287,11 @@ async def enforce_vpn_isolation(grace: int = 0) -> list[str]:
         return []
     _down_checks += 1
     if _down_checks <= grace:
-        logger.warning("VPN tunnel check failed (%s of %s); not stopping tunneled apps yet.", _down_checks, grace + 1)
+        logger.warning(
+            "VPN tunnel check failed (%s of %s); not stopping tunneled apps yet.",
+            _down_checks,
+            grace + 1,
+        )
         return []
     stopped = await stop_tunneled_apps()
     if stopped:
@@ -282,7 +305,9 @@ async def enforce_vpn_isolation(grace: int = 0) -> list[str]:
     if settings.vpn_enabled and not _vpn_retry_cancelled and not _vpn_retry_delay:
         _vpn_retry_delay = _VPN_RETRY_FIRST
         _vpn_retry_at = time.monotonic() + _vpn_retry_delay
-        logger.warning("VPN tunnel is down; trying to restore it in %.0fs.", _vpn_retry_delay)
+        logger.warning(
+            "VPN tunnel is down; trying to restore it in %.0fs.", _vpn_retry_delay
+        )
     return stopped
 
 
@@ -306,7 +331,9 @@ async def start_tunneled_apps(names: list[str] | None = None) -> list[str]:
     supervisor = ProcessSupervisor.get()
     log_dir = settings.config_dir / "logs"
     wanted = set(names) if names is not None else set(VPN_TUNNELED_APPS)
-    order = boot_autostart_order(sorted(name for name in wanted if name in VPN_TUNNELED_APPS))
+    order = boot_autostart_order(
+        sorted(name for name in wanted if name in VPN_TUNNELED_APPS)
+    )
     started: list[str] = []
     pending_listen: list[BaseApplication] = []
     for name in order:
@@ -353,7 +380,9 @@ async def _wait_healthy(plugin: BaseApplication, timeout: float = 90.0) -> bool:
     return False
 
 
-async def _wait_listeners(plugins: list[BaseApplication], timeout: float = _LISTEN_WAIT_SECONDS) -> None:
+async def _wait_listeners(
+    plugins: list[BaseApplication], timeout: float = _LISTEN_WAIT_SECONDS
+) -> None:
     """Wait until download clients answer, without stacking one timeout per app."""
     if not plugins:
         return
@@ -385,7 +414,10 @@ async def start_cloudflare_tunnel_last(
             return_exceptions=True,
         )
 
-    jellyfin = next((plugin for plugin in plugins if getattr(plugin, "name", None) == "jellyfin"), None)
+    jellyfin = next(
+        (plugin for plugin in plugins if getattr(plugin, "name", None) == "jellyfin"),
+        None,
+    )
     if jellyfin is not None:
         ensure_proxies = getattr(jellyfin, "_ensure_known_proxies", None)
         if callable(ensure_proxies):
@@ -396,7 +428,9 @@ async def start_cloudflare_tunnel_last(
         try:
             origin = await jellyfin_cf_origin.start(upstream_port=int(jellyfin.port))
             if origin.get("status") == "error":
-                logger.warning("Jellyfin Cloudflare origin did not start: %s", origin.get("detail"))
+                logger.warning(
+                    "Jellyfin Cloudflare origin did not start: %s", origin.get("detail")
+                )
         except Exception as err:
             logger.warning("Jellyfin Cloudflare origin did not start: %s", err)
         try:
@@ -415,12 +449,18 @@ async def start_cloudflare_tunnel_last(
 
 async def _ensure_jellyfin_tunnel_points_at_cf_origin(jellyfin_port: int) -> None:
     """Repoint a previously published Jellyfin hostname onto the CF origin shim."""
-    from core.cloudflare_api import api_token_configured, load_hostnames, sync_published_app_port
+    from core.cloudflare_api import (
+        api_token_configured,
+        load_hostnames,
+        sync_published_app_port,
+    )
     from core.jellyfin_cf_origin import jellyfin_tunnel_service_url
 
     if not api_token_configured():
         return
-    if not str((load_hostnames().get("jellyfin") or {}).get("last_published") or "").strip():
+    if not str(
+        (load_hostnames().get("jellyfin") or {}).get("last_published") or ""
+    ).strip():
         return
     result = await sync_published_app_port("jellyfin", int(jellyfin_port), force=True)
     if result.get("ok") and not result.get("skipped"):
@@ -433,13 +473,18 @@ async def _ensure_jellyfin_tunnel_points_at_cf_origin(jellyfin_port: int) -> Non
 async def _wait_wiring_prereqs(timeout: float = 90.0) -> None:
     """Give *Arr and download clients time to write API keys after autostart."""
     from applications.catalog import ApplicationCatalog
-    from core.integrations.credentials import APPS_WITH_FILE_API_KEYS, get_application_api_key
+    from core.integrations.credentials import (
+        APPS_WITH_FILE_API_KEYS,
+        get_application_api_key,
+    )
 
     catalog = ApplicationCatalog()
     names = [
         plugin.name
         for plugin in catalog.all_plugins()
-        if plugin.manifest.daemon and plugin.is_installed() and plugin.name in WIRE_AFTER_INSTALL
+        if plugin.manifest.daemon
+        and plugin.is_installed()
+        and plugin.name in WIRE_AFTER_INSTALL
     ]
     if not names:
         return
@@ -449,11 +494,17 @@ async def _wait_wiring_prereqs(timeout: float = 90.0) -> None:
         for name in names:
             plugin = catalog.get(name)
             if not await _probe_url(plugin.health_check_url()):
-                set_wiring_progress(f"Waiting for {plugin.manifest.display_name} to respond")
+                set_wiring_progress(
+                    f"Waiting for {plugin.manifest.display_name} to respond"
+                )
                 ready = False
                 break
-            if name in APPS_WITH_FILE_API_KEYS and not await asyncio.to_thread(get_application_api_key, name):
-                set_wiring_progress(f"Waiting for {plugin.manifest.display_name} connection details")
+            if name in APPS_WITH_FILE_API_KEYS and not await asyncio.to_thread(
+                get_application_api_key, name
+            ):
+                set_wiring_progress(
+                    f"Waiting for {plugin.manifest.display_name} connection details"
+                )
                 ready = False
                 break
         if ready:

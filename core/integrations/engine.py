@@ -28,7 +28,11 @@ from core.integrations.local_auth import apply_shared_local_logins
 from core.integrations.nzbget import NZBGetClient, nzbget_credentials
 from core.integrations.plex import PlexClient
 from core.integrations.prowlarr import PROWLARR_DOWNLOAD_CATEGORY, ProwlarrClient
-from core.integrations.qbittorrent import QBittorrentClient, apply_qbittorrent_webui_login, qbittorrent_credentials
+from core.integrations.qbittorrent import (
+    QBittorrentClient,
+    apply_qbittorrent_webui_login,
+    qbittorrent_credentials,
+)
 from core.integrations.radarr import RadarrClient
 from core.integrations.sabnzbd import SABnzbdClient, read_sabnzbd_ini
 from core.integrations.seerr import SeerrClient, seerr_admin_login
@@ -136,7 +140,9 @@ class IntegrationEngine:
         return ready
 
     def _chosen_apps(self, *names: str, selection_key: str = "") -> list[str]:
-        selected = self._wizard_selections().get(selection_key) if selection_key else None
+        selected = (
+            self._wizard_selections().get(selection_key) if selection_key else None
+        )
         if isinstance(selected, str):
             selected = [selected] if selected and selected != "none" else []
         chosen = [name for name in names if self._installed(name)]
@@ -145,7 +151,9 @@ class IntegrationEngine:
         wanted = {str(item) for item in selected}
         return [name for name in chosen if name in wanted]
 
-    def _skip_uninstalled(self, steps: list[dict[str, Any]], name: str, action: str) -> bool:
+    def _skip_uninstalled(
+        self, steps: list[dict[str, Any]], name: str, action: str
+    ) -> bool:
         """Skip HTTP wiring until the app is installed *and* running."""
         return self._skip_unavailable(steps, name, action, require_running=True)
 
@@ -157,7 +165,9 @@ class IntegrationEngine:
         *,
         require_running: bool = True,
     ) -> bool:
-        if self._installed(name) and (not require_running or self._is_app_running(name)):
+        if self._installed(name) and (
+            not require_running or self._is_app_running(name)
+        ):
             return False
         detail = "not installed" if not self._installed(name) else "not running"
         steps.append(
@@ -170,7 +180,9 @@ class IntegrationEngine:
         )
         return True
 
-    def _schedule_starter_indexers(self, prowlarr_client: ProwlarrClient) -> dict[str, Any]:
+    def _schedule_starter_indexers(
+        self, prowlarr_client: ProwlarrClient
+    ) -> dict[str, Any]:
         """Run the starter-indexer step in one background thread.
 
         Each indexer costs up to a minute when its tracker does not answer through
@@ -178,12 +190,20 @@ class IntegrationEngine:
         so this must never sit on the wiring's critical path.
         """
         if not _starter_indexers_lock.acquire(blocking=False):
-            return _step("prowlarr", "starter_indexers", True, "already running in the background")
+            return _step(
+                "prowlarr",
+                "starter_indexers",
+                True,
+                "already running in the background",
+            )
 
         def _run() -> None:
             try:
                 result = self._starter_indexers_step(
-                    prowlarr_client, progress=lambda message: logger.info("Prowlarr indexers: %s", message)
+                    prowlarr_client,
+                    progress=lambda message: logger.info(
+                        "Prowlarr indexers: %s", message
+                    ),
                 )
                 logger.info("Prowlarr starter indexers: %s", result.get("detail"))
             except Exception:
@@ -191,7 +211,9 @@ class IntegrationEngine:
             finally:
                 _starter_indexers_lock.release()
 
-        threading.Thread(target=_run, name="prowlarr-starter-indexers", daemon=True).start()
+        threading.Thread(
+            target=_run, name="prowlarr-starter-indexers", daemon=True
+        ).start()
         return _step(
             "prowlarr",
             "starter_indexers",
@@ -200,14 +222,24 @@ class IntegrationEngine:
         )
 
     def _starter_indexers_step(
-        self, prowlarr_client: ProwlarrClient, *, progress: Callable[[str], None] | None = None
+        self,
+        prowlarr_client: ProwlarrClient,
+        *,
+        progress: Callable[[str], None] | None = None,
     ) -> dict[str, Any]:
         """Give Prowlarr its starter indexers once; names tried are remembered so removals stick."""
         from core.app_prefs import load_prefs, set_app_option
 
-        options = (load_prefs(self._settings).get("options") or {}).get("prowlarr") or {}
+        options = (load_prefs(self._settings).get("options") or {}).get(
+            "prowlarr"
+        ) or {}
         if options.get("public_indexers_opt_in") is not True:
-            return _step("prowlarr", "starter_indexers", True, "Public indexers are disabled; explicit opt-in required")
+            return _step(
+                "prowlarr",
+                "starter_indexers",
+                True,
+                "Public indexers are disabled; explicit opt-in required",
+            )
         tried = set(options.get("starter_indexers") or [])
         starter = prowlarr_client.add_starter_indexers(
             skip=tried, definitions_wait=0.0 if tried else 45.0, progress=progress
@@ -215,20 +247,30 @@ class IntegrationEngine:
         handled = starter["added"] + starter["disabled"]
         if handled:
             set_app_option(
-                "prowlarr", "starter_indexers", sorted(tried | set(handled)), app_settings=self._settings
+                "prowlarr",
+                "starter_indexers",
+                sorted(tried | set(handled)),
+                app_settings=self._settings,
             )
         tagged: list[str] = []
         if handled and self._installed("flaresolverr"):
             tagged = prowlarr_client.attach_flaresolverr(handled, progress=progress)
         # Seed defaults on the indexers AIO added, once each: installs from before this
         # change get them too, and a value the user clears later is not put back.
-        options = (load_prefs(self._settings).get("options") or {}).get("prowlarr") or {}
+        options = (load_prefs(self._settings).get("options") or {}).get(
+            "prowlarr"
+        ) or {}
         seeded = set(options.get("seeded_indexers") or [])
         candidates = (tried | set(handled)) - seeded
-        newly_seeded = prowlarr_client.ensure_seed_settings(candidates) if candidates else []
+        newly_seeded = (
+            prowlarr_client.ensure_seed_settings(candidates) if candidates else []
+        )
         if newly_seeded:
             set_app_option(
-                "prowlarr", "seeded_indexers", sorted(seeded | set(newly_seeded)), app_settings=self._settings
+                "prowlarr",
+                "seeded_indexers",
+                sorted(seeded | set(newly_seeded)),
+                app_settings=self._settings,
             )
         ok = bool(handled) or not starter["missing"]
         detail = (
@@ -241,7 +283,9 @@ class IntegrationEngine:
     def get_wiring_status(self) -> dict[str, Any]:
         report: dict[str, Any] = {}
         for app_name in _STATUS_APPS:
-            plugin = self._catalog.get(app_name) if self._catalog.has(app_name) else None
+            plugin = (
+                self._catalog.get(app_name) if self._catalog.has(app_name) else None
+            )
             installed = plugin.is_installed() if plugin else False
             running = self._is_app_running(app_name)
             key = get_application_api_key(app_name)
@@ -299,7 +343,11 @@ class IntegrationEngine:
         bazarr_port = self._port("bazarr", 6767)
 
         set_wiring_progress("Reading app connection settings")
-        sab_cfg = self._catalog.get("sabnzbd").config_dir if self._catalog.has("sabnzbd") else self._settings.config_dir / "sabnzbd"
+        sab_cfg = (
+            self._catalog.get("sabnzbd").config_dir
+            if self._catalog.has("sabnzbd")
+            else self._settings.config_dir / "sabnzbd"
+        )
         sab_key = get_application_api_key("sabnzbd", sab_cfg)
         sonarr_key = get_application_api_key("sonarr")
         radarr_key = get_application_api_key("radarr")
@@ -322,20 +370,34 @@ class IntegrationEngine:
             lidarr_url = f"http://{bridge}:{lidarr_port}"
 
         if self._installed("prowlarr"):
-            (layout.complete / PROWLARR_DOWNLOAD_CATEGORY).mkdir(parents=True, exist_ok=True)
-            (layout.torrents / PROWLARR_DOWNLOAD_CATEGORY).mkdir(parents=True, exist_ok=True)
+            (layout.complete / PROWLARR_DOWNLOAD_CATEGORY).mkdir(
+                parents=True, exist_ok=True
+            )
+            (layout.torrents / PROWLARR_DOWNLOAD_CATEGORY).mkdir(
+                parents=True, exist_ok=True
+            )
 
-        if not self._skip_unavailable(steps, "sabnzbd", "configure_folders_and_categories"):
+        if not self._skip_unavailable(
+            steps, "sabnzbd", "configure_folders_and_categories"
+        ):
             from core.integrations.sabnzbd import ensure_sabnzbd_public_access
 
             set_wiring_progress("Configuring SABnzbd download folders and categories")
             sab_client = SABnzbdClient(port=sab_port, api_key=sab_key)
-            sab_ok = sab_client.set_folders(str(layout.complete), str(layout.incomplete))
+            sab_ok = sab_client.set_folders(
+                str(layout.complete), str(layout.incomplete)
+            )
             for category in DOWNLOAD_CATEGORIES:
-                sab_ok = sab_client.add_category(category.name, dir_path=category.library) and sab_ok
+                sab_ok = (
+                    sab_client.add_category(category.name, dir_path=category.library)
+                    and sab_ok
+                )
             if self._installed("prowlarr"):
                 sab_ok = (
-                    sab_client.add_category(PROWLARR_DOWNLOAD_CATEGORY, dir_path=PROWLARR_DOWNLOAD_CATEGORY) and sab_ok
+                    sab_client.add_category(
+                        PROWLARR_DOWNLOAD_CATEGORY, dir_path=PROWLARR_DOWNLOAD_CATEGORY
+                    )
+                    and sab_ok
                 )
             sab_client.remove_accidental_servers(sab_cfg)
             usenet = load_usenet_server()
@@ -345,14 +407,29 @@ class IntegrationEngine:
                 ensure_sabnzbd_public_access(sab_cfg, api_key=sab_key, port=sab_port)
             except Exception as exc:
                 logger.debug("SABnzbd public-access sync failed: %s", exc)
-            steps.append(_step("sabnzbd", "configure_folders_and_categories", sab_ok, str(layout.complete)))
+            steps.append(
+                _step(
+                    "sabnzbd",
+                    "configure_folders_and_categories",
+                    sab_ok,
+                    str(layout.complete),
+                )
+            )
 
-        if not self._skip_unavailable(steps, "nzbget", "configure_folders_and_categories"):
+        if not self._skip_unavailable(
+            steps, "nzbget", "configure_folders_and_categories"
+        ):
             set_wiring_progress("Configuring NZBGet download folders and categories")
             nzb = NZBGetClient(port=nzb_port)
             nzb_ok = nzb.set_download_dirs(str(layout.complete), str(layout.incomplete))
             for category in DOWNLOAD_CATEGORIES:
-                nzb_ok = nzb.add_category(category.name, dest_dir=str(layout.complete_path(category.library))) and nzb_ok
+                nzb_ok = (
+                    nzb.add_category(
+                        category.name,
+                        dest_dir=str(layout.complete_path(category.library)),
+                    )
+                    and nzb_ok
+                )
             if self._installed("prowlarr"):
                 nzb_ok = (
                     nzb.add_category(
@@ -364,23 +441,42 @@ class IntegrationEngine:
             usenet = load_usenet_server()
             if usenet and usenet.get("host"):
                 nzb_ok = nzb.add_news_server(**usenet) and nzb_ok
-            steps.append(_step("nzbget", "configure_folders_and_categories", nzb_ok, str(layout.complete)))
+            steps.append(
+                _step(
+                    "nzbget",
+                    "configure_folders_and_categories",
+                    nzb_ok,
+                    str(layout.complete),
+                )
+            )
 
-        if not self._skip_unavailable(steps, "qbittorrent", "configure_folders_and_categories"):
+        if not self._skip_unavailable(
+            steps, "qbittorrent", "configure_folders_and_categories"
+        ):
             set_wiring_progress("Configuring qBittorrent login and download folders")
             qb_plugin = self._catalog.get("qbittorrent")
             login_ok = apply_qbittorrent_webui_login(qb_plugin.config_dir, qb_port)
             qb_user, qb_pass = qbittorrent_credentials()
-            qb_client = QBittorrentClient(port=qb_port, username=qb_user, password=qb_pass)
+            qb_client = QBittorrentClient(
+                port=qb_port, username=qb_user, password=qb_pass
+            )
             logged_in = qb_client.login() or qb_client.app_accessible()
             qb_ok = login_ok
             if logged_in:
-                qb_ok = qb_client.set_download_paths(str(layout.torrents), str(layout.incomplete)) and qb_ok
+                qb_ok = (
+                    qb_client.set_download_paths(
+                        str(layout.torrents), str(layout.incomplete)
+                    )
+                    and qb_ok
+                )
                 for category in DOWNLOAD_CATEGORIES:
-                    qb_ok = qb_client.create_category(
-                        category.name,
-                        save_path=str(layout.torrent_path(category.library)),
-                    ) and qb_ok
+                    qb_ok = (
+                        qb_client.create_category(
+                            category.name,
+                            save_path=str(layout.torrent_path(category.library)),
+                        )
+                        and qb_ok
+                    )
                 if self._installed("prowlarr"):
                     qb_ok = (
                         qb_client.create_category(
@@ -398,10 +494,20 @@ class IntegrationEngine:
                 )
             )
 
-        sab_plugin = self._catalog.get("sabnzbd") if self._catalog.has("sabnzbd") else None
-        sab_cfg = sab_plugin.config_dir if sab_plugin else self._settings.config_dir / "sabnzbd"
+        sab_plugin = (
+            self._catalog.get("sabnzbd") if self._catalog.has("sabnzbd") else None
+        )
+        sab_cfg = (
+            sab_plugin.config_dir
+            if sab_plugin
+            else self._settings.config_dir / "sabnzbd"
+        )
         sab_ini = read_sabnzbd_ini(sab_cfg)
-        sab_key = get_application_api_key("sabnzbd", sab_cfg) or sab_ini.get("api_key") or sab_key
+        sab_key = (
+            get_application_api_key("sabnzbd", sab_cfg)
+            or sab_ini.get("api_key")
+            or sab_key
+        )
         sonarr_key = get_application_api_key("sonarr") or sonarr_key
         radarr_key = get_application_api_key("radarr") or radarr_key
         lidarr_key = get_application_api_key("lidarr") or lidarr_key
@@ -415,14 +521,20 @@ class IntegrationEngine:
             for category in DOWNLOAD_CATEGORIES:
                 sab_live.add_category(category.name, dir_path=category.library)
             if self._installed("prowlarr"):
-                sab_live.add_category(PROWLARR_DOWNLOAD_CATEGORY, dir_path=PROWLARR_DOWNLOAD_CATEGORY)
+                sab_live.add_category(
+                    PROWLARR_DOWNLOAD_CATEGORY, dir_path=PROWLARR_DOWNLOAD_CATEGORY
+                )
         downloader_register = self._downloaders_for_arr(sab_key=sab_key)
 
         roots = arr_root_folders(layout)
         if not self._skip_uninstalled(steps, "sonarr", "wire_clients_and_storage"):
-            set_wiring_progress("Connecting Sonarr to download clients and media folders")
+            set_wiring_progress(
+                "Connecting Sonarr to download clients and media folders"
+            )
             sonarr_client = SonarrClient(port=sonarr_port, api_key=sonarr_key)
-            sonarr_root = all(sonarr_client.add_root_folder(str(path)) for path in roots["sonarr"])
+            sonarr_root = all(
+                sonarr_client.add_root_folder(str(path)) for path in roots["sonarr"]
+            )
             sonarr_dl = _register_download_clients(
                 downloader_register,
                 add_sab=lambda: sonarr_client.add_sabnzbd_client(
@@ -433,7 +545,10 @@ class IntegrationEngine:
                     password=sab_pass,
                 ),
                 add_nzb=lambda: sonarr_client.add_nzbget_client(
-                    port=nzb_port, username=nzb_user, password=nzb_pass, category="sonarr"
+                    port=nzb_port,
+                    username=nzb_user,
+                    password=nzb_pass,
+                    category="sonarr",
                 ),
                 add_qb=lambda: sonarr_client.add_qbittorrent_client(
                     port=qb_port, username=qb_user, password=qb_pass, category="sonarr"
@@ -450,9 +565,13 @@ class IntegrationEngine:
             )
 
         if not self._skip_uninstalled(steps, "radarr", "wire_clients_and_storage"):
-            set_wiring_progress("Connecting Radarr to download clients and media folders")
+            set_wiring_progress(
+                "Connecting Radarr to download clients and media folders"
+            )
             radarr_client = RadarrClient(port=radarr_port, api_key=radarr_key)
-            radarr_root = all(radarr_client.add_root_folder(str(path)) for path in roots["radarr"])
+            radarr_root = all(
+                radarr_client.add_root_folder(str(path)) for path in roots["radarr"]
+            )
             radarr_dl = _register_download_clients(
                 downloader_register,
                 add_sab=lambda: radarr_client.add_sabnzbd_client(
@@ -463,7 +582,10 @@ class IntegrationEngine:
                     password=sab_pass,
                 ),
                 add_nzb=lambda: radarr_client.add_nzbget_client(
-                    port=nzb_port, username=nzb_user, password=nzb_pass, category="radarr"
+                    port=nzb_port,
+                    username=nzb_user,
+                    password=nzb_pass,
+                    category="radarr",
                 ),
                 add_qb=lambda: radarr_client.add_qbittorrent_client(
                     port=qb_port, username=qb_user, password=qb_pass, category="radarr"
@@ -480,7 +602,9 @@ class IntegrationEngine:
             )
 
         if not self._skip_uninstalled(steps, "lidarr", "wire_clients_and_storage"):
-            set_wiring_progress("Connecting Lidarr to download clients and media folders")
+            set_wiring_progress(
+                "Connecting Lidarr to download clients and media folders"
+            )
             lidarr_client = ArrAppClient(
                 port=lidarr_port,
                 api_key=lidarr_key,
@@ -505,24 +629,42 @@ class IntegrationEngine:
                 sab_category=_arr_sab_category(sab_live, "lidarr"),
                 register=downloader_register,
             )
-            steps.append(_step("lidarr", "wire_clients_and_storage", lidarr_ok, str(layout.music)))
+            steps.append(
+                _step(
+                    "lidarr", "wire_clients_and_storage", lidarr_ok, str(layout.music)
+                )
+            )
 
         if not self._skip_uninstalled(steps, "prowlarr", "sync_applications"):
             prowlarr_client = ProwlarrClient(port=prowlarr_port, api_key=prowlarr_key)
             syncs = []
             if self._installed("sonarr"):
                 set_wiring_progress("Connecting Prowlarr to Sonarr")
-                syncs.append(prowlarr_client.sync_sonarr(sonarr_url=sonarr_url, sonarr_api_key=sonarr_key or ""))
+                syncs.append(
+                    prowlarr_client.sync_sonarr(
+                        sonarr_url=sonarr_url, sonarr_api_key=sonarr_key or ""
+                    )
+                )
             if self._installed("radarr"):
                 set_wiring_progress("Connecting Prowlarr to Radarr")
-                syncs.append(prowlarr_client.sync_radarr(radarr_url=radarr_url, radarr_api_key=radarr_key or ""))
+                syncs.append(
+                    prowlarr_client.sync_radarr(
+                        radarr_url=radarr_url, radarr_api_key=radarr_key or ""
+                    )
+                )
             if self._installed("lidarr"):
                 set_wiring_progress("Connecting Prowlarr to Lidarr")
-                syncs.append(prowlarr_client.sync_lidarr(lidarr_url=lidarr_url, lidarr_api_key=lidarr_key or ""))
+                syncs.append(
+                    prowlarr_client.sync_lidarr(
+                        lidarr_url=lidarr_url, lidarr_api_key=lidarr_key or ""
+                    )
+                )
             if self._installed("flaresolverr"):
                 set_wiring_progress("Connecting Prowlarr to FlareSolverr")
                 flare_port = self._port("flaresolverr", 8191)
-                syncs.append(prowlarr_client.add_flaresolverr(f"http://127.0.0.1:{flare_port}"))
+                syncs.append(
+                    prowlarr_client.add_flaresolverr(f"http://127.0.0.1:{flare_port}")
+                )
             set_wiring_progress("Connecting Prowlarr to download clients")
             outside_host = self._prowlarr_client_host("sabnzbd")
             prowlarr_dl = _register_download_clients(
@@ -556,39 +698,80 @@ class IntegrationEngine:
                 detail += f" clients={','.join(downloader_register)}"
             steps.append(_step("prowlarr", "sync_applications", prowl_ok, detail))
 
-        if not self._skip_uninstalled(steps, "jellyfin", "configure_libraries_and_transcode"):
+        if not self._skip_uninstalled(
+            steps, "jellyfin", "configure_libraries_and_transcode"
+        ):
             set_wiring_progress("Configuring Jellyfin media libraries")
             jelly_client = JellyfinClient(port=jelly_port, api_key=jellyfin_key)
-            jelly_ok = jelly_client.set_transcoding_temp_path(str(layout.transcode_jellyfin))
+            jelly_ok = jelly_client.set_transcoding_temp_path(
+                str(layout.transcode_jellyfin)
+            )
             jelly_ok = jelly_client.ensure_jellyfin_ffmpeg() and jelly_ok
             for name, collection_type, path in jellyfin_libraries(layout):
-                jelly_ok = jelly_client.add_media_library(name, collection_type, str(path)) and jelly_ok
-            steps.append(_step("jellyfin", "configure_libraries_and_transcode", jelly_ok, str(layout.transcode_jellyfin)))
+                jelly_ok = (
+                    jelly_client.add_media_library(name, collection_type, str(path))
+                    and jelly_ok
+                )
+            steps.append(
+                _step(
+                    "jellyfin",
+                    "configure_libraries_and_transcode",
+                    jelly_ok,
+                    str(layout.transcode_jellyfin),
+                )
+            )
 
-        if not self._skip_uninstalled(steps, "plex", "configure_libraries_and_transcode"):
+        if not self._skip_uninstalled(
+            steps, "plex", "configure_libraries_and_transcode"
+        ):
             set_wiring_progress("Configuring Plex media libraries")
             plex_config = self._catalog.get("plex").config_dir
             plex_client = PlexClient(port=plex_port, config_dir=plex_config)
-            plex_ok = plex_client.set_transcoder_temp_directory(str(layout.transcode_plex))
+            plex_ok = plex_client.set_transcoder_temp_directory(
+                str(layout.transcode_plex)
+            )
             plex_ok = plex_client.add_library("TV", "show", str(layout.tv)) and plex_ok
-            plex_ok = plex_client.add_library("Movies", "movie", str(layout.movies)) and plex_ok
-            plex_ok = plex_client.add_library("Anime", "show", str(layout.anime)) and plex_ok
-            plex_ok = plex_client.add_library("Music", "artist", str(layout.music)) and plex_ok
-            steps.append(_step("plex", "configure_libraries_and_transcode", plex_ok, str(layout.transcode_plex)))
+            plex_ok = (
+                plex_client.add_library("Movies", "movie", str(layout.movies))
+                and plex_ok
+            )
+            plex_ok = (
+                plex_client.add_library("Anime", "show", str(layout.anime)) and plex_ok
+            )
+            plex_ok = (
+                plex_client.add_library("Music", "artist", str(layout.music))
+                and plex_ok
+            )
+            steps.append(
+                _step(
+                    "plex",
+                    "configure_libraries_and_transcode",
+                    plex_ok,
+                    str(layout.transcode_plex),
+                )
+            )
 
         if not self._skip_uninstalled(steps, "seerr", "connect_media_services"):
-            media_servers = self._chosen_apps("jellyfin", "plex", selection_key="media_servers")
+            media_servers = self._chosen_apps(
+                "jellyfin", "plex", selection_key="media_servers"
+            )
             arr_apps = self._chosen_apps("sonarr", "radarr", selection_key="arr_apps")
             jelly_for_seerr = (
-                jelly_port if "jellyfin" in media_servers and self._is_app_running("jellyfin") else None
+                jelly_port
+                if "jellyfin" in media_servers and self._is_app_running("jellyfin")
+                else None
             )
             plex_token = None
             if "plex" in media_servers:
-                plex_token = PlexClient(port=plex_port, config_dir=self._catalog.get("plex").config_dir).token
+                plex_token = PlexClient(
+                    port=plex_port, config_dir=self._catalog.get("plex").config_dir
+                ).token
             # Seerr's admin is created by the first media-server sign-in and the API key
             # only works after that, so the whole step runs on the signed-in session.
             set_wiring_progress("Signing in to Seerr with the AIO account")
-            seerr_client = seerr_admin_login(seerr_port, jellyfin_port=jelly_for_seerr, plex_token=plex_token)
+            seerr_client = seerr_admin_login(
+                seerr_port, jellyfin_port=jelly_for_seerr, plex_token=plex_token
+            )
             signed_in = seerr_client is not None
             if seerr_client is None:
                 seerr_client = SeerrClient(port=seerr_port, api_key=seerr_key)
@@ -597,14 +780,18 @@ class IntegrationEngine:
                 set_wiring_progress("Connecting Seerr to Sonarr")
                 links.append(
                     seerr_client.connect_sonarr(
-                        port=sonarr_port, api_key=sonarr_key or "", root_folder=str(layout.tv)
+                        port=sonarr_port,
+                        api_key=sonarr_key or "",
+                        root_folder=str(layout.tv),
                     )
                 )
             if "radarr" in arr_apps:
                 set_wiring_progress("Connecting Seerr to Radarr")
                 links.append(
                     seerr_client.connect_radarr(
-                        port=radarr_port, api_key=radarr_key or "", root_folder=str(layout.movies)
+                        port=radarr_port,
+                        api_key=radarr_key or "",
+                        root_folder=str(layout.movies),
                     )
                 )
             setup: list[bool] = []
@@ -613,7 +800,9 @@ class IntegrationEngine:
                     set_wiring_progress("Connecting Seerr to Plex")
                     links.append(seerr_client.connect_plex(port=plex_port))
                 set_wiring_progress("Enabling media libraries in Seerr")
-                setup.append(seerr_client.enable_all_libraries(seerr_client.media_server))
+                setup.append(
+                    seerr_client.enable_all_libraries(seerr_client.media_server)
+                )
                 set_wiring_progress("Finishing Seerr setup")
                 setup.append(seerr_client.initialize())
             seerr_ok = signed_in and all(setup) and (any(links) if links else True)
@@ -625,7 +814,9 @@ class IntegrationEngine:
             if signed_in:
                 wired.append(seerr_client.media_server.title())
             detail = ("Seerr → " + "/".join(wired)) if wired else "Seerr"
-            detail += f" signed_in={signed_in} setup_complete={bool(setup) and all(setup)}"
+            detail += (
+                f" signed_in={signed_in} setup_complete={bool(setup) and all(setup)}"
+            )
             steps.append(_step("seerr", "connect_media_services", seerr_ok, detail))
             if seerr_ok:
                 # Members' request alerts arrive through Seerr's webhook; never fails the wiring.
@@ -634,7 +825,9 @@ class IntegrationEngine:
                 set_wiring_progress("Connecting Seerr request alerts")
                 ensure_seerr_webhook()
 
-        if not self._skip_unavailable(steps, "bazarr", "pair_libraries", require_running=False):
+        if not self._skip_unavailable(
+            steps, "bazarr", "pair_libraries", require_running=False
+        ):
             set_wiring_progress("Connecting Bazarr to media libraries")
             bazarr_cfg = (
                 self._catalog.get("bazarr").config_dir
@@ -643,9 +836,13 @@ class IntegrationEngine:
             )
             bazarr_client = BazarrClient(port=bazarr_port, api_key=bazarr_key)
             baz_ok = bazarr_client.pair_libraries(
-                sonarr_url=sonarr_url if (self._installed("sonarr") and sonarr_key) else "",
+                sonarr_url=(
+                    sonarr_url if (self._installed("sonarr") and sonarr_key) else ""
+                ),
                 sonarr_key=sonarr_key or "",
-                radarr_url=radarr_url if (self._installed("radarr") and radarr_key) else "",
+                radarr_url=(
+                    radarr_url if (self._installed("radarr") and radarr_key) else ""
+                ),
                 radarr_key=radarr_key or "",
                 config_dir=bazarr_cfg,
             )
@@ -659,20 +856,32 @@ class IntegrationEngine:
                     "bazarr",
                     "pair_libraries",
                     baz_ok,
-                    "Bazarr ↔ " + "/".join(wired) if wired else "Sonarr/Radarr API keys missing",
+                    (
+                        "Bazarr ↔ " + "/".join(wired)
+                        if wired
+                        else "Sonarr/Radarr API keys missing"
+                    ),
                 )
             )
 
         try:
             rec_path = write_recyclarr_config(
-                self._catalog.get("recyclarr").config_dir if self._catalog.has("recyclarr") else self._settings.config_dir / "recyclarr",
+                (
+                    self._catalog.get("recyclarr").config_dir
+                    if self._catalog.has("recyclarr")
+                    else self._settings.config_dir / "recyclarr"
+                ),
                 sonarr_url=sonarr_url,
                 sonarr_key=sonarr_key or "",
                 radarr_url=radarr_url,
                 radarr_key=radarr_key or "",
             )
             steps.append(_step("recyclarr", "write_trash_config", True, str(rec_path)))
-            rec_plugin = self._catalog.get("recyclarr") if self._catalog.has("recyclarr") else None
+            rec_plugin = (
+                self._catalog.get("recyclarr")
+                if self._catalog.has("recyclarr")
+                else None
+            )
             if rec_plugin and rec_plugin.is_installed():
                 set_wiring_progress("Syncing Recyclarr quality profiles")
                 result = run_sync()
@@ -680,7 +889,11 @@ class IntegrationEngine:
                 detail = result.get("detail") or ""
                 if log_tail:
                     detail = f"{detail} {log_tail[-1]}".strip()
-                steps.append(_step("recyclarr", "sync_trash", bool(result.get("ok")), detail[:300]))
+                steps.append(
+                    _step(
+                        "recyclarr", "sync_trash", bool(result.get("ok")), detail[:300]
+                    )
+                )
             else:
                 steps.append(_step("recyclarr", "sync_trash", True, "not installed"))
         except Exception as exc:
@@ -688,7 +901,11 @@ class IntegrationEngine:
 
         try:
             neu_path = write_neutarr_config(
-                self._catalog.get("neutarr").config_dir if self._catalog.has("neutarr") else self._settings.config_dir / "neutarr",
+                (
+                    self._catalog.get("neutarr").config_dir
+                    if self._catalog.has("neutarr")
+                    else self._settings.config_dir / "neutarr"
+                ),
                 sonarr_url=sonarr_url,
                 sonarr_key=sonarr_key or "",
                 radarr_url=radarr_url,
@@ -703,18 +920,31 @@ class IntegrationEngine:
         if not self._skip_unavailable(steps, "cleanuparr", "connect_applications"):
             from core.integrations.cleanuparr import wire_cleanuparr
 
-            set_wiring_progress("Connecting Cleanuparr to applications and download clients")
+            set_wiring_progress(
+                "Connecting Cleanuparr to applications and download clients"
+            )
             try:
                 steps.extend(wire_cleanuparr(self._catalog))
-                steps.append(_step("cleanuparr", "connect_applications", True, "AIO login and connections configured"))
+                steps.append(
+                    _step(
+                        "cleanuparr",
+                        "connect_applications",
+                        True,
+                        "AIO login and connections configured",
+                    )
+                )
             except Exception as exc:
-                steps.append(_step("cleanuparr", "connect_applications", False, str(exc)))
+                steps.append(
+                    _step("cleanuparr", "connect_applications", False, str(exc))
+                )
 
         # Last: adding indexers waits on Prowlarr's catalog download and tests each
         # indexer, so it must not hold up Seerr, Bazarr, or the shared logins.
         if self._installed("prowlarr") and self._is_app_running("prowlarr"):
             steps.append(
-                self._schedule_starter_indexers(ProwlarrClient(port=prowlarr_port, api_key=prowlarr_key))
+                self._schedule_starter_indexers(
+                    ProwlarrClient(port=prowlarr_port, api_key=prowlarr_key)
+                )
             )
 
         if self._installed("shelfmark"):
@@ -725,7 +955,9 @@ class IntegrationEngine:
                     sync_shelfmark_download_clients,
                 )
 
-                set_wiring_progress("Connecting Shelfmark downloads and audiobook library")
+                set_wiring_progress(
+                    "Connecting Shelfmark downloads and audiobook library"
+                )
                 shelf_cfg = _config_dir("shelfmark")
                 sync_shelfmark_connections(shelf_cfg)
                 dl_ok = sync_shelfmark_download_clients(shelf_cfg)
@@ -739,7 +971,9 @@ class IntegrationEngine:
                     )
                 )
             except Exception as exc:
-                steps.append(_step("shelfmark", "autofill_download_clients", False, str(exc)))
+                steps.append(
+                    _step("shelfmark", "autofill_download_clients", False, str(exc))
+                )
 
         # Defaults run last, once every connection exists. A failure never fails wiring.
         try:
@@ -759,7 +993,12 @@ class IntegrationEngine:
         except Exception as exc:
             steps.append(_step("defaults", "evaluate_rules", False, type(exc).__name__))
 
-        return {"timestamp": time.time(), "status": "completed", "steps": steps, "layout": layout.as_dict()}
+        return {
+            "timestamp": time.time(),
+            "status": "completed",
+            "steps": steps,
+            "layout": layout.as_dict(),
+        }
 
 
 def _arr_sab_category(client: SABnzbdClient | None, name: str) -> str:
@@ -815,7 +1054,10 @@ def _wire_arr_app(
             password=sab_password,
         ),
         add_nzb=lambda: client.add_nzbget_client(
-            port=nzb_port, username=nzb_username, password=nzb_password, category=category
+            port=nzb_port,
+            username=nzb_username,
+            password=nzb_password,
+            category=category,
         ),
         add_qb=lambda: client.add_qbittorrent_client(
             port=qb_port, username=qb_username, password=qb_password, category=category

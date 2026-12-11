@@ -3,7 +3,9 @@ import stat
 from applications.community import FlaresolverrApp
 
 
-def test_start_repairs_runtime_for_vpn_uid_without_following_links(tmp_path, monkeypatch):
+def test_start_repairs_runtime_for_vpn_uid_without_following_links(
+    tmp_path, monkeypatch
+):
     from core.vpn import vpn_manager
 
     app = FlaresolverrApp(base_config_dir=tmp_path, base_install_dir=tmp_path)

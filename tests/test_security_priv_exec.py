@@ -67,7 +67,13 @@ def test_child_environment_allows_runtime_vars_but_not_secrets(monkeypatch):
     }.items():
         monkeypatch.setenv(key, value)
     env = child_environment({"PLEX_CLAIM": "claim-x", "PATH": "/opt/app:/usr/bin"})
-    for dropped in ("AMM_SECRET_KEY", "AMM_MEDIA_DIR", "GITHUB_TOKEN", "SMTP_PASSWORD", "SOME_API_KEY"):
+    for dropped in (
+        "AMM_SECRET_KEY",
+        "AMM_MEDIA_DIR",
+        "GITHUB_TOKEN",
+        "SMTP_PASSWORD",
+        "SOME_API_KEY",
+    ):
         assert dropped not in env
     assert env["TZ"] == "Europe/Amsterdam"
     assert env["NVIDIA_VISIBLE_DEVICES"] == "all"
@@ -83,7 +89,9 @@ def test_supervisor_children_do_not_inherit_manager_secrets(monkeypatch):
 
     monkeypatch.setenv("GITHUB_TOKEN", "ghp_secret")
     monkeypatch.setenv("AMM_BACKUP_RECOVERY_TOKEN", "recovery")
-    monkeypatch.setattr(process_identity, "prepare_process_identity", lambda name, env: {})
+    monkeypatch.setattr(
+        process_identity, "prepare_process_identity", lambda name, env: {}
+    )
     captured: dict = {}
 
     async def fake_exec(*cmd, **kwargs):
@@ -92,7 +100,9 @@ def test_supervisor_children_do_not_inherit_manager_secrets(monkeypatch):
 
     monkeypatch.setattr("core.supervisor.asyncio.create_subprocess_exec", fake_exec)
     supervisor = ProcessSupervisor.get()
-    entry = ProcessEntry(spec=ProcessSpec(name="sonarr", cmd=["/bin/true"], env={"APP_ONLY": "1"}))
+    entry = ProcessEntry(
+        spec=ProcessSpec(name="sonarr", cmd=["/bin/true"], env={"APP_ONLY": "1"})
+    )
     with pytest.raises(RuntimeError):
         asyncio.run(supervisor._do_start(entry))
     env = captured["env"]
@@ -117,7 +127,9 @@ def test_sabnzbd_venv_probes_run_as_app_user(as_root, tmp_path: Path):
     python = app.install_dir / "venv" / "bin" / "python"
     python.parent.mkdir(parents=True)
     python.write_text("#!/bin/sh\n", encoding="utf-8")
-    with patch("core.process_identity.subprocess.run", return_value=MagicMock(returncode=1)) as run:
+    with patch(
+        "core.process_identity.subprocess.run", return_value=MagicMock(returncode=1)
+    ) as run:
         assert app._runtime_imports_ok(python) is False
     assert run.call_args.args[0][0] == str(python)
     _assert_dropped(run.call_args.kwargs)
@@ -140,7 +152,9 @@ def test_shelfmark_pip_runs_as_app_user(as_root):
     from applications import shelfmark_mirrors
 
     with patch("core.process_identity.subprocess.run") as run:
-        shelfmark_mirrors._run_checked(["/apps/shelfmark/venv/bin/pip", "install", "x"], "pip")
+        shelfmark_mirrors._run_checked(
+            ["/apps/shelfmark/venv/bin/pip", "install", "x"], "pip"
+        )
     _assert_dropped(run.call_args.kwargs)
 
 
@@ -153,7 +167,9 @@ def test_recyclarr_sync_runs_binary_as_app_user(as_root, tmp_path: Path, monkeyp
     plugin.install_dir.mkdir(parents=True)
     (plugin.install_dir / "recyclarr").write_text("#!/bin/sh\n", encoding="utf-8")
     owned: list[Path] = []
-    monkeypatch.setattr(recyclarr, "own_for_app_user", lambda *paths: owned.extend(paths))
+    monkeypatch.setattr(
+        recyclarr, "own_for_app_user", lambda *paths: owned.extend(paths)
+    )
     monkeypatch.setattr(recyclarr, "ApplicationCatalog", lambda: catalog)
     monkeypatch.setattr(recyclarr, "get_application_api_key", lambda _name: "k")
     monkeypatch.setattr(recyclarr, "git_executable", lambda: "/usr/bin/git")

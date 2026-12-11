@@ -11,13 +11,18 @@ import logging
 from typing import Any, Optional
 import requests
 
-from core.integrations.arr_app import post_servarr_download_client, sabnzbd_download_client_fields
+from core.integrations.arr_app import (
+    post_servarr_download_client,
+    sabnzbd_download_client_fields,
+)
 
 logger = logging.getLogger(__name__)
 
 
 class SonarrClient:
-    def __init__(self, host: str = "127.0.0.1", port: int = 8989, api_key: Optional[str] = None):
+    def __init__(
+        self, host: str = "127.0.0.1", port: int = 8989, api_key: Optional[str] = None
+    ):
         self.base_url = f"http://{host}:{port}/api/v3"
         self.api_key = api_key
 
@@ -29,7 +34,9 @@ class SonarrClient:
 
     def get_root_folders(self) -> list[dict[str, Any]]:
         try:
-            resp = requests.get(f"{self.base_url}/rootfolder", headers=self._headers(), timeout=5.0)
+            resp = requests.get(
+                f"{self.base_url}/rootfolder", headers=self._headers(), timeout=5.0
+            )
             if resp.status_code == 200:
                 return resp.json()
         except Exception as exc:
@@ -59,7 +66,9 @@ class SonarrClient:
 
     def get_download_clients(self) -> list[dict[str, Any]]:
         try:
-            resp = requests.get(f"{self.base_url}/downloadclient", headers=self._headers(), timeout=5.0)
+            resp = requests.get(
+                f"{self.base_url}/downloadclient", headers=self._headers(), timeout=5.0
+            )
             if resp.status_code == 200:
                 return resp.json()
         except Exception as exc:
@@ -96,7 +105,14 @@ class SonarrClient:
             },
         )
 
-    def add_qbittorrent_client(self, host: str = "127.0.0.1", port: int = 8081, username: str = "admin", password: str = "adminadmin", category: str = "sonarr") -> bool:
+    def add_qbittorrent_client(
+        self,
+        host: str = "127.0.0.1",
+        port: int = 8081,
+        username: str = "admin",
+        password: str = "adminadmin",
+        category: str = "sonarr",
+    ) -> bool:
         clients = self.get_download_clients()
         if any(c.get("implementation") == "QBittorrent" for c in clients):
             logger.info("Sonarr qBittorrent download client already exists.")
@@ -160,7 +176,9 @@ class SonarrClient:
     def configure_naming_defaults(self) -> bool:
         """Set Servarr episode naming tokens (not Python format strings)."""
         try:
-            resp = requests.get(f"{self.base_url}/config/naming", headers=self._headers(), timeout=5.0)
+            resp = requests.get(
+                f"{self.base_url}/config/naming", headers=self._headers(), timeout=5.0
+            )
             if resp.status_code != 200:
                 return False
             cfg = resp.json()
@@ -168,16 +186,27 @@ class SonarrClient:
             cfg["standardEpisodeFormat"] = (
                 "{Series Title} - S{season:00}E{episode:00} - {Episode Title} [{Quality Full}]"
             )
-            cfg["dailyEpisodeFormat"] = "{Series Title} - {Air-Date} - {Episode Title} [{Quality Full}]"
+            cfg["dailyEpisodeFormat"] = (
+                "{Series Title} - {Air-Date} - {Episode Title} [{Quality Full}]"
+            )
             cfg["animeEpisodeFormat"] = (
                 "{Series Title} - S{season:00}E{episode:00} - {Episode Title} [{Quality Full}]"
             )
             cfg["seasonFolderFormat"] = "Season {season:00}"
             cfg["multiEpisodeStyle"] = 0
-            put_resp = requests.put(f"{self.base_url}/config/naming", headers=self._headers(), json=cfg, timeout=5.0)
+            put_resp = requests.put(
+                f"{self.base_url}/config/naming",
+                headers=self._headers(),
+                json=cfg,
+                timeout=5.0,
+            )
             if put_resp.status_code in (200, 202):
                 return True
-            logger.warning("Sonarr naming update failed (%s): %s", put_resp.status_code, put_resp.text[:500])
+            logger.warning(
+                "Sonarr naming update failed (%s): %s",
+                put_resp.status_code,
+                put_resp.text[:500],
+            )
             return False
         except Exception as exc:
             logger.debug("Sonarr configure_naming_defaults error: %s", exc)

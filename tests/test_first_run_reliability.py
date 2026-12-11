@@ -37,8 +37,9 @@ async def test_skip_wizard_returns_quickly(signed_in):
 def test_engine_skips_installed_but_not_running_arr():
     engine = IntegrationEngine()
     steps: list[dict] = []
-    with patch.object(engine, "_installed", return_value=True), patch.object(
-        engine, "_is_app_running", return_value=False
+    with (
+        patch.object(engine, "_installed", return_value=True),
+        patch.object(engine, "_is_app_running", return_value=False),
     ):
         skipped = engine._skip_uninstalled(steps, "sonarr", "wire_clients_and_storage")
     assert skipped is True
@@ -62,7 +63,9 @@ async def test_finalize_waits_for_health_before_wiring():
     supervisor.start = fake_start
 
     with (
-        patch("core.integrations.lifecycle.ProcessSupervisor.get", return_value=supervisor),
+        patch(
+            "core.integrations.lifecycle.ProcessSupervisor.get", return_value=supervisor
+        ),
         patch(
             "core.integrations.lifecycle._wait_healthy",
             new_callable=AsyncMock,

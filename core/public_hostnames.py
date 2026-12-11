@@ -161,7 +161,9 @@ def save_hostnames(
     cfg = app_settings or settings
     cfg.config_dir.mkdir(parents=True, exist_ok=True)
     path = hostnames_path(cfg)
-    path.write_text(json.dumps(clean, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    path.write_text(
+        json.dumps(clean, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
     return clean
 
 
@@ -190,7 +192,9 @@ def mark_published(
         if key in data:
             data[key].pop("last_published", None)
             data[key].pop("last_published_port", None)
-    return save_hostnames(data, app_settings=app_settings, preserve_last_published=False)
+    return save_hostnames(
+        data, app_settings=app_settings, preserve_last_published=False
+    )
 
 
 def subdomain_for(app_name: str, *, app_settings: Settings | None = None) -> str | None:

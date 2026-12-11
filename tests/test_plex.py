@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from applications.plex import PlexApp, plex_linux_build
+from applications.plex import PlexApp
 
 
 def test_plex_deb_hierarchy_home_dir_and_env(tmp_path: Path):
@@ -115,7 +115,9 @@ def test_plex_install_calls_post_install(tmp_path: Path, monkeypatch):
         destination.write_text("fake deb", encoding="utf-8")
         return "fake-sha256"
 
-    def fake_activate_archive(self_inst, archive_path, target_install_dir, executable_name, app_name):
+    def fake_activate_archive(
+        self_inst, archive_path, target_install_dir, executable_name, app_name
+    ):
         pms_dir = target_install_dir / "usr" / "lib" / "plexmediaserver"
         resources = pms_dir / "Resources"
         resources.mkdir(parents=True, exist_ok=True)
@@ -126,8 +128,12 @@ def test_plex_install_calls_post_install(tmp_path: Path, monkeypatch):
         exe.chmod(0o755)
         return exe
 
-    monkeypatch.setattr("core.installer.installer.AppInstaller.download_file", fake_download_file)
-    monkeypatch.setattr("core.installer.installer.AppInstaller.activate_archive", fake_activate_archive)
+    monkeypatch.setattr(
+        "core.installer.installer.AppInstaller.download_file", fake_download_file
+    )
+    monkeypatch.setattr(
+        "core.installer.installer.AppInstaller.activate_archive", fake_activate_archive
+    )
 
     result = app.install()
     assert result.app_name == "plex"
@@ -172,12 +178,17 @@ def test_plex_invalid_pid_is_preserved(tmp_path, monkeypatch, contents):
     assert pid_file.read_text() == contents
 
 
-@pytest.mark.parametrize("executable, preserved", [
-    ("/config/apps/prowlarr/Prowlarr", False),
-    ("/config/apps/plex/Plex Media Server", True),
-    ("/config/apps/plex/Plex Media Server (deleted)", True),
-])
-def test_plex_pid_reused_by_another_executable(tmp_path, monkeypatch, executable, preserved):
+@pytest.mark.parametrize(
+    "executable, preserved",
+    [
+        ("/config/apps/prowlarr/Prowlarr", False),
+        ("/config/apps/plex/Plex Media Server", True),
+        ("/config/apps/plex/Plex Media Server (deleted)", True),
+    ],
+)
+def test_plex_pid_reused_by_another_executable(
+    tmp_path, monkeypatch, executable, preserved
+):
     from applications.plex import cleanup_stale_plex_pid
 
     support = tmp_path / "Plex Media Server"
@@ -212,7 +223,9 @@ def test_plex_reused_pid_preserves_replaced_file(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("error", [FileNotFoundError, PermissionError])
-def test_plex_live_pid_with_unknown_executable_is_preserved(tmp_path, monkeypatch, error):
+def test_plex_live_pid_with_unknown_executable_is_preserved(
+    tmp_path, monkeypatch, error
+):
     from applications.plex import cleanup_stale_plex_pid
 
     support = tmp_path / "Plex Media Server"
@@ -245,7 +258,9 @@ async def test_plex_supervisor_cleans_pid_on_every_start(tmp_path, monkeypatch):
     from core.supervisor import ProcessSupervisor, RestartPolicy
 
     # This dummy Python process tests PID cleanup, not a catalog app's OS identity.
-    monkeypatch.setattr("core.process_identity.prepare_process_identity", lambda _name, _env: {})
+    monkeypatch.setattr(
+        "core.process_identity.prepare_process_identity", lambda _name, _env: {}
+    )
 
     support = tmp_path / "Plex Media Server"
     support.mkdir()
@@ -255,11 +270,13 @@ async def test_plex_supervisor_cleans_pid_on_every_start(tmp_path, monkeypatch):
         for _ in range(2):
             # A reaped child gives us a PID known to have exited.
             import subprocess
+
             child = subprocess.Popen([sys.executable, "-c", "pass"])
             child.wait()
             pid_file.write_text(str(child.pid))
             await supervisor.start(
-                "plex", [sys.executable, "-c", "import time; time.sleep(30)"],
+                "plex",
+                [sys.executable, "-c", "import time; time.sleep(30)"],
                 env={"PLEX_MEDIA_SERVER_APPLICATION_SUPPORT_DIR": str(tmp_path)},
                 restart_policy=RestartPolicy.NEVER,
                 log_dir=tmp_path / "logs",
@@ -270,12 +287,20 @@ async def test_plex_supervisor_cleans_pid_on_every_start(tmp_path, monkeypatch):
         await supervisor.stop("plex", timeout=2)
 
 
-@pytest.mark.parametrize(("cmdline", "preserved"), [
-    (b"/config/apps/sabnzbd/venv/bin/python\0/config/apps/sabnzbd/SABnzbd.py\0", False),
-    (b"/config/apps/plex/Plex Media Server\0", True),
-    (b"", False),  # kernel thread or zombie
-])
-def test_plex_reused_pid_without_ptrace_uses_cmdline(tmp_path, monkeypatch, cmdline, preserved):
+@pytest.mark.parametrize(
+    ("cmdline", "preserved"),
+    [
+        (
+            b"/config/apps/sabnzbd/venv/bin/python\0/config/apps/sabnzbd/SABnzbd.py\0",
+            False,
+        ),
+        (b"/config/apps/plex/Plex Media Server\0", True),
+        (b"", False),  # kernel thread or zombie
+    ],
+)
+def test_plex_reused_pid_without_ptrace_uses_cmdline(
+    tmp_path, monkeypatch, cmdline, preserved
+):
     """Unprivileged containers cannot read another user's /proc/<pid>/exe (seen on DSM)."""
     from applications.plex import cleanup_stale_plex_pid
 
@@ -290,7 +315,13 @@ def test_plex_reused_pid_without_ptrace_uses_cmdline(tmp_path, monkeypatch, cmdl
 
     real_read_bytes = Path.read_bytes
     monkeypatch.setattr(Path, "readlink", no_ptrace)
-    monkeypatch.setattr(Path, "read_bytes", lambda self: cmdline if str(self) == "/proc/421/cmdline" else real_read_bytes(self))
+    monkeypatch.setattr(
+        Path,
+        "read_bytes",
+        lambda self: (
+            cmdline if str(self) == "/proc/421/cmdline" else real_read_bytes(self)
+        ),
+    )
     cleanup_stale_plex_pid(tmp_path)
 
     assert pid_file.exists() == preserved

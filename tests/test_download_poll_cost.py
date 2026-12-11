@@ -12,21 +12,31 @@ def test_finished_torrents_are_hidden_and_states_read_well():
     rows = [
         {"name": "Done", "state": "stoppedUP", "progress": 1.0},
         {"name": "Old done", "state": "pausedUP", "progress": 1.0},
-        {"name": "Busy", "state": "downloading", "progress": 0.42, "dlspeed": 1000, "eta": 60},
+        {
+            "name": "Busy",
+            "state": "downloading",
+            "progress": 0.42,
+            "dlspeed": 1000,
+            "eta": 60,
+        },
         {"name": "Stuck", "state": "stalledDL", "progress": 0.1},
         {"name": "Odd", "state": "newState", "progress": 0.5},
     ]
     client = SimpleNamespace(
         base_url="http://qbit/api/v2",
         app_accessible=lambda: True,
-        session=SimpleNamespace(get=lambda url, timeout: SimpleNamespace(status_code=200, json=lambda: rows)),
+        session=SimpleNamespace(
+            get=lambda url, timeout: SimpleNamespace(status_code=200, json=lambda: rows)
+        ),
     )
     plugin = SimpleNamespace(port=8080, is_installed=lambda: True)
     catalog = SimpleNamespace(has=lambda name: True, get=lambda name: plugin)
     with patch("core.homepage.QBittorrentClient", return_value=client):
         items = homepage._collect_qbittorrent_queue(catalog, {"qbittorrent"}, [])
     assert [(i["title"], i["status"]) for i in items] == [
-        ("Busy", "Downloading"), ("Stuck", "Stalled"), ("Odd", "newState"),
+        ("Busy", "Downloading"),
+        ("Stuck", "Stalled"),
+        ("Odd", "newState"),
     ]
 
 
@@ -46,7 +56,9 @@ def test_sabnzbd_import_check_runs_once_per_venv(tmp_path):
 
 
 def test_api_key_lookup_only_writes_when_it_changed(tmp_path):
-    (tmp_path / "config.xml").write_text("<Config><ApiKey>" + "a" * 32 + "</ApiKey></Config>")
+    (tmp_path / "config.xml").write_text(
+        "<Config><ApiKey>" + "a" * 32 + "</ApiKey></Config>"
+    )
     store = MagicMock()
     store.get_secret.return_value = "a" * 32
     with patch.object(credentials, "secret_store", store):

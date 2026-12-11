@@ -36,7 +36,12 @@ def mask_secret(value: str) -> str:
 class SecretStore:
     """Manages encrypted key-value pairs stored on disk."""
 
-    def __init__(self, key_path: Optional[Path] = None, storage_path: Optional[Path] = None, cfg: Optional[Settings] = None):
+    def __init__(
+        self,
+        key_path: Optional[Path] = None,
+        storage_path: Optional[Path] = None,
+        cfg: Optional[Settings] = None,
+    ):
         self._settings = cfg or settings
         self._custom_key_path = key_path
         self._custom_storage_path = storage_path
@@ -78,7 +83,11 @@ class SecretStore:
                 self._fernet = Fernet(key_data)
                 return self._fernet
             except Exception as e:
-                logger.warning("Failed to load existing encryption key from %s: %s. Generating new.", kpath, e)
+                logger.warning(
+                    "Failed to load existing encryption key from %s: %s. Generating new.",
+                    kpath,
+                    e,
+                )
 
         # Generate new key
         try:
@@ -90,12 +99,18 @@ class SecretStore:
             with open(fd, "wb") as f:
                 f.write(new_key)
             self._fernet = Fernet(new_key)
-            logger.info("Initialized new encryption key at %s with 0600 permissions", kpath)
+            logger.info(
+                "Initialized new encryption key at %s with 0600 permissions", kpath
+            )
             return self._fernet
         except OSError as exc:
             # If default /config is read-only (e.g. running outside container without AMM_CONFIG_DIR set),
             # generate an ephemeral key in memory or raise a clear error
-            logger.warning("Could not write secret key to %s: %s. Using in-memory cipher fallback.", kpath, exc)
+            logger.warning(
+                "Could not write secret key to %s: %s. Using in-memory cipher fallback.",
+                kpath,
+                exc,
+            )
             self._fernet = Fernet(Fernet.generate_key())
             return self._fernet
 
@@ -160,7 +175,9 @@ class SecretStore:
             except OSError:
                 pass
         except OSError as e:
-            logger.warning("Could not save secrets to %s: %s. Using in-memory fallback.", path, e)
+            logger.warning(
+                "Could not save secrets to %s: %s. Using in-memory fallback.", path, e
+            )
             if tmp is not None:
                 try:
                     tmp.unlink(missing_ok=True)

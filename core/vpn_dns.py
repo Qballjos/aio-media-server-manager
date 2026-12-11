@@ -76,7 +76,9 @@ def answer_ttl(msg: bytes) -> int:
         ttls: list[int] = []
         for _ in range(ancount + nscount):
             offset = _skip_name(msg, offset)
-            _rtype, _rclass, ttl, rdlength = struct.unpack("!HHIH", msg[offset : offset + 10])
+            _rtype, _rclass, ttl, rdlength = struct.unpack(
+                "!HHIH", msg[offset : offset + 10]
+            )
             ttls.append(ttl)
             offset += 10 + rdlength
     except (ValueError, struct.error):
@@ -102,8 +104,16 @@ def servfail(query: bytes) -> bytes:
     """Minimal SERVFAIL reply so glibc moves on to the next nameserver."""
     key = question_key(query)
     question = query[12 : key[1]] if key else b""
-    flags = 0x8180 | _RCODE_SERVFAIL | (struct.unpack("!H", query[2:4])[0] & 0x0100 if len(query) >= 4 else 0)
-    return query[:2] + struct.pack("!HHHHH", flags, 1 if question else 0, 0, 0, 0) + question
+    flags = (
+        0x8180
+        | _RCODE_SERVFAIL
+        | (struct.unpack("!H", query[2:4])[0] & 0x0100 if len(query) >= 4 else 0)
+    )
+    return (
+        query[:2]
+        + struct.pack("!HHHHH", flags, 1 if question else 0, 0, 0, 0)
+        + question
+    )
 
 
 class VpnDnsForwarder:
@@ -114,7 +124,9 @@ class VpnDnsForwarder:
         self._threads: list[threading.Thread] = []
         self._sockets: list[socket.socket] = []
         self._pool: ThreadPoolExecutor | None = None
-        self._ask_pool = ThreadPoolExecutor(max_workers=64, thread_name_prefix="amm-vpn-dns-up")
+        self._ask_pool = ThreadPoolExecutor(
+            max_workers=64, thread_name_prefix="amm-vpn-dns-up"
+        )
         self._iface: Callable[[], str | None] = lambda: None
         self._cache: OrderedDict[bytes, tuple[float, bytes]] = OrderedDict()
         self._stats = {
@@ -131,7 +143,9 @@ class VpnDnsForwarder:
 
     def running(self) -> bool:
         with self._lock:
-            return bool(self._threads) and all(thread.is_alive() for thread in self._threads)
+            return bool(self._threads) and all(
+                thread.is_alive() for thread in self._threads
+            )
 
     def ensure(self, iface: Callable[[], str | None]) -> bool:
         """Start listening on 127.0.0.153:53. False (and logged) when the port is taken."""
@@ -163,16 +177,32 @@ class VpnDnsForwarder:
                     self._last_error,
                 )
                 return False
-            self._pool = ThreadPoolExecutor(max_workers=32, thread_name_prefix="amm-vpn-dns")
+            self._pool = ThreadPoolExecutor(
+                max_workers=32, thread_name_prefix="amm-vpn-dns"
+            )
             self._sockets = [udp, tcp]
             self._threads = [
-                threading.Thread(target=self._serve_udp, args=(udp,), name="amm-vpn-dns-udp", daemon=True),
-                threading.Thread(target=self._serve_tcp, args=(tcp,), name="amm-vpn-dns-tcp", daemon=True),
+                threading.Thread(
+                    target=self._serve_udp,
+                    args=(udp,),
+                    name="amm-vpn-dns-udp",
+                    daemon=True,
+                ),
+                threading.Thread(
+                    target=self._serve_tcp,
+                    args=(tcp,),
+                    name="amm-vpn-dns-tcp",
+                    daemon=True,
+                ),
             ]
             for thread in self._threads:
                 thread.start()
             self._last_error = ""
-            logger.info("VPN DNS cache listening on %s:%s via the tunnel", LISTEN_HOST, LISTEN_PORT)
+            logger.info(
+                "VPN DNS cache listening on %s:%s via the tunnel",
+                LISTEN_HOST,
+                LISTEN_PORT,
+            )
             return True
 
     def stop(self) -> None:
@@ -294,17 +324,25 @@ class VpnDnsForwarder:
         pool = self._ask_pool
         start = time.monotonic()
         deadline = start + _DEADLINE
-        pending = {pool.submit(self._ask, server, query, iface, tcp) for server in UPSTREAMS[:_FIRST_WAVE]}
+        pending = {
+            pool.submit(self._ask, server, query, iface, tcp)
+            for server in UPSTREAMS[:_FIRST_WAVE]
+        }
         later = list(UPSTREAMS[_FIRST_WAVE:])
         while pending or later:
             now = time.monotonic()
             if later and (not pending or now - start >= _SECOND_WAVE_DELAY):
-                pending |= {pool.submit(self._ask, server, query, iface, tcp) for server in later}
+                pending |= {
+                    pool.submit(self._ask, server, query, iface, tcp)
+                    for server in later
+                }
                 later = []
             until = start + _SECOND_WAVE_DELAY if later else deadline
             if now >= deadline:
                 break
-            done, pending = wait(pending, timeout=max(0.05, until - now), return_when=FIRST_COMPLETED)
+            done, pending = wait(
+                pending, timeout=max(0.05, until - now), return_when=FIRST_COMPLETED
+            )
             for future in done:
                 reply = future.result()
                 if reply is not None:
@@ -347,7 +385,11 @@ class VpnDnsForwarder:
 def _bound_socket(kind: int, iface: str) -> socket.socket:
     sock = socket.socket(socket.AF_INET, kind)
     try:
-        sock.setsockopt(socket.SOL_SOCKET, getattr(socket, "SO_BINDTODEVICE", 25), iface.encode() + b"\0")
+        sock.setsockopt(
+            socket.SOL_SOCKET,
+            getattr(socket, "SO_BINDTODEVICE", 25),
+            iface.encode() + b"\0",
+        )
     except OSError:
         sock.close()
         raise
