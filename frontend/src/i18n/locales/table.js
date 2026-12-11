@@ -16,6 +16,7 @@ export const TABLE = {
   "Missing": ["Ontbreekt", "Fehlt", "Manquant"],
   "In library": ["In bibliotheek", "In der Mediathek", "Dans la médiathèque"],
   "Trending now": ["Nu trending", "Jetzt im Trend", "Tendances du moment"],
+  "Show less": ["Minder tonen", "Weniger anzeigen", "Afficher moins"],
   "Library": ["Bibliotheek", "Mediathek", "Médiathèque"],
   "Tomorrow": ["Morgen", "Morgen", "Demain"],
   "In cinemas": ["In de bioscoop", "Im Kino", "Au cinéma"],

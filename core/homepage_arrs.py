@@ -18,7 +18,6 @@ _HIST_MOVIES = 20
 _LINK_TTL = 600
 _LINKS: dict[tuple[str, Any, str], tuple[float, tuple[str, str]]] = {}
 _SOON_PAGES = 26
-_SOON_PER_DAY = 3
 _SOON_DAYS = 14
 _ASKS_PAGE = 20
 _DETAILS: dict[tuple[str, int], tuple[float, dict[str, Any]]] = {}
@@ -158,20 +157,10 @@ def arrs_calendar(web: dict[str, str], start: date, end: date) -> list[dict[str,
 
 
 def arrs_soon(web: dict[str, str], page: int = 0) -> tuple[list[dict[str, Any]], int]:
-    """One two-week window (page 0 starts today): the first few of each day with the rest counted, and how many there are in all."""
+    """One two-week window (page 0 starts today), every release in it, and how many episodes and films that is."""
     start = date.today() + timedelta(days=_SOON_DAYS * page)
     items = arrs_calendar(web, start, start + timedelta(days=_SOON_DAYS - 1))
-    kept: list[dict[str, Any]] = []
-    seen: dict[str, int] = {}
-    for item in items:
-        day = item["date"][:10]
-        seen[day] = seen.get(day, 0) + 1
-        if seen[day] <= _SOON_PER_DAY:
-            kept.append(item)
-        else:
-            last = next(k for k in reversed(kept) if k["date"][:10] == day)
-            last["more"] = last.get("more", 0) + 1
-    return kept, sum(item["count"] for item in items)
+    return items, sum(item["count"] for item in items)
 
 
 def arrs_queue(web: dict[str, str]) -> list[dict[str, Any]]:
