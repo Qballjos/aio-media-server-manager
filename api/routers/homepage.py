@@ -29,7 +29,13 @@ from core.homepage import (
     homepage_title,
     homepage_trending,
 )
-from core.homepage_arrs import homepage_arrs, homepage_arrs_agenda, homepage_arrs_new, homepage_arrs_soon
+from core.homepage_arrs import (
+    homepage_arrs,
+    homepage_arrs_agenda,
+    homepage_arrs_asks,
+    homepage_arrs_new,
+    homepage_arrs_soon,
+)
 from core.homepage_holyarrs import holyarrs_art, homepage_holyarrs
 from core.homepage_other import homepage_other_downloads
 from core.homepage_status import homepage_status
@@ -234,6 +240,14 @@ async def get_homepage_arrs_new(request: Request, page: int = Query(2, ge=1, le=
     auth_manager.authenticate_request(request)
     return await asyncio.to_thread(
         homepage_arrs_new, request.url.hostname or "127.0.0.1", request.url.scheme or "http", page
+    )
+
+
+@router.get("/arrs/asks", summary="A later page of the Seerr requests")
+async def get_homepage_arrs_asks(request: Request, page: int = Query(2, ge=1, le=500)) -> dict[str, Any]:
+    auth_manager.authenticate_request(request)
+    return await asyncio.to_thread(
+        homepage_arrs_asks, request.url.hostname or "127.0.0.1", request.url.scheme or "http", page
     )
 
 

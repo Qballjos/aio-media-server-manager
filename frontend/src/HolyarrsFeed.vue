@@ -100,6 +100,39 @@ async function more() {
   }
 }
 watch(rail, () => nextTick(more))
+
+// The requests list loads further pages the same way, downwards.
+const extraAsks = ref([])
+const list = ref(null)
+const asks = computed(() => {
+  const seen = new Set()
+  return [...props.feed.asks, ...extraAsks.value].filter((ask) => {
+    const key = `${ask.kind}-${ask.tmdb_id || ask.id}`
+    return !seen.has(key) && seen.add(key)
+  })
+})
+let askPage = 1
+let askLoading = false
+let askDone = false
+async function moreAsks() {
+  const el = list.value
+  if (!props.feed.links || askLoading || askDone || (el && el.scrollHeight - el.scrollTop - el.clientHeight > el.clientHeight)) return
+  askLoading = true
+  try {
+    const { res, data } = await apiJson(`/api/homepage/arrs/asks?page=${askPage + 1}`)
+    if (res.ok) {
+      askPage += 1
+      extraAsks.value = [...extraAsks.value, ...(data.items || [])]
+      askDone = !!data.done || askPage >= 500
+      nextTick(moreAsks)
+    }
+  } catch (_) {
+    /* tried again on the next scroll */
+  } finally {
+    askLoading = false
+  }
+}
+watch(list, () => nextTick(moreAsks))
 const current = ref(0)
 const paused = ref(false)
 let timer = null
@@ -342,9 +375,9 @@ const headline = computed(() =>
         <h3 class="hf-say">{{ headline }}</h3>
         <a v-if="head('asks', '/requests').href" :href="head('asks', '/requests').href" target="_blank" rel="noopener noreferrer" @click="emit('open', $event, head('asks', '/requests').href, head('asks', '/requests').app)">{{ $t('Open requests') }}</a>
       </header>
-      <div class="hf-body">
+      <div ref="list" class="hf-body" @scroll.passive="moreAsks">
       <a
-        v-for="ask in feed.asks"
+        v-for="ask in asks"
         :key="ask.id"
         class="hf-ask"
         :href="target(ask, '/requests')"
