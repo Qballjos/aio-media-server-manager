@@ -142,6 +142,17 @@ export const WIDGETS = {
       [6, 4, 'Large'],
     ],
   },
+  arragenda: {
+    isNew: true,
+    label: 'Agenda',
+    min: [6, 4],
+    max: [12, 8],
+    size: { desktop: [12, 5], tablet: [8, 6], phone: [4, 7] },
+    presets: [
+      [6, 5, 'Half'],
+      [12, 5, 'Full'],
+    ],
+  },
   recent: {
     label: 'Recently added',
     min: [3, 3],

@@ -13,6 +13,8 @@ export const TABLE = {
   "Waiting for you": ["Wacht op jou", "Wartet auf dich", "Vous attend"],
   "Downloading from Sonarr and Radarr": ["Downloads van Sonarr en Radarr", "Downloads von Sonarr und Radarr", "Téléchargements Sonarr et Radarr"],
   "Series and movies": ["Series en films", "Serien und Filme", "Séries et films"],
+  "Missing": ["Ontbreekt", "Fehlt", "Manquant"],
+  "In library": ["In bibliotheek", "In der Mediathek", "Dans la médiathèque"],
   "Library": ["Bibliotheek", "Mediathek", "Médiathèque"],
   "Tomorrow": ["Morgen", "Morgen", "Demain"],
   "In cinemas": ["In de bioscoop", "Im Kino", "Au cinéma"],

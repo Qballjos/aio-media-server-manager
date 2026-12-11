@@ -31,6 +31,7 @@ import {
 import UiSelect from './UiSelect.vue'
 import HolyarrsWidget from './HolyarrsWidget.vue'
 import HolyarrsFeed from './HolyarrsFeed.vue'
+import ArrAgenda from './ArrAgenda.vue'
 import CalendarFeed from './CalendarFeed.vue'
 import HomeEditBar from './HomeEditBar.vue'
 import HomeGreeting from './HomeGreeting.vue'
@@ -207,9 +208,9 @@ async function loadHolyarrs() {
 watch(holyApp, (app) => app && loadHolyarrs())
 
 /** The same three widgets drawn from Sonarr, Radarr and Seerr; each needs the apps that feed it. */
-const ARR_WIDGETS = { arrnew: ['sonarr', 'radarr'], arrsoon: ['sonarr', 'radarr'], arrasks: ['seerr'], arrbusy: ['sonarr', 'radarr'], arrbrief: ['sonarr', 'radarr', 'seerr'] }
+const ARR_WIDGETS = { arrnew: ['sonarr', 'radarr'], arrsoon: ['sonarr', 'radarr'], arrasks: ['seerr'], arrbusy: ['sonarr', 'radarr'], arragenda: ['sonarr', 'radarr'], arrbrief: ['sonarr', 'radarr', 'seerr'] }
 const hasApp = (names) => (snapshot.value.apps || []).some((app) => names.includes(app.name))
-const arrFeed = ref({ new: [], soon: [], asks: [], waiting: 0, links: {}, queue: [], counts: {} })
+const arrFeed = ref({ new: [], soon: [], asks: [], waiting: 0, links: {}, queue: [], counts: {}, agenda: [] })
 let arrPoll = null
 async function loadArrs() {
   if (!hasApp(['sonarr', 'radarr', 'seerr'])) return
@@ -377,6 +378,7 @@ const widgetHasContent = computed(() => {
     arrsoon: arrFeed.value.soon.length > 0,
     arrasks: arrFeed.value.asks.length > 0,
     arrbusy: arrFeed.value.queue.length > 0,
+    arragenda: (arrFeed.value.agenda || []).length > 0,
     arrbrief: !!(arrFeed.value.soon.length || arrFeed.value.counts?.running),
     recent: !!(s.recent.length || (hasMediaServer.value && isPending('recent'))),
     requests: !!(s.requests.length || (s.seerr.available && isPending('requests'))),
@@ -1114,6 +1116,10 @@ onUnmounted(() => {
               @review="openRequestReview"
               @open="(event, link, app) => openApp(event, app, link)"
             />
+          </template>
+
+          <template #arragenda>
+            <ArrAgenda :feed="arrFeed" @open="(event, link, app) => openApp(event, app, link)" />
           </template>
 
           <template #searchbar>

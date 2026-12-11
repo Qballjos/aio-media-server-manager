@@ -100,13 +100,11 @@ def arrs_new(web: dict[str, str]) -> list[dict[str, Any]]:
     return out
 
 
-def arrs_soon(web: dict[str, str]) -> tuple[list[dict[str, Any]], int]:
-    """Episodes and releases of the next two weeks: the first few of each day with the rest counted, and how many there are in all."""
-    today = date.today()
-    end = today + timedelta(days=_SOON_DAYS)
+def arrs_calendar(web: dict[str, str], start: date, end: date) -> list[dict[str, Any]]:
+    """Episodes (one item per series and day) and digital or disc releases between two dates, in time order."""
     items: list[dict[str, Any]] = []
     sonarr = _get("sonarr", "/api/v3/calendar", {
-        "start": today.isoformat(), "end": f"{end.isoformat()}T23:59:59.999999Z",
+        "start": start.isoformat(), "end": f"{end.isoformat()}T23:59:59.999999Z",
         "unmonitored": "false", "includeSeries": "true",
     })
     groups: dict[tuple[str, int], list[dict[str, Any]]] = {}
@@ -130,14 +128,14 @@ def arrs_soon(web: dict[str, str]) -> tuple[list[dict[str, Any]], int]:
             "open_url": _arr_item_url("sonarr", str(series.get("titleSlug") or ""), web.get("sonarr", "")),
         })
     radarr = _get("radarr", "/api/v3/calendar", {
-        "start": today.isoformat(), "end": f"{end.isoformat()}T23:59:59.999999Z", "unmonitored": "false",
+        "start": start.isoformat(), "end": f"{end.isoformat()}T23:59:59.999999Z", "unmonitored": "false",
     })
     for row in radarr if isinstance(radarr, list) else []:
         releases = [(kind, str(row[key])) for kind, key in (("digital", "digitalRelease"), ("physical", "physicalRelease")) if row.get(key)]
         if not releases:
             continue
         kind, stamp = min(releases, key=lambda pair: pair[1])
-        if not today.isoformat() <= stamp[:10] <= end.isoformat():
+        if not start.isoformat() <= stamp[:10] <= end.isoformat():
             continue
         art = _art(row.get("images"))
         items.append({
@@ -149,6 +147,13 @@ def arrs_soon(web: dict[str, str]) -> tuple[list[dict[str, Any]], int]:
             "open_url": _arr_item_url("radarr", str(row.get("titleSlug") or ""), web.get("radarr", "")),
         })
     items.sort(key=lambda item: item["date"])
+    return items
+
+
+def arrs_soon(web: dict[str, str]) -> tuple[list[dict[str, Any]], int]:
+    """Episodes and releases of the next two weeks: the first few of each day with the rest counted, and how many there are in all."""
+    today = date.today()
+    items = arrs_calendar(web, today, today + timedelta(days=_SOON_DAYS))
     kept: list[dict[str, Any]] = []
     seen: dict[str, int] = {}
     for item in items:
@@ -243,7 +248,7 @@ def homepage_arrs(host: str = "127.0.0.1", scheme: str = "http") -> dict[str, An
     """The three widgets in one answer; a part whose app is missing or silent stays empty."""
     catalog = ApplicationCatalog()
     have = {name: catalog.get(name).is_installed() for name in _ARRS}
-    out: dict[str, Any] = {"available": any(have.values()), "new": [], "soon": [], "asks": [], "waiting": 0, "links": {}, "queue": [], "counts": {}}
+    out: dict[str, Any] = {"available": any(have.values()), "new": [], "soon": [], "asks": [], "waiting": 0, "links": {}, "queue": [], "counts": {}, "agenda": []}
     if not out["available"]:
         return out
     web = {name: _app_web(catalog, name, host, scheme) for name in _ARRS if have[name]}
@@ -259,6 +264,9 @@ def homepage_arrs(host: str = "127.0.0.1", scheme: str = "http") -> dict[str, An
     if have["sonarr"] or have["radarr"]:
         out["new"] = arrs_new(web)
         out["soon"], upcoming = arrs_soon(web)
+        # Four weeks from this Monday, for the agenda.
+        monday = date.today() - timedelta(days=date.today().weekday())
+        out["agenda"] = arrs_calendar(web, monday, monday + timedelta(days=27))
         out["queue"] = queue = arrs_queue(web)
         today = date.today()
         out["counts"] = {"imported": sum(1 for row in out["new"] if (_when(row["date"]) or datetime.min.replace(tzinfo=timezone.utc)).astimezone().date() == today), "upcoming": upcoming}
