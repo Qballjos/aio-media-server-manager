@@ -10,6 +10,7 @@ from core.integrations.holyarrs import HolyarrsClient, HolyarrsError
 
 _TIMEOUT = 10
 _ART = "/api/v1/artwork/"
+_TMDB = "https://image.tmdb.org/"
 _NEW_MAX = 12
 _SOON_MAX = 10
 _ASKS_MAX = 8
@@ -17,7 +18,9 @@ _SOON_DAYS = 14
 
 
 def _poster(path: Any) -> str:
-    """HolyArrs serves its own posters behind its key, so the browser gets them through us."""
+    """HolyArrs serves its own posters behind its key, so the browser gets them through us; TMDB ones are public."""
+    if isinstance(path, str) and path.startswith(_TMDB):
+        return path
     if isinstance(path, str) and path.startswith(_ART) and ".." not in path:
         return f"/api/homepage/holyarrs/art?path={path}"
     return ""
@@ -97,7 +100,15 @@ def homepage_holyarrs() -> dict[str, Any]:
         pass
     try:
         asks = api.request("GET", "asks?limit=40", timeout=_TIMEOUT)
-        rows = [row for row in asks.get("asks") or [] if row.get("state") != "turned_down"]
+        rows = []
+        seen = set()
+        for row in asks.get("asks") or []:
+            # Two people can ask for the same title; Home shows it once.
+            key = (row.get("kind"), row.get("title_id") or row.get("name"))
+            if row.get("state") == "turned_down" or key in seen:
+                continue
+            seen.add(key)
+            rows.append(row)
         out["waiting"] = sum(1 for row in rows if row.get("state") == "asked")
         out["asks"] = [_ask(row) for row in rows[:_ASKS_MAX]]
     except HolyarrsError:

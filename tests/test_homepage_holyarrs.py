@@ -36,7 +36,9 @@ class _Api:
                  "still": "https://x/s.jpg", "poster": "/api/v1/artwork/def"}]}
         if path.startswith("asks"):
             return {"asks": [
-                {"id": 1, "name": "A", "state": "asked", "asked_by": {"name": "Anne"}},
+                {"id": 1, "name": "A", "state": "asked", "asked_by": {"name": "Anne"},
+                 "poster": "https://image.tmdb.org/t/p/w500/a.jpg"},
+                {"id": 4, "name": "A", "state": "asked", "asked_by": {"name": "Tim"}},
                 {"id": 2, "name": "B", "state": "turned_down"},
                 {"id": 3, "name": "C", "state": "approved", "download": {"progress": 0.5, "eta": 60}}]}
         raise HolyarrsError(path)
@@ -56,6 +58,7 @@ def test_feed_shapes_each_widget(monkeypatch):
     assert out["soon"][1]["poster"] == ""
     assert [row["name"] for row in out["asks"]] == ["A", "C"]
     assert out["waiting"] == 1
+    assert out["asks"][0]["poster"] == "https://image.tmdb.org/t/p/w500/a.jpg"
     assert out["asks"][1]["progress"] == 0.5
 
 
@@ -71,3 +74,8 @@ def test_art_only_fetches_holyarrs_artwork(monkeypatch):
 
     assert hh.holyarrs_art("/api/v1/settings") == (None, "")
     assert hh.holyarrs_art("/api/v1/artwork/../settings") == (None, "")
+
+
+def test_only_tmdb_links_pass_straight_through():
+    assert hh._poster("https://evil.example/x.jpg") == ""
+    assert hh._poster("https://image.tmdb.org/t/p/w500/x.jpg").startswith("https://image.tmdb.org/")

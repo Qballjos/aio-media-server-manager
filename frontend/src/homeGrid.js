@@ -75,11 +75,11 @@ export const WIDGETS = {
     label: 'HolyArrs requests',
     min: [4, 2],
     max: [12, 6],
-    size: { desktop: [12, 3], tablet: [8, 3], phone: [4, 3] },
+    size: { desktop: [12, 4], tablet: [8, 4], phone: [4, 4] },
     presets: [
-      [4, 3, 'Small'],
-      [6, 3, 'Half'],
-      [12, 3, 'Full'],
+      [4, 4, 'Small'],
+      [6, 4, 'Half'],
+      [12, 4, 'Full'],
     ],
   },
   recent: {

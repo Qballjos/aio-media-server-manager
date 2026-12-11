@@ -90,6 +90,7 @@ const headline = computed(() =>
         <h3>{{ $t('New in HolyArrs') }}</h3>
         <a :href="link('/library')" target="_blank" rel="noopener noreferrer" @click="emit('open', $event, link('/library'))">{{ $t('Library') }}</a>
       </header>
+      <div class="hf-body">
       <a
         v-if="first"
         class="hf-hero hf-art"
@@ -123,6 +124,7 @@ const headline = computed(() =>
           <small v-if="item.line">{{ item.line }}</small>
         </a>
       </div>
+      </div>
     </template>
 
     <!-- Coming up -->
@@ -131,6 +133,7 @@ const headline = computed(() =>
         <h3>{{ $t('Coming up') }}</h3>
         <a :href="link('/calendar')" target="_blank" rel="noopener noreferrer" @click="emit('open', $event, link('/calendar'))">{{ $t('Calendar') }}</a>
       </header>
+      <div class="hf-body">
       <section v-for="day in days" :key="day.key" class="hf-day">
         <h4 :class="{ 'hf-today': day.today }">{{ day.label }}</h4>
         <div v-for="(item, idx) in day.items" :key="idx" class="hf-ep">
@@ -148,6 +151,7 @@ const headline = computed(() =>
           </span>
         </div>
       </section>
+      </div>
     </template>
 
     <!-- Requests -->
@@ -156,6 +160,7 @@ const headline = computed(() =>
         <h3 class="hf-say">{{ headline }}</h3>
         <a :href="link('/requests')" target="_blank" rel="noopener noreferrer" @click="emit('open', $event, link('/requests'))">{{ $t('Open requests') }}</a>
       </header>
+      <div class="hf-body">
       <div v-for="ask in feed.asks" :key="ask.id" class="hf-ask">
         <span class="hf-art hf-ask-poster">
           <HomePoster v-if="ask.poster" :src="ask.poster" class="hf-art-img" />
@@ -169,6 +174,7 @@ const headline = computed(() =>
         </span>
         <span v-if="percent(ask)" class="hf-pill hf-pill-blue">{{ percent(ask) }}</span>
         <span v-else-if="ask.state === 'available'" class="hf-pill hf-pill-green">{{ $t('Ready') }}</span>
+      </div>
       </div>
     </template>
   </article>
@@ -189,8 +195,17 @@ const headline = computed(() =>
   flex-direction: column;
   gap: 12px;
   height: 100%;
-  overflow: auto;
+  overflow: hidden;
   color: var(--text);
+}
+/* The list scrolls inside the card, so the glass behind it always covers the whole card. */
+.hf-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
 }
 .hf a,
 .hf a.hf-art {
