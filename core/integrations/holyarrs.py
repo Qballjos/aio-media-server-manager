@@ -125,10 +125,13 @@ class HolyarrsClient:
         self._session_call("POST", "auth/logout", headers=headers)
         return True
 
-    def make_recyclarr_keys(self, username: str, password: str) -> list[str]:
+    def make_recyclarr_keys(
+        self, username: str, password: str, *, replace_unknown: bool = False
+    ) -> list[str]:
         """Switch on HolyArrs's Sonarr/Radarr API and keep a key for Recyclarr.
 
-        A new key replaces the old one, so a key someone else made is left alone.
+        A new key replaces the old one, so a key someone else made is left alone,
+        unless replace_unknown is set (a HolyArrs AIO just set up has no one else's).
         Returns the sides that got a key now. HolyArrs only makes keys for a
         password sign-in, not for an API key.
         """
@@ -152,12 +155,15 @@ class HolyarrsClient:
             made = []
             for side in ("sonarr", "radarr"):
                 name = f"holyarrs_{side}_key"
-                if side not in keyed:
+                known = (secret_store.get_secret(name) or "").endswith(
+                    keyed.get(side, "?")
+                )
+                if side not in keyed or (replace_unknown and not known):
                     path = f"settings/old-app-api/keys/{side}"
                     key = self._session_call("POST", path, headers=headers)["key"]
                     secret_store.save_secret(name, key)
                     made.append(side)
-                elif not (secret_store.get_secret(name) or "").endswith(keyed[side]):
+                elif not known:
                     raise HolyarrsError(
                         f"HolyArrs already has a {side} key that AIO did not make. "
                         "Delete it in HolyArrs under Settings > API, "

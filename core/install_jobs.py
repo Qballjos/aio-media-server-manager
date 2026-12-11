@@ -66,10 +66,23 @@ def update_job(name: str, message: str) -> None:
             and row["message"] != message
         ):
             row.update(message=message, updated_at=time.time())
-            row["history"] = [
-                *(row.get("history") or []),
-                {"status": row["status"], "message": message, "at": row["updated_at"]},
-            ][-100:]
+            history = list(row.get("history") or [])
+            entry = {
+                "status": row["status"],
+                "message": message,
+                "at": row["updated_at"],
+            }
+            # A download reports every chunk; keep one line that counts up instead
+            # of letting hundreds of lines push the real install steps out.
+            if (
+                history
+                and message.startswith("Downloading:")
+                and history[-1]["message"].startswith("Downloading:")
+            ):
+                history[-1] = entry
+            else:
+                history.append(entry)
+            row["history"] = history[-100:]
 
 
 def set_wiring_progress(message: str) -> None:
