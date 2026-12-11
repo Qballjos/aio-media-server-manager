@@ -29,6 +29,7 @@ from core.homepage import (
     homepage_title,
     homepage_trending,
 )
+from core.homepage_arrs import homepage_arrs
 from core.homepage_holyarrs import holyarrs_art, homepage_holyarrs
 from core.homepage_other import homepage_other_downloads
 from core.homepage_status import homepage_status
@@ -200,6 +201,15 @@ async def get_homepage_holyarrs(request: Request, response: Response) -> dict[st
     response.headers["Cache-Control"] = "private, no-store"
     return await asyncio.to_thread(
         homepage_holyarrs, request.url.hostname or "127.0.0.1", request.url.scheme or "http"
+    )
+
+
+@router.get("/arrs", summary="New titles, upcoming episodes and requests from Sonarr, Radarr and Seerr")
+async def get_homepage_arrs(request: Request, response: Response) -> dict[str, Any]:
+    auth_manager.authenticate_request(request)
+    response.headers["Cache-Control"] = "private, no-store"
+    return await asyncio.to_thread(
+        homepage_arrs, request.url.hostname or "127.0.0.1", request.url.scheme or "http"
     )
 
 

@@ -43,6 +43,16 @@ const {
   calendarPhone: toRef(props, 'phone'),
 })
 
+/** A day's releases as a bar: in the library, still to come, and aired without a file. */
+function dayBar(day) {
+  const now = Date.now()
+  const n = { have: 0, planned: 0, missed: 0 }
+  for (const item of day.events) {
+    const at = new Date(item.when).getTime()
+    n[item.has_file ? 'have' : at < now ? 'missed' : 'planned'] += 1
+  }
+  return Object.entries(n).filter(([, count]) => count).map(([cls, count]) => ({ cls, count }))
+}
 const requestFilter = ref('all')
 const surface = ref(null)
 const track = ref(null)
@@ -458,6 +468,9 @@ function mediaLabel(item) {
                   >
                     {{ calView === 'week' ? day.weekday + ' ' + day.date : day.date }}
                   </button>
+                  <span v-if="calView === 'month' && day.events.length" class="cal-bar" aria-hidden="true">
+                    <i v-for="seg in dayBar(day)" :key="seg.cls" :class="seg.cls" :style="{ flex: seg.count }"></i>
+                  </span>
                   <ul v-if="day.events.length" class="cal-events">
                     <li v-for="(item, idx) in day.events" :key="idx">
                       <component

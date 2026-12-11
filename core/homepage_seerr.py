@@ -601,6 +601,7 @@ def seerr_catalog_details(
         },
         "title": title,
         "poster": f"https://image.tmdb.org/t/p/w185{poster}" if poster else "",
+        "release": data.get("releaseDate") or data.get("firstAirDate") or "",
     }
 
 
