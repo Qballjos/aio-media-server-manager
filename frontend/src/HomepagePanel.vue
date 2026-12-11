@@ -32,6 +32,7 @@ import UiSelect from './UiSelect.vue'
 import HolyarrsWidget from './HolyarrsWidget.vue'
 import HolyarrsFeed from './HolyarrsFeed.vue'
 import ArrAgenda from './ArrAgenda.vue'
+import ArrTrending from './ArrTrending.vue'
 import CalendarFeed from './CalendarFeed.vue'
 import HomeEditBar from './HomeEditBar.vue'
 import HomeGreeting from './HomeGreeting.vue'
@@ -208,7 +209,7 @@ async function loadHolyarrs() {
 watch(holyApp, (app) => app && loadHolyarrs())
 
 /** The same three widgets drawn from Sonarr, Radarr and Seerr; each needs the apps that feed it. */
-const ARR_WIDGETS = { arrnew: ['sonarr', 'radarr'], arrsoon: ['sonarr', 'radarr'], arrasks: ['seerr'], arrbusy: ['sonarr', 'radarr'], arragenda: ['sonarr', 'radarr'], arrbrief: ['sonarr', 'radarr', 'seerr'] }
+const ARR_WIDGETS = { arrnew: ['sonarr', 'radarr'], arrsoon: ['sonarr', 'radarr'], arrasks: ['seerr'], arrbusy: ['sonarr', 'radarr'], arragenda: ['sonarr', 'radarr'], arrtrending: ['seerr'], arrbrief: ['sonarr', 'radarr', 'seerr'] }
 const hasApp = (names) => (snapshot.value.apps || []).some((app) => names.includes(app.name))
 const arrFeed = ref({ new: [], soon: [], asks: [], waiting: 0, links: {}, queue: [], counts: {}, agenda: [] })
 let arrPoll = null
@@ -379,6 +380,7 @@ const widgetHasContent = computed(() => {
     arrasks: arrFeed.value.asks.length > 0,
     arrbusy: arrFeed.value.queue.length > 0,
     arragenda: (arrFeed.value.agenda || []).length > 0,
+    arrtrending: !!(s.trending.length || (s.seerr.available && isPending('trending'))),
     arrbrief: !!(arrFeed.value.soon.length || arrFeed.value.counts?.running),
     recent: !!(s.recent.length || (hasMediaServer.value && isPending('recent'))),
     requests: !!(s.requests.length || (s.seerr.available && isPending('requests'))),
@@ -1115,6 +1117,38 @@ onUnmounted(() => {
               :pending="pendingRequests"
               @review="openRequestReview"
               @open="(event, link, app) => openApp(event, app, link)"
+            />
+          </template>
+
+          <template #arrtrending>
+            <ArrTrending
+              :items="trendingItems"
+              :filter="trendingFilter"
+              :busy="trendingFilterBusy"
+              :error="trendingFilterError"
+              :pending="isPending('trending') && !snapshot.trending.length"
+              :empty="
+                snapshot.trending.length
+                  ? $t(
+                      trendingFilter === 'movie'
+                        ? 'No movies in this filter.'
+                        : trendingFilter === 'tv'
+                          ? 'No series in this filter.'
+                          : 'No titles in this filter.',
+                    )
+                  : $t(
+                      snapshot.seerr?.available
+                        ? 'No trending titles right now.'
+                        : 'Trending titles appear when Seerr is running.',
+                    )
+              "
+              :dot="trendingStatusDot"
+              :label="statusLabel"
+              :kind="mediaKind"
+              @filter="setTrendingFilter"
+              @open="openTrending"
+              @more="loadMoreTrending"
+              @rail="trendingRail = $event"
             />
           </template>
 

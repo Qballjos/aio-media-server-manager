@@ -153,6 +153,18 @@ export const WIDGETS = {
       [12, 5, 'Full'],
     ],
   },
+  arrtrending: {
+    isNew: true,
+    label: 'Trending now',
+    min: [4, 3],
+    max: [12, 6],
+    size: { desktop: [7, 4], tablet: [8, 4], phone: [4, 4] },
+    presets: [
+      [4, 4, 'Small'],
+      [7, 4, 'Half'],
+      [12, 4, 'Full'],
+    ],
+  },
   recent: {
     label: 'Recently added',
     min: [3, 3],

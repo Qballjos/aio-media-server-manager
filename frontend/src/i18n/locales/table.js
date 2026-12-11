@@ -15,6 +15,7 @@ export const TABLE = {
   "Series and movies": ["Series en films", "Serien und Filme", "Séries et films"],
   "Missing": ["Ontbreekt", "Fehlt", "Manquant"],
   "In library": ["In bibliotheek", "In der Mediathek", "Dans la médiathèque"],
+  "Trending now": ["Nu trending", "Jetzt im Trend", "Tendances du moment"],
   "Library": ["Bibliotheek", "Mediathek", "Médiathèque"],
   "Tomorrow": ["Morgen", "Morgen", "Demain"],
   "In cinemas": ["In de bioscoop", "Im Kino", "Au cinéma"],
