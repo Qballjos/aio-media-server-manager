@@ -32,7 +32,7 @@ class _Api:
         if path.startswith("calendar"):
             return {"dates": [
                 {"name": "Later", "kind": "episode", "date": "2026-12-14T01:00:00Z", "poster": "/etc/passwd"},
-                {"name": "Soon", "kind": "episode", "date": "2026-12-12T01:00:00Z", "timed": True,
+                {"name": "Soon", "kind": "episode", "date": "2026-12-12T01:00:00Z", "timed": True, "state": "not_out_yet",
                  "still": "https://x/s.jpg", "poster": "/api/v1/artwork/def"}]}
         if path.startswith("asks"):
             return {"asks": [

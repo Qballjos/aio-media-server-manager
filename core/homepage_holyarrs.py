@@ -19,6 +19,8 @@ _NEW_MAX = 12
 _SOON_MAX = 10
 _ASKS_MAX = 8
 _SOON_DAYS = 14
+# Slot states that already hold a file.
+_HAVE_FILE = {"in_library", "better_wanted"}
 
 
 def _poster(path: Any) -> str:
@@ -55,6 +57,8 @@ def _soon(row: dict[str, Any]) -> dict[str, Any]:
         "poster": _poster(row.get("poster")),
         "image": row.get("still") or row.get("backdrop") or "",
         "title_id": row.get("title_id"),
+        "tmdb_id": row.get("tmdb"),
+        "state": row.get("state") or "",
     }
 
 
@@ -145,6 +149,12 @@ def homepage_holyarrs(host: str = "127.0.0.1", scheme: str = "http") -> dict[str
         dates = api.request("GET", f"calendar?from={today}&to={end}", timeout=_TIMEOUT)
         rows = sorted(dates.get("dates") or [], key=lambda row: row.get("date") or "")
         out["soon"] = [_soon(row) for row in rows[:_SOON_MAX]]
+        # An episode that is already in the library opens where you watch it.
+        for item in out["soon"]:
+            if item["state"] in _HAVE_FILE:
+                item["play_url"], item["play_app"] = _play_link(
+                    {"name": item["name"], "tmdb_id": item["tmdb_id"]}, host, scheme
+                )
     except HolyarrsError:
         pass
     try:

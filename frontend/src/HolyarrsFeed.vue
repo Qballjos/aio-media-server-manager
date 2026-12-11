@@ -139,7 +139,14 @@ const headline = computed(() =>
       <div class="hf-body">
       <section v-for="day in days" :key="day.key" class="hf-day">
         <h4 :class="{ 'hf-today': day.today }">{{ day.label }}</h4>
-        <div v-for="(item, idx) in day.items" :key="idx" class="hf-ep">
+        <component
+          :is="item.play_url ? 'a' : 'div'"
+          v-for="(item, idx) in day.items"
+          :key="idx"
+          class="hf-ep"
+          v-bind="item.play_url ? { href: item.play_url, target: '_blank', rel: 'noopener noreferrer' } : {}"
+          @click="item.play_url && open($event, item)"
+        >
           <span class="hf-art hf-still">
             <img v-if="item.image" class="hf-art-img" :src="item.image" alt="" loading="lazy" />
             <HomePoster v-else-if="item.poster" :src="item.poster" class="hf-art-img" />
@@ -152,7 +159,7 @@ const headline = computed(() =>
             <b v-if="item.time">{{ item.time }}</b>
             <small v-if="item.network">{{ item.network }}</small>
           </span>
-        </div>
+        </component>
       </section>
       </div>
     </template>
