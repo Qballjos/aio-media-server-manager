@@ -1362,15 +1362,20 @@ test.describe('request review', () => {
     const dialog = page.getByRole('dialog', { name: 'Review request' })
     await page.getByRole('button', { name: 'Edit the Home layout' }).click()
     await page.getByRole('button', { name: 'Add widget', exact: true }).click()
-    await page
-      .getByRole('dialog', { name: 'Add widget' })
-      .getByRole('button', { name: /^Pending requests/ })
+    const picker = page.getByRole('dialog', { name: 'Add widget' })
+    // The picker keeps itself open after each Add: pick the category, then Add on the look.
+    await picker.getByRole('navigation', { name: 'Categories' }).getByRole('button', { name: /^Requested/ }).click()
+    await picker
+      .locator('.wp-look', { hasText: 'Pending requests' })
+      .getByRole('button', { name: 'Add', exact: true })
       .click()
-    await page.getByRole('button', { name: 'Add widget', exact: true }).click()
-    await page
-      .getByRole('dialog', { name: 'Add widget' })
-      .getByRole('button', { name: /^Other downloads/ })
+    await expect(picker.locator('.wp-look.is-added', { hasText: 'Pending requests' })).toBeVisible()
+    await picker.getByRole('navigation', { name: 'Categories' }).getByRole('button', { name: /^Downloads/ }).click()
+    await picker
+      .locator('.wp-look', { hasText: 'Other downloads' })
+      .getByRole('button', { name: 'Add', exact: true })
       .click()
+    await picker.getByRole('button', { name: 'Close', exact: true }).click()
     const other = page.locator('[data-widget="other"]')
     await expect(other.getByText('Nothing besides films and series.')).toBeVisible()
     await page.getByRole('button', { name: 'Done', exact: true }).click()

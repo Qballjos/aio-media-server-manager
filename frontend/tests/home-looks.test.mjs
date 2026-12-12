@@ -118,7 +118,7 @@ test('newItems uses HolyArrs rows when holyOnly and falls back to recent titles'
   assert.equal(holy.title, 'Holy one')
   assert.equal(holy.url, 'holy-href')
   assert.equal(holy.banner, '')
-  const [recent] = newItems({ holyOnly: false, arrFeed: { new: [] }, snapshot })
+  const [recent] = newItems({ holyOnly: false, arrFeed: { new: [] }, recent: snapshot.recent })
   assert.equal(recent.title, 'Recent')
   assert.equal(recent.app, 'jellyfin')
   assert.deepEqual(newItems({}), [])
@@ -234,6 +234,36 @@ test('member adapters produce the shared item shape', () => {
   const [r] = memberRequestItems([{ id: 9, title: 'R', status: 'pending', poster: 'rp', createdAt: '2026-01-01' }])
   assert.equal(r.key, '9')
   assert.equal(r.state, 'pending')
+  const kept = memberRequestItems([
+    { id: 1, title: 'A', status: 'approved' },
+    { id: 2, title: 'B', status: 'declined' },
+    { id: 3, title: 'C', status: 'asked' },
+  ])
+  assert.deepEqual(
+    kept.map((item) => item.title),
+    ['A', 'C'],
+  )
+})
+
+test('declined member requests never reach the request looks', () => {
+  assert.deepEqual(memberRequestItems([{ id: 4, title: 'D', status: 'declined' }]), [])
+})
+
+test('feed and recent looks use the rails rows, holy links go into HolyArrs', () => {
+  const ctx = {
+    recent: [{ title: 'R', detail: '2024', poster: 'rp', when: '2026-01-02', url: 'https://jf/r', source: 'jellyfin' }],
+    holyOnly: true,
+    holyUrl: 'https://holy.example/',
+    holyFeed: { new: [{ name: 'H', href: '/title/9' }] },
+  }
+  const [h] = newItems(ctx)
+  assert.equal(h.url, 'https://holy.example/title/9')
+  assert.equal(h.app, 'holyarrs')
+  const [fallback] = newItems({ ...ctx, holyFeed: { new: [] } })
+  assert.equal(fallback.url, 'https://jf/r')
+  assert.equal(fallback.app, 'jellyfin')
+  const trend = trendingItems([{ title: 'T', url: 'https://seerr/t', mediaId: 5 }])
+  assert.equal(trend[0].raw.mediaId, 5)
 })
 
 test('memberCalendarItems keeps upcoming rows, soonest first', () => {

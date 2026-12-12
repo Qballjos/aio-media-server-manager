@@ -1948,4 +1948,6 @@ export const TABLE = {
   "{used} of {total}": ["{used} van {total}","{used} von {total}","{used} sur {total}"],
   "Alex": ["Alex", "Alex", "Alex"],
   "Sam": ["Sam", "Sam", "Sam"],
+  "Show title {n}": ["Toon titel {n}", "Titel {n} anzeigen", "Afficher le titre {n}"],
+  "{n}. {title}": ["{n}. {title}", "{n}. {title}", "{n}. {title}"],
 }

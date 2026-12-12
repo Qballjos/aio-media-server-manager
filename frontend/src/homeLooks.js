@@ -277,9 +277,21 @@ export function unavailableLooks(ctx = {}) {
   return Object.keys(WIDGETS).filter((id) => AVAILABLE[id] && !AVAILABLE[id](flags))
 }
 
+/**
+ * Where a feed row opens, as the HolyArrs feed draws it: the library title first, else the row's own page. HolyArrs
+ * rows have no page of their own, so they link into HolyArrs at `holyUrl`.
+ */
+function feedTarget(row, holyUrl) {
+  if (row.play_url) return { url: str(row.play_url), app: str(row.play_app) || 'holyarrs' }
+  if (row.open_url) return { url: str(row.open_url), app: str(row.open_app) || 'holyarrs' }
+  const base = str(holyUrl).replace(/\/$/, '')
+  return { url: holyUrl ? base + str(row.href) : str(row.href), app: 'holyarrs' }
+}
+
 /** Items for the New looks: HolyArrs or Sonarr/Radarr rows, else the media server's recent titles. */
 export function newItems(ctx = {}) {
-  const feed = ctx.holyOnly ? ctx.holyFeed : ctx.arrFeed
+  const holy = !!ctx.holyOnly
+  const feed = holy ? ctx.holyFeed : ctx.arrFeed
   const rows = feed?.new || []
   if (rows.length) {
     return rows.map((row, i) =>
@@ -293,12 +305,11 @@ export function newItems(ctx = {}) {
         banner: str(row.banner),
         logo: str(row.logo),
         date: str(row.date),
-        url: str(row.open_url || row.href),
-        app: str(row.open_app),
+        ...feedTarget(row, holy ? ctx.holyUrl : ''),
       }),
     )
   }
-  return (ctx.snapshot?.recent || []).map((row, i) =>
+  return (ctx.recent || []).map((row, i) =>
     make(row, {
       key: `recent-${i}`,
       title: str(row.title),
@@ -422,7 +433,7 @@ export function lookHasContent(id, data = {}) {
     case 'trendTop':
     case 'trendMosaic':
     case 'trendSpotlight':
-      return trendingItems(data.snapshot?.trending).length > 0
+      return trendingItems(data.trending).length > 0
     case 'reqPipeline':
     case 'reqTiles':
       return requestItems(data).length > 0
@@ -478,9 +489,11 @@ export function memberTrendingItems(rows) {
   )
 }
 
-/** The member's own requests and their status. */
+/** The member's own requests and their status. Declined requests are dropped, so they never read as Requested. */
 export function memberRequestItems(rows) {
-  return (rows || []).map((row, i) =>
+  return (rows || [])
+    .filter((row) => row?.status !== 'declined')
+    .map((row, i) =>
     memberRow(row, str(row.id) || `member-req-${i}`, {
       title: str(row.title),
       poster: str(row.poster),

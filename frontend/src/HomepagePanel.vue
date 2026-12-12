@@ -630,11 +630,15 @@ const lookCtx = computed(() => ({
   holyOnly: holyOnly.value,
   arrFeed: arrFeed.value,
   holyFeed: holyFeed.value,
+  holyUrl: holyApp.value?.url || '',
+  // The same rows the Trending and Recently added rails show: admin filter applied, public URLs.
+  recent: recentItems.value,
+  trending: trendingItems.value,
   snapshot: snapshot.value,
   playing: homeStatus.value.playing,
 }))
 const looksNew = computed(() => looks.newItems(lookCtx.value))
-const looksTrend = computed(() => looks.trendingItems(snapshot.value.trending))
+const looksTrend = computed(() => looks.trendingItems(trendingItems.value))
 const looksRequests = computed(() => looks.requestItems(lookCtx.value))
 const looksCalendar = computed(() => looks.calendarItems(lookCtx.value))
 const looksDownloads = computed(() => looks.downloadItems(snapshot.value.downloads))

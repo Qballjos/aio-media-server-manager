@@ -247,7 +247,7 @@ onBeforeUnmount(() => ro?.disconnect())
             :key="item.key"
             type="button"
             class="hm-dot"
-            :aria-label="$t('Show title') + ' ' + (i + 1)"
+            :aria-label="$t('Show title {n}', { n: i + 1 })"
             :aria-pressed="String(i === pick)"
             @click="choose(i)"
           ></button>
@@ -259,7 +259,7 @@ onBeforeUnmount(() => ro?.disconnect())
         <div ref="scroller" class="hm-scroll hm-top" tabindex="0" role="group" :aria-label="$t('Scroll for more')" @scroll="onScroll">
           <div v-for="(item, i) in topItems" :key="item.key" class="hm-t">
             <span class="hm-num" aria-hidden="true">{{ i + 1 }}</span>
-            <button type="button" class="hm-tp" :aria-label="`${i + 1}. ${item.title}`" @click="open(item, $event)">
+            <button type="button" class="hm-tp" :aria-label="$t('{n}. {title}', { n: i + 1, title: item.title })" @click="open(item, $event)">
               <img v-if="art(item, POSTER)" :src="art(item, POSTER)" alt="" loading="lazy" decoding="async" class="hm-img" @error="fail" />
               <span v-else class="hm-ph">{{ item.title }}</span>
             </button>
