@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { stackFit, tileGridFit } from '../src/homeTileFit.js'
+import { stackFit, tileGridFit, topPairFit } from '../src/homeTileFit.js'
 
 test('tileGridFit fills the height with a whole number of rows', () => {
   const fit = tileGridFit(430, 300, { ideal: 150, gap: 8 })
@@ -23,4 +23,15 @@ test('stackFit counts only the items that fit whole', () => {
   assert.equal(stackFit(50, 40, 0), 1)
   assert.equal(stackFit(30, 40, 0), 0)
   assert.equal(stackFit(-5, 40, 0), 0)
+})
+
+test('topPairFit clips the rail at whole pairs, so the next pair starts at the edge', () => {
+  for (const [W, H] of [[480, 310], [360, 240], [900, 300]]) {
+    const fit = topPairFit(W, H)
+    assert.ok(fit, `fits ${W}x${H}`)
+    assert.ok(fit.pairs >= 2)
+    assert.ok(fit.clip <= W + 1e-6, 'clip inside the box')
+    assert.ok(fit.h <= H - 16 + 1e-6, 'posters fit the height')
+  }
+  assert.equal(topPairFit(0, 300), null)
 })

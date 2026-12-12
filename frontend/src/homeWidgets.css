@@ -122,7 +122,7 @@
 .gh-head,
 .lk-head,
 .hm-head {
-  --home-head-title: var(--text-strong);
+  --home-head-title: 18px;
   --home-head-sub: var(--text-body);
 }
 .home-rail-head h3,
@@ -597,7 +597,7 @@
 .home-hero-title {
   margin: 0;
   /* Grows with the viewport width only, so it never drops as the window widens. */
-  font-size: clamp(1.6rem, 1rem + 2.4vw, 3.25rem);
+  font-size: clamp(26px, 2.6vw + 7px, 52px);
   font-weight: 800;
   letter-spacing: -0.035em;
   line-height: 1.02;

@@ -72,7 +72,35 @@ async function moreSoon() {
     soonLoading = false
   }
 }
-watch(soonList, () => nextTick(moreSoon))
+// Caps the coming-up list at whole rows (day headers and episodes count), so no row is cut in half at the bottom.
+let soonObserver = null
+function fitSoonRows() {
+  const el = soonList.value
+  if (!el) return
+  el.style.maxHeight = ''
+  const rows = el.querySelectorAll('.hf-day > h4, .hf-ep')
+  if (!rows.length) return
+  const top = el.getBoundingClientRect().top
+  let cap = 0
+  for (const row of rows) {
+    const bottom = row.getBoundingClientRect().bottom - top + el.scrollTop
+    if (bottom <= el.clientHeight + 0.5) cap = Math.max(cap, bottom)
+  }
+  if (cap > 0) el.style.maxHeight = `${cap}px`
+}
+watch(soonList, (el) => {
+  soonObserver?.disconnect()
+  soonObserver = null
+  if (el && typeof ResizeObserver !== 'undefined') {
+    soonObserver = new ResizeObserver(() => fitSoonRows())
+    soonObserver.observe(el)
+  }
+  nextTick(() => {
+    moreSoon()
+    fitSoonRows()
+  })
+})
+watch(() => soonAll.value.length, () => nextTick(fitSoonRows))
 const next = computed(() => props.feed.soon.find((item) => item.image && whenOf(item) >= new Date(Date.now() - 3600000)) || null)
 const heading = computed(() => (props.feed.links ? t('Just added') : t('New in HolyArrs')))
 // The banner steps through the newest titles; the rail holds all of them, newest first (the banner ones included).
@@ -119,12 +147,16 @@ function fitWholeRows() {
   const el = list.value
   if (!el) return
   el.style.maxHeight = ''
-  const row = el.querySelector('.hf-ask')
-  if (!row) return
-  const gap = parseFloat(getComputedStyle(el).rowGap) || 0
-  const step = row.offsetHeight + gap
-  const rows = Math.max(1, Math.floor((el.clientHeight + gap) / step))
-  el.style.maxHeight = `${rows * step - gap}px`
+  const items = [...el.querySelectorAll('.hf-ask')]
+  if (!items.length) return
+  // Grid rows are found from the items' tops, so the cap ends at the bottom of a whole row of any column count.
+  const top = el.getBoundingClientRect().top
+  let cap = 0
+  for (const item of items) {
+    const bottom = item.getBoundingClientRect().bottom - top + el.scrollTop
+    if (bottom <= el.clientHeight + 0.5) cap = Math.max(cap, bottom)
+  }
+  if (cap > 0) el.style.maxHeight = `${cap}px`
 }
 watch(list, (el) => {
   askObserver?.disconnect()
@@ -362,7 +394,7 @@ const headline = computed(() =>
         <h3>{{ $t('Coming up') }}</h3>
         <a v-if="head('soon', '/calendar').href" :href="head('soon', '/calendar').href" target="_blank" rel="noopener noreferrer" @click="emit('open', $event, head('soon', '/calendar').href, head('soon', '/calendar').app)">{{ $t('Calendar') }}</a>
       </header>
-      <div ref="soonList" class="hf-body" @scroll.passive="moreSoon">
+      <div ref="soonList" class="hf-body hf-soon-body" @scroll.passive="moreSoon">
       <section v-for="day in days" :key="day.key" class="hf-day">
         <h4 :class="{ 'hf-today': day.today }">{{ day.label }}</h4>
         <a
@@ -740,6 +772,19 @@ const headline = computed(() =>
 .hf-ep-time b {
   font-size: var(--text-kicker);
   font-weight: 600;
+}
+
+/* Coming up: the list snaps on whole rows and hides its bar, as the request list does. */
+.hf-soon-body {
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+}
+.hf-soon-body::-webkit-scrollbar {
+  display: none;
+}
+.hf-soon-body .hf-day > h4,
+.hf-soon-body .hf-ep {
+  scroll-snap-align: start;
 }
 
 /* Requests: tiles in a grid, so a wide card never stretches one request across the screen. */
