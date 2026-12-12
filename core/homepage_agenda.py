@@ -1,4 +1,4 @@
-"""Home calendar: Sonarr and Radarr releases, linked to Jellyfin or Plex for playback."""
+"""Home calendar: Sonarr and Radarr releases (or HolyArrs when they are absent), linked to Jellyfin or Plex for playback."""
 
 from __future__ import annotations
 
@@ -19,8 +19,14 @@ from core.homepage_shared import (
     hp,
     logger,
 )
+from core.integrations.holyarrs import HolyarrsClient, HolyarrsError
 from core.integrations.jellyfin import jellyfin_auth_headers
 from core.integrations.plex import PlexClient
+
+# HolyArrs calendar requests are cut into windows this long.
+_HOLYARRS_WINDOW_DAYS = 31
+# Slot states that already hold a file.
+_HOLYARRS_HAVE_FILE = {"in_library", "better_wanted"}
 
 
 def month_calendar_span(today: date | None = None) -> tuple[date, date]:
@@ -50,25 +56,145 @@ def calendar_fetch_span(today: date | None = None) -> tuple[date, date]:
     return start, end
 
 
+def _installed(catalog: hp.ApplicationCatalog, name: str) -> bool:
+    return catalog.has(name) and catalog.get(name).is_installed()
+
+
 def homepage_calendar(host: str, scheme: str, start: date, end: date) -> dict[str, Any]:
     catalog = hp.ApplicationCatalog()
     running = hp._running_names()
     sonarr_notes: list[dict[str, Any]] = []
     radarr_notes: list[dict[str, Any]] = []
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    holyarrs_notes: list[dict[str, Any]] = []
+    # HolyArrs replaces Sonarr and Radarr; its dates only count when neither is installed.
+    holyarrs_only = _installed(catalog, "holyarrs") and not (
+        _installed(catalog, "sonarr") or _installed(catalog, "radarr")
+    )
+    with ThreadPoolExecutor(max_workers=4) as pool:
         sonarr = pool.submit(
             _collect_sonarr_calendar, catalog, running, start, end, sonarr_notes
         )
         radarr = pool.submit(
             _collect_radarr_calendar, catalog, running, start, end, radarr_notes
         )
+        holyarrs = (
+            pool.submit(
+                _collect_holyarrs_calendar,
+                catalog,
+                running,
+                start,
+                end,
+                _app_web(catalog, "holyarrs", host, scheme),
+                holyarrs_notes,
+            )
+            if holyarrs_only
+            else None
+        )
         play = pool.submit(
             _collect_play_index, catalog, running, host, scheme, start, end
         )
-        items = _link_calendar(
-            sonarr.result() + radarr.result(), catalog, host, scheme, play.result()
+        rows = sonarr.result() + radarr.result()
+        if holyarrs is not None:
+            rows += holyarrs.result()
+        items = _link_calendar(rows, catalog, host, scheme, play.result())
+    return {
+        "items": items,
+        "widgets": sonarr_notes + radarr_notes + holyarrs_notes,
+    }
+
+
+def _date_windows(start: date, end: date, days: int = _HOLYARRS_WINDOW_DAYS):
+    """Consecutive (from, to) date pairs of at most ``days`` days covering start..end."""
+    cursor = start
+    while cursor <= end:
+        stop = min(end, cursor + timedelta(days=days - 1))
+        yield cursor, stop
+        cursor = stop + timedelta(days=1)
+
+
+def _collect_holyarrs_calendar(
+    catalog: hp.ApplicationCatalog,
+    running: set[str],
+    start: date,
+    end: date,
+    web: str,
+    notes: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    if not hp._source_ready(catalog, running, "holyarrs", "calendar", notes):
+        return []
+    plugin = catalog.get("holyarrs")
+    rows: list[Any] = []
+    error: str | None = None
+    try:
+        api = HolyarrsClient(port=plugin.port)
+        for window_start, window_end in _date_windows(start, end):
+            payload = api.request(
+                "GET",
+                f"calendar?from={window_start.isoformat()}&to={window_end.isoformat()}",
+                timeout=10,
+            )
+            dates = payload.get("dates") if isinstance(payload, dict) else None
+            if not isinstance(dates, list):
+                error = "unexpected calendar payload"
+                break
+            rows.extend(dates)
+    except HolyarrsError as exc:
+        error = str(exc)[:180]
+    return _finish_source(
+        notes,
+        "calendar",
+        "holyarrs",
+        _parse_holyarrs_calendar(rows, web),
+        error,
+        "calendar is empty in this window",
+    )
+
+
+def _parse_holyarrs_calendar(rows: Any, web: str) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    if not isinstance(rows, list):
+        return items
+    base = (web or "").rstrip("/")
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        title = str(row.get("name") or "").strip() or "Title"
+        kind = "movie" if row.get("kind") == "movie" else "episode"
+        season = _as_int(row.get("season"))
+        episode = _as_int(row.get("episode"))
+        if kind == "movie":
+            detail = str(row.get("year") or "")
+        else:
+            code = (
+                f"S{season:02d}E{episode:02d}"
+                if season is not None and episode is not None
+                else ""
+            )
+            detail = " ".join(
+                part for part in (code, str(row.get("episode_name") or "")) if part
+            )
+        title_id = _as_int(row.get("title_id"))
+        url = f"{base}/library/{title_id}" if base and title_id else (
+            f"{base}/calendar" if base else ""
         )
-    return {"items": items, "widgets": sonarr_notes + radarr_notes}
+        items.append(
+            {
+                "source": "holyarrs",
+                "kind": kind,
+                "title": title,
+                "detail": detail,
+                "when": _iso_when(row.get("date")),
+                "has_file": str(row.get("state") or "") in _HOLYARRS_HAVE_FILE,
+                "_url": url,
+                "_episode_tvdb": None,
+                "_season": season,
+                "_episode": episode,
+                "_tmdb": _as_int(row.get("tmdb")),
+                "_year": _as_int(row.get("year")),
+                "_title_key": title.lower(),
+            }
+        )
+    return items
 
 
 def _collect_sonarr_calendar(
@@ -515,9 +641,8 @@ def _link_calendar(
             "detail": item.get("detail") or "",
             "when": item.get("when") or "",
             "has_file": bool(item.get("has_file")),
-            "url": _arr_item_url(
-                source, str(item.get("_slug") or ""), webs.get(source, "")
-            ),
+            "url": str(item.get("_url") or "")
+            or _arr_item_url(source, str(item.get("_slug") or ""), webs.get(source, "")),
         }
         if item.get("milestones"):
             row["milestones"] = item["milestones"]

@@ -44,7 +44,7 @@ export function useHomeCalendar({ snapshot, calendarWide, calendarPhone = ref(fa
     return calendarPhone.value ? 'day' : calendarWide.value ? 'week' : 'list'
   }
 
-  const SOURCE_NAMES = { jellyfin: 'Jellyfin', plex: 'Plex', sonarr: 'Sonarr', radarr: 'Radarr' }
+  const SOURCE_NAMES = { jellyfin: 'Jellyfin', plex: 'Plex', sonarr: 'Sonarr', radarr: 'Radarr', holyarrs: 'HolyArrs' }
   function parseWhen(value) {
     if (!value) return null
     const text = String(value)

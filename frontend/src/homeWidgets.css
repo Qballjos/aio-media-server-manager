@@ -273,7 +273,7 @@
 .home-card li.cal-row {
   --calendar-event-color: var(--color-info);
 }
-.home-card li.cal-row[data-source="radarr"] {
+.home-card li.cal-row[data-kind="movie"] {
   --calendar-event-color: var(--calendar-radarr-color);
 }
 .home-card li.cal-row.is-have {

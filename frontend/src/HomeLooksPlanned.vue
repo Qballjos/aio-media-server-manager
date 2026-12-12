@@ -24,6 +24,9 @@ const art = (url) => (url && !failed.has(url) ? url : '')
 const fail = (url) => failed.add(url)
 const heroArt = (item) => art(item.hero) || art(item.backdrop) || art(item.banner)
 
+/* ---------- week strip caption: "S2E7" for episodes, the kind for movies ---------- */
+const dayCode = (item) => String(item.line || '').split(' · ')[0]
+
 /* ---------- clicks ---------- */
 function open(item, event) {
   emit('open', item, event)
@@ -210,11 +213,17 @@ const showActions = computed(() => !props.member)
         <section v-for="day in weekDays" :key="day.key" class="hl-day" :data-day="day.key">
           <h4 class="hl-day-head">{{ day.label }}</h4>
           <div class="hl-day-posters">
-            <button v-for="item in day.items.slice(0, 3)" :key="item.key" type="button" class="hl-tile hl-tile-day" @click="open(item, $event)">
-              <img v-if="art(item.poster)" :src="art(item.poster)" alt="" loading="lazy" decoding="async" @error="fail(item.poster)" />
-              <span v-else class="hl-art-empty" aria-hidden="true"></span>
-              <span class="hl-sr">{{ item.title }}</span>
-            </button>
+            <div v-for="item in day.items.slice(0, 3)" :key="item.key" class="hl-day-item">
+              <button type="button" class="hl-tile hl-tile-day" @click="open(item, $event)">
+                <img v-if="art(item.poster)" :src="art(item.poster)" alt="" loading="lazy" decoding="async" @error="fail(item.poster)" />
+                <span v-else class="hl-art-empty" aria-hidden="true"></span>
+                <span class="hl-sr">{{ item.title }}</span>
+              </button>
+              <span class="hl-day-cap" aria-hidden="true">
+                <strong class="hl-day-title">{{ item.title }}</strong>
+                <span class="hl-day-code">{{ dayCode(item) }}</span>
+              </span>
+            </div>
             <span v-if="day.items.length > 3" class="hl-muted">{{ $t('{count} more', { count: day.items.length - 3 }) }}</span>
             <span v-if="!day.items.length" class="hl-muted">{{ $t('Nothing') }}</span>
           </div>
@@ -553,6 +562,32 @@ const showActions = computed(() => !props.member)
 .hl-tile-day {
   aspect-ratio: 2 / 3;
   width: 100%;
+}
+.hl-day-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.hl-day-cap {
+  display: block;
+  min-width: 0;
+  font-size: var(--text-kicker);
+  line-height: 1.25;
+}
+.hl-day-title,
+.hl-day-code {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hl-day-title {
+  font-weight: 600;
+  color: var(--text-main);
+}
+.hl-day-code {
+  color: var(--text-muted);
 }
 
 /* Calendar: timeline */

@@ -1727,3 +1727,118 @@ def test_seerr_media_details_cache_keeps_titled_results_only(monkeypatch):
     for _ in range(2):
         assert homepage_seerr._seerr_media_details(plugin, {}, "movie", 2) == {}
     assert calls == [1, 2, 2]
+
+
+def _holyarrs_calendar_client(rows_by_from, calls, fail=False):
+    """Fake HolyArrs client: rows_by_from maps a window's from date to its dates."""
+
+    def request(method, path, data=None, timeout=0):
+        calls.append(path)
+        if fail:
+            from core.integrations.holyarrs import HolyarrsError
+
+            raise HolyarrsError("HolyArrs could not GET calendar.")
+        start = path.split("from=")[1].split("&")[0]
+        return {"dates": rows_by_from.get(start, [])}
+
+    return SimpleNamespace(request=request)
+
+
+def test_homepage_calendar_uses_holyarrs_when_arrs_absent(tmp_path):
+    from core.homepage_agenda import homepage_calendar
+
+    catalog = FakeCatalog([_plugin("holyarrs", 6262, tmp_path)])
+    calls: list[str] = []
+    row = {
+        "title_id": 9,
+        "name": "Sheriff Country",
+        "year": 2025,
+        "kind": "episode",
+        "date": "2026-12-12T01:00:00Z",
+        "season": 2,
+        "episode": 7,
+        "episode_name": "Stand Your Ground",
+        "tmdb": "253391",
+        "state": "better_wanted",
+    }
+    movie = {
+        "title_id": 12,
+        "name": "Example Movie",
+        "year": 2026,
+        "kind": "movie",
+        "date": "2027-01-05T00:00:00Z",
+        "tmdb": "555",
+        "state": "wanted",
+    }
+    with (
+        patch("core.homepage.ApplicationCatalog", return_value=catalog),
+        patch("core.homepage._running_names", return_value={"holyarrs"}),
+        patch(
+            "core.homepage_agenda.HolyarrsClient",
+            return_value=_holyarrs_calendar_client(
+                {"2026-12-01": [row], "2027-01-01": [movie]}, calls
+            ),
+        ),
+    ):
+        # 40 days crosses the 31-day window, so two requests go out.
+        snap = homepage_calendar(
+            "host.local", "http", date(2026, 12, 1), date(2027, 1, 9)
+        )
+    assert calls == [
+        "calendar?from=2026-12-01&to=2026-12-31",
+        "calendar?from=2027-01-01&to=2027-01-09",
+    ]
+    episode, film = snap["items"][0], snap["items"][1]
+    assert episode["source"] == "holyarrs"
+    assert episode["kind"] == "episode"
+    assert episode["title"] == "Sheriff Country"
+    assert episode["detail"] == "S02E07 Stand Your Ground"
+    assert episode["has_file"] is True
+    assert episode["when"] == "2026-12-12T01:00:00Z"
+    assert episode["url"] == "http://host.local:6262/library/9"
+    assert film["kind"] == "movie"
+    assert film["has_file"] is False
+    assert film["url"] == "http://host.local:6262/library/12"
+    note = next(item for item in snap["widgets"] if item["source"] == "holyarrs")
+    assert note["state"] == "ok"
+    assert note["count"] == 2
+
+
+def test_homepage_calendar_holyarrs_failure_does_not_break(tmp_path):
+    from core.homepage_agenda import homepage_calendar
+
+    catalog = FakeCatalog([_plugin("holyarrs", 6262, tmp_path)])
+    with (
+        patch("core.homepage.ApplicationCatalog", return_value=catalog),
+        patch("core.homepage._running_names", return_value={"holyarrs"}),
+        patch(
+            "core.homepage_agenda.HolyarrsClient",
+            return_value=_holyarrs_calendar_client({}, [], fail=True),
+        ),
+    ):
+        snap = homepage_calendar("host.local", "http", date(2026, 12, 1), date(2026, 12, 7))
+    assert snap["items"] == []
+    note = next(item for item in snap["widgets"] if item["source"] == "holyarrs")
+    assert note["state"] == "error"
+
+
+def test_homepage_calendar_ignores_holyarrs_when_sonarr_installed(tmp_path):
+    from core.homepage_agenda import homepage_calendar
+
+    catalog = FakeCatalog(
+        [_plugin("holyarrs", 6262, tmp_path), _plugin("sonarr", 8989, tmp_path)]
+    )
+    calls: list[str] = []
+    with (
+        patch("core.homepage.ApplicationCatalog", return_value=catalog),
+        patch("core.homepage._running_names", return_value={"holyarrs", "sonarr"}),
+        patch("core.homepage.get_application_api_key", return_value="k"),
+        patch("core.homepage._fetch_json", return_value=([], None)),
+        patch(
+            "core.homepage_agenda.HolyarrsClient",
+            return_value=_holyarrs_calendar_client({}, calls),
+        ),
+    ):
+        snap = homepage_calendar("host.local", "http", date(2026, 12, 1), date(2026, 12, 7))
+    assert calls == []
+    assert not any(item["source"] == "holyarrs" for item in snap["widgets"])
