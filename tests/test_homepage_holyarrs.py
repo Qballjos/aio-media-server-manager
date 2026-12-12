@@ -1,3 +1,6 @@
+import pytest
+from fastapi import HTTPException
+
 from core import homepage_holyarrs as hh
 from core.integrations.holyarrs import HolyarrsError
 
@@ -148,3 +151,138 @@ def test_ready_title_opens_in_plex_by_name_and_year(monkeypatch):
     assert url == "http://nas:32400/web/index.html#!/server/abc/details?key=%2Flibrary%2Fmetadata%2F2"
     # Not in Plex: open Plex itself.
     assert hh._play_link({"name": "Other"}, "nas", "http") == ("http://nas:32400", "plex")
+
+
+
+class _Paged(_Api):
+    """HolyArrs with several pages of each list; every request is recorded in `calls`."""
+
+    calls: list[str] = []
+
+    def request(self, method, path, data=None, timeout=0):
+        _Paged.calls.append(path)
+        if path == "home":
+            return {"arrived": [{"name": f"Show {n}", "line": "x", "href": f"/library/{n}"} for n in range(15)]}
+        if path.startswith("calendar"):
+            return {"dates": [{"name": "Later", "kind": "episode", "date": "2026-12-20T01:00:00Z"}]}
+        if path.startswith("asks"):
+            limit = int(path.split("limit=")[1])
+            return {"asks": [{"id": n, "name": f"Ask {n}", "state": "asked", "asked_by": {"name": "A"}} for n in range(limit)]}
+        raise HolyarrsError(path)
+
+
+@pytest.fixture
+def paged(monkeypatch):
+    _Paged.calls = []
+    monkeypatch.setattr(hh, "ApplicationCatalog", _Catalog)
+    monkeypatch.setattr(hh, "HolyarrsClient", _Paged)
+    monkeypatch.setattr(hh, "_play_link", lambda row, host, scheme: ("https://play/" + str(row.get("name")), "jellyfin"))
+    return _Paged
+
+
+def test_new_pages_slice_the_same_list(paged):
+    first = hh.homepage_holyarrs_page("new", 1)
+    second = hh.homepage_holyarrs_page("new", 2)
+    third = hh.homepage_holyarrs_page("new", 3)
+
+    assert [row["name"] for row in first["items"]] == [f"Show {n}" for n in range(12)]
+    assert first["done"] is False
+    assert [row["name"] for row in second["items"]] == ["Show 12", "Show 13", "Show 14"]
+    assert second["done"] is False
+    assert third == {"items": [], "done": True}
+
+
+def test_soon_page_moves_the_window_two_weeks_on(paged):
+    from datetime import date, timedelta
+
+    start = date.today() + timedelta(days=hh._SOON_DAYS)
+    end = start + timedelta(days=hh._SOON_DAYS)
+
+    hh.homepage_holyarrs_page("soon", 2)
+
+    assert f"calendar?from={start}&to={end}" in paged.calls
+
+
+def test_asks_page_slices_and_fetches_enough_rows(paged):
+    page = hh.homepage_holyarrs_page("asks", 2)
+
+    assert [row["name"] for row in page["items"]] == [f"Ask {n}" for n in range(8, 16)]
+    assert paged.calls == ["asks?limit=80"]
+    assert page["done"] is False
+
+
+def test_play_links_only_for_available_rows_in_the_slice(monkeypatch):
+    class _Ready(_Paged):
+        def request(self, method, path, data=None, timeout=0):
+            if path.startswith("asks"):
+                return {"asks": [{"id": 1, "name": "Ready", "state": "available"}, {"id": 2, "name": "Wait", "state": "asked"}]}
+            return super().request(method, path, data, timeout)
+
+    linked = []
+    monkeypatch.setattr(hh, "ApplicationCatalog", _Catalog)
+    monkeypatch.setattr(hh, "HolyarrsClient", _Ready)
+    monkeypatch.setattr(hh, "_play_link", lambda row, host, scheme: (linked.append(row["name"]) or "https://play", "jellyfin"))
+
+    page = hh.homepage_holyarrs_page("asks", 1)
+
+    assert linked == ["Ready"]
+    assert page["items"][0]["play_url"] == "https://play"
+    assert "play_url" not in page["items"][1]
+    assert page["done"] is True
+
+
+def test_paged_feed_is_empty_without_holyarrs(monkeypatch):
+    monkeypatch.setattr(hh, "ApplicationCatalog", lambda: _Catalog(False))
+
+    assert hh.homepage_holyarrs_page("new", 2) == {"items": [], "done": True}
+
+
+def test_snapshot_still_shows_page_one(paged):
+    out = hh.homepage_holyarrs()
+
+    assert len(out["new"]) == 12
+    assert [row["name"] for row in out["asks"]][:2] == ["Ask 0", "Ask 1"]
+    assert len(out["asks"]) == hh._ASKS_MAX
+
+
+def test_holyarrs_page_route_needs_an_admin_and_returns_pages(monkeypatch, setup_complete):
+    from fastapi.testclient import TestClient
+
+    from api.app import create_app
+    from core.auth import auth_manager
+
+    def fake_auth(request):
+        if request.headers.get("Authorization") != "Bearer ok":
+            raise HTTPException(401, "no")
+
+    monkeypatch.setattr(auth_manager, "authenticate_request", fake_auth)
+    monkeypatch.setattr(
+        "api.routers.homepage.homepage_holyarrs_page",
+        lambda kind, page, host, scheme: {"items": [{"name": kind, "page": page}], "done": False},
+    )
+    client = TestClient(create_app())
+
+    denied = client.get("/api/homepage/holyarrs/soon?page=2")
+    ok = client.get("/api/homepage/holyarrs/soon?page=2", headers={"Authorization": "Bearer ok"})
+    bad_kind = client.get("/api/homepage/holyarrs/other", headers={"Authorization": "Bearer ok"})
+
+    assert denied.status_code == 401
+    assert ok.json() == {"items": [{"name": "soon", "page": 2}], "done": False}
+    assert bad_kind.status_code == 422
+
+
+def test_holyarrs_page_route_reports_holyarrs_outage(monkeypatch, setup_complete):
+    from fastapi.testclient import TestClient
+
+    from api.app import create_app
+    from core.auth import auth_manager
+
+    monkeypatch.setattr(auth_manager, "authenticate_request", lambda request: None)
+
+    def down(kind, page, host, scheme):
+        raise HolyarrsError("down")
+
+    monkeypatch.setattr("api.routers.homepage.homepage_holyarrs_page", down)
+    client = TestClient(create_app())
+
+    assert client.get("/api/homepage/holyarrs/new?page=2").status_code == 502

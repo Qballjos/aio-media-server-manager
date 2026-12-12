@@ -160,60 +160,115 @@ def holyarrs_installed(catalog: ApplicationCatalog | None = None) -> bool:
     return (catalog or ApplicationCatalog()).get("holyarrs").is_installed()
 
 
+_SOON_PAGES = 26
+_ASKS_FETCH = 40
+_ASKS_FETCH_MAX = 500
+
+
+def _new_page(api: HolyarrsClient, page: int, host: str, scheme: str) -> tuple[list[dict[str, Any]], bool]:
+    """One slice of what arrived; a later page slices the same list HolyArrs gives Home."""
+    home = api.request("GET", "home", timeout=_TIMEOUT)
+    # A new season is news too, when nothing new has been added.
+    news = home.get("arrived") or home.get("new_seasons") or []
+    start = (page - 1) * _NEW_MAX
+    shown = news[start : start + _NEW_MAX]
+    items = [_title(row) for row in shown]
+    # Titles that arrived are in the library, so they open where you watch them.
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        links = list(pool.map(lambda row: _play_link(row, host, scheme), shown))
+    for item, (url, app) in zip(items, links):
+        if url:
+            item["play_url"], item["play_app"] = url, app
+    return items, not shown
+
+
+def _soon_page(api: HolyarrsClient, page: int, host: str, scheme: str) -> tuple[list[dict[str, Any]], bool]:
+    """The releases in one two-week window; page 1 is the next two weeks, each later page the two weeks after."""
+    start = date.today() + timedelta(days=_SOON_DAYS * (page - 1))
+    end = start + timedelta(days=_SOON_DAYS)
+    dates = api.request("GET", f"calendar?from={start}&to={end}", timeout=_TIMEOUT)
+    rows = sorted(dates.get("dates") or [], key=lambda row: row.get("date") or "")
+    items = [_soon(row) for row in rows[:_SOON_MAX]]
+    # An episode that is already in the library opens where you watch it.
+    for item in items:
+        if item["state"] in _HAVE_FILE:
+            item["play_url"], item["play_app"] = _play_link(
+                {"name": item["name"], "tmdb_id": item["tmdb_id"]}, host, scheme
+            )
+    return items, page >= _SOON_PAGES or not rows
+
+
+def _asks_rows(api: HolyarrsClient, page: int) -> tuple[list[dict[str, Any]], int, bool]:
+    """Deduplicated, not-turned-down requests up to the page's end; how many wait for a decision; whether HolyArrs ran out."""
+    fetch = min(_ASKS_FETCH * page, _ASKS_FETCH_MAX)
+    asks = api.request("GET", f"asks?limit={fetch}", timeout=_TIMEOUT)
+    raw = asks.get("asks") or []
+    rows: list[dict[str, Any]] = []
+    seen = set()
+    for row in raw:
+        # Two people can ask for the same title; Home shows it once.
+        key = (row.get("kind"), row.get("title_id") or row.get("name"))
+        if row.get("state") == "turned_down" or key in seen:
+            continue
+        seen.add(key)
+        rows.append(row)
+    waiting = sum(1 for row in rows if row.get("state") == "asked")
+    return rows, waiting, len(raw) < fetch
+
+
+def _asks_page(api: HolyarrsClient, page: int, host: str, scheme: str) -> tuple[list[dict[str, Any]], bool, int]:
+    rows, waiting, ran_out = _asks_rows(api, page)
+    start = (page - 1) * _ASKS_MAX
+    shown = rows[start : start + _ASKS_MAX]
+    items = [_ask(row) for row in shown]
+    for item, row in zip(items, shown):
+        if row.get("state") == "available":
+            item["play_url"], item["play_app"] = _play_link(row, host, scheme)
+    return items, ran_out and start + _ASKS_MAX >= len(rows), waiting
+
+
+def holyarrs_installed(catalog: ApplicationCatalog | None = None) -> bool:
+    return (catalog or ApplicationCatalog()).get("holyarrs").is_installed()
+
+
 def homepage_holyarrs(host: str = "127.0.0.1", scheme: str = "http") -> dict[str, Any]:
     """The three HolyArrs widgets in one answer; a part HolyArrs cannot give stays empty."""
     plugin = ApplicationCatalog().get("holyarrs")
     if not plugin.is_installed():
         return {"available": False, "new": [], "soon": [], "asks": [], "waiting": 0}
     api = HolyarrsClient(port=plugin.port)
-    today = date.today()
     out: dict[str, Any] = {"available": True, "new": [], "soon": [], "asks": [], "waiting": 0}
     try:
-        home = api.request("GET", "home", timeout=_TIMEOUT)
-        # A new season is news too, when nothing new has been added.
-        news = home.get("arrived") or home.get("new_seasons") or []
-        shown = news[:_NEW_MAX]
-        out["new"] = [_title(row) for row in shown]
-        # Titles that arrived are in the library, so they open where you watch them.
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            links = list(pool.map(lambda row: _play_link(row, host, scheme), shown))
-        for item, (url, app) in zip(out["new"], links):
-            if url:
-                item["play_url"], item["play_app"] = url, app
+        out["new"], _done = _new_page(api, 1, host, scheme)
     except HolyarrsError:
         out["available"] = False
     try:
-        end = today + timedelta(days=_SOON_DAYS)
-        dates = api.request("GET", f"calendar?from={today}&to={end}", timeout=_TIMEOUT)
-        rows = sorted(dates.get("dates") or [], key=lambda row: row.get("date") or "")
-        out["soon"] = [_soon(row) for row in rows[:_SOON_MAX]]
-        # An episode that is already in the library opens where you watch it.
-        for item in out["soon"]:
-            if item["state"] in _HAVE_FILE:
-                item["play_url"], item["play_app"] = _play_link(
-                    {"name": item["name"], "tmdb_id": item["tmdb_id"]}, host, scheme
-                )
+        out["soon"], _done = _soon_page(api, 1, host, scheme)
     except HolyarrsError:
         pass
     try:
-        asks = api.request("GET", "asks?limit=40", timeout=_TIMEOUT)
-        rows = []
-        seen = set()
-        for row in asks.get("asks") or []:
-            # Two people can ask for the same title; Home shows it once.
-            key = (row.get("kind"), row.get("title_id") or row.get("name"))
-            if row.get("state") == "turned_down" or key in seen:
-                continue
-            seen.add(key)
-            rows.append(row)
-        out["waiting"] = sum(1 for row in rows if row.get("state") == "asked")
-        out["asks"] = [_ask(row) for row in rows[:_ASKS_MAX]]
-        for shown, row in zip(out["asks"], rows[:_ASKS_MAX]):
-            if row.get("state") == "available":
-                shown["play_url"], shown["play_app"] = _play_link(row, host, scheme)
+        out["asks"], _done, out["waiting"] = _asks_page(api, 1, host, scheme)
     except HolyarrsError:
         pass
     return out
+
+
+HOLYARRS_FEEDS = ("new", "soon", "asks")
+
+
+def homepage_holyarrs_page(kind: str, page: int, host: str = "127.0.0.1", scheme: str = "http") -> dict[str, Any]:
+    """One later page of a HolyArrs widget ('new', 'soon' or 'asks'). Raises HolyarrsError when HolyArrs cannot answer."""
+    plugin = ApplicationCatalog().get("holyarrs")
+    if not plugin.is_installed():
+        return {"items": [], "done": True}
+    api = HolyarrsClient(port=plugin.port)
+    if kind == "new":
+        items, done = _new_page(api, page, host, scheme)
+    elif kind == "soon":
+        items, done = _soon_page(api, page, host, scheme)
+    else:
+        items, done, _waiting = _asks_page(api, page, host, scheme)
+    return {"items": items, "done": done or not items}
 
 
 def holyarrs_art(path: str) -> tuple[bytes | None, str]:

@@ -156,9 +156,11 @@ const weekday = (date) => date.toLocaleDateString(regionLocale(), { weekday: 'sh
             <span class="aa-still">
               <img v-if="item.image" :src="item.image" alt="" loading="lazy" />
               <em v-if="time(item)">{{ time(item) }}</em>
-              <i v-if="item.mark !== 'planned'" class="aa-dot" :class="item.mark" role="img" :aria-label="item.mark === 'have' ? $t('In library') : $t('Missing')"></i>
             </span>
-            <b>{{ item.name }}</b>
+            <span class="aa-title">
+              <b>{{ item.name }}</b>
+              <i v-if="item.mark !== 'planned'" class="aa-dot" :class="item.mark" role="img" :title="item.mark === 'have' ? $t('In library') : $t('Missing')" :aria-label="item.mark === 'have' ? $t('In library') : $t('Missing')"></i>
+            </span>
             <small>{{ detail(item) }}</small>
           </a>
         </div>
@@ -348,11 +350,14 @@ const weekday = (date) => date.toLocaleDateString(regionLocale(), { weekday: 'sh
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+.aa-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
 .aa-dot {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  z-index: 1;
+  flex: none;
   width: 9px;
   height: 9px;
   border-radius: 50%;
@@ -366,6 +371,7 @@ const weekday = (date) => date.toLocaleDateString(regionLocale(), { weekday: 'sh
   white-space: nowrap;
 }
 .aa-card b {
+  min-width: 0;
   font-size: var(--text-body);
   font-weight: 700;
 }

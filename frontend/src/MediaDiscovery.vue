@@ -29,6 +29,13 @@ import MemberResume from './MemberResume.vue'
 import MemberRequests from './MemberRequests.vue'
 import { t } from './i18n/index.js'
 import { apiJson } from './api.js'
+import {
+  memberRecentRow,
+  memberRequestRow,
+  useNewLooks,
+  useRequestLooks,
+  useUpcomingLooks,
+} from './composables/useLookFeeds.js'
 
 const props = defineProps({ accountId: { type: String, required: true }, displayName: String })
 const layouts = ref(readMemberLayouts(props.accountId))
@@ -97,6 +104,10 @@ const MEMBER_NEW_LOOKS = ['newCarousel', 'newBillboard', 'newPosters', 'newBanne
 const MEMBER_TREND_LOOKS = ['trendTop', 'trendMosaic', 'trendSpotlight']
 const MEMBER_PLANNED_LOOKS = ['reqPipeline', 'reqTiles', 'calWeek', 'calTimeline', 'calNext']
 const lookRows = ref({ recent: [], requests: [], calendar: [] })
+// Later pages of the same three member feeds: page 1 is what the loaders below fetch, the looks ask for the rest.
+const recentLooks = useNewLooks(computed(() => lookRows.value.recent), 'member')
+const requestLooks = useRequestLooks(computed(() => lookRows.value.requests), 'member')
+const calendarLooks = useUpcomingLooks(computed(() => lookRows.value.calendar), 'member')
 const wanted = (ids) => computed(() => pickerOpen.value || layout.value.some((item) => ids.includes(item.id)))
 const wantRecent = wanted(MEMBER_NEW_LOOKS)
 const wantRequests = wanted(['reqPipeline', 'reqTiles'])
@@ -106,10 +117,7 @@ async function loadRecentLook() {
   try {
     const { res, data } = await apiJson('/api/media-discovery/recent?page=1')
     if (!res.ok) return
-    lookRows.value.recent = data.items.map((item) => ({
-      ...item,
-      poster: `/api/media-discovery/recent/art/${encodeURIComponent(item.id)}`,
-    }))
+    lookRows.value.recent = data.items.map(memberRecentRow)
   } catch (_) {
     /* the looks keep what they had */
   }
@@ -118,11 +126,7 @@ async function loadRequestsLook() {
   try {
     const { res, data } = await apiJson('/api/media-discovery/requests?page=1')
     // The looks read asked, approved and available; the API sends pending, approved or declined.
-    if (res.ok)
-      lookRows.value.requests = data.items.map((item) => ({
-        ...item,
-        status: item.available ? 'available' : item.status === 'pending' ? 'asked' : item.status,
-      }))
+    if (res.ok) lookRows.value.requests = data.items.map(memberRequestRow)
   } catch (_) {
     /* the looks keep what they had */
   }
@@ -142,10 +146,10 @@ watch(wantRequests, (on) => on && loadRequestsLook(), { immediate: true })
 watch(wantCalendar, (on) => on && loadCalendarLook(), { immediate: true })
 const lookDetails = ref(null)
 
-const memberRecent = computed(() => looks.memberNewItems(lookRows.value.recent))
+const memberRecent = computed(() => looks.memberNewItems(recentLooks.rows.value))
 const memberTrending = computed(() => looks.memberTrendingItems(trending.value))
-const memberRequests = computed(() => looks.memberRequestItems(lookRows.value.requests))
-const memberCalendar = computed(() => looks.memberCalendarItems(lookRows.value.calendar))
+const memberRequests = computed(() => looks.memberRequestItems(requestLooks.rows.value))
+const memberCalendar = computed(() => looks.memberCalendarItems(calendarLooks.rows.value))
 const MEMBER_ITEMS = {
   newCarousel: memberRecent,
   newBillboard: memberRecent,
@@ -163,6 +167,14 @@ const MEMBER_ITEMS = {
 }
 function memberItemsOf(id) {
   return MEMBER_ITEMS[id]?.value ?? []
+}
+/** A member look asked for more: the next page of its feed. Single-title looks have none. */
+function moreMemberFor(id) {
+  if (MEMBER_NEW_LOOKS.includes(id)) return recentLooks.more()
+  if (MEMBER_TREND_LOOKS.includes(id)) return hasMore.value ? loadTrending() : undefined
+  if (id === 'reqPipeline' || id === 'reqTiles') return requestLooks.more()
+  if (id === 'calWeek' || id === 'calTimeline') return calendarLooks.more()
+  return undefined
 }
 /** Newly available titles open the member's detail page; trending, request and calendar titles open the title dialog. */
 function openRecentLook(item) {
@@ -465,13 +477,13 @@ watch(() => route.query.media, openLinkedMedia)
         ><MemberRequests :key="requestRevision" @report-sent="reportRevision += 1"
       /></template>
       <template v-for="id in MEMBER_NEW_LOOKS" #[id] :key="id">
-        <HomeLooksMedia :look="id" :items="memberItemsOf(id)" member @open="openRecentLook" />
+        <HomeLooksMedia :look="id" :items="memberItemsOf(id)" member @open="openRecentLook" @more="moreMemberFor(id)" />
       </template>
       <template v-for="id in MEMBER_TREND_LOOKS" #[id] :key="id">
-        <HomeLooksMedia :look="id" :items="memberItemsOf(id)" member @open="openMemberTitle" />
+        <HomeLooksMedia :look="id" :items="memberItemsOf(id)" member @open="openMemberTitle" @more="moreMemberFor(id)" />
       </template>
       <template v-for="id in MEMBER_PLANNED_LOOKS" #[id] :key="id">
-        <HomeLooksPlanned :look="id" :items="memberItemsOf(id)" member @open="openMemberTitle" />
+        <HomeLooksPlanned :look="id" :items="memberItemsOf(id)" member @open="openMemberTitle" @more="moreMemberFor(id)" />
       </template>
       <template #resume><MemberResume /></template>
       <template #recent><MemberRecent @report-sent="reportRevision += 1" /></template>

@@ -212,10 +212,13 @@ export function useHomeRails({
     let loading = false
     // A filter that matches nothing on the pages so far hides the rail; fetch a few pages blind to find matches.
     let blindPages = 0
-    async function load() {
+    // `force` (a look asking for more) skips the rail's scroll check; the shared loading and end guards still apply.
+    async function load(force = false) {
       const rail = railRef.value
       if (loading || done) return
-      if (rail) {
+      if (force) {
+        // Fetched for a look, not for the rail.
+      } else if (rail) {
         blindPages = 0
         if (rail.scrollWidth - rail.scrollLeft - rail.clientWidth > rail.clientWidth) return
       } else if (++blindPages > 5) {
@@ -238,13 +241,18 @@ export function useHomeRails({
         loading = false
       }
       // A filtered rail, or a page of titles the rail already shows, can still end inside the screen; keep going.
-      if (loaded) nextTick(load)
+      // A look asking for more is asked again by its own component when the new rows arrive.
+      if (loaded && !force) nextTick(load)
     }
     return load
   }
-  const loadMoreTrending = railPager(trendingRail, trendingMore, '/api/homepage/trending', 1)
+  const trendingPager = railPager(trendingRail, trendingMore, '/api/homepage/trending', 1)
+  // Rails ask for a page as they scroll; the trending looks ask directly and share the same pages and filter.
+  const loadMoreTrending = () => trendingPager(false)
+  const loadMoreTrendingLook = () => trendingPager(true)
   // Jellyfin's title pages start over from the newest, so the snapshot's tiles come again and are skipped.
-  const loadMoreRecent = railPager(recentRail, recentMore, '/api/homepage/recent', 0)
+  const recentPager = railPager(recentRail, recentMore, '/api/homepage/recent', 0)
+  const loadMoreRecent = () => recentPager(false)
   // A rail wide enough to show every tile never scrolls, so also check when it appears or the filter changes.
   watch([trendingRail, trendingFilter], () => nextTick(loadMoreTrending))
   watch(recentRail, () => nextTick(loadMoreRecent))
@@ -271,6 +279,7 @@ export function useHomeRails({
     recentRail,
     trendingRail,
     loadMoreTrending,
+    loadMoreTrendingLook,
     loadMoreRecent,
     recentDetail,
   }

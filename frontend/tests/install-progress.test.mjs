@@ -4,6 +4,7 @@ import { useHomeRequests } from '../src/composables/useHomeRequests.js'
 import { useHomeSearch } from '../src/composables/useHomeSearch.js'
 import { useHomeStatus } from '../src/composables/useHomeStatus.js'
 import { useHomeRails } from '../src/composables/useHomeRails.js'
+import { useNewLooks, useRequestLooks, useUpcomingLooks } from '../src/composables/useLookFeeds.js'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { setImmediate } from 'node:timers/promises'
@@ -26,6 +27,9 @@ function setup(file, exports, apiRequest) {
     useHomeCalendar,
     useHomeDownloads,
     useHomeRails,
+    useNewLooks,
+    useRequestLooks,
+    useUpcomingLooks,
     useHomeRequests,
     useHomeSearch,
     useHomeStatus,

@@ -8,7 +8,7 @@ const props = defineProps({
   items: { type: Array, default: () => [] },
   member: { type: Boolean, default: false },
 })
-const emit = defineEmits(['open'])
+const emit = defineEmits(['open', 'more'])
 
 const POSTER = ['poster', 'backdrop', 'hero', 'banner']
 const WIDE = ['hero', 'backdrop', 'poster']
@@ -62,6 +62,8 @@ function check() {
   const view = vertical.value ? el.clientHeight : el.clientWidth
   const total = vertical.value ? el.scrollHeight : el.scrollWidth
   more.value = total - (pos + view) > 4
+  // Near the end, or not filling the box: ask for the next page. The parent does nothing when none is left.
+  if (total - (pos + view) <= view) emit('more')
 }
 
 // The cover nearest the middle of the carousel is drawn large.

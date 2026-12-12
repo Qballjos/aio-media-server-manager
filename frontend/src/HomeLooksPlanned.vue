@@ -3,7 +3,7 @@
  * Draws one Home widget look from the shared item shape (see homeLooks.js). Each look is a plain view over `items`;
  * artwork is optional and falls back to a neutral block when it is missing or fails to load.
  */
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { regionLocale } from './regionLocale.js'
 
@@ -12,7 +12,25 @@ const props = defineProps({
   items: { type: Array, default: () => [] },
   member: { type: Boolean, default: false },
 })
-const emit = defineEmits(['open'])
+const emit = defineEmits(['open', 'more'])
+// The scrolling lists (requests and the calendar) ask for their next page near the end, and once when they do not fill.
+const scroller = ref(null)
+function nearEnd(el) {
+  if (!el) return
+  const vertical = el.scrollHeight > el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1
+  const pos = vertical ? el.scrollTop : el.scrollLeft
+  const view = vertical ? el.clientHeight : el.clientWidth
+  const total = vertical ? el.scrollHeight : el.scrollWidth
+  if (total - (pos + view) <= view) emit('more')
+}
+function onScroll(event) {
+  nearEnd(event.currentTarget)
+}
+watch(
+  () => props.items,
+  () => nextTick(() => nearEnd(scroller.value)),
+)
+onMounted(() => nextTick(() => nearEnd(scroller.value)))
 const { t: $t } = useI18n()
 
 const DAY = 24 * 60 * 60 * 1000
@@ -166,7 +184,7 @@ const showActions = computed(() => !props.member)
     <!-- Requests: three columns, stacked when the card is narrow -->
     <template v-if="look === 'reqPipeline'">
       <p v-if="!list.length" class="hl-empty">{{ $t('Nothing here yet') }}</p>
-      <div v-else class="hl-scroll hl-pipe" role="region" tabindex="0" :aria-label="$t('Request progress')">
+      <div v-else class="hl-scroll hl-pipe" role="region" tabindex="0" :aria-label="$t('Request progress')" ref="scroller" @scroll="onScroll">
         <section v-for="col in columns" :key="col.id" class="hl-col" :data-stage="col.id">
           <h4 class="hl-col-head">
             <span>{{ col.title }}</span>
@@ -196,7 +214,7 @@ const showActions = computed(() => !props.member)
     <!-- Requests as poster tiles with a status ribbon -->
     <template v-else-if="look === 'reqTiles'">
       <p v-if="!list.length" class="hl-empty">{{ $t('Nothing here yet') }}</p>
-      <div v-else class="hl-scroll hl-tiles" role="region" tabindex="0" :aria-label="$t('Poster tiles')">
+      <div v-else class="hl-scroll hl-tiles" role="region" tabindex="0" :aria-label="$t('Poster tiles')" ref="scroller" @scroll="onScroll">
         <button v-for="item in list" :key="item.key" type="button" class="hl-tile" @click="open(item, $event)">
           <img v-if="art(item.poster)" :src="art(item.poster)" alt="" loading="lazy" decoding="async" @error="fail(item.poster)" />
           <span v-else class="hl-art-empty" aria-hidden="true"></span>
@@ -209,7 +227,7 @@ const showActions = computed(() => !props.member)
 
     <template v-else-if="look === 'calWeek'">
       <p v-if="!dated.length" class="hl-empty">{{ $t('Nothing here yet') }}</p>
-      <div v-else class="hl-scroll hl-week" role="region" tabindex="0" :aria-label="$t('Next seven days')">
+      <div v-else class="hl-scroll hl-week" role="region" tabindex="0" :aria-label="$t('Next seven days')" ref="scroller" @scroll="onScroll">
         <section v-for="day in weekDays" :key="day.key" class="hl-day" :data-day="day.key">
           <h4 class="hl-day-head">{{ day.label }}</h4>
           <div class="hl-day-posters">
@@ -234,7 +252,7 @@ const showActions = computed(() => !props.member)
     <!-- Calendar: posters along a timeline, grouped by day -->
     <template v-else-if="look === 'calTimeline'">
       <p v-if="!dayGroups.length" class="hl-empty">{{ $t('Nothing here yet') }}</p>
-      <div v-else class="hl-scroll hl-timeline" role="region" tabindex="0" :aria-label="$t('Poster timeline')">
+      <div v-else class="hl-scroll hl-timeline" role="region" tabindex="0" :aria-label="$t('Poster timeline')" ref="scroller" @scroll="onScroll">
         <section v-for="group in dayGroups" :key="group.key" class="hl-slot">
           <h4 class="hl-day-head">{{ fmtDay(group.when) }}</h4>
           <button v-for="entry in group.items" :key="entry.item.key" type="button" class="hl-tile hl-tile-tl" @click="open(entry.item, $event)">

@@ -51,6 +51,7 @@ import { formatBytes, formatUptime } from './format.js'
 import { t } from './i18n/index.js'
 import { useHomeDownloads } from './composables/useHomeDownloads.js'
 import { useHomeRails } from './composables/useHomeRails.js'
+import { useNewLooks, useRequestLooks, useUpcomingLooks } from './composables/useLookFeeds.js'
 import { useHomeRequests } from './composables/useHomeRequests.js'
 import { useHomeSearch } from './composables/useHomeSearch.js'
 import { useHomeStatus } from './composables/useHomeStatus.js'
@@ -178,6 +179,7 @@ const {
   recentRail,
   trendingRail,
   loadMoreTrending,
+  loadMoreTrendingLook,
   loadMoreRecent,
   recentDetail,
 } = useHomeRails({ snapshot, withPublicUrls, mediaTypeMatches, apiRequest, readJson })
@@ -629,11 +631,19 @@ const {
 } = useHomeStatus({ snapshot, gridLayout: statusLayout, formatSpeed, apiRequest, readJson })
 watch(statusNeeded, (on) => on && loadStatus())
 
-/** Inputs for the looks' adapters. Feeds are polled as before; the looks only read them. */
+// Later pages for the looks, one pager per feed type and source. Page 1 is the snapshot; the looks ask for more.
+const arrNewLooks = useNewLooks(computed(() => arrFeed.value.new || []), 'arr')
+const holyNewLooks = useNewLooks(computed(() => holyFeed.value.new || []), 'holy')
+const arrRequestLooks = useRequestLooks(computed(() => arrFeed.value.asks || []), 'arr')
+const holyRequestLooks = useRequestLooks(computed(() => holyFeed.value.asks || []), 'holy')
+const arrUpcomingLooks = useUpcomingLooks(computed(() => arrFeed.value.soon || []), 'arr')
+const holyUpcomingLooks = useUpcomingLooks(computed(() => holyFeed.value.soon || []), 'holy')
+
+/** Inputs for the looks' adapters. Feeds are polled as before; the looks only read them, with their later pages added. */
 const lookCtx = computed(() => ({
   holyOnly: holyOnly.value,
-  arrFeed: arrFeed.value,
-  holyFeed: holyFeed.value,
+  arrFeed: { ...arrFeed.value, new: arrNewLooks.rows.value, asks: arrRequestLooks.rows.value, soon: arrUpcomingLooks.rows.value },
+  holyFeed: { ...holyFeed.value, new: holyNewLooks.rows.value, asks: holyRequestLooks.rows.value, soon: holyUpcomingLooks.rows.value },
   holyUrl: holyApp.value?.url || '',
   // The same rows the Trending and Recently added rails show: admin filter applied, public URLs.
   recent: recentItems.value,
@@ -641,6 +651,31 @@ const lookCtx = computed(() => ({
   snapshot: snapshot.value,
   playing: homeStatus.value.playing,
 }))
+// Which look draws which feed; the trending looks page through the Trending rails' pager.
+const LOOK_FEED = {
+  newCarousel: 'new',
+  newBillboard: 'new',
+  newPosters: 'new',
+  newBanners: 'new',
+  newSpotlight: 'new',
+  trendTop: 'trending',
+  trendMosaic: 'trending',
+  trendSpotlight: 'trending',
+  reqPipeline: 'requests',
+  reqTiles: 'requests',
+  calWeek: 'upcoming',
+  calTimeline: 'upcoming',
+}
+/** A look asked for more: fetch the next page of its feed (HolyArrs's or Sonarr/Radarr's, whichever Home shows). */
+function moreFor(id) {
+  const feed = LOOK_FEED[id]
+  const holy = holyOnly.value
+  if (feed === 'trending') return loadMoreTrendingLook()
+  if (feed === 'new') return (holy ? holyNewLooks : arrNewLooks).more()
+  if (feed === 'requests') return (holy ? holyRequestLooks : arrRequestLooks).more()
+  if (feed === 'upcoming') return (holy ? holyUpcomingLooks : arrUpcomingLooks).more()
+  return undefined
+}
 const looksNew = computed(() => looks.newItems(lookCtx.value))
 const looksTrend = computed(() => looks.trendingItems(trendingItems.value))
 const looksRequests = computed(() => looks.requestItems(lookCtx.value))
@@ -1214,6 +1249,7 @@ onUnmounted(() => {
               v-if="holyApp"
               :kind="kind"
               :feed="holyFeed"
+              holy
               :url="holyApp.url"
               @open="(event, link, app) => openApp(event, app || 'holyarrs', link)"
             />
@@ -1267,15 +1303,15 @@ onUnmounted(() => {
           </template>
 
           <template v-for="id in MEDIA_LOOKS" #[id] :key="id">
-            <HomeLooksMedia :look="id" :items="itemsOf(id)" @open="openLookItem" />
+            <HomeLooksMedia :look="id" :items="itemsOf(id)" @open="openLookItem" @more="moreFor(id)" />
           </template>
 
           <template v-for="id in TREND_LOOKS" #[id] :key="id">
-            <HomeLooksMedia :look="id" :items="itemsOf(id)" @open="openTrendingLook" />
+            <HomeLooksMedia :look="id" :items="itemsOf(id)" @open="openTrendingLook" @more="moreFor(id)" />
           </template>
 
           <template v-for="id in PLANNED_LOOKS" #[id] :key="id">
-            <HomeLooksPlanned :look="id" :items="itemsOf(id)" @open="openLookItem" />
+            <HomeLooksPlanned :look="id" :items="itemsOf(id)" @open="openLookItem" @more="moreFor(id)" />
           </template>
 
           <template v-for="id in STATUS_LOOKS" #[id] :key="id">
