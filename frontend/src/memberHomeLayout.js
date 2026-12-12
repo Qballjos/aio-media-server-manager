@@ -11,7 +11,33 @@ export const MEMBER_WIDGETS = {
   trending: WIDGETS.trending,
   limits: { ...compact, label: 'Request limits' },
   support: { ...compact, label: 'Support' },
+  // Member-safe looks: they read only /api/media-discovery/* rows, never admin data.
+  newCarousel: WIDGETS.newCarousel,
+  newBillboard: WIDGETS.newBillboard,
+  newPosters: WIDGETS.newPosters,
+  newBanners: WIDGETS.newBanners,
+  newSpotlight: WIDGETS.newSpotlight,
+  trendTop: WIDGETS.trendTop,
+  trendMosaic: WIDGETS.trendMosaic,
+  trendSpotlight: WIDGETS.trendSpotlight,
+  reqPipeline: WIDGETS.reqPipeline,
+  reqTiles: WIDGETS.reqTiles,
+  calWeek: WIDGETS.calWeek,
+  calTimeline: WIDGETS.calTimeline,
+  calNext: WIDGETS.calNext,
 }
+
+/** The widgets a member's Home starts with. Looks added later stay out of the default layout. */
+export const MEMBER_DEFAULT_IDS = [
+  'greeting',
+  'searchbar',
+  'requests',
+  'recent',
+  'calendar',
+  'trending',
+  'limits',
+  'support',
+]
 
 export function addMemberWidget(layout, id, bp) {
   const [w, h] = MEMBER_WIDGETS[id].size[bp]
@@ -20,9 +46,7 @@ export function addMemberWidget(layout, id, bp) {
 }
 
 export function defaultMemberLayout(bp) {
-  return Object.keys(MEMBER_WIDGETS)
-    .filter((id) => id !== 'resume')
-    .reduce((layout, id) => addMemberWidget(layout, id, bp), [])
+  return MEMBER_DEFAULT_IDS.reduce((layout, id) => addMemberWidget(layout, id, bp), [])
 }
 
 function storageKey(account) {
