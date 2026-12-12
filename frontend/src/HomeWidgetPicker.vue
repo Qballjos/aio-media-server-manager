@@ -1,11 +1,18 @@
 <script setup>
 /**
- * The dialog opened by "Add widget" on Home, for the admin and the household member alike. Categories and looks come in
- * as props; the parent draws each real widget through the #preview slot. Adding keeps the dialog open; "Added" removes.
+ * The dialog opened by "Add widget" on Home, for the admin and the household member alike. Categories come in as props;
+ * each look's preview is the real Home widget, drawn from the grid's own slots and scaled to fit its box. Adding keeps
+ * the dialog open; "Added" removes.
  */
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, Fragment, h, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { BREAKPOINTS, WIDGETS } from './homeGrid.js'
 import { trapDialogTab } from './dialogFocus.js'
+import { t } from './i18n/index.js'
+
+/** One preview: the Home widget's own slot, drawn again here. A widget with no slot shows a quiet note. */
+const PreviewWidget = (props) =>
+  props.render ? h(Fragment, null, props.render()) : h('p', { class: 'wp-noprev' }, t('No preview'))
+PreviewWidget.props = ['render']
 
 const props = defineProps({
   /** [{ id, label, entries: [{ id, preview, label, hint }] }], as pickerCategories() returns them. */
@@ -18,6 +25,10 @@ const props = defineProps({
   bp: { type: String, required: true },
   /** Per widget id, the other screen labels it is already on. */
   elsewhere: { type: Object, default: () => ({}) },
+  /** The Home grid's widget slots by id: each preview draws the real widget. */
+  widgetSlots: { type: Object, default: null },
+  /** The Home grid's live sizes: cell, rowCell and gap in pixels. Without it a preview uses the screen's preview width. */
+  grid: { type: Object, default: null },
 })
 const emit = defineEmits(['add', 'remove', 'close'])
 
@@ -99,6 +110,52 @@ function toggle(entry) {
   emit('add', entry.id, size, everySize.value)
 }
 
+/* A preview is the real widget at its true pixel size on the grid, scaled down into its box. */
+/** The measured width of each preview box, by widget id. */
+const boxWidth = reactive({})
+const previewEls = new Map()
+let previewObserver = null
+/** The breakpoint's cell, row and gap sizes, from the live grid or, before it is measured, from the preview width. */
+const gridSizes = computed(() => {
+  if (props.grid?.cell > 0) return props.grid
+  const b = BREAKPOINTS[props.bp]
+  const cell = ((b.preview || 1000) - (b.cols - 1) * b.gap) / b.cols
+  return { cell, rowCell: Math.min(cell, 104), gap: b.gap }
+})
+/** The chosen size in pixels, as the grid lays it out. */
+function designSize(id) {
+  const [w, h] = sizeOf(id)
+  const { cell, rowCell, gap } = gridSizes.value
+  return [w * cell + (w - 1) * gap, h * rowCell + (h - 1) * gap]
+}
+/** The preview box: the widget's proportions, filling the look's width. */
+function previewBoxStyle(id) {
+  const [dw, dh] = designSize(id)
+  return { aspectRatio: `${dw} / ${dh}` }
+}
+function previewStageStyle(id) {
+  const [dw, dh] = designSize(id)
+  const width = boxWidth[id] || 0
+  return {
+    width: `${dw}px`,
+    height: `${dh}px`,
+    transform: width ? `scale(${width / dw})` : 'none',
+    opacity: width ? 1 : 0,
+  }
+}
+/** Called for each preview's box on mount and unmount (el is null). */
+function bindPreview(el, id) {
+  const prev = previewEls.get(id)
+  if (prev && prev !== el) {
+    previewObserver?.unobserve(prev)
+    previewEls.delete(id)
+  }
+  if (!el) return
+  previewEls.set(id, el)
+  boxWidth[id] = el.clientWidth
+  previewObserver?.observe(el)
+}
+
 function tileStyle(item) {
   return {
     gridColumn: `${item.x + 1} / span ${item.w}`,
@@ -117,10 +174,20 @@ function onKey(event) {
 const opener = typeof document === 'undefined' ? null : document.activeElement
 onMounted(() => {
   window.addEventListener('keydown', onKey, true)
+  if (typeof ResizeObserver !== 'undefined') {
+    previewObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const id = entry.target.dataset.previewId
+        if (id) boxWidth[id] = entry.contentRect.width
+      }
+    })
+    for (const [id, el] of previewEls) previewObserver.observe(el)
+  }
   closeButton.value?.focus()
 })
 onUnmounted(() => {
   window.removeEventListener('keydown', onKey, true)
+  previewObserver?.disconnect()
   if (opener?.isConnected) opener.focus()
 })
 </script>
@@ -207,12 +274,18 @@ onUnmounted(() => {
                 :class="{ 'is-added': placed.has(entry.id) }"
               >
                 <div
+                  :ref="(el) => bindPreview(el, entry.id)"
+                  :data-preview-id="entry.id"
                   class="wp-prev"
-                  :style="{ '--w': sizeOf(entry.id)[0], '--h': sizeOf(entry.id)[1] }"
+                  :style="previewBoxStyle(entry.id)"
                   inert
                   aria-hidden="true"
                 >
-                  <slot name="preview" :entry="entry" :size="sizeOf(entry.id)" />
+                  <div class="wp-prev-stage" :style="previewStageStyle(entry.id)" data-home-preview>
+                    <div class="wp-prev-body">
+                      <PreviewWidget :render="widgetSlots?.[entry.id] || null" />
+                    </div>
+                  </div>
                 </div>
 
                 <div class="wp-text">
@@ -477,19 +550,37 @@ onUnmounted(() => {
 .wp-look.is-added {
   border-color: var(--border-strong);
 }
-/* The preview keeps the chosen size's proportions and never draws a focusable control (inert). */
+/* The preview box keeps the widget's proportions; its stage is the real widget at grid size, scaled to fit (inert). */
 .wp-prev {
-  --w: 1;
-  --h: 1;
   position: relative;
   overflow: hidden;
-  width: min(100%, calc(22rem * var(--w) / var(--h)));
-  min-height: 4.5rem;
+  width: 100%;
   margin: 0 auto;
-  aspect-ratio: var(--w) / var(--h);
   border-radius: 0.9rem;
   background: var(--border-subtle);
   pointer-events: none;
+}
+.wp-prev-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+.wp-prev-body {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.wp-prev-body > :deep(*) {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.wp-noprev {
+  margin: auto;
+  font-size: var(--text-body);
+  color: var(--text-muted);
 }
 .wp-text {
   display: flex;

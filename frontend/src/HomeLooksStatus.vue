@@ -8,13 +8,9 @@ const props = defineProps({
   look: { type: String, required: true },
   items: { type: Array, default: () => [] },
   data: { type: Object, default: null },
-  preview: { type: Boolean, default: false },
 })
 const emit = defineEmits(['open'])
 
-const MB = 1024 ** 2
-const GB = 1024 ** 3
-const TB = 1024 ** 4
 const FULL = 90
 const RING_LENGTH = 314.16
 
@@ -67,38 +63,13 @@ function watchText(item) {
   return t('On {device}', { device })
 }
 
-const DOWNLOAD_LOOKS = ['dlPosters', 'dlList', 'dlSpeed']
-const PLAY_LOOKS = ['playBackdrop', 'playList']
-
-/** Sample rows for the picker previews, and for any look that has no items yet. */
-const sampleDownloads = () => [
-  { key: 'sd1', title: t('Example series S02E04'), progress: 64, line: '12 min', state: '', poster: '', raw: { speed_bps: 62 * MB, paused: false } },
-  { key: 'sd2', title: t('Example film'), progress: 38, line: '', state: '', poster: '', raw: { speed_bps: 0, paused: true } },
-  { key: 'sd3', title: t('Example series S01E09'), progress: 91, line: '4 min', state: '', poster: '', raw: { speed_bps: 24 * MB, paused: false } },
-]
-const samplePlaying = () => [
-  { key: 'sp1', title: t('Example series'), line: t('S02E04 · Example episode'), poster: '', backdrop: '', state: 'playing', progress: 43, raw: { user: t('Sam'), device: t('Living room TV'), minutes_left: 24 } },
-  { key: 'sp2', title: t('Example film'), line: '', poster: '', backdrop: '', state: 'paused', progress: 18, raw: { user: t('Alex'), device: t('Phone'), minutes_left: 52 } },
-]
-const sampleSystem = () => ({
-  storage: [{ labels: [t('Media')], total: 10 * TB, used: 6.2 * TB, free: 3.8 * TB, percent: 62 }],
-  server: { cpu_percent: 12, cpu_count: 4, memory_percent: 58, memory_used: 9.3 * GB, memory_total: 16 * GB, uptime_seconds: 3 * 86400 + 4 * 3600, temperature: null },
-  attention: [],
-})
-
-const rows = computed(() => {
-  if (props.items.length || !props.preview) return props.items
-  if (DOWNLOAD_LOOKS.includes(props.look)) return sampleDownloads()
-  if (PLAY_LOOKS.includes(props.look)) return samplePlaying()
-  return []
-})
+const rows = computed(() => props.items)
 const current = computed(() => rows.value[0] || null)
 const activeCount = computed(() => rows.value.filter((item) => !item.raw?.paused).length)
 const speedTotal = computed(() => rows.value.reduce((sum, item) => sum + bps(item), 0))
 const speedMax = computed(() => Math.max(1, ...rows.value.map(bps)))
 
-const isSys = computed(() => props.look.startsWith('sys'))
-const sys = computed(() => props.data || (props.preview && isSys.value ? sampleSystem() : null))
+const sys = computed(() => props.data)
 const volumes = computed(() => sys.value?.storage ?? [])
 const attention = computed(() => sys.value?.attention ?? [])
 const server = computed(() => sys.value?.server ?? null)
@@ -157,10 +128,10 @@ const greetingText = computed(() => {
 
     <div class="lk-body" tabindex="0" role="region" :aria-label="heading || $t('Widget content')">
       <!-- Downloads as posters or as a list -->
-      <template v-if="look === 'dlPosters' || look === 'dlList'">
-        <ul v-if="rows.length" :class="look === 'dlPosters' ? 'lk-posters' : 'lk-list'">
+      <template v-if="look === 'dlPosters'">
+        <ul v-if="rows.length" class="lk-posters">
           <li v-for="item in rows" :key="item.key">
-            <button type="button" class="lk-item" :class="look === 'dlPosters' ? 'lk-poster' : 'lk-dl'" @click="emit('open', item, $event)">
+            <button type="button" class="lk-item lk-poster" @click="emit('open', item, $event)">
               <span class="lk-art" :style="art(item.poster)">
                 <span v-if="!item.poster" aria-hidden="true">{{ initial(item.title) }}</span>
               </span>
@@ -235,27 +206,7 @@ const greetingText = computed(() => {
       </template>
 
       <!-- Preview only: a plain list of streams -->
-      <template v-else-if="look === 'playList'">
-        <ul v-if="rows.length" class="lk-list">
-          <li v-for="item in rows" :key="item.key">
-            <button type="button" class="lk-item lk-dl" @click="emit('open', item, $event)">
-              <span class="lk-art lk-thumb" :style="art(item.backdrop || item.poster)"></span>
-              <span class="lk-dl-text">
-                <span class="lk-dl-title">{{ item.title }}</span>
-                <span class="lk-state" :class="playState(item).cls">{{ playState(item).text }}</span>
-                <span v-if="item.progress != null" class="lk-bar" role="progressbar" :aria-valuenow="pct(item.progress)" aria-valuemin="0" aria-valuemax="100" :aria-label="$t('Progress')">
-                  <b :style="{ width: pct(item.progress) + '%' }"></b>
-                </span>
-                <span class="lk-meta">{{ watchText(item) }}</span>
-              </span>
-            </button>
-          </li>
-        </ul>
-        <p v-else class="lk-muted">{{ $t('Nothing is playing.') }}</p>
-      </template>
-
-      <!-- Storage ring with each volume -->
-      <template v-else-if="look === 'sysRing'">
+        <template v-else-if="look === 'sysRing'">
         <p v-if="!sys" class="lk-muted">{{ $t('Reading the server…') }}</p>
         <div v-else-if="volumes.length" class="lk-ring-wrap">
           <div class="lk-ring" :class="{ 'is-full': totals.percent >= FULL }" role="img" :aria-label="$t('{percent}% of storage used', { percent: totals.percent })">

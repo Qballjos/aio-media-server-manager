@@ -7,7 +7,6 @@ const props = defineProps({
   look: { type: String, default: '' },
   items: { type: Array, default: () => [] },
   member: { type: Boolean, default: false },
-  preview: { type: Boolean, default: false },
 })
 const emit = defineEmits(['open'])
 
@@ -33,7 +32,7 @@ function art(item, keys) {
 const reduced = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 function open(item, event) {
-  if (!props.preview) emit('open', item, event)
+  emit('open', item, event)
 }
 
 const topItems = computed(() => props.items.slice(0, 10))
@@ -331,7 +330,10 @@ onBeforeUnmount(() => ro?.disconnect())
   inset: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+.hm-scroll::-webkit-scrollbar {
+  display: none;
 }
 .hm svg {
   width: 1rem;

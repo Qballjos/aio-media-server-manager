@@ -39,88 +39,88 @@ export const CATEGORIES = [
     id: 'new',
     label: 'New',
     entries: [
-      { ids: ['arrnew', 'holynew'], preview: 'newPosters', label: 'New list', hint: 'The newest titles from Sonarr, Radarr or HolyArrs.' },
-      { ids: ['recent'], preview: 'newPosters', label: 'Recently added', hint: 'The newest titles on your media server.' },
-      { ids: ['newCarousel'], preview: 'newCarousel', label: 'Cover carousel', hint: 'Covers slide sideways, one title at a time.' },
-      { ids: ['newBillboard'], preview: 'newBillboard', label: 'Billboard', hint: 'One large title with its backdrop.' },
-      { ids: ['newPosters'], preview: 'newPosters', label: 'Posters only', hint: 'A wall of posters with no text.' },
-      { ids: ['newBanners'], preview: 'newBanners', label: 'Banners only', hint: 'Wide backdrops stacked one under another.' },
-      { ids: ['newSpotlight'], preview: 'newSpotlight', label: 'Spotlight', hint: 'One featured title with a short list beside it.' },
+      { ids: ['arrnew', 'holynew'], label: 'New list', hint: 'The newest titles from Sonarr, Radarr or HolyArrs.' },
+      { ids: ['recent'], label: 'Recently added', hint: 'The newest titles on your media server.' },
+      { ids: ['newCarousel'], label: 'Cover carousel', hint: 'Covers slide sideways, one title at a time.' },
+      { ids: ['newBillboard'], label: 'Billboard', hint: 'One large title with its backdrop.' },
+      { ids: ['newPosters'], label: 'Posters only', hint: 'A wall of posters with no text.' },
+      { ids: ['newBanners'], label: 'Banners only', hint: 'Wide backdrops stacked one under another.' },
+      { ids: ['newSpotlight'], label: 'Spotlight', hint: 'One featured title with a short list beside it.' },
     ],
   },
   {
     id: 'trending',
     label: 'Trending',
     entries: [
-      { ids: ['trending', 'arrtrending'], preview: 'trendTop', label: 'Trending list', hint: 'What is trending this week.' },
-      { ids: ['trendTop'], preview: 'trendTop', label: 'Top 10', hint: 'A ranked list of the ten most talked-about titles.' },
-      { ids: ['trendMosaic'], preview: 'trendMosaic', label: 'Mosaic', hint: 'Trending titles in a tiled mosaic.' },
-      { ids: ['trendSpotlight'], preview: 'trendSpotlight', label: 'Trending spotlight', hint: 'One trending title in focus.' },
+      { ids: ['trending', 'arrtrending'], label: 'Trending list', hint: 'What is trending this week.' },
+      { ids: ['trendTop'], label: 'Top 10', hint: 'A ranked list of the ten most talked-about titles.' },
+      { ids: ['trendMosaic'], label: 'Mosaic', hint: 'Trending titles in a tiled mosaic.' },
+      { ids: ['trendSpotlight'], label: 'Trending spotlight', hint: 'One trending title in focus.' },
     ],
   },
   {
     id: 'requested',
     label: 'Requested',
     entries: [
-      { ids: ['requests'], preview: 'reqList', label: 'Requests', hint: 'Requests and their current state.' },
-      { ids: ['approvals'], preview: 'reqApprove', label: 'Pending requests', hint: 'Requests waiting for an approval.' },
-      { ids: ['arrasks', 'holyasks'], preview: 'reqPipeline', label: 'Request progress', hint: 'Each request from asked to available.' },
-      { ids: ['reqPipeline'], preview: 'reqPipeline', label: 'Pipeline', hint: 'Requests as stages in one row.' },
-      { ids: ['reqTiles'], preview: 'reqTiles', label: 'Poster tiles', hint: 'Requested titles as poster tiles.' },
+      { ids: ['requests'], label: 'Requests', hint: 'Requests and their current state.' },
+      { ids: ['approvals'], label: 'Pending requests', hint: 'Requests waiting for an approval.' },
+      { ids: ['arrasks', 'holyasks'], label: 'Request progress', hint: 'Each request from asked to available.' },
+      { ids: ['reqPipeline'], label: 'Pipeline', hint: 'Requests as stages in one row.' },
+      { ids: ['reqTiles'], label: 'Poster tiles', hint: 'Requested titles as poster tiles.' },
     ],
   },
   {
     id: 'calendar',
     label: 'Calendar',
     entries: [
-      { ids: ['calendar'], preview: 'calMonth', label: 'Calendar', hint: 'A month of upcoming releases.' },
-      { ids: ['arrsoon', 'holysoon'], preview: 'calNext', label: 'Coming up', hint: 'Upcoming episodes and releases in order.' },
-      { ids: ['arragenda'], preview: 'calAgenda', label: 'Agenda', hint: 'The next weeks, day by day.' },
-      { ids: ['arrbrief'], preview: 'calWeek', label: 'Series and movies', hint: 'A short brief of what is coming.' },
-      { ids: ['calWeek'], preview: 'calWeek', label: 'Week strip', hint: 'Seven days in one strip of posters.' },
-      { ids: ['calTimeline'], preview: 'calTimeline', label: 'Poster timeline', hint: 'Upcoming posters along a timeline.' },
-      { ids: ['calNext'], preview: 'calNext', label: 'Next up', hint: 'Only the next release, large.' },
+      { ids: ['calendar'], label: 'Calendar', hint: 'A month of upcoming releases.' },
+      { ids: ['arrsoon', 'holysoon'], label: 'Coming up', hint: 'Upcoming episodes and releases in order.' },
+      { ids: ['arragenda'], label: 'Agenda', hint: 'The next weeks, day by day.' },
+      { ids: ['arrbrief'], label: 'Series and movies', hint: 'A short brief of what is coming.' },
+      { ids: ['calWeek'], label: 'Week strip', hint: 'Seven days in one strip of posters.' },
+      { ids: ['calTimeline'], label: 'Poster timeline', hint: 'Upcoming posters along a timeline.' },
+      { ids: ['calNext'], label: 'Next up', hint: 'Only the next release, large.' },
     ],
   },
   {
     id: 'downloads',
     label: 'Downloads',
     entries: [
-      { ids: ['downloads'], preview: 'dlList', label: 'Download list', hint: 'Everything downloading right now.' },
-      { ids: ['other'], preview: 'dlList', label: 'Other downloads', hint: 'Downloads that are not from Sonarr or Radarr.' },
-      { ids: ['arrbusy'], preview: 'dlPosters', label: 'Sonarr and Radarr queue', hint: 'Downloads from Sonarr and Radarr.' },
-      { ids: ['dlPosters'], preview: 'dlPosters', label: 'Download posters', hint: 'Downloading titles shown as posters.' },
-      { ids: ['dlSpeed'], preview: 'dlSpeed', label: 'Speed', hint: 'The current download speed.' },
+      { ids: ['downloads'], label: 'Download list', hint: 'Everything downloading right now.' },
+      { ids: ['other'], label: 'Other downloads', hint: 'Downloads that are not from Sonarr or Radarr.' },
+      { ids: ['arrbusy'], label: 'Sonarr and Radarr queue', hint: 'Downloads from Sonarr and Radarr.' },
+      { ids: ['dlPosters'], label: 'Download posters', hint: 'Downloading titles shown as posters.' },
+      { ids: ['dlSpeed'], label: 'Speed', hint: 'The current download speed.' },
     ],
   },
   {
     id: 'playing',
     label: 'Now playing',
     entries: [
-      { ids: ['playing'], preview: 'playList', label: 'Now playing', hint: 'What is playing on your media server.' },
-      { ids: ['playBackdrop'], preview: 'playBackdrop', label: 'Backdrop', hint: 'What is playing, over its backdrop.' },
+      { ids: ['playing'], label: 'Now playing', hint: 'What is playing on your media server.' },
+      { ids: ['playBackdrop'], label: 'Backdrop', hint: 'What is playing, over its backdrop.' },
     ],
   },
   {
     id: 'system',
     label: 'System',
     entries: [
-      { ids: ['storage'], preview: 'sysRing', label: 'Storage', hint: 'How full your disks are.' },
-      { ids: ['sysRing'], preview: 'sysRing', label: 'Storage ring', hint: 'Disk use as a ring.' },
-      { ids: ['server'], preview: 'sysStats', label: 'Server', hint: 'The server at a glance.' },
-      { ids: ['sysStats'], preview: 'sysStats', label: 'Stat tiles', hint: 'The main numbers as tiles.' },
-      { ids: ['attention'], preview: 'sysChecklist', label: 'Needs attention', hint: 'Anything that needs a look.' },
-      { ids: ['sysChecklist'], preview: 'sysChecklist', label: 'Health checklist', hint: 'Each service with a tick or a warning.' },
-      { ids: ['sysStrip'], preview: 'sysStrip', label: 'Status strip', hint: 'One thin row of service status.' },
+      { ids: ['storage'], label: 'Storage', hint: 'How full your disks are.' },
+      { ids: ['sysRing'], label: 'Storage ring', hint: 'Disk use as a ring.' },
+      { ids: ['server'], label: 'Server', hint: 'The server at a glance.' },
+      { ids: ['sysStats'], label: 'Stat tiles', hint: 'The main numbers as tiles.' },
+      { ids: ['attention'], label: 'Needs attention', hint: 'Anything that needs a look.' },
+      { ids: ['sysChecklist'], label: 'Health checklist', hint: 'Each service with a tick or a warning.' },
+      { ids: ['sysStrip'], label: 'Status strip', hint: 'One thin row of service status.' },
     ],
   },
   {
     id: 'basics',
     label: 'Basics',
     entries: [
-      { ids: ['greeting'], preview: 'greeting', label: 'Greeting', hint: 'A hello and the date.' },
-      { ids: ['searchbar'], preview: 'search', label: 'Search', hint: 'A search bar for your apps.' },
-      { ids: ['holyarrs'], preview: 'launcher', label: 'HolyArrs', hint: 'Opens HolyArrs.' },
+      { ids: ['greeting'], label: 'Greeting', hint: 'A hello and the date.' },
+      { ids: ['searchbar'], label: 'Search', hint: 'A search bar for your apps.' },
+      { ids: ['holyarrs'], label: 'HolyArrs', hint: 'Opens HolyArrs.' },
     ],
   },
 ]
@@ -131,62 +131,62 @@ const MEMBER_CATEGORIES = [
     id: 'new',
     label: 'New',
     entries: [
-      { ids: ['recent'], preview: 'newPosters', label: 'Newly available', hint: 'Titles added to your server lately.' },
-      { ids: ['newCarousel'], preview: 'newCarousel', label: 'Cover carousel', hint: 'Covers slide sideways, one title at a time.' },
-      { ids: ['newBillboard'], preview: 'newBillboard', label: 'Billboard', hint: 'One large title with its backdrop.' },
-      { ids: ['newPosters'], preview: 'newPosters', label: 'Posters only', hint: 'A wall of posters with no text.' },
-      { ids: ['newBanners'], preview: 'newBanners', label: 'Banners only', hint: 'Wide backdrops stacked one under another.' },
-      { ids: ['newSpotlight'], preview: 'newSpotlight', label: 'Spotlight', hint: 'One featured title with a short list beside it.' },
+      { ids: ['recent'], label: 'Newly available', hint: 'Titles added to your server lately.' },
+      { ids: ['newCarousel'], label: 'Cover carousel', hint: 'Covers slide sideways, one title at a time.' },
+      { ids: ['newBillboard'], label: 'Billboard', hint: 'One large title with its backdrop.' },
+      { ids: ['newPosters'], label: 'Posters only', hint: 'A wall of posters with no text.' },
+      { ids: ['newBanners'], label: 'Banners only', hint: 'Wide backdrops stacked one under another.' },
+      { ids: ['newSpotlight'], label: 'Spotlight', hint: 'One featured title with a short list beside it.' },
     ],
   },
   {
     id: 'trending',
     label: 'Trending',
     entries: [
-      { ids: ['trending'], preview: 'trendTop', label: 'Trending list', hint: 'What is trending this week.' },
-      { ids: ['trendTop'], preview: 'trendTop', label: 'Top 10', hint: 'A ranked list of the ten most talked-about titles.' },
-      { ids: ['trendMosaic'], preview: 'trendMosaic', label: 'Mosaic', hint: 'Trending titles in a tiled mosaic.' },
-      { ids: ['trendSpotlight'], preview: 'trendSpotlight', label: 'Trending spotlight', hint: 'One trending title in focus.' },
+      { ids: ['trending'], label: 'Trending list', hint: 'What is trending this week.' },
+      { ids: ['trendTop'], label: 'Top 10', hint: 'A ranked list of the ten most talked-about titles.' },
+      { ids: ['trendMosaic'], label: 'Mosaic', hint: 'Trending titles in a tiled mosaic.' },
+      { ids: ['trendSpotlight'], label: 'Trending spotlight', hint: 'One trending title in focus.' },
     ],
   },
   {
     id: 'requested',
     label: 'Requested',
     entries: [
-      { ids: ['requests'], preview: 'reqList', label: 'My requests', hint: 'Your requests and their state.' },
-      { ids: ['reqPipeline'], preview: 'reqPipeline', label: 'Pipeline', hint: 'Your requests as stages in one row.' },
-      { ids: ['reqTiles'], preview: 'reqTiles', label: 'Poster tiles', hint: 'Your requested titles as poster tiles.' },
+      { ids: ['requests'], label: 'My requests', hint: 'Your requests and their state.' },
+      { ids: ['reqPipeline'], label: 'Pipeline', hint: 'Your requests as stages in one row.' },
+      { ids: ['reqTiles'], label: 'Poster tiles', hint: 'Your requested titles as poster tiles.' },
     ],
   },
   {
     id: 'calendar',
     label: 'Calendar',
     entries: [
-      { ids: ['calendar'], preview: 'calMonth', label: 'Calendar', hint: 'A month of upcoming releases.' },
-      { ids: ['calNext'], preview: 'calNext', label: 'Next up', hint: 'Only the next release, large.' },
-      { ids: ['calWeek'], preview: 'calWeek', label: 'Week strip', hint: 'Seven days in one strip of posters.' },
-      { ids: ['calTimeline'], preview: 'calTimeline', label: 'Poster timeline', hint: 'Upcoming posters along a timeline.' },
+      { ids: ['calendar'], label: 'Calendar', hint: 'A month of upcoming releases.' },
+      { ids: ['calNext'], label: 'Next up', hint: 'Only the next release, large.' },
+      { ids: ['calWeek'], label: 'Week strip', hint: 'Seven days in one strip of posters.' },
+      { ids: ['calTimeline'], label: 'Poster timeline', hint: 'Upcoming posters along a timeline.' },
     ],
   },
   {
     id: 'watching',
     label: 'Watching',
-    entries: [{ ids: ['resume'], preview: 'playList', label: 'Continue watching', hint: 'Pick up where you stopped.' }],
+    entries: [{ ids: ['resume'], label: 'Continue watching', hint: 'Pick up where you stopped.' }],
   },
   {
     id: 'basics',
     label: 'Basics',
     entries: [
-      { ids: ['greeting'], preview: 'greeting', label: 'Greeting', hint: 'A hello and the date.' },
-      { ids: ['searchbar'], preview: 'search', label: 'Search', hint: 'A search bar for the catalog.' },
+      { ids: ['greeting'], label: 'Greeting', hint: 'A hello and the date.' },
+      { ids: ['searchbar'], label: 'Search', hint: 'A search bar for the catalog.' },
     ],
   },
   {
     id: 'account',
     label: 'Account',
     entries: [
-      { ids: ['limits'], preview: 'reqList', label: 'Request limits', hint: 'How many requests you have left.' },
-      { ids: ['support'], preview: 'launcher', label: 'Support', hint: 'Who to ask for help.' },
+      { ids: ['limits'], label: 'Request limits', hint: 'How many requests you have left.' },
+      { ids: ['support'], label: 'Support', hint: 'Who to ask for help.' },
     ],
   },
 ]
@@ -199,15 +199,61 @@ function reduceCategories(categories, allowed) {
       label: category.label,
       entries: category.entries.flatMap((entry) => {
         const id = entry.ids.find(allowed)
-        return id ? [{ id, preview: entry.preview, label: entry.label, hint: entry.hint }] : []
+        return id ? [{ id, label: entry.label, hint: entry.hint }] : []
       }),
     }))
     .filter((category) => category.entries.length)
 }
 
-/** The picker's categories without the ids in `unavailableIds`. */
-export function pickerCategories(unavailableIds = []) {
+/**
+ * Older looks that a new look replaces. Their ids stay in WIDGETS and saved layouts, so widgets already on Home keep
+ * rendering and can be removed; the admin picker stops offering them where a new look of the category is offered.
+ */
+const RETIRED = new Set([
+  'arrnew',
+  'holynew',
+  'recent',
+  'trending',
+  'arrtrending',
+  'arrasks',
+  'holyasks',
+  'requests',
+  'arrsoon',
+  'holysoon',
+  'arrbrief',
+  'arrbusy',
+  'playing',
+  'storage',
+  'server',
+  'attention',
+])
+/** Ids that are not new looks: the older ones the picker still offers, and the retired ones. */
+const NOT_NEW = new Set([...RETIRED, 'approvals', 'downloads', 'other', 'calendar', 'arragenda', 'greeting', 'searchbar', 'holyarrs'])
+
+/** The retired ids the admin picker hides, given the unavailable ids: only in a category with an available new look. */
+export function hiddenRetiredIds(unavailableIds = []) {
   const gone = new Set(unavailableIds)
+  const hidden = []
+  for (const category of CATEGORIES) {
+    const hasNew = category.entries.some((entry) => entry.ids.some((id) => !NOT_NEW.has(id) && !gone.has(id)))
+    if (!hasNew) continue
+    for (const entry of category.entries) for (const id of entry.ids) if (RETIRED.has(id)) hidden.push(id)
+  }
+  return hidden
+}
+
+/**
+ * The Home grid's own widget copy for a picker preview is drawn from the widget id, so `entries` carry no preview id.
+ * liveEl gives the ref a Home template keeps: a picker preview copy never takes it, so the live widget keeps its ref.
+ */
+export function liveEl(current, el) {
+  if (el) return el.closest?.('[data-home-preview]') ? current : el
+  return current?.isConnected ? current : null
+}
+
+/** The picker's categories without the ids in `unavailableIds` and without the retired ids a new look replaces. */
+export function pickerCategories(unavailableIds = []) {
+  const gone = new Set([...unavailableIds, ...hiddenRetiredIds(unavailableIds)])
   return reduceCategories(CATEGORIES, (id) => !gone.has(id))
 }
 

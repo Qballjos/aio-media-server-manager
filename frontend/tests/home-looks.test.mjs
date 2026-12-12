@@ -6,6 +6,8 @@ import {
   calendarItems,
   categoryOf,
   downloadItems,
+  hiddenRetiredIds,
+  liveEl,
   lookHasContent,
   memberCalendarItems,
   memberNewItems,
@@ -56,20 +58,46 @@ test('pickerCategories drops HolyArrs looks when HolyArrs is not installed', () 
   const ctx = { apps: ['sonarr', 'radarr'], seerr: false, hasMediaServer: false, holyOnly: false }
   const offered = pickerCategories(unavailableLooks(ctx)).flatMap((c) => c.entries.map((e) => e.id))
   for (const id of ['holynew', 'holysoon', 'holyasks', 'holyarrs']) assert.ok(!offered.includes(id), `${id} dropped`)
-  assert.ok(offered.includes('arrnew'), 'Sonarr list still offered')
+  assert.ok(offered.includes('newBillboard'), 'a new look still offered')
 })
 
 test('pickerCategories keeps the available source of an alternative entry', () => {
-  const offered = pickerCategories(['arrsoon']).flatMap((c) => c.entries)
+  // With no new calendar look available, the older Coming up entry is still offered, from its available source.
+  const offered = pickerCategories(['calWeek', 'calTimeline', 'calNext']).flatMap((c) => c.entries)
   const coming = offered.find((e) => e.label === 'Coming up')
-  assert.equal(coming.id, 'holysoon')
+  assert.equal(coming.id, 'arrsoon')
+})
+
+test('pickerCategories hides retired looks where a new look of the category is offered', () => {
+  const RETIRED = ['arrnew', 'holynew', 'recent', 'trending', 'arrtrending', 'arrasks', 'holyasks', 'requests', 'arrsoon', 'holysoon', 'arrbrief', 'arrbusy', 'playing', 'storage', 'server', 'attention']
+  const offered = pickerCategories([]).flatMap((c) => c.entries.map((e) => e.id))
+  for (const id of RETIRED) assert.ok(!offered.includes(id), `${id} is still offered`)
+  for (const id of ['approvals', 'downloads', 'other', 'calendar', 'arragenda', 'greeting', 'searchbar', 'holyarrs']) {
+    assert.ok(offered.includes(id), `${id} is offered`)
+  }
+  for (const id of RETIRED) assert.ok(Object.hasOwn(WIDGETS, id), `${id} stays in WIDGETS`)
+})
+
+test('retired looks stay offered in a category with no new look available', () => {
+  const unavailable = ['calWeek', 'calTimeline', 'calNext']
+  assert.ok(!hiddenRetiredIds(unavailable).includes('arrsoon'))
+  const offered = pickerCategories(unavailable).flatMap((c) => c.entries.map((e) => e.id))
+  assert.ok(offered.includes('arrsoon'))
+  assert.ok(offered.includes('arrbrief'))
+})
+
+test('hiddenRetiredIds lists only the retired ids of categories with a new look', () => {
+  const hidden = hiddenRetiredIds([])
+  assert.ok(hidden.includes('playing'))
+  assert.ok(hidden.includes('sysStrip') === false)
+  assert.ok(hidden.includes('storage'))
 })
 
 test('pickerCategories drops empty categories and keeps the shape', () => {
   const categories = pickerCategories(unavailableLooks({ apps: [], seerr: false, hasMediaServer: false }))
   for (const category of categories) {
     assert.ok(category.entries.length > 0)
-    for (const entry of category.entries) assert.deepEqual(Object.keys(entry).sort(), ['hint', 'id', 'label', 'preview'])
+    for (const entry of category.entries) assert.deepEqual(Object.keys(entry).sort(), ['hint', 'id', 'label'])
   }
   assert.ok(!categories.some((c) => c.id === 'playing'))
 })
@@ -275,4 +303,13 @@ test('memberCalendarItems keeps upcoming rows, soonest first', () => {
   const items = memberCalendarItems(rows, Date.parse('2026-06-01T00:00:00Z'))
   assert.deepEqual(items.map((item) => item.title), ['Early', 'Late'])
   assert.equal(items[0].state, 'available')
+})
+
+test('liveEl keeps the live widget ref: a picker preview copy never takes it', () => {
+  const live = { isConnected: true, closest: () => null }
+  const preview = { isConnected: true, closest: (sel) => (sel === '[data-home-preview]' ? {} : null) }
+  assert.equal(liveEl(null, live), live)
+  assert.equal(liveEl(live, preview), live)
+  assert.equal(liveEl(live, null), live)
+  assert.equal(liveEl({ isConnected: false }, null), null)
 })
