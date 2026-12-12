@@ -249,9 +249,6 @@ const SYSTEM_LOOKS = ['sysRing', 'sysStats', 'sysChecklist', 'sysStrip']
 const NEW_LOOK_IDS = [...MEDIA_LOOKS, ...TREND_LOOKS, ...PLANNED_LOOKS, ...STATUS_LOOKS, ...SYSTEM_LOOKS]
 /** Looks that read the status call; a placed one, or the open picker, keeps it running. */
 const STATUS_LOOK_IDS = ['playBackdrop', ...SYSTEM_LOOKS]
-/** Preview ids the picker uses on top of the look ids. */
-const PREVIEW_MEDIA = [...MEDIA_LOOKS, ...TREND_LOOKS]
-const PREVIEW_PLANNED = [...PLANNED_LOOKS, 'reqList', 'reqApprove', 'calMonth', 'calAgenda']
 
 // Wrapped so the replaced list can also hide the new looks that have no data source here.
 const unavailableNewLooks = computed(() =>
@@ -447,9 +444,14 @@ const sheet = ref(null)
 const sheetItem = computed(() =>
   sheet.value?.mode === 'widget' ? gridLayout.value.find((item) => item.id === sheet.value.id) || null : null,
 )
+/** Older looks the picker no longer offers (a new look replaces them) are not missing from Home. */
+const hiddenRetired = computed(() => new Set(looks.hiddenRetiredIds(replacedWidgets.value)))
 const missingIds = computed(() =>
   GRID_IDS.filter(
-    (id) => !replacedWidgets.value.includes(id) && !gridLayout.value.some((item) => item.id === id),
+    (id) =>
+      !replacedWidgets.value.includes(id) &&
+      !hiddenRetired.value.has(id) &&
+      !gridLayout.value.some((item) => item.id === id),
   ),
 )
 const elsewhere = computed(() => {
@@ -587,6 +589,8 @@ const totalSpeed = computed(() => {
   }
   return formatSpeed(Object.values(bySource).reduce((sum, bps) => sum + bps, 0))
 })
+/** The Home grid: the picker's previews draw its real widgets, so it exposes their slots and sizes. */
+const gridRef = ref(null)
 /** The picker is open: its previews want status and downloads too. */
 const pickerOpen = ref(false)
 /** Categories without the looks that have no data source here; the map shows only what is on this screen. */
@@ -643,7 +647,7 @@ const looksRequests = computed(() => looks.requestItems(lookCtx.value))
 const looksCalendar = computed(() => looks.calendarItems(lookCtx.value))
 const looksDownloads = computed(() => looks.downloadItems(snapshot.value.downloads))
 const looksPlaying = computed(() => looks.playingItems(homeStatus.value.playing))
-/** Items for each look, and for each preview id the picker uses. */
+/** Items for each look that reads them. */
 const LOOK_ITEMS = {
   newCarousel: looksNew,
   newBillboard: looksNew,
@@ -655,18 +659,12 @@ const LOOK_ITEMS = {
   trendSpotlight: looksTrend,
   reqPipeline: looksRequests,
   reqTiles: looksRequests,
-  reqList: looksRequests,
-  reqApprove: looksRequests,
   calWeek: looksCalendar,
   calTimeline: looksCalendar,
   calNext: looksCalendar,
-  calMonth: looksCalendar,
-  calAgenda: looksCalendar,
   dlPosters: looksDownloads,
-  dlList: looksDownloads,
   dlSpeed: looksDownloads,
   playBackdrop: looksPlaying,
-  playList: looksPlaying,
 }
 function itemsOf(id) {
   return LOOK_ITEMS[id]?.value ?? []
@@ -1187,6 +1185,7 @@ onUnmounted(() => {
         :style="previewing ? { maxWidth: `${BREAKPOINTS[activeBp].preview}px` } : null"
       >
         <HomeGrid
+          ref="gridRef"
           :layout="shownLayout"
           :bp="activeBp"
           :editing="editing"
@@ -1259,7 +1258,7 @@ onUnmounted(() => {
               @filter="setTrendingFilter"
               @open="openTrending"
               @more="loadMoreTrending"
-              @rail="trendingRail = $event"
+              @rail="trendingRail = looks.liveEl(trendingRail, $event)"
             />
           </template>
 
@@ -1288,7 +1287,7 @@ onUnmounted(() => {
           </template>
 
           <template #searchbar>
-            <section ref="searchRoot" class="home-search">
+            <section :ref="(el) => (searchRoot = looks.liveEl(searchRoot, el))" class="home-search">
               <form class="home-search-pill glass-pill" role="search" @submit.prevent="runSearch">
                 <label class="home-sr" for="home-search-provider">{{ $t('Search in') }}</label>
                 <UiSelect
@@ -1444,7 +1443,7 @@ onUnmounted(() => {
               </div>
               <div
                 v-if="snapshot.recent.length"
-                ref="recentRail"
+                :ref="(el) => (recentRail = looks.liveEl(recentRail, el))"
                 class="home-rail"
                 tabindex="0"
                 role="group"
@@ -1548,7 +1547,7 @@ onUnmounted(() => {
               </p>
               <div
                 v-if="requestItems.length"
-                ref="requestsRail"
+                :ref="(el) => (requestsRail = looks.liveEl(requestsRail, el))"
                 class="home-rail home-requests-rail"
                 tabindex="0"
                 role="group"
@@ -1697,7 +1696,7 @@ onUnmounted(() => {
               </div>
               <div
                 v-if="trendingItems.length"
-                ref="trendingRail"
+                :ref="(el) => (trendingRail = looks.liveEl(trendingRail, el))"
                 class="home-rail"
                 tabindex="0"
                 role="group"
@@ -2339,31 +2338,12 @@ onUnmounted(() => {
         :layout="visibleGrid"
         :bp="activeBp"
         :elsewhere="elsewhere"
+        :widget-slots="gridRef?.widgetSlots"
+        :grid="gridRef?.metrics""
         @add="addWidget"
         @remove="removeWidget"
         @close="pickerOpen = false"
       >
-        <template #preview="{ entry }">
-          <HomeLooksMedia
-            v-if="PREVIEW_MEDIA.includes(entry.preview)"
-            :look="entry.preview"
-            :items="itemsOf(entry.preview)"
-            preview
-          />
-          <HomeLooksPlanned
-            v-else-if="PREVIEW_PLANNED.includes(entry.preview)"
-            :look="entry.preview"
-            :items="itemsOf(entry.preview)"
-            preview
-          />
-          <HomeLooksStatus
-            v-else
-            :look="entry.preview"
-            :items="itemsOf(entry.preview)"
-            :data="statusData"
-            preview
-          />
-        </template>
       </HomeWidgetPicker>
       <HomeGridSheet
         v-if="editing && sheetItem"

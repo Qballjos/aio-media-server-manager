@@ -96,13 +96,11 @@ watch(homeEditing, (on) => {
 const MEMBER_NEW_LOOKS = ['newCarousel', 'newBillboard', 'newPosters', 'newBanners', 'newSpotlight']
 const MEMBER_TREND_LOOKS = ['trendTop', 'trendMosaic', 'trendSpotlight']
 const MEMBER_PLANNED_LOOKS = ['reqPipeline', 'reqTiles', 'calWeek', 'calTimeline', 'calNext']
-const PREVIEW_MEDIA = [...MEMBER_NEW_LOOKS, ...MEMBER_TREND_LOOKS]
-const PREVIEW_PLANNED = [...MEMBER_PLANNED_LOOKS, 'reqList', 'calMonth', 'calAgenda']
 const lookRows = ref({ recent: [], requests: [], calendar: [] })
 const wanted = (ids) => computed(() => pickerOpen.value || layout.value.some((item) => ids.includes(item.id)))
 const wantRecent = wanted(MEMBER_NEW_LOOKS)
-const wantRequests = wanted(['reqPipeline', 'reqTiles', 'reqList'])
-const wantCalendar = wanted(['calWeek', 'calTimeline', 'calNext', 'calMonth', 'calAgenda'])
+const wantRequests = wanted(['reqPipeline', 'reqTiles'])
+const wantCalendar = wanted(['calWeek', 'calTimeline', 'calNext'])
 
 async function loadRecentLook() {
   try {
@@ -159,12 +157,9 @@ const MEMBER_ITEMS = {
   trendSpotlight: memberTrending,
   reqPipeline: memberRequests,
   reqTiles: memberRequests,
-  reqList: memberRequests,
   calWeek: memberCalendar,
   calTimeline: memberCalendar,
   calNext: memberCalendar,
-  calMonth: memberCalendar,
-  calAgenda: memberCalendar,
 }
 function memberItemsOf(id) {
   return MEMBER_ITEMS[id]?.value ?? []
@@ -189,6 +184,11 @@ onUnmounted(() => {
 
 const query = ref('')
 const searchInput = ref(null)
+/** The Home grid's own copy of the search field; the picker's preview copy never takes this ref. */
+function liveSearchInput(el) {
+  searchInput.value = looks.liveEl(searchInput.value, el)
+}
+const gridRef = ref(null)
 let searchVersion = 0
 const requestDialog = ref(null)
 const trendingDialog = ref(null)
@@ -327,6 +327,7 @@ watch(() => route.query.media, openLinkedMedia)
     </div>
     <p v-if="requestRevision" class="home-muted" role="status">{{ $t('Request sent.') }}</p>
     <HomeGrid
+      ref="gridRef"
       :layout="layout"
       :bp="viewportBp"
       :editing="homeEditing"
@@ -354,7 +355,7 @@ watch(() => route.query.media, openLinkedMedia)
               <path d="m20 20-4-4" />
             </svg>
             <input
-              ref="searchInput"
+              :ref="liveSearchInput"
               v-model="query"
               class="home-search-input"
               type="search"
@@ -515,27 +516,12 @@ watch(() => route.query.media, openLinkedMedia)
       :bp="viewportBp"
       :specs="MEMBER_WIDGETS"
       :elsewhere="elsewhere"
+      :widget-slots="gridRef?.widgetSlots"
+      :grid="gridRef?.metrics"
       @add="addLook"
       @remove="removeWidget"
       @close="pickerOpen = false"
     >
-      <template #preview="{ entry }">
-        <HomeLooksMedia
-          v-if="PREVIEW_MEDIA.includes(entry.preview)"
-          :look="entry.preview"
-          :items="memberItemsOf(entry.preview)"
-          member
-          preview
-        />
-        <HomeLooksPlanned
-          v-else-if="PREVIEW_PLANNED.includes(entry.preview)"
-          :look="entry.preview"
-          :items="memberItemsOf(entry.preview)"
-          member
-          preview
-        />
-        <HomeLooksStatus v-else :look="entry.preview" :items="memberItemsOf(entry.preview)" preview />
-      </template>
     </HomeWidgetPicker>
     <MemberMediaDetails ref="lookDetails" library-title />
     <MemberTrendingDialog ref="trendingDialog" @request="requestDialog.open($event)" />

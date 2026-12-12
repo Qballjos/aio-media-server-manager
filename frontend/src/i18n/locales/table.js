@@ -1853,6 +1853,7 @@ export const TABLE = {
   "Nothing": ["Niets","Nichts","Rien"],
   "Nothing downloading right now.": ["Er wordt nu niets gedownload.","Gerade wird nichts heruntergeladen.","Aucun téléchargement en cours."],
   "Nothing here yet": ["Nog niets hier","Noch nichts hier","Rien ici pour l’instant"],
+  "No preview": ["Geen voorbeeld", "Keine Vorschau", "Aperçu indisponible"],
   "Nothing is playing.": ["Er wordt niets afgespeeld.","Es wird nichts abgespielt.","Rien n’est en lecture."],
   "Nothing needs a look.": ["Niets vraagt om aandacht.","Nichts braucht Aufmerksamkeit.","Rien ne demande d’attention."],
   "Nothing on Home yet.": ["Nog niets op Home.","Noch nichts auf Home.","Rien sur l’accueil pour l’instant."],

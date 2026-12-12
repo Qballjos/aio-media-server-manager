@@ -147,6 +147,21 @@
   font-weight: 800;
   letter-spacing: -0.01em;
 }
+/* Form controls in Home cards take the card type; ui-* controls keep their own sizing. */
+:where(.home-card) :where(button, input, select, textarea):where(:not(.ui-btn, .ui-select, .ui-input, .ui-switch)) {
+  font: inherit;
+}
+/* One header link style for every Home card (Kalender, Bibliotheek, Verzoeken openen). */
+.home-rail-head a,
+.home-widget-head a,
+.cal-head a {
+  color: var(--accent-text);
+  font: inherit;
+  font-size: var(--text-body);
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+}
 .home-rail-tools {
   display: flex;
   align-items: center;
@@ -273,7 +288,7 @@
 .home-card li.cal-row {
   --calendar-event-color: var(--color-info);
 }
-.home-card li.cal-row[data-source="radarr"] {
+.home-card li.cal-row[data-kind="movie"] {
   --calendar-event-color: var(--calendar-radarr-color);
 }
 .home-card li.cal-row.is-have {
@@ -369,6 +384,17 @@
 }
 .cal-row.is-have .cal-row-meta {
   color: var(--color-success-fg);
+}
+/* Home widgets and the Add widget previews scroll by wheel, trackpad, touch and keys with their bars hidden. */
+.home-card *,
+.wp-prev * {
+  scrollbar-width: none;
+}
+.home-card *::-webkit-scrollbar,
+.wp-prev *::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 .home-card {
   height: 100%;

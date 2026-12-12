@@ -181,7 +181,6 @@ a.cal-row-link:hover {
 }
 .cal-event-time {
   font-size: var(--text-kicker);
-  font-family: var(--font-mono);
   color: var(--calendar-event-text);
 }
 .cal-event strong {
@@ -193,7 +192,7 @@ a.cal-row-link:hover {
   color: var(--text-muted);
   overflow-wrap: anywhere;
 }
-.cal-event[data-source="radarr"] {
+.cal-event[data-kind="movie"] {
   --calendar-event-color: var(--calendar-radarr-color);
   --calendar-event-text: var(--color-warning-fg);
 }

@@ -4,7 +4,7 @@
  * (mouse anywhere, touch on its grip), a marker shows where it lands and the widgets it touches move aside; the corner
  * resizes it and the keyboard does both. The parent saves what `change` hands it.
  */
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, useSlots, watch } from 'vue'
 import { BREAKPOINTS, WIDGETS, resolve } from './homeGrid.js'
 import { displayScale } from './displaySize.js'
 import { t } from './i18n/index.js'
@@ -42,6 +42,12 @@ const pitch = computed(() => cell.value + gap.value)
 const MAX_ROW = 104
 const rowCell = computed(() => Math.min(cell.value, MAX_ROW) * displayScale.value)
 const rowPitch = computed(() => rowCell.value + gap.value)
+// The Add widget picker draws these same widgets as previews, at this grid's real pixel sizes.
+const slots = useSlots()
+defineExpose({
+  widgetSlots: slots,
+  metrics: computed(() => ({ cols: cols.value, cell: cell.value, rowCell: rowCell.value, gap: gap.value })),
+})
 // Render in a fixed order: a node Vue moves loses its running transition and keyboard focus.
 const widgetIds = computed(() => Object.keys(props.widgetSpecs))
 const shown = computed(() =>

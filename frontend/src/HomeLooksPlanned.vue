@@ -11,7 +11,6 @@ const props = defineProps({
   look: { type: String, required: true },
   items: { type: Array, default: () => [] },
   member: { type: Boolean, default: false },
-  preview: { type: Boolean, default: false },
 })
 const emit = defineEmits(['open'])
 const { t: $t } = useI18n()
@@ -25,9 +24,12 @@ const art = (url) => (url && !failed.has(url) ? url : '')
 const fail = (url) => failed.add(url)
 const heroArt = (item) => art(item.hero) || art(item.backdrop) || art(item.banner)
 
-/* ---------- clicks: previews show the same controls but do not open anything ---------- */
+/* ---------- week strip caption: "S2E7" for episodes, the kind for movies ---------- */
+const dayCode = (item) => String(item.line || '').split(' · ')[0]
+
+/* ---------- clicks ---------- */
 function open(item, event) {
-  if (!props.preview) emit('open', item, event)
+  emit('open', item, event)
 }
 
 /* ---------- dates, in the viewer's region ---------- */
@@ -122,9 +124,12 @@ const weekDays = computed(() => {
 /* Next up: the first dated item, with a countdown that updates every minute. */
 const next = computed(() => dated.value[0] || null)
 const later = computed(() => dated.value.slice(1, 4))
+/** Whether the release is already due: the hero then says "Out now" instead of a countdown. */
+function isDue(when) {
+  return when.getTime() - now.value <= 0
+}
 function countdown(when) {
   const ms = when.getTime() - now.value
-  if (ms <= 0) return $t('Out now')
   const mins = Math.floor(ms / 60000)
   const days = Math.floor(mins / 1440)
   const hours = Math.floor((mins % 1440) / 60)
@@ -202,58 +207,23 @@ const showActions = computed(() => !props.member)
       </div>
     </template>
 
-    <!-- Compact list of requests (preview variant) -->
-    <template v-else-if="look === 'reqList'">
-      <p v-if="!list.length" class="hl-empty">{{ $t('Nothing here yet') }}</p>
-      <ul v-else class="hl-scroll hl-plain hl-list" role="region" tabindex="0" :aria-label="$t('Requests')">
-        <li v-for="item in list" :key="item.key">
-          <button type="button" class="hl-row" @click="open(item, $event)">
-            <span class="hl-thumb hl-thumb-sm">
-              <img v-if="art(item.poster)" :src="art(item.poster)" alt="" loading="lazy" decoding="async" @error="fail(item.poster)" />
-            </span>
-            <span class="hl-row-text">
-              <strong>{{ item.title }}</strong>
-              <span class="hl-muted">{{ item.askedBy && !member ? $t('Asked by {name}', { name: item.askedBy }) : '' }}</span>
-            </span>
-            <span class="hl-pill" :class="'is-' + stateTone(item)">{{ stateText(item) }}</span>
-          </button>
-        </li>
-      </ul>
-    </template>
-
-    <!-- Pending requests with Approve and Decline (preview variant; the buttons are inert here) -->
-    <template v-else-if="look === 'reqApprove'">
-      <p v-if="!list.length" class="hl-empty">{{ $t('Nothing here yet') }}</p>
-      <ul v-else class="hl-scroll hl-plain hl-cards" role="region" tabindex="0" :aria-label="$t('Pending requests')">
-        <li v-for="item in list" :key="item.key" class="hl-card">
-          <span class="hl-thumb hl-thumb-md">
-            <img v-if="art(item.poster)" :src="art(item.poster)" alt="" loading="lazy" decoding="async" @error="fail(item.poster)" />
-          </span>
-          <div class="hl-row-text">
-            <strong>{{ item.title }}</strong>
-            <span v-if="item.askedBy && !member" class="hl-muted">{{ $t('Asked by {name}', { name: item.askedBy }) }}</span>
-            <span class="hl-muted">{{ stateText(item) }}</span>
-            <span v-if="showActions" class="hl-actions">
-              <button type="button" class="ui-btn ui-btn-primary hl-btn">{{ $t('Approve') }}</button>
-              <button type="button" class="ui-btn ui-btn-ghost hl-btn">{{ $t('Decline') }}</button>
-            </span>
-          </div>
-        </li>
-      </ul>
-    </template>
-
-    <!-- Calendar: a seven-day strip with posters -->
     <template v-else-if="look === 'calWeek'">
       <p v-if="!dated.length" class="hl-empty">{{ $t('Nothing here yet') }}</p>
       <div v-else class="hl-scroll hl-week" role="region" tabindex="0" :aria-label="$t('Next seven days')">
         <section v-for="day in weekDays" :key="day.key" class="hl-day" :data-day="day.key">
           <h4 class="hl-day-head">{{ day.label }}</h4>
           <div class="hl-day-posters">
-            <button v-for="item in day.items.slice(0, 3)" :key="item.key" type="button" class="hl-tile hl-tile-day" @click="open(item, $event)">
-              <img v-if="art(item.poster)" :src="art(item.poster)" alt="" loading="lazy" decoding="async" @error="fail(item.poster)" />
-              <span v-else class="hl-art-empty" aria-hidden="true"></span>
-              <span class="hl-sr">{{ item.title }}</span>
-            </button>
+            <div v-for="item in day.items.slice(0, 3)" :key="item.key" class="hl-day-item">
+              <button type="button" class="hl-tile hl-tile-day" @click="open(item, $event)">
+                <img v-if="art(item.poster)" :src="art(item.poster)" alt="" loading="lazy" decoding="async" @error="fail(item.poster)" />
+                <span v-else class="hl-art-empty" aria-hidden="true"></span>
+                <span class="hl-sr">{{ item.title }}</span>
+              </button>
+              <span class="hl-day-cap" aria-hidden="true">
+                <strong class="hl-day-title">{{ item.title }}</strong>
+                <span class="hl-day-code">{{ dayCode(item) }}</span>
+              </span>
+            </div>
             <span v-if="day.items.length > 3" class="hl-muted">{{ $t('{count} more', { count: day.items.length - 3 }) }}</span>
             <span v-if="!day.items.length" class="hl-muted">{{ $t('Nothing') }}</span>
           </div>
@@ -285,7 +255,7 @@ const showActions = computed(() => !props.member)
           <span class="hl-hero-shade" aria-hidden="true"></span>
           <img v-if="art(next.item.logo)" class="hl-hero-logo" :src="art(next.item.logo)" alt="" loading="lazy" decoding="async" @error="fail(next.item.logo)" />
           <span class="hl-hero-text">
-            <span class="hl-kicker">{{ $t('Next up in {time}', { time: countdown(next.when) }) }}</span>
+            <span class="hl-kicker">{{ isDue(next.when) ? $t('Out now') : $t('Next up in {time}', { time: countdown(next.when) }) }}</span>
             <strong class="hl-hero-title">{{ next.item.title }}</strong>
             <span class="hl-hero-line">{{ next.item.line }}</span>
             <span class="hl-hero-line">{{ fmtDay(next.when) }}<template v-if="hasTime(next.item.date)"> · {{ fmtTime(next.when) }}</template></span>
@@ -301,41 +271,6 @@ const showActions = computed(() => !props.member)
             </button>
           </li>
         </ul>
-      </div>
-    </template>
-
-    <!-- Calendar: date blocks in a list (preview variant) -->
-    <template v-else-if="look === 'calAgenda'">
-      <p v-if="!dated.length" class="hl-empty">{{ $t('Nothing here yet') }}</p>
-      <ul v-else class="hl-scroll hl-plain hl-agenda" role="region" tabindex="0" :aria-label="$t('Agenda')">
-        <li v-for="entry in dated" :key="entry.item.key">
-          <button type="button" class="hl-row" @click="open(entry.item, $event)">
-            <span class="hl-dateblock" aria-hidden="true">
-              <strong>{{ fmtDayNum(entry.when) }}</strong>
-              <small>{{ fmtMonth(entry.when) }}</small>
-            </span>
-            <span class="hl-row-text">
-              <strong>{{ entry.item.title }}</strong>
-              <span class="hl-muted">{{ entry.item.line }}<template v-if="hasTime(entry.item.date)"> · {{ fmtTime(entry.when) }}</template></span>
-            </span>
-          </button>
-        </li>
-      </ul>
-    </template>
-
-    <!-- Calendar: a month grid with dots (preview variant) -->
-    <template v-else-if="look === 'calMonth'">
-      <div class="hl-scroll hl-month" role="region" tabindex="0" :aria-label="month.label">
-        <p class="hl-month-title">{{ month.label }}</p>
-        <div class="hl-month-grid" role="grid" :aria-label="month.label">
-          <span v-for="i in 7" :key="'wd' + i" class="hl-wd" aria-hidden="true">{{ weekdayName(i - 1) }}</span>
-          <span v-for="(cell, i) in month.cells" :key="'c' + i" class="hl-cell" :class="{ 'is-blank': !cell, 'is-today': cell && cell.key === dayKey(todayStart) }">
-            <template v-if="cell">
-              <span>{{ cell.day }}</span>
-              <i v-if="cell.count" class="hl-dot" :aria-label="$t('{count} due', { count: cell.count })"></i>
-            </template>
-          </span>
-        </div>
       </div>
     </template>
 
@@ -369,9 +304,12 @@ const showActions = computed(() => !props.member)
 }
 .hl-scroll {
   overflow: auto;
-  scrollbar-width: thin;
+  scrollbar-width: none;
   overscroll-behavior: contain;
   border-radius: var(--radius-sm);
+}
+.hl-scroll::-webkit-scrollbar {
+  display: none;
 }
 .hl-scroll:focus-visible,
 .hl-look button:focus-visible {
@@ -625,6 +563,32 @@ const showActions = computed(() => !props.member)
   aspect-ratio: 2 / 3;
   width: 100%;
 }
+.hl-day-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.hl-day-cap {
+  display: block;
+  min-width: 0;
+  font-size: var(--text-kicker);
+  line-height: 1.25;
+}
+.hl-day-title,
+.hl-day-code {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hl-day-title {
+  font-weight: 600;
+  color: var(--text-main);
+}
+.hl-day-code {
+  color: var(--text-muted);
+}
 
 /* Calendar: timeline */
 .hl-timeline {
@@ -749,7 +713,7 @@ const showActions = computed(() => !props.member)
   font-weight: 800;
 }
 .hl-dateblock small {
-  font-size: 0.66rem;
+  font-size: var(--text-kicker);
   font-weight: 700;
   margin-top: 0.15rem;
 }
@@ -770,7 +734,7 @@ const showActions = computed(() => !props.member)
   gap: 0.25rem;
 }
 .hl-wd {
-  font-size: 0.7rem;
+  font-size: var(--text-kicker);
   font-weight: 700;
   color: var(--text-dim);
   text-align: center;
