@@ -198,8 +198,9 @@ function openRecentLook(item) {
   if (item.raw?.id && !item.raw?.mediaId) lookDetails.value?.open({ ...item.raw, poster: item.poster }, 'Available')
 }
 function openMemberTitle(item) {
-  const { mediaType, mediaId } = item.raw || {}
-  if (mediaType && mediaId) trendingDialog.value?.open({ mediaType, mediaId })
+  const raw = item.raw || {}
+  // Keep the availability flags, so the dialog knows the title is already in the library or requested.
+  if (raw.mediaType && raw.mediaId) trendingDialog.value?.open(raw)
 }
 function resizeWidget(w, h) {
   const item = layout.value.find((row) => row.id === editingWidget.value)

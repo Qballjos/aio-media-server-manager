@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
+import threading
+import time
+from concurrent.futures import Future, ThreadPoolExecutor, wait
 from datetime import date, timedelta
 from typing import Any
 from urllib.parse import quote
@@ -25,6 +27,17 @@ _ASKS_MAX = 8
 _SOON_DAYS = 14
 # Slot states that already hold a file.
 _HAVE_FILE = {"in_library", "better_wanted"}
+# A found title's link lasts longer than a miss, which may appear once Plex or Jellyfin has the title.
+_LINK_TTL_FOUND = 600
+_LINK_TTL_MISSING = 120
+# How long one request waits for its play links; a link still unresolved then is answered without one.
+_LINK_BUDGET = 1.5
+# key -> (checked at, (url, app), found). Shared by every request, as Home asks again every minute.
+_LINKS: dict[tuple, tuple[float, tuple[str, str], bool]] = {}
+_LINK_JOBS: dict[tuple, Future] = {}
+_LINK_LOCK = threading.Lock()
+_LINK_POOL = ThreadPoolExecutor(max_workers=8, thread_name_prefix="holyarrs-link")
+_PLEX_POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="holyarrs-plex")
 
 
 def _poster(path: Any) -> str:
@@ -85,10 +98,50 @@ def _ask(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _plex_link(row: dict[str, Any], web: str, catalog: ApplicationCatalog) -> str:
-    """The title's page in Plex's web app; '' when Plex does not have it."""
+class _LinkContext:
+    """What one request needs to open its titles, resolved once for all of them."""
+
+    def __init__(self, catalog: ApplicationCatalog, player: str, web: str, host: str, scheme: str) -> None:
+        self.catalog = catalog
+        self.player = player
+        self.web = web
+        self.host = host
+        self.scheme = scheme
+        self.machine: Future | None = None
+
+
+def _link_context(host: str, scheme: str) -> _LinkContext:
+    catalog = ApplicationCatalog()
+    player = _preferred_player(catalog, hp._running_names())
+    web = _app_web(catalog, player, host, scheme) if player else ""
+    return _LinkContext(catalog, player, web, host, scheme)
+
+
+def _plex_client(catalog: ApplicationCatalog) -> PlexClient:
     plugin = catalog.get("plex")
-    client = PlexClient(port=plugin.port, config_dir=plugin.config_dir)
+    return PlexClient(port=plugin.port, config_dir=plugin.config_dir)
+
+
+def _plex_machine(catalog: ApplicationCatalog) -> str:
+    client = _plex_client(catalog)
+    try:
+        ident = requests.get(f"{client.base_url}/identity", headers=client._headers(), timeout=4).json()
+        return (ident.get("MediaContainer") or {}).get("machineIdentifier") or ""
+    except Exception:
+        return ""
+
+
+def _plex_machine_future(ctx: _LinkContext) -> Future:
+    """Plex's machine id, asked once per request. Started before any title waits on it."""
+    with _LINK_LOCK:
+        if ctx.machine is None:
+            ctx.machine = _PLEX_POOL.submit(_plex_machine, ctx.catalog)
+        return ctx.machine
+
+
+def _plex_link(row: dict[str, Any], web: str, ctx: _LinkContext) -> str:
+    """The title's page in Plex's web app; '' when Plex does not have it."""
+    client = _plex_client(ctx.catalog)
     name = (row.get("name") or "").casefold()
     year = row.get("year")
     try:
@@ -98,12 +151,9 @@ def _plex_link(row: dict[str, Any], web: str, catalog: ApplicationCatalog) -> st
             params={"query": row.get("name") or "", "limit": "10"},
             timeout=4,
         ).json()
-        ident = requests.get(
-            f"{client.base_url}/identity", headers=client._headers(), timeout=4
-        ).json()
     except Exception:
         return ""
-    machine = (ident.get("MediaContainer") or {}).get("machineIdentifier") or ""
+    machine = _plex_machine_future(ctx).result()
     hubs = (found.get("MediaContainer") or {}).get("Hub") or []
     for hub in hubs if isinstance(hubs, list) else []:
         for item in hub.get("Metadata") or []:
@@ -116,13 +166,14 @@ def _plex_link(row: dict[str, Any], web: str, catalog: ApplicationCatalog) -> st
     return ""
 
 
-def _play_link(row: dict[str, Any], host: str, scheme: str) -> tuple[str, str]:
+def _play_link(
+    row: dict[str, Any], host: str, scheme: str, ctx: _LinkContext | None = None
+) -> tuple[str, str]:
     """Where a ready title opens: its page in Jellyfin, else Jellyfin or Plex itself. ('', '') without a media server."""
-    catalog = ApplicationCatalog()
-    player = _preferred_player(catalog, hp._running_names())
-    if not player:
+    ctx = ctx or _link_context(host, scheme)
+    if not ctx.player:
         return "", ""
-    web = _app_web(catalog, player, host, scheme)
+    catalog, web, player = ctx.catalog, ctx.web, ctx.player
     if player == "jellyfin":
         plugin = catalog.get("jellyfin")
         data, _error = hp._fetch_json(
@@ -152,8 +203,56 @@ def _play_link(row: dict[str, Any], host: str, scheme: str) -> tuple[str, str]:
             ):
                 return _details_url("jellyfin", web, str(item.get("Id") or "")) or web, player
     if player == "plex":
-        return _plex_link(row, web, catalog) or web, player
+        return _plex_link(row, web, ctx) or web, player
     return web, player
+
+
+def _link_key(row: dict[str, Any], ctx: _LinkContext) -> tuple:
+    return (ctx.player, ctx.host, ctx.scheme, row.get("name") or "", row.get("tmdb_id"), row.get("year"))
+
+
+def _resolve_link(key: tuple, row: dict[str, Any], ctx: _LinkContext) -> tuple[str, str]:
+    """Look one title up and remember the answer. Runs in the pool, so a slow media server only delays its own title."""
+    try:
+        url, app = _play_link(row, ctx.host, ctx.scheme, ctx)
+    except Exception:
+        url, app = "", ""
+    found = bool(url) and url != ctx.web
+    with _LINK_LOCK:
+        _LINKS[key] = (time.monotonic(), (url, app), found)
+        _LINK_JOBS.pop(key, None)
+    return url, app
+
+
+def _play_links(rows: list[dict[str, Any]], host: str, scheme: str) -> list[tuple[str, str]]:
+    """Where each row opens. Cached titles answer at once; the rest resolve in parallel within _LINK_BUDGET.
+    A title still unresolved at the deadline gets no link now, and its lookup finishes in the background to fill the cache."""
+    ctx = _link_context(host, scheme)
+    out: list[tuple[str, str]] = [("", "")] * len(rows)
+    if not ctx.player:
+        return out
+    now = time.monotonic()
+    jobs: dict[int, Future] = {}
+    for index, row in enumerate(rows):
+        key = _link_key(row, ctx)
+        hit = _LINKS.get(key)
+        if hit and now - hit[0] < (_LINK_TTL_FOUND if hit[2] else _LINK_TTL_MISSING):
+            out[index] = hit[1]
+            continue
+        if ctx.player == "plex":
+            _plex_machine_future(ctx)
+        with _LINK_LOCK:
+            job = _LINK_JOBS.get(key)
+            if job is None:
+                job = _LINK_POOL.submit(_resolve_link, key, row, ctx)
+                _LINK_JOBS[key] = job
+        jobs[index] = job
+    if jobs:
+        wait(set(jobs.values()), timeout=_LINK_BUDGET)
+    for index, job in jobs.items():
+        if job.done() and job.exception() is None:
+            out[index] = job.result()
+    return out
 
 
 def holyarrs_installed(catalog: ApplicationCatalog | None = None) -> bool:
@@ -174,12 +273,18 @@ def _new_page(api: HolyarrsClient, page: int, host: str, scheme: str) -> tuple[l
     shown = news[start : start + _NEW_MAX]
     items = [_title(row) for row in shown]
     # Titles that arrived are in the library, so they open where you watch them.
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        links = list(pool.map(lambda row: _play_link(row, host, scheme), shown))
+    _attach_play_links(items, shown, host, scheme)
+    return items, not shown
+
+
+def _attach_play_links(items: list[dict[str, Any]], rows: list[dict[str, Any]], host: str, scheme: str) -> None:
+    """Look up where each row opens within one time budget; a row without a link in time keeps none."""
+    if not items:
+        return
+    links = _play_links(rows, host, scheme)
     for item, (url, app) in zip(items, links):
         if url:
             item["play_url"], item["play_app"] = url, app
-    return items, not shown
 
 
 def _soon_page(api: HolyarrsClient, page: int, host: str, scheme: str) -> tuple[list[dict[str, Any]], bool]:
@@ -190,11 +295,13 @@ def _soon_page(api: HolyarrsClient, page: int, host: str, scheme: str) -> tuple[
     rows = sorted(dates.get("dates") or [], key=lambda row: row.get("date") or "")
     items = [_soon(row) for row in rows[:_SOON_MAX]]
     # An episode that is already in the library opens where you watch it.
-    for item in items:
-        if item["state"] in _HAVE_FILE:
-            item["play_url"], item["play_app"] = _play_link(
-                {"name": item["name"], "tmdb_id": item["tmdb_id"]}, host, scheme
-            )
+    have = [item for item in items if item["state"] in _HAVE_FILE]
+    _attach_play_links(
+        have,
+        [{"name": item["name"], "tmdb_id": item["tmdb_id"]} for item in have],
+        host,
+        scheme,
+    )
     return items, page >= _SOON_PAGES or not rows
 
 
@@ -221,9 +328,8 @@ def _asks_page(api: HolyarrsClient, page: int, host: str, scheme: str) -> tuple[
     start = (page - 1) * _ASKS_MAX
     shown = rows[start : start + _ASKS_MAX]
     items = [_ask(row) for row in shown]
-    for item, row in zip(items, shown):
-        if row.get("state") == "available":
-            item["play_url"], item["play_app"] = _play_link(row, host, scheme)
+    ready = [(item, row) for item, row in zip(items, shown) if row.get("state") == "available"]
+    _attach_play_links([item for item, _row in ready], [row for _item, row in ready], host, scheme)
     return items, ran_out and start + _ASKS_MAX >= len(rows), waiting
 
 

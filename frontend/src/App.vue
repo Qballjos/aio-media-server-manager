@@ -14,6 +14,7 @@ import { homeEditing } from './homeLayout.js'
 import { startGuardedInterval } from './pageVisible.js'
 import { watchForNewVersion } from './appVersion.js'
 import { apiRequest, applySession, clearSession, readJson, setUnauthorizedHandler } from './api.js'
+import { clearHomeCache } from './homeSnapshotCache.js'
 import { useToasts } from './useToasts.js'
 import { canPromptInstall, promptInstall, subscribePwaInstall } from './pwaInstall.js'
 import { brandTitle, brandHeaderUrl, brandHeaderLogoOnly, brandLogoUrl, loadBranding } from './branding.js'
@@ -147,6 +148,7 @@ setUnauthorizedHandler(() => {
   if (!authStatus.value.authenticated) return
   authStatus.value.authenticated = false
   clearSession()
+  clearHomeCache()
   showToast(t('Session expired. Please log in again.'), 'warning')
 })
 
@@ -193,6 +195,7 @@ async function handleLogout() {
     // Local sign-out proceeds even if the server session is already gone.
   }
   clearSession()
+  clearHomeCache()
   authStatus.value.authenticated = false
   authStatus.value.username = null
   authStatus.value.first_name = null

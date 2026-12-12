@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test'
 // Focused UI regressions, independent of the Python appliance fixture.
 export default defineConfig({
   testDir: './e2e',
-  testMatch: ['poster-loading.spec.js', 'mobile-layout.spec.js'],
+  testMatch: ['poster-loading.spec.js', 'mobile-layout.spec.js', 'home-look-clipping.spec.js'],
   workers: 1,
   use: { baseURL: 'http://127.0.0.1:8766', screenshot: 'only-on-failure' },
   projects: [

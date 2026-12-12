@@ -1905,6 +1905,7 @@ export const TABLE = {
   "Top 10 series": ["Top 10 series","Top 10 Serien","Top 10 séries"],
   "In your library": ["In je bibliotheek","In deiner Bibliothek","Dans ta bibliothèque"],
   "Top pick": ["Topkeuze","Top-Empfehlung","Coup de cœur"],
+  "Film": ["Film","Film","Film"],
   "Trending list": ["Trending-lijst","Trend-Liste","Liste des tendances"],
   "Trending spotlight": ["Trending in de spotlight","Trend-Spotlight","Tendances en vedette"],
   "Trending titles in a tiled mosaic.": ["Trending titels in een tegelmozaïek.","Trend-Titel in einem Kachel-Mosaik.","Titres tendance en mosaïque de tuiles."],

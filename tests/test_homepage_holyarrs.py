@@ -1,8 +1,18 @@
+import threading
+import time
+
 import pytest
 from fastapi import HTTPException
 
 from core import homepage_holyarrs as hh
 from core.integrations.holyarrs import HolyarrsError
+
+
+@pytest.fixture(autouse=True)
+def fresh_link_cache():
+    hh._LINKS.clear()
+    yield
+    hh._LINKS.clear()
 
 
 class _Plugin:
@@ -176,7 +186,8 @@ def paged(monkeypatch):
     _Paged.calls = []
     monkeypatch.setattr(hh, "ApplicationCatalog", _Catalog)
     monkeypatch.setattr(hh, "HolyarrsClient", _Paged)
-    monkeypatch.setattr(hh, "_play_link", lambda row, host, scheme: ("https://play/" + str(row.get("name")), "jellyfin"))
+    monkeypatch.setattr(hh, "_link_context", lambda host, scheme: hh._LinkContext(_Catalog(), "jellyfin", "https://web", host, scheme))
+    monkeypatch.setattr(hh, "_play_link", lambda row, host, scheme, ctx=None: ("https://play/" + str(row.get("name")), "jellyfin"))
     return _Paged
 
 
@@ -221,7 +232,8 @@ def test_play_links_only_for_available_rows_in_the_slice(monkeypatch):
     linked = []
     monkeypatch.setattr(hh, "ApplicationCatalog", _Catalog)
     monkeypatch.setattr(hh, "HolyarrsClient", _Ready)
-    monkeypatch.setattr(hh, "_play_link", lambda row, host, scheme: (linked.append(row["name"]) or "https://play", "jellyfin"))
+    monkeypatch.setattr(hh, "_link_context", lambda host, scheme: hh._LinkContext(_Catalog(), "jellyfin", "https://web", host, scheme))
+    monkeypatch.setattr(hh, "_play_link", lambda row, host, scheme, ctx=None: (linked.append(row["name"]) or "https://play", "jellyfin"))
 
     page = hh.homepage_holyarrs_page("asks", 1)
 
@@ -286,3 +298,119 @@ def test_holyarrs_page_route_reports_holyarrs_outage(monkeypatch, setup_complete
     client = TestClient(create_app())
 
     assert client.get("/api/homepage/holyarrs/new?page=2").status_code == 502
+
+
+class _Px:
+    port = 32400
+    config_dir = "x"
+
+
+class _PlexCat:
+    def get(self, name):
+        return _Px()
+
+    def has(self, name):
+        return True
+
+
+class _Resp:
+    def __init__(self, data):
+        self.data = data
+
+    def json(self):
+        return self.data
+
+
+@pytest.fixture
+def plex(monkeypatch):
+    """Plex as the player, with every request to it counted in `calls`."""
+    calls = []
+
+    def fake_get(url, **kw):
+        calls.append(url.rsplit("/", 1)[-1].split("?")[0])
+        if url.endswith("/identity"):
+            return _Resp({"MediaContainer": {"machineIdentifier": "abc"}})
+        return _Resp({"MediaContainer": {"Hub": [{"Metadata": [
+            {"type": "movie", "title": "Dune", "year": 2021, "ratingKey": "2"}]}]}})
+
+    monkeypatch.setattr(hh, "ApplicationCatalog", _PlexCat)
+    monkeypatch.setattr(hh, "_preferred_player", lambda c, r: "plex")
+    monkeypatch.setattr(hh, "_app_web", lambda c, n, h, s: "http://nas:32400")
+    monkeypatch.setattr(hh.hp, "_running_names", lambda: {"plex"})
+    monkeypatch.setattr(hh.requests, "get", fake_get)
+    monkeypatch.setattr(hh.PlexClient, "__init__", lambda self, **k: setattr(self, "base_url", "http://p") or None)
+    monkeypatch.setattr(hh.PlexClient, "_headers", lambda self: {})
+    return calls
+
+
+ROWS = [{"name": "Dune", "year": 2021}, {"name": "Other"}, {"name": "Third"}]
+
+
+def test_plex_identity_is_asked_once_per_request(plex):
+    links = hh._play_links(ROWS, "nas", "http")
+
+    assert plex.count("identity") == 1
+    assert plex.count("search") == 3
+    assert links[0] == ("http://nas:32400/web/index.html#!/server/abc/details?key=%2Flibrary%2Fmetadata%2F2", "plex")
+    assert links[1] == ("http://nas:32400", "plex")
+
+
+def test_cached_links_are_not_looked_up_again(plex):
+    hh._play_links(ROWS, "nas", "http")
+    plex.clear()
+
+    again = hh._play_links(ROWS, "nas", "http")
+
+    assert plex == []
+    assert again[0][1] == "plex"
+
+
+def test_found_links_live_longer_than_misses(monkeypatch):
+    lookups = []
+
+    def fake_play_link(row, host, scheme, ctx=None):
+        lookups.append(row["name"])
+        return ("https://found", "jellyfin") if row["name"] == "Hit" else ("https://web", "jellyfin")
+
+    monkeypatch.setattr(hh, "_link_context", lambda host, scheme: hh._LinkContext(_Catalog(), "jellyfin", "https://web", host, scheme))
+    monkeypatch.setattr(hh, "_play_link", fake_play_link)
+    rows = [{"name": "Hit"}, {"name": "Miss"}]
+    hh._play_links(rows, "nas", "http")
+    # Age both entries past the miss TTL but not the found TTL.
+    aged = time.monotonic() - (hh._LINK_TTL_MISSING + 5)
+    for key, (_stamp, link, found) in list(hh._LINKS.items()):
+        hh._LINKS[key] = (aged, link, found)
+    lookups.clear()
+
+    hh._play_links(rows, "nas", "http")
+
+    assert lookups == ["Miss"]
+
+
+def test_slow_plex_does_not_hold_the_page_past_the_budget(monkeypatch, plex):
+    release = threading.Event()
+    real_get = hh.requests.get
+
+    def slow_search(url, **kw):
+        if url.endswith("/hubs/search"):
+            release.wait(5)
+        return real_get(url, **kw)
+
+    monkeypatch.setattr(hh, "_LINK_BUDGET", 0.2)
+    monkeypatch.setattr(hh.requests, "get", slow_search)
+    try:
+        started = time.monotonic()
+        links = hh._play_links(ROWS, "nas", "http")
+        elapsed = time.monotonic() - started
+
+        assert elapsed < 1.0
+        assert links == [("", "")] * 3
+    finally:
+        release.set()
+
+    # The lookups finish in the background and fill the cache for the next poll.
+    deadline = time.monotonic() + 5
+    while len(hh._LINKS) < 3 and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert hh._play_links(ROWS, "nas", "http")[0][1] == "plex"
+

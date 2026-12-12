@@ -58,7 +58,7 @@ function close() {
 }
 
 function request() {
-  if (!item.value || item.value.available) return
+  if (!item.value || item.value.available || item.value.requestUnavailable) return
   const selected = item.value
   dialog.value.close()
   emit('request', selected)
@@ -136,7 +136,8 @@ defineExpose({ open })
         >
           {{ $t('Trailer') }}
         </button>
-        <button v-if="!item.available" type="button" class="ui-btn" @click="request">
+        <span v-if="item.requestUnavailable" class="home-status">{{ $t('Nothing left to request.') }}</span>
+        <button v-if="!item.available && !item.requestUnavailable" type="button" class="ui-btn" @click="request">
           {{
             $t(
               item.requestableSeasons?.length

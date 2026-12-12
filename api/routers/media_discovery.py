@@ -280,6 +280,10 @@ def trending_top_catalog(request: Request, response: Response):
             raise HTTPException(502, "Trending is temporarily unavailable.") from exc
     for kind in rows:
         _mark_availability(request, rows[kind], trending_requests=requested)
+        # Same as /search: nothing to request stays listed, but flagged so the member cannot request it again.
+        for item in rows[kind]:
+            if item.pop("hideFromTrending", False) and not item.get("available"):
+                item["requestUnavailable"] = True
     return rows
 
 

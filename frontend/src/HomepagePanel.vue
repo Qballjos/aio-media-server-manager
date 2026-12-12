@@ -6,7 +6,15 @@ import { appIconSrc } from './appIcons.js'
 import { youtubeIdFromUrl } from './trailer.js'
 import { apiError, apiRequest, readJson } from './api.js'
 import { appWebUrl } from './appWebUrl.js'
-import { homeSnapshotCache, partialRetryDelay } from './homeSnapshotCache.js'
+import {
+  clearHomeCache,
+  feedSignal,
+  homeSnapshotCache,
+  partialRetryDelay,
+  readHomeFeed,
+  setHomeCacheScope,
+  writeHomeFeed,
+} from './homeSnapshotCache.js'
 import {
   BP_ORDER,
   BREAKPOINTS,
@@ -112,17 +120,20 @@ const emptySnapshot = () => ({
   waiting: [],
 })
 
+// Cached feeds belong to this signed-in user only; another user (or a sign-out) starts empty.
+setHomeCacheScope(props.username)
 const snapshot = ref(homeSnapshotCache.snapshot || emptySnapshot())
 const installJobs = ref({})
 /** Job states during which an app is being installed, set up or updated. */
 const BUSY_JOBS = ['queued', 'installing', 'configuring', 'updating']
 const progressNow = ref(Date.now() / 1000)
 const loading = ref(!homeSnapshotCache.snapshot)
-// Widgets still on their way: the first response only carries the launcher.
-const widgetsPending = computed(() => loading.value || !!snapshot.value.partial)
+const snapshotError = ref('')
+// Widgets still on their way while the snapshot request is in flight, or while the server is still
+// collecting. A failed or timed-out request (snapshotError) ends the wait, so widgets show their empty state.
+const widgetsPending = computed(() => loading.value || (!snapshotError.value && !!snapshot.value.partial))
 let partialAttempts = 0
 let partialTimer = null
-const snapshotError = ref('')
 const widgetDebug = ref(false)
 const {
   downloadsFresh,
@@ -203,13 +214,17 @@ const holyOnly = computed(
 watch(holyOnly, (only) => (holyHome.value = only), { immediate: true })
 /** Widgets that only make sense with HolyArrs installed. */
 const HOLY_WIDGETS = ['holyarrs', 'holynew', 'holysoon', 'holyasks']
-const holyFeed = ref({ new: [], soon: [], asks: [], waiting: 0 })
+const holyFeed = ref({ new: [], soon: [], asks: [], waiting: 0, ...(readHomeFeed('holyarrs') || {}) })
 let holyPoll = null
 async function loadHolyarrs() {
   if (!holyApp.value) return
   try {
-    const res = await apiRequest('/api/homepage/holyarrs')
-    if (res.ok) holyFeed.value = await readJson(res)
+    const res = await apiRequest('/api/homepage/holyarrs', { signal: feedSignal() })
+    if (res.ok) {
+      const data = await readJson(res)
+      holyFeed.value = data
+      writeHomeFeed('holyarrs', data)
+    }
   } catch (_) {
     /* the widgets keep what they had */
   }
@@ -219,13 +234,17 @@ watch(holyApp, (app) => app && loadHolyarrs())
 /** The same three widgets drawn from Sonarr, Radarr and Seerr; each needs the apps that feed it. */
 const ARR_WIDGETS = { arrnew: ['sonarr', 'radarr'], arrsoon: ['sonarr', 'radarr'], arrasks: ['seerr'], arrbusy: ['sonarr', 'radarr'], arragenda: ['sonarr', 'radarr'], arrtrending: ['seerr'], arrbrief: ['sonarr', 'radarr', 'seerr'] }
 const hasApp = (names) => (snapshot.value.apps || []).some((app) => names.includes(app.name))
-const arrFeed = ref({ new: [], soon: [], asks: [], waiting: 0, links: {}, queue: [], counts: {}, agenda: [] })
+const arrFeed = ref({ new: [], soon: [], asks: [], waiting: 0, links: {}, queue: [], counts: {}, agenda: [], ...(readHomeFeed('arrs') || {}) })
 let arrPoll = null
 async function loadArrs() {
   if (!hasApp(['sonarr', 'radarr', 'seerr'])) return
   try {
-    const res = await apiRequest('/api/homepage/arrs')
-    if (res.ok) arrFeed.value = await readJson(res)
+    const res = await apiRequest('/api/homepage/arrs', { signal: feedSignal() })
+    if (res.ok) {
+      const data = await readJson(res)
+      arrFeed.value = data
+      writeHomeFeed('arrs', data)
+    }
   } catch (_) {
     /* the widgets keep what they had */
   }
@@ -238,7 +257,7 @@ const holyArrReplaced = computed(() => {
   const noArr =Object.keys(ARR_WIDGETS).filter((id) => !hasApp(ARR_WIDGETS[id]) || holyOnly.value)
   if (!holyApp.value) return [...HOLY_WIDGETS, ...noArr]
   if (!holyOnly.value) return noArr
-  const gone = ['recent', 'calendar', 'requests', 'trending', 'approvals']
+  const gone = ['recent', 'requests', 'trending', 'approvals']
   // Search is left with Prowlarr only.
   if (!snapshot.value.apps.some((app) => app.name === 'prowlarr')) gone.push('searchbar')
   return [...gone, ...noArr]
@@ -634,16 +653,19 @@ const {
 watch(statusNeeded, (on) => on && loadStatus())
 
 /** This week's top ten films and series: fetched while a Top 10 look is on Home or the picker is open, every 10 minutes. */
-const topList = ref({ movie: [], tv: [] })
+const topList = ref({ movie: [], tv: [], ...(readHomeFeed('trending-top') || {}) })
 const topNeeded = computed(
   () => pickerOpen.value || gridLayout.value.some((item) => TOP_LOOKS.includes(item.id)),
 )
 async function loadTopTen() {
   if (!topNeeded.value) return
   try {
-    const response = await apiRequest('/api/homepage/trending/top')
+    const response = await apiRequest('/api/homepage/trending/top', { signal: feedSignal() })
     const data = await readJson(response)
-    if (response.ok && data) topList.value = { movie: data.movie || [], tv: data.tv || [] }
+    if (response.ok && data) {
+      topList.value = { movie: data.movie || [], tv: data.tv || [] }
+      writeHomeFeed('trending-top', topList.value)
+    }
   } catch (_) {
     /* the looks keep what they had */
   }
@@ -868,7 +890,7 @@ const SOURCE_NAMES = {
 
 /** Still loading: first load, a cold server cache, or a source that has not answered yet. */
 function isPending(widget) {
-  return widgetsPending.value || (snapshot.value.waiting || []).includes(widget)
+  return widgetsPending.value || (!snapshotError.value && (snapshot.value.waiting || []).includes(widget))
 }
 
 function waitingLabel(widget) {
@@ -892,6 +914,7 @@ async function loadSnapshot(force = false) {
   try {
     const res = await apiRequest(
       force ? '/api/homepage?include_calendar=false&refresh=1' : '/api/homepage?include_calendar=false',
+      { signal: feedSignal() },
     )
     if (res.ok) {
       const data = await readJson(res)
@@ -907,7 +930,7 @@ async function loadSnapshot(force = false) {
         seerr: data.seerr || { available: false, url: null },
         waiting: data.waiting || [],
       }
-      homeSnapshotCache.snapshot = snapshot.value
+      writeHomeFeed('snapshot', snapshot.value)
       if (data.partial || data.stale || (data.waiting || []).length) {
         // Ask again soon instead of waiting for the 20-second poll.
         const delay = partialRetryDelay(partialAttempts++)
@@ -1122,6 +1145,10 @@ onMounted(() => {
   window.addEventListener('keydown', onArrangeKey)
   document.addEventListener('pointerdown', onSearchPointerDown)
   loadSnapshot()
+  // Cached feeds already name the apps, so these start with the snapshot instead of after it.
+  loadHolyarrs()
+  loadArrs()
+  loadTopTen()
   // Defer live queues so first paint is the launcher snapshot.
   setTimeout(() => loadDownloads(), 750)
   poll = startGuardedInterval(loadSnapshot, 20000)
@@ -1340,6 +1367,10 @@ onUnmounted(() => {
 
           <template v-for="id in TREND_LOOKS" #[id] :key="id">
             <HomeLooksMedia :look="id" :items="itemsOf(id)" @open="openTrendingLook" @more="moreFor(id)" />
+          </template>
+
+          <template v-for="id in TOP_LOOKS" #[id] :key="id">
+            <HomeLooksMedia :look="id" :items="itemsOf(id)" @open="openTopItem" />
           </template>
 
           <template v-for="id in PLANNED_LOOKS" #[id] :key="id">

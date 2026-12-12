@@ -192,3 +192,41 @@ class _FakeSeerr:
 
     def trending_request_coverage(self, titles):
         return self.coverage
+
+
+def test_member_route_flags_requested_titles_and_returns_no_admin_fields(monkeypatch):
+    def top(host, scheme, *, links=True):
+        return {
+            "movie": [
+                {
+                    "mediaType": "movie",
+                    "mediaId": 1,
+                    "title": "Requested",
+                    "status": "missing",
+                    "detail": "2024",
+                    "url": "http://seerr/movie/1",
+                    "play_url": "http://jf/1",
+                    "play_app": "jellyfin",
+                    "can_request": True,
+                },
+                {"mediaType": "movie", "mediaId": 2, "title": "Free", "status": "missing", "detail": "2024"},
+            ],
+            "tv": [],
+        }
+
+    monkeypatch.setattr(discovery, "homepage_trending_top", top)
+    monkeypatch.setattr(discovery.auth_manager, "authenticate_member_request", lambda request: None)
+    monkeypatch.setattr(discovery, "_seerr_client", lambda: _FakeSeerr({("movie", 1): {0}}))
+    monkeypatch.setattr(discovery, "_member_availability", lambda request, titles: {})
+    app = FastAPI()
+    app.include_router(discovery.router)
+
+    body = TestClient(app).get("/api/media-discovery/trending/top").json()
+
+    requested, free = body["movie"]
+    assert requested["requestUnavailable"] is True
+    assert "hideFromTrending" not in requested
+    assert "available" not in requested
+    assert "requestUnavailable" not in free
+    for row in body["movie"]:
+        assert not set(row) & {"url", "play_url", "play_app", "can_request", "hideFromTrending"}

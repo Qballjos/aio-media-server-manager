@@ -10,7 +10,15 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { computed, reactive, ref } from 'vue'
-import { homeSnapshotCache, partialRetryDelay } from '../src/homeSnapshotCache.js'
+import {
+  clearHomeCache,
+  feedSignal,
+  homeSnapshotCache,
+  partialRetryDelay,
+  readHomeFeed,
+  setHomeCacheScope,
+  writeHomeFeed,
+} from '../src/homeSnapshotCache.js'
 import { t } from '../src/i18n/index.js'
 import * as homeLayout from '../src/homeLayout.js'
 
@@ -35,6 +43,11 @@ function panel(apiRequest, timers) {
     useHomeStatus,
     homeSnapshotCache,
     partialRetryDelay,
+    clearHomeCache,
+    feedSignal,
+    readHomeFeed,
+    setHomeCacheScope,
+    writeHomeFeed,
     t,
     ...homeLayout,
     readJson: async (response) => response.data,
@@ -119,4 +132,40 @@ test('recently added series tiles show the episode code under the series name', 
     'S01E04–E06',
   )
   assert.equal(recentDetail({ detail: 'Season 01', seasonNumber: 1 }), 'S01')
+})
+
+test('a widget keeps its skeleton while the first snapshot request is in flight, however long it takes', async () => {
+  homeSnapshotCache.snapshot = null
+  let respond
+  const home = panel(() => new Promise((resolve) => (respond = resolve)), [])
+  const pending = home.loadSnapshot()
+  assert.equal(home.loading.value, true)
+  assert.equal(home.widgetsPending.value, true)
+  respond({ ok: true, data: { apps: [{ name: 'seerr', state: 'running' }] } })
+  await pending
+  assert.equal(home.loading.value, false)
+  assert.equal(home.widgetsPending.value, false)
+})
+
+test('an error or a timed-out request ends the wait, so widgets show their empty state', async () => {
+  homeSnapshotCache.snapshot = null
+  let partial = true
+  let fail = false
+  const timers = []
+  const home = panel(async () => {
+    if (fail) throw new Error('The operation was aborted due to timeout')
+    return { ok: true, data: { apps: [], partial } }
+  }, timers)
+  await home.loadSnapshot()
+  assert.equal(home.widgetsPending.value, true)
+
+  fail = true
+  await timers[0].fn()
+  assert.equal(home.loading.value, false)
+  assert.equal(home.widgetsPending.value, false)
+})
+
+test('the home page has no fixed cutoff that forces the loading state off', () => {
+  const source = readFileSync(new URL('../src/HomepagePanel.vue', import.meta.url), 'utf8')
+  assert.doesNotMatch(source, /FEED_WAIT_MS|feedWaitOver|feedWaitTimer|4000/)
 })
