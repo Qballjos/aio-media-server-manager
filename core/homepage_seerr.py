@@ -191,6 +191,89 @@ def homepage_trending(host: str, page: int, scheme: str = "http") -> dict[str, A
     return {"page": page, "items": items, "error": error}
 
 
+_TOP_COUNT = 10
+_TOP_MAX_PAGES = 5
+_IN_LIBRARY = {"available", "partial"}
+
+
+def homepage_trending_top(
+    host: str, scheme: str = "http", *, links: bool = True
+) -> dict[str, list[dict[str, Any]]]:
+    """This week's top ten films and top ten series from Seerr, in rank order, whatever their status.
+
+    With ``links``, titles already in the library get ``play_url``/``play_app`` where the media server has them.
+    Anything that fails leaves the lists as far as they got, never an error.
+    """
+    empty: dict[str, list[dict[str, Any]]] = {"movie": [], "tv": []}
+    catalog = hp.ApplicationCatalog()
+    running = hp._running_names()
+    if not hp._source_ready(catalog, running, "seerr", "top10", [], need_key=True):
+        return empty
+    plugin = catalog.get("seerr")
+    key = hp.get_application_api_key("seerr", plugin.config_dir) or ""
+    headers = {"Content-Type": "application/json", "X-Api-Key": key}
+    found: dict[str, list[dict[str, Any]]] = {"movie": [], "tv": []}
+    seen: set[tuple[str, int]] = set()
+    for page in range(1, _TOP_MAX_PAGES + 1):
+        data, error = hp._fetch_json(
+            f"http://127.0.0.1:{plugin.port}/api/v1/discover/trending",
+            headers=headers,
+            params={"page": str(page), "mediaType": "all", "timeWindow": "week"},
+        )
+        rows = data.get("results") if isinstance(data, dict) else None
+        if error or not isinstance(rows, list) or not rows:
+            break
+        for row in rows:
+            card = _trending_card(plugin, row, host, scheme)
+            if card is None or len(found[card["mediaType"]]) >= _TOP_COUNT:
+                continue
+            ident = (card["mediaType"], card["mediaId"])
+            if ident in seen:
+                continue
+            seen.add(ident)
+            found[card["mediaType"]].append(card)
+        if all(len(cards) >= _TOP_COUNT for cards in found.values()):
+            break
+    if links:
+        _add_top_links(found, host, scheme)
+    return found
+
+
+def _add_top_links(
+    found: dict[str, list[dict[str, Any]]], host: str, scheme: str
+) -> None:
+    """Media server links for the titles in the library. A failed lookup just leaves a title without one."""
+    from core.homepage_holyarrs import _play_link
+
+    jobs = [
+        card
+        for cards in found.values()
+        for card in cards
+        if card["status"] in _IN_LIBRARY
+    ]
+    if not jobs:
+        return
+
+    def lookup(card: dict[str, Any]) -> tuple[str, str]:
+        year = str(card.get("detail") or "")
+        row = {
+            "name": card["title"],
+            "tmdb_id": card["mediaId"],
+            "year": int(year) if year.isdigit() else None,
+        }
+        try:
+            return _play_link(row, host, scheme)
+        except Exception as exc:  # fail soft: the title simply has no link
+            logger.debug("Top 10 media server link failed: %s", exc)
+            return "", ""
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        links = list(pool.map(lookup, jobs))
+    for card, (url, app) in zip(jobs, links):
+        if url:
+            card["play_url"], card["play_app"] = url, app
+
+
 def homepage_request(payload: dict[str, Any]) -> dict[str, Any]:
     catalog = hp.ApplicationCatalog()
     running = hp._running_names()
@@ -405,54 +488,62 @@ def _collect_seerr_trending(
     )
 
 
+def _trending_card(
+    plugin: Any, row: Any, host: str, scheme: str = "http"
+) -> dict[str, Any] | None:
+    """One Seerr trending row as a Home card; None for anything that is not a film or series."""
+    if not isinstance(row, dict):
+        return None
+    media_type = str(row.get("mediaType") or "").lower()
+    if media_type not in {"movie", "tv"}:
+        return None
+    try:
+        media_id = int(row.get("id") or 0)
+    except (TypeError, ValueError):
+        media_id = 0
+    if media_id <= 0:
+        return None
+    title = row.get("title") or row.get("name") or f"{media_type} {media_id}"
+    poster = row.get("posterPath") or ""
+    backdrop = row.get("backdropPath") or ""
+    year = str(row.get("releaseDate") or row.get("firstAirDate") or "")[:4]
+    status = seerr_media_status(row)
+    path = f"tv/{media_id}" if media_type == "tv" else f"movie/{media_id}"
+    vote_count = _as_int(row.get("voteCount"))
+    return {
+        "source": "seerr",
+        "title": title,
+        "detail": year or ("TV" if media_type == "tv" else "Movie"),
+        "overview": " ".join(str(row.get("overview") or "").split())[:4000],
+        "voteAverage": (
+            _score_10(row.get("voteAverage")) if vote_count else None
+        ),
+        "poster": f"https://image.tmdb.org/t/p/w185{poster}" if poster else "",
+        "backdrop": (
+            f"https://image.tmdb.org/t/p/w1280{backdrop}" if backdrop else ""
+        ),
+        "url": f"{hp._web_url(plugin.name, plugin.port, host, scheme)}/{path}",
+        "mediaType": media_type,
+        "mediaId": media_id,
+        "status": status,
+        "can_request": status in {"missing", "partial", "deleted"},
+    }
+
+
 def _seerr_trending_cards(
     plugin: Any, rows: list[Any], host: str, scheme: str = "http"
 ) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     seen: set[tuple[str, int]] = set()
     for row in rows:
-        if not isinstance(row, dict):
+        card = _trending_card(plugin, row, host, scheme)
+        if card is None:
             continue
-        media_type = str(row.get("mediaType") or "").lower()
-        if media_type not in {"movie", "tv"}:
-            continue
-        try:
-            media_id = int(row.get("id") or 0)
-        except (TypeError, ValueError):
-            media_id = 0
-        if media_id <= 0:
-            continue
-        ident = (media_type, media_id)
+        ident = (card["mediaType"], card["mediaId"])
         if ident in seen:
             continue
         seen.add(ident)
-        title = row.get("title") or row.get("name") or f"{media_type} {media_id}"
-        poster = row.get("posterPath") or ""
-        backdrop = row.get("backdropPath") or ""
-        year = str(row.get("releaseDate") or row.get("firstAirDate") or "")[:4]
-        status = seerr_media_status(row)
-        path = f"tv/{media_id}" if media_type == "tv" else f"movie/{media_id}"
-        vote_count = _as_int(row.get("voteCount"))
-        items.append(
-            {
-                "source": "seerr",
-                "title": title,
-                "detail": year or ("TV" if media_type == "tv" else "Movie"),
-                "overview": " ".join(str(row.get("overview") or "").split())[:4000],
-                "voteAverage": (
-                    _score_10(row.get("voteAverage")) if vote_count else None
-                ),
-                "poster": f"https://image.tmdb.org/t/p/w185{poster}" if poster else "",
-                "backdrop": (
-                    f"https://image.tmdb.org/t/p/w1280{backdrop}" if backdrop else ""
-                ),
-                "url": f"{hp._web_url(plugin.name, plugin.port, host, scheme)}/{path}",
-                "mediaType": media_type,
-                "mediaId": media_id,
-                "status": status,
-                "can_request": status in {"missing", "partial", "deleted"},
-            }
-        )
+        items.append(card)
         if len(items) >= 20:
             break
     return items

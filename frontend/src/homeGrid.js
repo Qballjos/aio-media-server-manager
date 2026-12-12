@@ -342,7 +342,18 @@ export const WIDGETS = {
     ],
   },
   trendTop: {
-    label: 'Top 10',
+    label: 'Top 10 films',
+    min: [4, 3],
+    max: [12, 6],
+    size: { desktop: [6, 4], tablet: [8, 4], phone: [4, 4] },
+    presets: [
+      [4, 4, 'Small'],
+      [6, 4, 'Half'],
+      [12, 4, 'Full'],
+    ],
+  },
+  trendTopTv: {
+    label: 'Top 10 series',
     min: [4, 3],
     max: [12, 6],
     size: { desktop: [6, 4], tablet: [8, 4], phone: [4, 4] },

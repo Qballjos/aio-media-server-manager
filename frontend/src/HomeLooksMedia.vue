@@ -256,7 +256,7 @@ onBeforeUnmount(() => ro?.disconnect())
       </template>
 
       <!-- Trending: Top 10 with outlined numerals -->
-      <div v-else-if="look === 'trendTop'" class="hm-wrap">
+      <div v-else-if="look === 'trendTop' || look === 'trendTopTv'" class="hm-wrap">
         <div ref="scroller" class="hm-scroll hm-top" tabindex="0" role="group" :aria-label="$t('Scroll for more')" @scroll="onScroll">
           <div v-for="(item, i) in topItems" :key="item.key" class="hm-t">
             <span class="hm-num" aria-hidden="true">{{ i + 1 }}</span>
@@ -264,6 +264,9 @@ onBeforeUnmount(() => ro?.disconnect())
               <img v-if="art(item, POSTER)" :src="art(item, POSTER)" alt="" loading="lazy" decoding="async" class="hm-img" @error="fail" />
               <span v-else class="hm-ph">{{ item.title }}</span>
             </button>
+            <span v-if="item.inLibrary" class="hm-lib" role="img" :aria-label="$t('In your library')" :title="$t('In your library')">
+              <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+            </span>
           </div>
         </div>
         <span class="hm-cue hm-cue--x" :class="{ 'is-on': more }" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg></span>
@@ -660,24 +663,26 @@ onBeforeUnmount(() => ro?.disconnect())
   background: #fff;
 }
 
-/* Trending: Top 10 */
+/* Trending: Top 10. One row that scrolls sideways only; numbers and posters fit the widget's height. */
 .hm-top {
-  --hm-num: clamp(4rem, 62cqh, 9rem);
+  --hm-num: min(46cqh, 9rem);
   display: flex;
-  align-items: flex-end;
-  padding: 0.8rem 1rem 0.2rem;
+  align-items: stretch;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.6rem 1rem 0.4rem;
 }
 .hm-t {
   position: relative;
   flex: 0 0 auto;
-  height: 80cqh;
+  height: 100%;
   margin-right: 0.35rem;
   padding-left: calc(var(--hm-num) * 0.62);
 }
 .hm-num {
   position: absolute;
   left: 0;
-  bottom: -0.12em;
+  bottom: 0;
   z-index: 0;
   font-size: var(--hm-num);
   font-weight: 800;
@@ -690,9 +695,28 @@ onBeforeUnmount(() => ro?.disconnect())
 .hm-tp {
   z-index: 1;
   height: 100%;
+  max-height: 100%;
   aspect-ratio: 2 / 3;
   border-radius: 10px;
   box-shadow: 0 6px 14px -8px rgb(0 0 0 / 0.6);
+}
+.hm-lib {
+  position: absolute;
+  top: 0.35rem;
+  left: calc(var(--hm-num) * 0.62 + 0.35rem);
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.6);
+  color: var(--text-success);
+}
+.hm-lib svg {
+  width: 0.9rem;
+  height: 0.9rem;
+  stroke-width: 3;
 }
 
 /* Trending: mosaic */

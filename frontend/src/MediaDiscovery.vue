@@ -29,6 +29,7 @@ import MemberResume from './MemberResume.vue'
 import MemberRequests from './MemberRequests.vue'
 import { t } from './i18n/index.js'
 import { apiJson } from './api.js'
+import { startGuardedInterval } from './pageVisible.js'
 import {
   memberRecentRow,
   memberRequestRow,
@@ -101,9 +102,10 @@ watch(homeEditing, (on) => {
 // Member looks read /api/media-discovery/* only. Each source is fetched (page 1) while a look that uses it is on Home
 // or the picker is open. Trending reuses the list this page already loads.
 const MEMBER_NEW_LOOKS = ['newCarousel', 'newBillboard', 'newPosters', 'newBanners', 'newSpotlight']
-const MEMBER_TREND_LOOKS = ['trendTop', 'trendMosaic', 'trendSpotlight']
+const MEMBER_TREND_LOOKS = ['trendMosaic', 'trendSpotlight']
+const MEMBER_TOP_LOOKS = ['trendTop', 'trendTopTv']
 const MEMBER_PLANNED_LOOKS = ['reqPipeline', 'reqTiles', 'calWeek', 'calTimeline', 'calNext']
-const lookRows = ref({ recent: [], requests: [], calendar: [] })
+const lookRows = ref({ recent: [], requests: [], calendar: [], top: { movie: [], tv: [] } })
 // Later pages of the same three member feeds: page 1 is what the loaders below fetch, the looks ask for the rest.
 const recentLooks = useNewLooks(computed(() => lookRows.value.recent), 'member')
 const requestLooks = useRequestLooks(computed(() => lookRows.value.requests), 'member')
@@ -112,6 +114,18 @@ const wanted = (ids) => computed(() => pickerOpen.value || layout.value.some((it
 const wantRecent = wanted(MEMBER_NEW_LOOKS)
 const wantRequests = wanted(['reqPipeline', 'reqTiles'])
 const wantCalendar = wanted(['calWeek', 'calTimeline', 'calNext'])
+// Top 10 films and series: this week's list from /api/media-discovery/trending/top, refreshed every 10 minutes while shown.
+const wantTop = wanted(MEMBER_TOP_LOOKS)
+async function loadTopLook() {
+  try {
+    const { res, data } = await apiJson('/api/media-discovery/trending/top')
+    if (res.ok) lookRows.value.top = { movie: data.movie || [], tv: data.tv || [] }
+  } catch (_) {
+    /* the looks keep what they had */
+  }
+}
+watch(wantTop, (on) => on && loadTopLook(), { immediate: true })
+const topPoll = startGuardedInterval(() => wantTop.value && loadTopLook(), 600000)
 
 async function loadRecentLook() {
   try {
@@ -148,6 +162,8 @@ const lookDetails = ref(null)
 
 const memberRecent = computed(() => looks.memberNewItems(recentLooks.rows.value))
 const memberTrending = computed(() => looks.memberTrendingItems(trending.value))
+const memberTopFilms = computed(() => looks.memberTopItems(lookRows.value.top.movie))
+const memberTopSeries = computed(() => looks.memberTopItems(lookRows.value.top.tv))
 const memberRequests = computed(() => looks.memberRequestItems(requestLooks.rows.value))
 const memberCalendar = computed(() => looks.memberCalendarItems(calendarLooks.rows.value))
 const MEMBER_ITEMS = {
@@ -156,7 +172,8 @@ const MEMBER_ITEMS = {
   newPosters: memberRecent,
   newBanners: memberRecent,
   newSpotlight: memberRecent,
-  trendTop: memberTrending,
+  trendTop: memberTopFilms,
+  trendTopTv: memberTopSeries,
   trendMosaic: memberTrending,
   trendSpotlight: memberTrending,
   reqPipeline: memberRequests,
@@ -192,6 +209,7 @@ function resizeWidget(w, h) {
 }
 onUnmounted(() => {
   homeEditing.value = false
+  topPoll()
 })
 
 const query = ref('')

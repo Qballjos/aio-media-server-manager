@@ -9,6 +9,8 @@ import {
   hiddenRetiredIds,
   liveEl,
   lookHasContent,
+  memberTopItems,
+  topItems,
   memberCalendarItems,
   memberNewItems,
   memberPickerCategories,
@@ -108,6 +110,7 @@ test('unavailableLooks follows the sources', () => {
   assert.ok(!unavailableLooks(FULL_CTX).includes('newBillboard'))
   assert.ok(!unavailableLooks({ apps: [], hasMediaServer: true }).includes('newBillboard'))
   assert.ok(unavailableLooks({ apps: ['sonarr'], holyOnly: true }).includes('trendTop'))
+  assert.ok(unavailableLooks({ apps: ['sonarr'], holyOnly: true }).includes('trendTopTv'))
   assert.ok(!unavailableLooks({ apps: [] }).includes('dlPosters'))
   assert.ok(!unavailableLooks({ apps: [] }).includes('sysStrip'))
 })
@@ -197,6 +200,8 @@ test('playingItems maps media sessions', () => {
 test('lookHasContent is true only when the adapter has rows', () => {
   assert.equal(lookHasContent('newBillboard', { arrFeed, snapshot }), true)
   assert.equal(lookHasContent('trendTop', { snapshot: { trending: [] } }), false)
+  assert.equal(lookHasContent('trendTop', { top: { movie: [], tv: [{ title: 'Show' }] } }), false)
+  assert.equal(lookHasContent('trendTopTv', { top: { movie: [], tv: [{ title: 'Show' }] } }), true)
   assert.equal(lookHasContent('dlSpeed', { snapshot }), true)
   assert.equal(lookHasContent('playBackdrop', { playing: [] }), false)
   assert.equal(lookHasContent('sysRing', {}), true)
@@ -246,10 +251,31 @@ test('the default member layout is unchanged', () => {
   }
 })
 
+test('Top 10 films and series are two looks with their own lists', () => {
+  assert.equal(WIDGETS.trendTop.label, 'Top 10 films')
+  assert.equal(WIDGETS.trendTopTv.label, 'Top 10 series')
+  const entries = CATEGORIES.find((c) => c.id === 'trending').entries.map((e) => e.ids[0])
+  assert.ok(entries.includes('trendTop') && entries.includes('trendTopTv'))
+  assert.equal(categoryOf('trendTopTv'), 'trending')
+  const rows = [
+    { title: 'A', mediaType: 'movie', mediaId: 1, status: 'available', play_url: 'http://jf/1', play_app: 'jellyfin' },
+    { title: 'B', mediaType: 'movie', mediaId: 2, status: 'missing', can_request: true },
+  ]
+  const items = topItems(rows)
+  assert.deepEqual(items.map((item) => item.title), ['A', 'B'])
+  assert.equal(items[0].inLibrary, true)
+  assert.equal(items[1].inLibrary, false)
+  assert.equal(items[0].topList, true)
+  assert.equal(items[1].raw.can_request, true)
+  const member = memberTopItems([{ title: 'C', mediaType: 'tv', mediaId: 3, available: true }, { title: 'D', mediaType: 'tv', mediaId: 4 }])
+  assert.deepEqual(member.map((item) => item.inLibrary), [true, false])
+  assert.equal(member[0].raw.mediaType, 'tv')
+})
+
 test('member picker offers only member widgets', () => {
   const offered = memberPickerCategories().flatMap((c) => c.entries.map((e) => e.id))
   for (const id of offered) assert.ok(Object.hasOwn(MEMBER_WIDGETS, id), `${id} is a member widget`)
-  for (const id of ['newBillboard', 'trendTop', 'reqTiles', 'calNext', 'resume', 'limits']) assert.ok(offered.includes(id), `${id} offered`)
+  for (const id of ['newBillboard', 'trendTop', 'trendTopTv', 'reqTiles', 'calNext', 'resume', 'limits']) assert.ok(offered.includes(id), `${id} offered`)
   assert.ok(!offered.some((id) => ADMIN_ONLY.includes(id)))
 })
 

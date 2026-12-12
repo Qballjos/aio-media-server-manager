@@ -186,6 +186,7 @@ const {
 let poll = null
 let downloadsPoll = null
 let statusPoll = null
+let topPoll = null
 let otherPoll = null
 let installPoll = null
 
@@ -244,11 +245,12 @@ const holyArrReplaced = computed(() => {
 })
 /** The looks added with the picker, by the component that draws them. Ids match WIDGETS in homeGrid.js. */
 const MEDIA_LOOKS = ['newCarousel', 'newBillboard', 'newPosters', 'newBanners', 'newSpotlight']
-const TREND_LOOKS = ['trendTop', 'trendMosaic', 'trendSpotlight']
+const TOP_LOOKS = ['trendTop', 'trendTopTv']
+const TREND_LOOKS = ['trendMosaic', 'trendSpotlight']
 const PLANNED_LOOKS = ['reqPipeline', 'reqTiles', 'calWeek', 'calTimeline', 'calNext']
 const STATUS_LOOKS = ['dlPosters', 'dlSpeed', 'playBackdrop']
 const SYSTEM_LOOKS = ['sysRing', 'sysStats', 'sysChecklist', 'sysStrip']
-const NEW_LOOK_IDS = [...MEDIA_LOOKS, ...TREND_LOOKS, ...PLANNED_LOOKS, ...STATUS_LOOKS, ...SYSTEM_LOOKS]
+const NEW_LOOK_IDS = [...MEDIA_LOOKS, ...TOP_LOOKS, ...TREND_LOOKS, ...PLANNED_LOOKS, ...STATUS_LOOKS, ...SYSTEM_LOOKS]
 /** Looks that read the status call; a placed one, or the open picker, keeps it running. */
 const STATUS_LOOK_IDS = ['playBackdrop', ...SYSTEM_LOOKS]
 
@@ -631,6 +633,23 @@ const {
 } = useHomeStatus({ snapshot, gridLayout: statusLayout, formatSpeed, apiRequest, readJson })
 watch(statusNeeded, (on) => on && loadStatus())
 
+/** This week's top ten films and series: fetched while a Top 10 look is on Home or the picker is open, every 10 minutes. */
+const topList = ref({ movie: [], tv: [] })
+const topNeeded = computed(
+  () => pickerOpen.value || gridLayout.value.some((item) => TOP_LOOKS.includes(item.id)),
+)
+async function loadTopTen() {
+  if (!topNeeded.value) return
+  try {
+    const response = await apiRequest('/api/homepage/trending/top')
+    const data = await readJson(response)
+    if (response.ok && data) topList.value = { movie: data.movie || [], tv: data.tv || [] }
+  } catch (_) {
+    /* the looks keep what they had */
+  }
+}
+watch(topNeeded, (on) => on && loadTopTen())
+
 // Later pages for the looks, one pager per feed type and source. Page 1 is the snapshot; the looks ask for more.
 const arrNewLooks = useNewLooks(computed(() => arrFeed.value.new || []), 'arr')
 const holyNewLooks = useNewLooks(computed(() => holyFeed.value.new || []), 'holy')
@@ -648,6 +667,7 @@ const lookCtx = computed(() => ({
   // The same rows the Trending and Recently added rails show: admin filter applied, public URLs.
   recent: recentItems.value,
   trending: trendingItems.value,
+  top: topList.value,
   snapshot: snapshot.value,
   playing: homeStatus.value.playing,
 }))
@@ -658,7 +678,6 @@ const LOOK_FEED = {
   newPosters: 'new',
   newBanners: 'new',
   newSpotlight: 'new',
-  trendTop: 'trending',
   trendMosaic: 'trending',
   trendSpotlight: 'trending',
   reqPipeline: 'requests',
@@ -678,6 +697,8 @@ function moreFor(id) {
 }
 const looksNew = computed(() => looks.newItems(lookCtx.value))
 const looksTrend = computed(() => looks.trendingItems(trendingItems.value))
+const looksTopFilms = computed(() => looks.topItems(topList.value.movie))
+const looksTopSeries = computed(() => looks.topItems(topList.value.tv))
 const looksRequests = computed(() => looks.requestItems(lookCtx.value))
 const looksCalendar = computed(() => looks.calendarItems(lookCtx.value))
 const looksDownloads = computed(() => looks.downloadItems(snapshot.value.downloads))
@@ -689,7 +710,8 @@ const LOOK_ITEMS = {
   newPosters: looksNew,
   newBanners: looksNew,
   newSpotlight: looksNew,
-  trendTop: looksTrend,
+  trendTop: looksTopFilms,
+  trendTopTv: looksTopSeries,
   trendMosaic: looksTrend,
   trendSpotlight: looksTrend,
   reqPipeline: looksRequests,
@@ -715,7 +737,15 @@ function openLookItem(item, event) {
   if (!item?.url) return
   openApp(event, item.app || 'jellyfin', item.url)
 }
+/** Top 10: in the library opens the media server; a title Seerr can still get opens the request; otherwise its detail. */
+function openTopItem(item, event) {
+  const row = item?.raw || {}
+  if (row.play_url) return openApp(event, row.play_app || 'jellyfin', row.play_url)
+  if (row.can_request) return requestTitle(row)
+  if (row.mediaId) return openTrending(row)
+}
 function openTrendingLook(item, event) {
+  if (item?.topList) return openTopItem(item, event)
   if (item?.raw?.mediaId) return openTrending(item.raw)
   openLookItem(item, event)
 }
@@ -1098,6 +1128,7 @@ onMounted(() => {
   downloadsPoll = startGuardedInterval(loadDownloads, 8000)
   installPoll = startGuardedInterval(loadInstallJobs, 3000, { immediate: true })
   statusPoll = startGuardedInterval(loadStatus, 10000, { immediate: true })
+  topPoll = startGuardedInterval(loadTopTen, 600000)
   // History changes slowly, and NZBGet sends all of it.
   otherPoll = startGuardedInterval(loadOther, 60000, { immediate: true })
   holyPoll = startGuardedInterval(loadHolyarrs, 60000, { immediate: true })
@@ -1124,6 +1155,7 @@ onUnmounted(() => {
   if (downloadsPoll) downloadsPoll()
   if (installPoll) installPoll()
   if (statusPoll) statusPoll()
+  if (topPoll) topPoll()
   if (otherPoll) otherPoll()
   if (holyPoll) holyPoll()
   if (arrPoll) arrPoll()

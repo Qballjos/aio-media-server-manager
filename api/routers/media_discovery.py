@@ -28,6 +28,7 @@ from core.homepage import (
     _seerr_search,
     homepage_title,
     homepage_trending,
+    homepage_trending_top,
     seerr_catalog_details,
 )
 
@@ -260,6 +261,26 @@ def trending_catalog(
         ],
         "has_more": bool(rows) and page < 100,
     }
+
+
+@router.get("/trending/top")
+def trending_top_catalog(request: Request, response: Response):
+    """This week's top ten films and series, for members. Titles in the member's library are marked, not hidden."""
+    auth_manager.authenticate_member_request(request)
+    response.headers["Cache-Control"] = "no-store"
+    lists = homepage_trending_top("127.0.0.1", "http", links=False)
+    rows = {kind: _catalog_items(lists.get(kind, [])) for kind in ("movie", "tv")}
+    titles = {(row["mediaType"], row["mediaId"]) for kind in rows for row in rows[kind]}
+    requested = {}
+    if titles:
+        try:
+            with _seerr_client() as client:
+                requested = client.trending_request_coverage(titles)
+        except (HTTPException, KeyError, TypeError, AttributeError) as exc:
+            raise HTTPException(502, "Trending is temporarily unavailable.") from exc
+    for kind in rows:
+        _mark_availability(request, rows[kind], trending_requests=requested)
+    return rows
 
 
 @router.get("/requests")

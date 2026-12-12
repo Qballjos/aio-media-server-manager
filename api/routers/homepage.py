@@ -28,6 +28,7 @@ from core.homepage import (
     homepage_snapshot,
     homepage_title,
     homepage_trending,
+    homepage_trending_top,
 )
 from core.homepage_arrs import (
     arrs_art,
@@ -167,6 +168,17 @@ async def get_homepage_trending(
     host = request.url.hostname or "127.0.0.1"
     scheme = request.url.scheme or "http"
     return await asyncio.to_thread(homepage_trending, host, page, scheme)
+
+
+@router.get("/trending/top", summary="This week's top ten films and series from Seerr")
+async def get_homepage_trending_top(request: Request, response: Response) -> dict[str, Any]:
+    auth_manager.authenticate_request(request)
+    response.headers["Cache-Control"] = "private, no-store"
+    return await asyncio.to_thread(
+        homepage_trending_top,
+        request.url.hostname or "127.0.0.1",
+        request.url.scheme or "http",
+    )
 
 
 @router.get(

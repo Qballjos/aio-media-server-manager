@@ -53,7 +53,8 @@ export const CATEGORIES = [
     label: 'Trending',
     entries: [
       { ids: ['trending', 'arrtrending'], label: 'Trending list', hint: 'What is trending this week.' },
-      { ids: ['trendTop'], label: 'Top 10', hint: 'A ranked list of the ten most talked-about titles.' },
+      { ids: ['trendTop'], label: 'Top 10 films', hint: 'This week\'s top ten films, ranked.' },
+      { ids: ['trendTopTv'], label: 'Top 10 series', hint: 'This week\'s top ten series, ranked.' },
       { ids: ['trendMosaic'], label: 'Mosaic', hint: 'Trending titles in a tiled mosaic.' },
       { ids: ['trendSpotlight'], label: 'Trending spotlight', hint: 'One trending title in focus.' },
     ],
@@ -144,7 +145,8 @@ const MEMBER_CATEGORIES = [
     label: 'Trending',
     entries: [
       { ids: ['trending'], label: 'Trending list', hint: 'What is trending this week.' },
-      { ids: ['trendTop'], label: 'Top 10', hint: 'A ranked list of the ten most talked-about titles.' },
+      { ids: ['trendTop'], label: 'Top 10 films', hint: 'This week\'s top ten films, ranked.' },
+      { ids: ['trendTopTv'], label: 'Top 10 series', hint: 'This week\'s top ten series, ranked.' },
       { ids: ['trendMosaic'], label: 'Mosaic', hint: 'Trending titles in a tiled mosaic.' },
       { ids: ['trendSpotlight'], label: 'Trending spotlight', hint: 'One trending title in focus.' },
     ],
@@ -285,6 +287,7 @@ const AVAILABLE = {
   trending: trendingOk,
   arrtrending: trendingOk,
   trendTop: trendingOk,
+  trendTopTv: trendingOk,
   trendMosaic: trendingOk,
   trendSpotlight: trendingOk,
   requests: requestsOk,
@@ -383,6 +386,23 @@ export function trendingItems(rows) {
   )
 }
 
+/** This week's top ten films or series, in rank order. Titles already in the library are marked, not hidden. */
+export function topItems(rows) {
+  return (rows || []).map((row, i) =>
+    make(row, {
+      key: `top-${row.mediaType}-${row.mediaId ?? i}`,
+      title: str(row.title),
+      line: str(row.detail),
+      poster: str(row.poster),
+      backdrop: str(row.backdrop),
+      url: str(row.url),
+      app: 'seerr',
+      inLibrary: row.status === 'available' || row.status === 'partial',
+      topList: true,
+    }),
+  )
+}
+
 /** Items for the request looks: who asked for what, and how far it has got. */
 export function requestItems(ctx = {}) {
   const feed = ctx.holyOnly ? ctx.holyFeed : ctx.arrFeed
@@ -477,6 +497,9 @@ export function lookHasContent(id, data = {}) {
     case 'newSpotlight':
       return newItems(data).length > 0
     case 'trendTop':
+      return topItems(data.top?.movie).length > 0
+    case 'trendTopTv':
+      return topItems(data.top?.tv).length > 0
     case 'trendMosaic':
     case 'trendSpotlight':
       return trendingItems(data.trending).length > 0
@@ -531,6 +554,20 @@ export function memberTrendingItems(rows) {
       poster: str(row.poster),
       backdrop: str(row.backdrop),
       url: str(row.url),
+    }),
+  )
+}
+
+/** The member's top ten films or series: rows from /api/media-discovery/trending/top, already limited to the member's library. */
+export function memberTopItems(rows) {
+  return (rows || []).map((row, i) =>
+    memberRow(row, `member-top-${row.mediaType}-${row.mediaId ?? i}`, {
+      title: str(row.title),
+      line: str(row.detail || row.year),
+      poster: str(row.poster),
+      backdrop: str(row.backdrop),
+      inLibrary: !!(row.available || row.partiallyAvailable),
+      topList: true,
     }),
   )
 }
