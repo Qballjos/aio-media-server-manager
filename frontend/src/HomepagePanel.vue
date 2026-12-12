@@ -39,6 +39,11 @@ import HomeGreeting from './HomeGreeting.vue'
 import HomeGrid from './HomeGrid.vue'
 import HomePoster from './HomePoster.vue'
 import HomeGridSheet from './HomeGridSheet.vue'
+import HomeWidgetPicker from './HomeWidgetPicker.vue'
+import HomeLooksMedia from './HomeLooksMedia.vue'
+import HomeLooksPlanned from './HomeLooksPlanned.vue'
+import HomeLooksStatus from './HomeLooksStatus.vue'
+import * as looks from './homeLooks.js'
 import PullToRefresh from './PullToRefresh.vue'
 import { openApp } from './appOpen.js'
 import { startGuardedInterval } from './pageVisible.js'
@@ -226,8 +231,8 @@ watch(
   () => hasApp(['sonarr', 'radarr', 'seerr']),
   (has) => has && loadArrs(),
 )
-const replacedWidgets = computed(() => {
-  const noArr = Object.keys(ARR_WIDGETS).filter((id) => !hasApp(ARR_WIDGETS[id]) || holyOnly.value)
+const holyArrReplaced = computed(() => {
+  const noArr =Object.keys(ARR_WIDGETS).filter((id) => !hasApp(ARR_WIDGETS[id]) || holyOnly.value)
   if (!holyApp.value) return [...HOLY_WIDGETS, ...noArr]
   if (!holyOnly.value) return noArr
   const gone = ['recent', 'calendar', 'requests', 'trending', 'approvals']
@@ -235,9 +240,35 @@ const replacedWidgets = computed(() => {
   if (!snapshot.value.apps.some((app) => app.name === 'prowlarr')) gone.push('searchbar')
   return [...gone, ...noArr]
 })
+/** The looks added with the picker, by the component that draws them. Ids match WIDGETS in homeGrid.js. */
+const MEDIA_LOOKS = ['newCarousel', 'newBillboard', 'newPosters', 'newBanners', 'newSpotlight']
+const TREND_LOOKS = ['trendTop', 'trendMosaic', 'trendSpotlight']
+const PLANNED_LOOKS = ['reqPipeline', 'reqTiles', 'calWeek', 'calTimeline', 'calNext']
+const STATUS_LOOKS = ['dlPosters', 'dlSpeed', 'playBackdrop']
+const SYSTEM_LOOKS = ['sysRing', 'sysStats', 'sysChecklist', 'sysStrip']
+const NEW_LOOK_IDS = [...MEDIA_LOOKS, ...TREND_LOOKS, ...PLANNED_LOOKS, ...STATUS_LOOKS, ...SYSTEM_LOOKS]
+/** Looks that read the status call; a placed one, or the open picker, keeps it running. */
+const STATUS_LOOK_IDS = ['playBackdrop', ...SYSTEM_LOOKS]
+/** Preview ids the picker uses on top of the look ids. */
+const PREVIEW_MEDIA = [...MEDIA_LOOKS, ...TREND_LOOKS]
+const PREVIEW_PLANNED = [...PLANNED_LOOKS, 'reqList', 'reqApprove', 'calMonth', 'calAgenda']
+
+// Wrapped so the replaced list can also hide the new looks that have no data source here.
+const unavailableNewLooks = computed(() =>
+  looks
+    .unavailableLooks({
+      apps: (snapshot.value.apps || []).map((app) => app.name),
+      holyOnly: holyOnly.value,
+      hasMediaServer: hasMediaServer.value,
+      seerr: !!snapshot.value.seerr?.available,
+    })
+    .filter((id) => NEW_LOOK_IDS.includes(id)),
+)
+const replacedWidgets = computed(() => [...holyArrReplaced.value, ...unavailableNewLooks.value])
 const hasWidgets = computed(
   () =>
     holyApp.value ||
+    shownLayout.value.some((item) => NEW_LOOK_IDS.includes(item.id) && newLookContent.value[item.id]) ||
     snapshot.value.calendar.length ||
     snapshot.value.downloads.length ||
     otherDownloads.value.length ||
@@ -373,6 +404,7 @@ const gridLayout = computed(() => {
 const widgetHasContent = computed(() => {
   const s = snapshot.value
   return {
+    ...newLookContent.value,
     greeting: true,
     searchbar: true,
     holyarrs: true,
@@ -472,25 +504,24 @@ function openWidget(id) {
   sheet.value = { mode: 'widget', id }
 }
 
-/** A widget lands in the first free spot of each chosen screen size, lights up and scrolls into view. */
-function addWidget(id, everySize) {
+/**
+ * A widget lands in the first free spot of each chosen screen size and lights up. The size chosen in the picker applies
+ * to the screen being arranged; the other sizes take their own default. The picker stays open.
+ */
+function addWidget(id, size = null, everySize = false) {
   if (id === 'holyarrs') setHolyarrsHidden(false)
   for (const bp of everySize ? BP_ORDER : [activeBp.value]) {
     const layout = layoutFor(bp)
     if (layout.some((item) => item.id === id)) continue
     const cols = BREAKPOINTS[bp].cols
-    const [w, h] = WIDGETS[id].size[bp]
+    const [w, h] = size && bp === activeBp.value ? size : WIDGETS[id].size[bp]
     const fitted = fitItem({ id, x: 0, y: 0, w, h }, cols)
     saveGridLayout(bp, [...layout, { ...fitted, ...firstFree(layout, fitted.w, fitted.h, cols) }])
   }
-  sheet.value = null
   highlight.value = id
   setTimeout(() => {
     if (highlight.value === id) highlight.value = ''
   }, 1800)
-  nextTick(() =>
-    document.querySelector(`[data-widget="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
-  )
 }
 
 function resizeWidget(w, h) {
@@ -556,6 +587,18 @@ const totalSpeed = computed(() => {
   }
   return formatSpeed(Object.values(bySource).reduce((sum, bps) => sum + bps, 0))
 })
+/** The picker is open: its previews want status and downloads too. */
+const pickerOpen = ref(false)
+/** Categories without the looks that have no data source here; the map shows only what is on this screen. */
+const pickerCategories = computed(() => looks.pickerCategories(replacedWidgets.value))
+const visibleGrid = computed(() => gridLayout.value.filter((item) => !replacedWidgets.value.includes(item.id)))
+/** Status is only fetched while a status look is on Home, or the picker is open; the synthetic entry keeps it running. */
+const statusNeeded = computed(
+  () => pickerOpen.value || gridLayout.value.some((item) => STATUS_LOOK_IDS.includes(item.id)),
+)
+const statusLayout = computed(() =>
+  statusNeeded.value ? [...gridLayout.value, { id: 'server', x: 0, y: 0, w: 1, h: 1 }] : gridLayout.value,
+)
 const {
   hasMediaServer,
   otherDownloads,
@@ -579,7 +622,70 @@ const {
   loadOther,
   loadStatus,
   upFor,
-} = useHomeStatus({ snapshot, gridLayout, formatSpeed, apiRequest, readJson })
+} = useHomeStatus({ snapshot, gridLayout: statusLayout, formatSpeed, apiRequest, readJson })
+watch(statusNeeded, (on) => on && loadStatus())
+
+/** Inputs for the looks' adapters. Feeds are polled as before; the looks only read them. */
+const lookCtx = computed(() => ({
+  holyOnly: holyOnly.value,
+  arrFeed: arrFeed.value,
+  holyFeed: holyFeed.value,
+  holyUrl: holyApp.value?.url || '',
+  // The same rows the Trending and Recently added rails show: admin filter applied, public URLs.
+  recent: recentItems.value,
+  trending: trendingItems.value,
+  snapshot: snapshot.value,
+  playing: homeStatus.value.playing,
+}))
+const looksNew = computed(() => looks.newItems(lookCtx.value))
+const looksTrend = computed(() => looks.trendingItems(trendingItems.value))
+const looksRequests = computed(() => looks.requestItems(lookCtx.value))
+const looksCalendar = computed(() => looks.calendarItems(lookCtx.value))
+const looksDownloads = computed(() => looks.downloadItems(snapshot.value.downloads))
+const looksPlaying = computed(() => looks.playingItems(homeStatus.value.playing))
+/** Items for each look, and for each preview id the picker uses. */
+const LOOK_ITEMS = {
+  newCarousel: looksNew,
+  newBillboard: looksNew,
+  newPosters: looksNew,
+  newBanners: looksNew,
+  newSpotlight: looksNew,
+  trendTop: looksTrend,
+  trendMosaic: looksTrend,
+  trendSpotlight: looksTrend,
+  reqPipeline: looksRequests,
+  reqTiles: looksRequests,
+  reqList: looksRequests,
+  reqApprove: looksRequests,
+  calWeek: looksCalendar,
+  calTimeline: looksCalendar,
+  calNext: looksCalendar,
+  calMonth: looksCalendar,
+  calAgenda: looksCalendar,
+  dlPosters: looksDownloads,
+  dlList: looksDownloads,
+  dlSpeed: looksDownloads,
+  playBackdrop: looksPlaying,
+  playList: looksPlaying,
+}
+function itemsOf(id) {
+  return LOOK_ITEMS[id]?.value ?? []
+}
+const newLookContent = computed(() =>
+  Object.fromEntries(NEW_LOOK_IDS.map((id) => [id, looks.lookHasContent(id, lookCtx.value)])),
+)
+/** Status for the system looks: nothing until the first status call lands, so no fake numbers. */
+const statusData = computed(() => (statusLoaded.value ? homeStatus.value : null))
+
+/** Looks open the item's library page, or the trending detail when Seerr gave a title but no library link. */
+function openLookItem(item, event) {
+  if (!item?.url) return
+  openApp(event, item.app || 'jellyfin', item.url)
+}
+function openTrendingLook(item, event) {
+  if (item?.raw?.mediaId) return openTrending(item.raw)
+  openLookItem(item, event)
+}
 
 const widgetNotes = computed(() => snapshot.value.widgets || [])
 const CATEGORY_LABELS = {
@@ -892,6 +998,7 @@ watch(editing, (on) => {
   if (on) return
   previewBp.value = ''
   sheet.value = null
+  pickerOpen.value = false
   toast.value = null
 })
 
@@ -1158,6 +1265,26 @@ onUnmounted(() => {
 
           <template #arragenda>
             <ArrAgenda :feed="arrFeed" @open="(event, link, app) => openApp(event, app, link)" />
+          </template>
+
+          <template v-for="id in MEDIA_LOOKS" #[id] :key="id">
+            <HomeLooksMedia :look="id" :items="itemsOf(id)" @open="openLookItem" />
+          </template>
+
+          <template v-for="id in TREND_LOOKS" #[id] :key="id">
+            <HomeLooksMedia :look="id" :items="itemsOf(id)" @open="openTrendingLook" />
+          </template>
+
+          <template v-for="id in PLANNED_LOOKS" #[id] :key="id">
+            <HomeLooksPlanned :look="id" :items="itemsOf(id)" @open="openLookItem" />
+          </template>
+
+          <template v-for="id in STATUS_LOOKS" #[id] :key="id">
+            <HomeLooksStatus :look="id" :items="itemsOf(id)" :data="statusData" @open="openLookItem" />
+          </template>
+
+          <template v-for="id in SYSTEM_LOOKS" #[id] :key="id">
+            <HomeLooksStatus :look="id" :data="statusData" />
           </template>
 
           <template #searchbar>
@@ -2202,19 +2329,47 @@ onUnmounted(() => {
         :dock-offset="dockHidden ? 0 : dockHeight"
         :saves="homeGridSaves"
         @preview="previewBp = $event === viewportBp ? '' : $event"
-        @add="sheet = { mode: 'add' }"
+        @add="pickerOpen = true"
         @done="editing = false"
         @undo="undoToast"
       />
-      <HomeGridSheet
-        v-if="editing && sheet && (sheet.mode === 'add' || sheetItem)"
-        :key="sheet.mode + (sheet.id || '')"
-        :mode="sheet.mode"
+      <HomeWidgetPicker
+        v-if="editing && pickerOpen"
+        :categories="pickerCategories"
+        :layout="visibleGrid"
         :bp="activeBp"
-        :item="sheetItem"
-        :missing="missingIds"
         :elsewhere="elsewhere"
         @add="addWidget"
+        @remove="removeWidget"
+        @close="pickerOpen = false"
+      >
+        <template #preview="{ entry }">
+          <HomeLooksMedia
+            v-if="PREVIEW_MEDIA.includes(entry.preview)"
+            :look="entry.preview"
+            :items="itemsOf(entry.preview)"
+            preview
+          />
+          <HomeLooksPlanned
+            v-else-if="PREVIEW_PLANNED.includes(entry.preview)"
+            :look="entry.preview"
+            :items="itemsOf(entry.preview)"
+            preview
+          />
+          <HomeLooksStatus
+            v-else
+            :look="entry.preview"
+            :items="itemsOf(entry.preview)"
+            :data="statusData"
+            preview
+          />
+        </template>
+      </HomeWidgetPicker>
+      <HomeGridSheet
+        v-if="editing && sheetItem"
+        :key="sheet.id"
+        :bp="activeBp"
+        :item="sheetItem"
         @resize="resizeWidget"
         @remove="removeWidget(sheet.id)"
         @close="sheet = null"

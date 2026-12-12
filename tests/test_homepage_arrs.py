@@ -109,13 +109,76 @@ def test_asks_page_past_the_end_is_done(monkeypatch):
 
 
 def test_covers_are_the_small_copies_served_by_home():
-    art = ha._art([{"coverType": "poster"}, {"coverType": "fanart"}, {"coverType": "banner"}], "sonarr", 83)
+    art = ha._art([{"coverType": "poster"}, {"coverType": "fanart"}], "sonarr", 83)
 
     assert art == {
         "poster": "/api/homepage/arrs/art?app=sonarr&id=83&file=poster-250.jpg",
         "fanart": "/api/homepage/arrs/art?app=sonarr&id=83&file=fanart-360.jpg",
+        "hero": "/api/homepage/arrs/art?app=sonarr&id=83&file=fanart.jpg",
     }
     assert ha._art([{"coverType": "poster"}], "radarr", None) == {}
+
+
+def test_banner_only_for_series_and_hero_follows_fanart():
+    series = ha._art([{"coverType": "banner"}, {"coverType": "clearlogo"}], "sonarr", 5)
+    movie = ha._art([{"coverType": "fanart"}, {"coverType": "poster"}], "radarr", 6)
+
+    assert series == {"clearlogo": "/api/homepage/arrs/art?app=sonarr&id=5&file=clearlogo.png",
+                      "banner": "/api/homepage/arrs/art?app=sonarr&id=5&file=banner.jpg"}
+    assert "banner" not in movie and movie["hero"] == "/api/homepage/arrs/art?app=radarr&id=6&file=fanart.jpg"
+
+
+def test_art_fetches_the_banner_and_hero_files(monkeypatch):
+    calls = []
+
+    class Plugin:
+        port = 8989
+        config_dir = None
+
+        def is_installed(self):
+            return True
+
+    def fetch(url, headers=None, params=None):
+        calls.append(url)
+        return b"img", "image/jpeg", None
+
+    monkeypatch.setattr(ha.ApplicationCatalog, "get", lambda self, name: Plugin())
+    monkeypatch.setattr(ha.hp, "_fetch_bytes", fetch)
+
+    assert ha.arrs_art("sonarr", 1, "banner.jpg") == (b"img", "image/jpeg")
+    assert ha.arrs_art("radarr", 1, "fanart.jpg") == (b"img", "image/jpeg")
+    assert calls == ["http://127.0.0.1:8989/api/v3/mediacover/1/banner.jpg",
+                     "http://127.0.0.1:8989/api/v3/mediacover/1/fanart.jpg"]
+
+
+def test_new_rows_carry_banner_and_hero_empty_when_absent(monkeypatch):
+    def get(name, path, params=None):
+        if name == "sonarr":
+            return {"records": [{"date": "2026-12-11T09:00:00Z", "series": {"id": 1, "title": "Percy", "titleSlug": "percy",
+                    "images": [{"coverType": "banner"}, {"coverType": "fanart"}]},
+                    "episode": {"seasonNumber": 1, "episodeNumber": 1}},
+                    {"date": "2026-12-10T09:00:00Z", "series": {"id": 2, "title": "Nocturne", "titleSlug": "nocturne", "images": []},
+                    "episode": {"seasonNumber": 1, "episodeNumber": 2}}]}
+        return {"records": []}
+
+    monkeypatch.setattr(ha, "_get", get)
+    out, _done = ha.arrs_new(WEB)
+
+    assert out[0]["banner"] == "/api/homepage/arrs/art?app=sonarr&id=1&file=banner.jpg"
+    assert out[0]["hero"] == "/api/homepage/arrs/art?app=sonarr&id=1&file=fanart.jpg"
+    assert out[1]["banner"] == "" and out[1]["hero"] == ""
+
+
+def test_calendar_rows_carry_banner_and_hero(monkeypatch):
+    day = ha.date.today().isoformat()
+    series = {"id": 1, "title": "Aare", "titleSlug": "aare", "images": [{"coverType": "banner"}, {"coverType": "fanart"}]}
+    rows = [{"airDateUtc": f"{day}T10:00:00Z", "seasonNumber": 1, "episodeNumber": 1, "title": "t", "hasFile": False, "series": series}]
+    monkeypatch.setattr(ha, "_get", lambda name, path, params=None: rows if name == "sonarr" else [])
+
+    out, _total = ha.arrs_soon(WEB)
+
+    assert out[0]["banner"].endswith("file=banner.jpg") and out[0]["hero"].endswith("file=fanart.jpg")
+    assert out[0]["image"].endswith("file=fanart-360.jpg")
 
 
 def test_art_only_passes_known_apps_and_files():

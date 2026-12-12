@@ -113,7 +113,7 @@ def _normalize_grid(value: Any) -> dict[str, list[dict[str, int | str]]]:
         items = value[size] if isinstance(value[size], list) else []
         kept: list[dict[str, int | str]] = []
         seen: set[str] = set()
-        for item in items[:20]:
+        for item in items[:60]:
             if not isinstance(item, dict):
                 continue
             name = str(item.get("id") or "").strip()[:32]
