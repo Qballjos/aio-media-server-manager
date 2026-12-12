@@ -257,7 +257,7 @@ async def get_homepage_arrs_art(
     request: Request,
     app: Literal["sonarr", "radarr"],
     id: int = Query(..., ge=1),
-    file: Literal["poster-250.jpg", "fanart-360.jpg", "clearlogo.png"] = "poster-250.jpg",
+    file: Literal["poster-250.jpg", "fanart-360.jpg", "clearlogo.png", "banner.jpg", "fanart.jpg"] = "poster-250.jpg",
 ) -> Response:
     auth_manager.authenticate_request(request)
     body, content_type = await asyncio.to_thread(arrs_art, app, id, file)

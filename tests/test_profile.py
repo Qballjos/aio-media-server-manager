@@ -294,3 +294,12 @@ def test_locale_is_saved_on_the_profile(tmp_path: Path, monkeypatch):
 
     rejected = client.patch("/api/auth/visuals", json={"locale": "es"}, headers=headers)
     assert rejected.status_code == 422
+
+
+def test_home_grid_keeps_up_to_sixty_widgets_per_size():
+    items = [{"id": f"w{n}", "x": 0, "y": n, "w": 1, "h": 1} for n in range(70)]
+
+    kept = profile_mod._normalize_grid({"desktop": items})["desktop"]
+
+    assert len(kept) == 60
+    assert kept[-1]["id"] == "w59"

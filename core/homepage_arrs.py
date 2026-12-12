@@ -25,14 +25,22 @@ _AGENDA_PAGES = 13
 _ARRS = ("sonarr", "radarr", "seerr")
 
 
-# The small copies Sonarr and Radarr keep of each cover; the originals are hundreds of kilobytes.
-_COVERS = {"poster": "poster-250.jpg", "fanart": "fanart-360.jpg", "clearlogo": "clearlogo.png"}
+# Home file name per cover. The small copies (poster-250, fanart-360) are what the cards use;
+# "hero" is the full-size fanart for the big backdrop. The value is the Sonarr or Radarr cover type it comes from.
+_COVERS = {
+    "poster": "poster-250.jpg", "fanart": "fanart-360.jpg", "clearlogo": "clearlogo.png",
+    "banner": "banner.jpg", "hero": "fanart.jpg",
+}
+_COVER_TYPES = {"poster": "poster", "fanart": "fanart", "clearlogo": "clearlogo", "banner": "banner", "hero": "fanart"}
 
 
 def _art(images: Any, app: str, ident: Any) -> dict[str, str]:
-    """Poster, fanart and clear logo of a series or movie as small copies served by Home, by cover type."""
+    """Poster, fanart, clear logo, banner and full-size hero of a series or movie, as Home serves them, when the app has them."""
     kinds = {row.get("coverType") for row in images if isinstance(row, dict)} if isinstance(images, list) else set()
-    return {kind: f"/api/homepage/arrs/art?app={app}&id={ident}&file={name}" for kind, name in _COVERS.items() if ident and kind in kinds}
+    return {
+        kind: f"/api/homepage/arrs/art?app={app}&id={ident}&file={name}"
+        for kind, name in _COVERS.items() if ident and _COVER_TYPES[kind] in kinds
+    }
 
 
 def arrs_art(app: str, ident: int, name: str) -> tuple[bytes | None, str]:
@@ -115,6 +123,7 @@ def arrs_new(web: dict[str, str], page: int = 1) -> tuple[list[dict[str, Any]], 
         out.append({
             "name": row["name"], "line": line, "href": "", "poster": row["art"].get("poster", ""),
             "backdrop": row["art"].get("fanart", ""), "logo": row["art"].get("clearlogo", ""),
+            "banner": row["art"].get("banner", ""), "hero": row["art"].get("hero", ""),
             "date": row["date"], "tmdb_id": row["tmdb_id"], "year": row["year"], "open_url": row["open_url"], "open_app": row["open_app"],
         })
     return out, not found
@@ -142,7 +151,8 @@ def arrs_calendar(web: dict[str, str], start: date, end: date) -> list[dict[str,
             "count": len(rows),
             "episode_name": (first.get("title") or "") if len(rows) == 1 else f"{len(rows)} episodes",
             "network": series.get("network") or "", "date": first["airDateUtc"], "air_day": "", "timed": True,
-            "poster": art.get("poster", ""), "image": art.get("fanart", ""), "tmdb_id": series.get("tmdbId"),
+            "poster": art.get("poster", ""), "image": art.get("fanart", ""), "banner": art.get("banner", ""),
+            "hero": art.get("hero", ""), "tmdb_id": series.get("tmdbId"),
             "state": "in_library" if all(row.get("hasFile") for row in rows) else "",
             "href": "", "open_app": "sonarr",
             "open_url": _arr_item_url("sonarr", str(series.get("titleSlug") or ""), web.get("sonarr", "")),
@@ -161,7 +171,8 @@ def arrs_calendar(web: dict[str, str], start: date, end: date) -> list[dict[str,
         items.append({
             "name": row.get("title") or "", "kind": kind, "season": None, "episode": None, "episode_name": "",
             "network": "", "date": stamp, "air_day": stamp[:10], "timed": False,
-            "poster": art.get("poster", ""), "image": art.get("fanart", ""), "tmdb_id": row.get("tmdbId"),
+            "poster": art.get("poster", ""), "image": art.get("fanart", ""), "banner": art.get("banner", ""),
+            "hero": art.get("hero", ""), "tmdb_id": row.get("tmdbId"),
             "year": row.get("year"), "state": "in_library" if row.get("hasFile") else "", "href": "", "count": 1,
             "open_app": "radarr",
             "open_url": _arr_item_url("radarr", str(row.get("titleSlug") or ""), web.get("radarr", "")),
