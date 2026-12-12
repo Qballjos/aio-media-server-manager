@@ -185,18 +185,6 @@ const weekday = (date) => date.toLocaleDateString(regionLocale(), { weekday: 'sh
   overflow: hidden;
   color: var(--text);
 }
-.aa-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-}
-.aa-head h3 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-}
 .aa-tools,
 .aa-filters {
   display: flex;
@@ -218,7 +206,7 @@ const weekday = (date) => date.toLocaleDateString(regionLocale(), { weekday: 'sh
 }
 .aa-chip {
   padding: 7px 12px;
-  font-size: 12px;
+  font-size: var(--text-kicker);
 }
 .aa-chip[aria-pressed='true'] {
   background: var(--text);
@@ -227,7 +215,7 @@ const weekday = (date) => date.toLocaleDateString(regionLocale(), { weekday: 'sh
 .aa-step {
   width: 30px;
   height: 30px;
-  font-size: 18px;
+  font-size: var(--text-strong);
   line-height: 1;
 }
 .aa-chip:focus-visible,
@@ -265,11 +253,11 @@ const weekday = (date) => date.toLocaleDateString(regionLocale(), { weekday: 'sh
   align-items: baseline;
   justify-content: space-between;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--text-kicker);
 }
 .aa-dow {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-kicker);
 }
 .aa-num {
   display: flex;
@@ -279,7 +267,7 @@ const weekday = (date) => date.toLocaleDateString(regionLocale(), { weekday: 'sh
 }
 .aa-num i {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--text-kicker);
   font-style: normal;
 }
 .aa-today .aa-dow {
@@ -355,7 +343,7 @@ const weekday = (date) => date.toLocaleDateString(regionLocale(), { weekday: 'sh
   bottom: 5px;
   left: 7px;
   z-index: 1;
-  font-size: 11px;
+  font-size: var(--text-kicker);
   font-style: normal;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -378,12 +366,12 @@ const weekday = (date) => date.toLocaleDateString(regionLocale(), { weekday: 'sh
   white-space: nowrap;
 }
 .aa-card b {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--text-body);
+  font-weight: 700;
 }
 .aa-card small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-kicker);
 }
 .aa-key {
   display: flex;
@@ -391,7 +379,7 @@ const weekday = (date) => date.toLocaleDateString(regionLocale(), { weekday: 'sh
   gap: 14px;
   margin: 0;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: var(--text-kicker);
 }
 .aa-key i {
   display: inline-block;

@@ -947,8 +947,5 @@ const greetingText = computed(() => {
   }
 }
 @container (max-width: 240px) {
-  .lk-title {
-    font-size: var(--text-ui);
-  }
 }
 </style>

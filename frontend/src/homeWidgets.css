@@ -147,6 +147,21 @@
   font-weight: 800;
   letter-spacing: -0.01em;
 }
+/* Form controls in Home cards take the card type; ui-* controls keep their own sizing. */
+:where(.home-card) :where(button, input, select, textarea):where(:not(.ui-btn, .ui-select, .ui-input, .ui-switch)) {
+  font: inherit;
+}
+/* One header link style for every Home card (Kalender, Bibliotheek, Verzoeken openen). */
+.home-rail-head a,
+.home-widget-head a,
+.cal-head a {
+  color: var(--accent-text);
+  font: inherit;
+  font-size: var(--text-body);
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+}
 .home-rail-tools {
   display: flex;
   align-items: center;

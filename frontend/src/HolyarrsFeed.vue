@@ -66,7 +66,7 @@ async function moreSoon() {
 watch(soonList, () => nextTick(moreSoon))
 const next = computed(() => props.feed.soon.find((item) => item.image && whenOf(item) >= new Date(Date.now() - 3600000)) || null)
 const heading = computed(() => (props.feed.links ? t('Just added') : t('New in HolyArrs')))
-// The banner steps through the newest titles; the rail holds the rest.
+// The banner steps through the newest titles; the rail holds all of them, newest first (the banner ones included).
 const BANNER = 5
 const SLIDE_MS = 7000
 const slides = computed(() => props.feed.new.slice(0, BANNER))
@@ -74,8 +74,8 @@ const slides = computed(() => props.feed.new.slice(0, BANNER))
 const extra = ref([])
 const rail = ref(null)
 const others = computed(() => {
-  const seen = new Set(slides.value.map((item) => item.name))
-  return [...props.feed.new.slice(BANNER), ...extra.value].filter((item) => !seen.has(item.name) && seen.add(item.name))
+  const seen = new Set()
+  return [...props.feed.new, ...extra.value].filter((item) => !seen.has(item.name) && seen.add(item.name))
 })
 let page = 1
 let loading = false
@@ -459,28 +459,6 @@ const headline = computed(() =>
   color: inherit;
   text-decoration: none;
 }
-.hf-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-.hf-head h3 {
-  margin: 0;
-  font-weight: 600;
-  font-size: 16px;
-}
-.hf-head h3.hf-say {
-  font-size: 19px;
-  font-weight: 700;
-  letter-spacing: -0.014em;
-}
-.hf-head a {
-  color: var(--accent-text);
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
-}
 .hf a:focus-visible {
   outline: 2px solid var(--accent-text);
   outline-offset: 2px;
@@ -574,12 +552,12 @@ const headline = computed(() =>
   object-position: left bottom;
 }
 .hf-logo-text {
-  font-size: 24px;
+  font-size: var(--text-title);
   line-height: 1.1;
   letter-spacing: -0.02em;
 }
 .hf-line {
-  font-size: 14px;
+  font-size: var(--text-body);
   color: rgb(255 255 255 / 90%);
 }
 .hf-rail {
@@ -608,14 +586,14 @@ const headline = computed(() =>
 }
 .hf-tile b {
   margin-top: 6px;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--text-body);
+  font-weight: 700;
 }
 .hf-tile small,
 .hf-ep small,
 .hf-ask small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-kicker);
 }
 .hf-fallback {
   position: absolute;
@@ -637,7 +615,7 @@ const headline = computed(() =>
   background: var(--s3);
   color: var(--muted);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--text-kicker);
   font-weight: 600;
   cursor: pointer;
 }
@@ -650,7 +628,7 @@ const headline = computed(() =>
 }
 .hf-day h4 {
   margin: 4px 0 6px;
-  font-size: 13px;
+  font-size: var(--text-kicker);
   font-weight: 600;
   color: var(--muted);
 }
@@ -680,20 +658,20 @@ const headline = computed(() =>
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--text-body);
+  font-weight: 700;
 }
 .hf-ep-copy small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: var(--text-kicker);
 }
 .hf-ep-time {
   text-align: right;
 }
 .hf-ep-time b {
-  font-size: 13px;
+  font-size: var(--text-kicker);
   font-weight: 600;
 }
 
@@ -741,7 +719,7 @@ const headline = computed(() =>
 .hf-pill {
   border-radius: 999px;
   padding: 2px 9px;
-  font-size: 11px;
+  font-size: var(--text-kicker);
   font-weight: 600;
 }
 .hf-pill-blue {
@@ -757,13 +735,13 @@ const headline = computed(() =>
   height: 150px;
 }
 .hf-brief-name {
-  font-size: 19px;
+  font-size: var(--text-strong);
 }
 .hf-lines {
   display: grid;
   gap: 8px;
   margin: 0;
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 .hf-lines div {
   display: flex;

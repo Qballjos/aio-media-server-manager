@@ -713,7 +713,7 @@ const showActions = computed(() => !props.member)
   font-weight: 800;
 }
 .hl-dateblock small {
-  font-size: 0.66rem;
+  font-size: var(--text-kicker);
   font-weight: 700;
   margin-top: 0.15rem;
 }
@@ -734,7 +734,7 @@ const showActions = computed(() => !props.member)
   gap: 0.25rem;
 }
 .hl-wd {
-  font-size: 0.7rem;
+  font-size: var(--text-kicker);
   font-weight: 700;
   color: var(--text-dim);
   text-align: center;

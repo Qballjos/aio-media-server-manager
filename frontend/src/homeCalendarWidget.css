@@ -181,7 +181,6 @@ a.cal-row-link:hover {
 }
 .cal-event-time {
   font-size: var(--text-kicker);
-  font-family: var(--font-mono);
   color: var(--calendar-event-text);
 }
 .cal-event strong {
