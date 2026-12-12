@@ -19,7 +19,15 @@ const emit = defineEmits(['filter', 'open', 'more', 'rail'])
 
 const BANNER = 5
 const SLIDE_MS = 7000
-const slides = computed(() => props.items.filter((item) => item.backdrop).slice(0, BANNER))
+// Artwork that failed to load is dropped, so the card shows its title instead.
+const broken = ref(new Set())
+const usable = (url) => !!url && !broken.value.has(url)
+const failed = (url) => (broken.value = new Set(broken.value).add(url))
+// Backdrops first; a title with only a poster still gets a banner slot, drawn whole over a blurred copy.
+const slides = computed(() => {
+  const withArt = props.items.filter((item) => usable(item.backdrop) || usable(item.poster))
+  return [...withArt.filter((item) => usable(item.backdrop)), ...withArt.filter((item) => !usable(item.backdrop))].slice(0, BANNER)
+})
 const others = computed(() => props.items.filter((item) => !slides.value.includes(item)))
 const current = ref(0)
 const paused = ref(false)
@@ -87,7 +95,12 @@ const score = (item) => (item.voteAverage != null ? `★ ${Number(item.voteAvera
           :aria-haspopup="item.mediaId ? 'dialog' : undefined"
           @click="emit('open', item)"
         >
-          <img class="tr-img" :src="item.backdrop" alt="" loading="lazy" />
+          <img v-if="usable(item.backdrop)" class="tr-img" :src="item.backdrop" alt="" loading="lazy" @error="failed(item.backdrop)" />
+          <template v-else-if="usable(item.poster)">
+            <!-- A poster is shown whole; the blurred copy behind it only fills the banner's edges. -->
+            <img class="tr-img tr-blur" :src="item.poster" alt="" aria-hidden="true" loading="lazy" />
+            <img class="tr-img tr-whole" :src="item.poster" alt="" loading="lazy" @error="failed(item.poster)" />
+          </template>
           <span class="tr-copy">
             <strong class="tr-title">{{ item.title }}</strong>
             <span class="tr-line">
@@ -128,8 +141,8 @@ const score = (item) => (item.voteAverage != null ? `★ ${Number(item.voteAvera
           @click="emit('open', item)"
         >
           <span class="tr-art tr-poster">
-            <HomePoster v-if="item.poster" :src="item.poster" class="tr-img" />
-            <span v-else class="tr-fallback">{{ item.title.slice(0, 1) }}</span>
+            <HomePoster v-if="item.poster" :src="item.poster" :title="item.title" class="tr-img" />
+            <span v-else class="tr-art-title">{{ item.title }}</span>
             <span v-if="dot(item)" class="home-status-dot" :class="dot(item).cls" :title="dot(item).label" role="img" :aria-label="dot(item).label"></span>
           </span>
           <b>{{ item.title }}</b>
@@ -160,11 +173,22 @@ const score = (item) => (item.voteAverage != null ? `★ ${Number(item.voteAvera
   overflow: hidden;
   color: var(--text);
 }
+/* One row that scrolls sideways on a phone, with no bar, rather than wrapping the chips over the content. */
 .tr-tools {
   display: flex;
+  flex-wrap: nowrap;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tr-tools::-webkit-scrollbar {
+  display: none;
 }
 .tr-chip {
+  flex: none;
+  white-space: nowrap;
   border: 0;
   border-radius: 999px;
   padding: 7px 12px;
@@ -257,7 +281,7 @@ const score = (item) => (item.voteAverage != null ? `★ ${Number(item.voteAvera
   gap: 4px;
 }
 .tr-title {
-  font-size: var(--text-title);
+  font-size: var(--text-strong);
   line-height: 1.1;
   letter-spacing: -0.02em;
 }
@@ -323,13 +347,31 @@ const score = (item) => (item.voteAverage != null ? `★ ${Number(item.voteAvera
 .tr-poster {
   aspect-ratio: 2 / 3;
 }
-.tr-fallback {
+/* Stands in for artwork that is missing or failed: the title on the art's own background. */
+.tr-art-title {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
-  font-size: 28px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--text-body);
   font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+}
+/* Backdrop at its own proportions, cropped to fill the banner. A poster-only title shows whole, over a blurred copy. */
+.tr-blur {
+  object-fit: cover;
+  filter: blur(18px) saturate(1.15);
+  transform: scale(1.15);
+  opacity: 0.8;
+}
+.tr-whole {
+  object-fit: contain;
 }
 .tr-tile b {
   overflow: hidden;

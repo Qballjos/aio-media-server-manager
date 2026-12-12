@@ -7,7 +7,8 @@
   min-width: 0;
 }
 .home-shell.has-floating-dock {
-  padding-bottom: calc(var(--home-dock-height) + 2rem + env(safe-area-inset-bottom, 0px));
+  /* The dock's rows overlap its top edge by about a row, so the page keeps clear of that too. */
+  padding-bottom: calc(var(--home-dock-height) + 3.5rem + env(safe-area-inset-bottom, 0px));
 }
 /* Placeholders in the shape of what loads into them. */
 .home-skeleton {
@@ -668,7 +669,6 @@ button.home-tile-link {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  font-size: var(--text-body);
   color: var(--text-muted);
 }
 .gh-status::before {
@@ -764,9 +764,18 @@ button.home-tile-link {
   background: var(--color-danger);
   opacity: 1;
 }
-/* Now playing: the poster fills the card, the title sits on it. */
+/* Now playing: a title row, then the poster slides filling the rest of the card. */
 .home-card-playing {
   position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.home-card-playing > .np-scroll {
+  position: relative;
+  inset: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 0.6rem;
 }
 .np-scroll {
   position: absolute;

@@ -24,7 +24,6 @@ export const MEMBER_WIDGETS = {
   reqPipeline: WIDGETS.reqPipeline,
   reqTiles: WIDGETS.reqTiles,
   calWeek: WIDGETS.calWeek,
-  calTimeline: WIDGETS.calTimeline,
   calNext: WIDGETS.calNext,
 }
 

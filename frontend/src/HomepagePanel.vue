@@ -6,6 +6,7 @@ import { appIconSrc } from './appIcons.js'
 import { youtubeIdFromUrl } from './trailer.js'
 import { apiError, apiRequest, readJson } from './api.js'
 import { appWebUrl } from './appWebUrl.js'
+import { cleanReleaseTitle } from './releaseTitle.js'
 import {
   clearHomeCache,
   feedSignal,
@@ -266,9 +267,9 @@ const holyArrReplaced = computed(() => {
 const MEDIA_LOOKS = ['newCarousel', 'newBillboard', 'newPosters', 'newBanners', 'newSpotlight']
 const TOP_LOOKS = ['trendTop', 'trendTopTv']
 const TREND_LOOKS = ['trendMosaic', 'trendSpotlight']
-const PLANNED_LOOKS = ['reqPipeline', 'reqTiles', 'calWeek', 'calTimeline', 'calNext']
+const PLANNED_LOOKS = ['reqPipeline', 'reqTiles', 'calWeek', 'calNext']
 const STATUS_LOOKS = ['dlPosters', 'dlSpeed', 'playBackdrop']
-const SYSTEM_LOOKS = ['sysRing', 'sysStats', 'sysChecklist', 'sysStrip']
+const SYSTEM_LOOKS = ['sysStrip']
 const NEW_LOOK_IDS = [...MEDIA_LOOKS, ...TOP_LOOKS, ...TREND_LOOKS, ...PLANNED_LOOKS, ...STATUS_LOOKS, ...SYSTEM_LOOKS]
 /** Looks that read the status call; a placed one, or the open picker, keeps it running. */
 const STATUS_LOOK_IDS = ['playBackdrop', ...SYSTEM_LOOKS]
@@ -705,7 +706,6 @@ const LOOK_FEED = {
   reqPipeline: 'requests',
   reqTiles: 'requests',
   calWeek: 'upcoming',
-  calTimeline: 'upcoming',
 }
 /** A look asked for more: fetch the next page of its feed (HolyArrs's or Sonarr/Radarr's, whichever Home shows). */
 function moreFor(id) {
@@ -739,7 +739,6 @@ const LOOK_ITEMS = {
   reqPipeline: looksRequests,
   reqTiles: looksRequests,
   calWeek: looksCalendar,
-  calTimeline: looksCalendar,
   calNext: looksCalendar,
   dlPosters: looksDownloads,
   dlSpeed: looksDownloads,
@@ -1068,6 +1067,22 @@ const STATUS_LABELS = {
 function statusLabel(item) {
   const label = STATUS_LABELS[item?.status]
   return label ? t(label) : ''
+}
+
+// Download client states (qBittorrent, SABnzbd) as words a person reads.
+const DOWNLOAD_STATUS = {
+  downloading: 'Downloading',
+  metadl: 'Downloading',
+  stalleddl: 'Stalled',
+  stalled: 'Stalled',
+  pauseddl: 'Paused',
+  paused: 'Paused',
+  queueddl: 'Queued',
+  queued: 'Queued',
+}
+function downloadStatus(status) {
+  const key = DOWNLOAD_STATUS[String(status ?? '').toLowerCase()]
+  return key ? t(key) : String(status ?? '')
 }
 
 // Phones start on today; larger screens choose week or list from the card width.
@@ -1565,7 +1580,7 @@ onUnmounted(() => {
                       $t(MEDIA_LABELS[mediaKind(item)])
                     }}</span>
                   </span>
-                  <span class="home-tile-title">{{ item.title }}</span>
+                  <span class="home-tile-title" :title="item.title">{{ item.title }}</span>
                   <span v-if="item.detail" class="home-tile-meta" :title="recentDetail(item, true)">{{
                     recentDetail(item)
                   }}</span>
@@ -1682,7 +1697,7 @@ onUnmounted(() => {
                       $t(MEDIA_LABELS[mediaKind(item)])
                     }}</span>
                   </span>
-                  <span class="home-tile-title">{{ item.title }}</span>
+                  <span class="home-tile-title" :title="item.title">{{ item.title }}</span>
                   <span class="home-tile-meta home-req-status" :class="requestStatusDot(item).cls">
                     {{
                       item.requestStatus === 1 && item.requestId
@@ -1824,7 +1839,7 @@ onUnmounted(() => {
                         $t(MEDIA_LABELS[mediaKind(item)])
                       }}</span>
                     </span>
-                    <span class="home-tile-title">{{ item.title }}</span>
+                    <span class="home-tile-title" :title="item.title">{{ item.title }}</span>
                     <span v-if="item.status !== 'missing' && statusLabel(item)" class="home-tile-meta">{{
                       statusLabel(item)
                     }}</span>
@@ -1976,9 +1991,9 @@ onUnmounted(() => {
                       class="home-stuck-item"
                     >
                       <span class="home-stuck-title">
-                        {{ item.title }}
+                        {{ cleanReleaseTitle(item.title) }}
                         <small class="home-muted"
-                          >{{ item.source }} · {{ item.status }} · {{ item.progress }}%</small
+                          >{{ item.source }} · {{ downloadStatus(item.status) }} · {{ item.progress }}%</small
                         >
                       </span>
                       <button
@@ -2009,12 +2024,12 @@ onUnmounted(() => {
                 <ul v-if="downloadFilter === 'all' && movingDownloads.length">
                   <li v-for="(item, idx) in movingDownloads" :key="idx">
                     <span class="home-dl-row">
-                      <strong>{{ item.title }}</strong>
+                      <strong :title="item.title">{{ cleanReleaseTitle(item.title) }}</strong>
                       <span class="home-dl-pct font-mono">{{ item.progress }}%</span>
                     </span>
                     <span class="home-bar"><span :style="{ width: `${item.progress}%` }" /></span>
                     <span class="home-muted home-dl-meta">
-                      {{ item.source }} · {{ item.status }}
+                      {{ item.source }} · {{ downloadStatus(item.status) }}
                       <span v-if="formatSpeed(item.speed_bps)" class="home-speed">
                         · {{ formatSpeed(item.speed_bps) }}</span
                       >
@@ -2037,6 +2052,16 @@ onUnmounted(() => {
           </template>
           <template #playing>
             <article class="home-card glass-card home-card-playing">
+              <header class="gh-head">
+                <h3>{{ $t('Now playing') }}</h3>
+                <span v-if="!homeStatus.playing.length" class="gh-status is-idle">{{
+                  !statusLoaded
+                    ? $t('Checking who is watching…')
+                    : hasMediaServer
+                      ? $t('Nobody is watching')
+                      : $t('Install Jellyfin or Plex')
+                }}</span>
+              </header>
               <div
                 v-if="homeStatus.playing.length"
                 class="np-scroll"
@@ -2099,7 +2124,7 @@ onUnmounted(() => {
                     "
                     @click="nowItem.url && openApp($event, nowItem.source, nowItem.url)"
                   >
-                    <strong class="np-title">{{ nowItem.title }}</strong>
+                    <strong class="np-title" :title="nowItem.title">{{ nowItem.title }}</strong>
                     <span v-if="nowItem.detail" class="np-sub">{{ nowItem.detail }}</span>
                     <span class="np-progress"><span :style="{ width: `${nowItem.progress}%` }" /></span>
                     <span class="np-foot">
@@ -2118,16 +2143,6 @@ onUnmounted(() => {
                 </div>
               </div>
               <template v-else>
-                <div class="gh-head">
-                  <h3>{{ $t('Now playing') }}</h3>
-                  <span class="gh-status is-idle">{{
-                    !statusLoaded
-                      ? $t('Checking who is watching…')
-                      : hasMediaServer
-                        ? $t('Nobody is watching')
-                        : $t('Install Jellyfin or Plex')
-                  }}</span>
-                </div>
                 <!-- The status pill already says nobody is watching; this line only explains the tile. -->
                 <p v-if="statusLoaded && hasMediaServer" class="gh-empty">
                   <svg

@@ -4,14 +4,30 @@
  * each look's preview is the real Home widget, drawn from the grid's own slots and scaled to fit its box. Adding keeps
  * the dialog open; "Added" removes.
  */
-import { computed, Fragment, h, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, Fragment, h, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { BREAKPOINTS, WIDGETS } from './homeGrid.js'
 import { trapDialogTab } from './dialogFocus.js'
 import { t } from './i18n/index.js'
 
-/** One preview: the Home widget's own slot, drawn again here. A widget with no slot shows a quiet note. */
-const PreviewWidget = (props) =>
-  props.render ? h(Fragment, null, props.render()) : h('p', { class: 'wp-noprev' }, t('No preview'))
+/**
+ * Static placeholder rows for a preview with no data. Shapes only: no titles, no images, no requests, so a preview
+ * never fetches and never asks for more.
+ */
+function sampleRows() {
+  return h(
+    'div',
+    { class: 'wp-sample', 'aria-hidden': 'true' },
+    [0, 1, 2, 3].map((row) =>
+      h('div', { class: 'wp-sample-row', key: row }, [
+        h('span', { class: 'wp-sample-art' }),
+        h('span', { class: 'wp-sample-lines' }, [h('i'), h('i')]),
+      ]),
+    ),
+  )
+}
+
+/** One preview: the Home widget's own slot, drawn again here. Without a slot, or with no data, it shows sample rows. */
+const PreviewWidget = (props) => (props.render ? h(Fragment, null, props.render()) : sampleRows())
 PreviewWidget.props = ['render']
 
 const props = defineProps({
@@ -115,6 +131,23 @@ function toggle(entry) {
 const boxWidth = reactive({})
 const previewEls = new Map()
 let previewObserver = null
+/** Previews whose live widget drew nothing: they show sample rows from then on. */
+const blank = reactive(new Set())
+function checkBlank() {
+  for (const [id, el] of previewEls) {
+    const body = el.querySelector('.wp-prev-body')
+    if (!body || blank.has(id)) continue
+    if (!body.textContent.trim() && !body.querySelector('img, svg, canvas, video')) blank.add(id)
+  }
+}
+/** The live widget to draw in a preview, or null for sample rows. */
+function liveRender(id) {
+  return props.widgetSlots?.[id] && !blank.has(id) ? props.widgetSlots[id] : null
+}
+watch(
+  () => [activeId.value, props.widgetSlots, props.categories],
+  () => nextTick(checkBlank),
+)
 /** The breakpoint's cell, row and gap sizes, from the live grid or, before it is measured, from the preview width. */
 const gridSizes = computed(() => {
   if (props.grid?.cell > 0) return props.grid
@@ -184,6 +217,7 @@ onMounted(() => {
     for (const [id, el] of previewEls) previewObserver.observe(el)
   }
   closeButton.value?.focus()
+  nextTick(checkBlank)
 })
 onUnmounted(() => {
   window.removeEventListener('keydown', onKey, true)
@@ -244,7 +278,12 @@ onUnmounted(() => {
           <section v-if="activeCategory" class="wp-main">
             <div class="wp-main-head">
               <h4>{{ $t(activeCategory.label) }}</h4>
-              <div class="wp-seg" role="group" :aria-label="$t('Add to')">
+              <div
+                class="wp-seg"
+                role="group"
+                :aria-label="$t('Add to')"
+                :title="$t('This size adds a look only to the screen you are arranging. Every size adds it to all three screens.')"
+              >
                 <button
                   type="button"
                   class="wp-seg-btn"
@@ -265,6 +304,13 @@ onUnmounted(() => {
                 </button>
               </div>
             </div>
+            <p class="wp-seg-note">
+              {{
+                everySize
+                  ? $t('Adds this look at every screen size.')
+                  : $t('Adds this look only to the screen you are arranging.')
+              }}
+            </p>
 
             <ul class="wp-looks">
               <li
@@ -283,7 +329,7 @@ onUnmounted(() => {
                 >
                   <div class="wp-prev-stage" :style="previewStageStyle(entry.id)" data-home-preview>
                     <div class="wp-prev-body">
-                      <PreviewWidget :render="widgetSlots?.[entry.id] || null" />
+                      <PreviewWidget :render="liveRender(entry.id)" />
                     </div>
                   </div>
                 </div>
@@ -349,7 +395,7 @@ onUnmounted(() => {
                 }"
               >
                 <div v-for="item in layout" :key="item.id" class="wp-tile" :style="tileStyle(item)">
-                  <span class="wp-tile-name">{{ $t(labelOf(item.id)) }}</span>
+                  <span class="wp-tile-name" :title="$t(labelOf(item.id))">{{ $t(labelOf(item.id)) }}</span>
                   <span class="wp-tile-dim">{{ item.w }} × {{ item.h }}</span>
                   <button
                     type="button"
@@ -577,8 +623,46 @@ onUnmounted(() => {
   flex: 1 1 auto;
   min-height: 0;
 }
-.wp-noprev {
-  margin: auto;
+.wp-sample {
+  display: flex;
+  flex-direction: column;
+  gap: 6%;
+  width: 100%;
+  height: 100%;
+  padding: 6%;
+  box-sizing: border-box;
+}
+.wp-sample-row {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  gap: 6%;
+}
+.wp-sample-art {
+  flex: 0 0 18%;
+  align-self: stretch;
+  border-radius: 0.4rem;
+  background: var(--surface-1, var(--border));
+}
+.wp-sample-lines {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.45rem;
+}
+.wp-sample-lines i {
+  display: block;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--border);
+}
+.wp-sample-lines i:last-child {
+  width: 60%;
+}
+.wp-seg-note {
+  margin: 0;
   font-size: var(--text-body);
   color: var(--text-muted);
 }

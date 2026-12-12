@@ -1,8 +1,9 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { t } from './i18n/index.js'
 import { regionLocale } from './regionLocale.js'
-import { formatBytes, formatUptime } from './format.js'
+import { formatBytes } from './format.js'
+import { cleanReleaseTitle } from './releaseTitle.js'
 
 const props = defineProps({
   look: { type: String, required: true },
@@ -11,32 +12,21 @@ const props = defineProps({
 })
 const emit = defineEmits(['open'])
 
-const FULL = 90
-const RING_LENGTH = 314.16
-
 const ICON = {
-  ok: 'M5 12.5l4.5 4.5L19 7.5',
   down: 'M12 4v11M7 10l5 5 5-5M5 20h14',
   pause: 'M9 6v12M15 6v12',
   problem: 'M6 6l12 12M18 6L6 18',
-  warn: 'M12 4l9 16H3zM12 10v4M12 17v.5',
-  info: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 11v5M12 8v.5',
   play: 'M8 5.5v13l10-6.5z',
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4 4',
 }
 
 const fmtBytes = formatBytes
 const pct = (value) => Math.max(0, Math.min(100, Math.round(Number(value) || 0)))
-const initial = (title) => String(title || '').trim().charAt(0).toUpperCase()
+/** The title a person reads for a download: the release group and quality tags are left out. */
+const titleOf = (item) => cleanReleaseTitle(item.title)
 /** Background style for artwork from the server. Quotes and line breaks are stripped so the url() stays intact. */
 const art = (src) => (src ? { backgroundImage: `url("${String(src).replace(/["\\\r\n]/g, '')}")` } : {})
 const bps = (item) => Math.max(0, Number(item.raw?.speed_bps) || 0)
-
-function uptimeText(seconds) {
-  const days = Math.floor(seconds / 86400)
-  if (days > 0) return t('{days} d {hours} h', { days, hours: Math.floor((seconds % 86400) / 3600) })
-  return formatUptime(seconds)
-}
 
 function dlState(item) {
   if (item.raw?.paused) return { icon: 'pause', text: t('Paused'), cls: '' }
@@ -49,12 +39,6 @@ function playState(item) {
   return { icon: 'play', text: t('Playing now'), cls: 'is-ok' }
 }
 
-function levelState(level) {
-  if (level === 'problem') return { icon: 'problem', text: t('Problem'), cls: 'is-problem' }
-  if (level === 'warning') return { icon: 'warn', text: t('Warning'), cls: 'is-warn' }
-  return { icon: 'info', text: t('Update'), cls: '' }
-}
-
 function watchText(item) {
   const user = item.raw?.user
   const device = item.raw?.device
@@ -64,24 +48,75 @@ function watchText(item) {
 }
 
 const rows = computed(() => props.items)
+
+// Posters: the fewest columns that keep one whole card (poster and its title, bar and speed) inside the body's height,
+// so no card is cut at the bottom. More rows scroll in whole steps.
+const body = ref(null)
+const posterFit = reactive({ cols: 0, tileW: 0 })
+function fitPosters() {
+  const el = body.value
+  if (!el || rows.value.length <= 3) {
+    posterFit.cols = 0
+    return
+  }
+  const list = el.querySelector('.lk-posters')
+  if (!list) return
+  const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  const gap = parseFloat(getComputedStyle(list).columnGap) || 0.7 * rootPx
+  const W = el.clientWidth
+  const H = el.clientHeight
+  const caption = (el.querySelector('.lk-dl-text')?.offsetHeight || 4.6 * rootPx) + 0.4 * rootPx
+  for (let c = 1; c <= rows.value.length; c += 1) {
+    const tw = (W - gap * (c - 1)) / c
+    if (tw * 1.5 + caption + 8 <= H || c === rows.value.length) {
+      posterFit.cols = c
+      posterFit.tileW = Math.max(0, tw)
+      break
+    }
+  }
+  nextTick(capRows)
+}
+// Only whole rows of posters show: the list is capped at the rows that fit and scrolls among them in steps.
+function capRows() {
+  const el = body.value
+  const list = el?.querySelector('.lk-posters')
+  if (!list) return
+  list.style.maxHeight = ''
+  const row = list.querySelector('li')
+  if (!posterFit.cols || !row || rows.value.length <= 3) return
+  const gap = parseFloat(getComputedStyle(list).rowGap) || 0
+  const step = row.offsetHeight + gap
+  const fitRows = Math.max(1, Math.floor((el.clientHeight + gap) / step))
+  list.style.maxHeight = `${fitRows * step - gap}px`
+  list.style.overflowY = 'auto'
+  list.style.scrollbarWidth = 'none'
+  list.style.scrollSnapType = 'y mandatory'
+}
+const posterStyle = computed(() =>
+  posterFit.cols && rows.value.length > 3
+    ? { gridTemplateColumns: `repeat(${posterFit.cols}, ${posterFit.tileW}px)`, justifyContent: 'center' }
+    : {},
+)
+let bodyObserver = null
+onMounted(() => {
+  if (typeof ResizeObserver !== 'undefined' && body.value) {
+    bodyObserver = new ResizeObserver(() => fitPosters())
+    bodyObserver.observe(body.value)
+  }
+  nextTick(fitPosters)
+})
+onBeforeUnmount(() => bodyObserver?.disconnect())
+watch(
+  () => rows.value.length,
+  () => nextTick(fitPosters),
+)
 const current = computed(() => rows.value[0] || null)
 const activeCount = computed(() => rows.value.filter((item) => !item.raw?.paused).length)
 const speedTotal = computed(() => rows.value.reduce((sum, item) => sum + bps(item), 0))
 const speedMax = computed(() => Math.max(1, ...rows.value.map(bps)))
 
 const sys = computed(() => props.data)
-const volumes = computed(() => sys.value?.storage ?? [])
 const attention = computed(() => sys.value?.attention ?? [])
-const server = computed(() => sys.value?.server ?? null)
-const okVolumes = computed(() => volumes.value.filter((volume) => volume.percent < FULL))
-const fullest = computed(() => volumes.value.reduce((best, volume) => (!best || volume.percent > best.percent ? volume : best), null))
-const totals = computed(() => {
-  const sum = (key) => volumes.value.reduce((n, volume) => n + (Number(volume[key]) || 0), 0)
-  const total = sum('total')
-  const used = sum('used')
-  return { total, used, free: sum('free'), percent: total ? Math.round((used / total) * 100) : 0 }
-})
-const ringDash = computed(() => `${(totals.value.percent / 100) * RING_LENGTH} ${RING_LENGTH}`)
 
 const stripText = computed(() => {
   const problems = attention.value.filter((item) => item.level === 'problem').length
@@ -100,12 +135,6 @@ const heading = computed(() => {
     case 'playBackdrop':
     case 'playList':
       return t('Now playing')
-    case 'sysRing':
-      return t('Storage')
-    case 'sysStats':
-      return t('Server')
-    case 'sysChecklist':
-      return t('Needs attention')
     default:
       return ''
   }
@@ -126,17 +155,17 @@ const greetingText = computed(() => {
       <h3 class="lk-title">{{ heading }}</h3>
     </header>
 
-    <div class="lk-body" tabindex="0" role="region" :aria-label="heading || $t('Widget content')">
+    <div ref="body" class="lk-body" tabindex="0" role="region" :aria-label="heading || $t('Widget content')">
       <!-- Downloads as posters or as a list -->
       <template v-if="look === 'dlPosters'">
-        <ul v-if="rows.length" class="lk-posters">
+        <ul v-if="rows.length" class="lk-posters" :class="{ 'is-few': rows.length <= 3 }" :style="posterStyle">
           <li v-for="item in rows" :key="item.key">
             <button type="button" class="lk-item lk-poster" @click="emit('open', item, $event)">
               <span class="lk-art" :style="art(item.poster)">
-                <span v-if="!item.poster" aria-hidden="true">{{ initial(item.title) }}</span>
+                <span v-if="!item.poster" class="lk-art-title" aria-hidden="true">{{ titleOf(item) }}</span>
               </span>
               <span class="lk-dl-text">
-                <span class="lk-dl-title">{{ item.title }}</span>
+                <span class="lk-dl-title" :title="item.title">{{ titleOf(item) }}</span>
                 <span class="lk-state" :class="dlState(item).cls">
                   <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON[dlState(item).icon]" /></svg>
                   {{ dlState(item).text }}
@@ -147,6 +176,7 @@ const greetingText = computed(() => {
                 <span class="lk-meta">
                   <template v-if="item.progress != null">{{ $t('{percent}%', { percent: pct(item.progress) }) }}</template>
                   <template v-if="item.line"> · {{ $t('ETA {time}', { time: item.line }) }}</template>
+                  <template v-if="bps(item) > 0 && !item.raw?.paused"> · {{ $t('{speed}/s', { speed: fmtBytes(bps(item)) }) }}</template>
                 </span>
               </span>
             </button>
@@ -203,90 +233,6 @@ const greetingText = computed(() => {
           <span v-if="rows.length > 1" class="lk-more">{{ $t('+{n} more', { n: rows.length - 1 }) }}</span>
         </div>
         <p v-else class="lk-muted">{{ $t('Nothing is playing.') }}</p>
-      </template>
-
-      <!-- Preview only: a plain list of streams -->
-        <template v-else-if="look === 'sysRing'">
-        <p v-if="!sys" class="lk-muted">{{ $t('Reading the server…') }}</p>
-        <div v-else-if="volumes.length" class="lk-ring-wrap">
-          <div class="lk-ring" :class="{ 'is-full': totals.percent >= FULL }" role="img" :aria-label="$t('{percent}% of storage used', { percent: totals.percent })">
-            <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false">
-              <circle class="lk-ring-track" cx="60" cy="60" r="50" />
-              <circle class="lk-ring-value" cx="60" cy="60" r="50" :stroke-dasharray="ringDash" transform="rotate(-90 60 60)" />
-            </svg>
-            <span class="lk-ring-text">
-              <strong>{{ fmtBytes(totals.used) }}</strong>
-              <span class="lk-meta">{{ $t('of {total}', { total: fmtBytes(totals.total) }) }}</span>
-              <span v-if="totals.percent >= FULL" class="lk-state is-warn">{{ $t('Almost full') }}</span>
-            </span>
-          </div>
-          <ul class="lk-vols">
-            <li v-for="volume in volumes" :key="volume.labels.join()">
-              <span class="lk-vol-name">{{ volume.labels.join(' · ') }}</span>
-              <span class="lk-bar" role="progressbar" :aria-valuenow="pct(volume.percent)" aria-valuemin="0" aria-valuemax="100" :aria-label="volume.labels.join(' · ')">
-                <b :style="{ width: pct(volume.percent) + '%' }"></b>
-              </span>
-              <span class="lk-meta">{{ $t('{percent}% used', { percent: pct(volume.percent) }) }} · {{ $t('{free} free', { free: fmtBytes(volume.free) }) }}</span>
-            </li>
-          </ul>
-        </div>
-        <p v-else class="lk-muted">{{ $t('No storage to show.') }}</p>
-      </template>
-
-      <!-- Stat tiles: CPU, memory, storage, and uptime only when the server reports it -->
-      <template v-else-if="look === 'sysStats'">
-        <p v-if="!sys" class="lk-muted">{{ $t('Reading the server…') }}</p>
-        <ul v-else-if="server || fullest" class="lk-stats">
-          <li v-if="server" class="lk-stat">
-            <strong>{{ Math.round(server.cpu_percent) }}%</strong>
-            <span>{{ $t('Processor') }}</span>
-            <small class="lk-meta">{{ $t('{n} cores', { n: server.cpu_count }) }}</small>
-          </li>
-          <li v-if="server" class="lk-stat">
-            <strong>{{ Math.round(server.memory_percent) }}%</strong>
-            <span>{{ $t('Memory') }}</span>
-            <small class="lk-meta">{{ $t('{used} of {total}', { used: fmtBytes(server.memory_used), total: fmtBytes(server.memory_total) }) }}</small>
-          </li>
-          <li v-if="fullest" class="lk-stat">
-            <strong>{{ Math.round(fullest.percent) }}%</strong>
-            <span>{{ $t('Storage') }}</span>
-            <small class="lk-meta">{{ $t('{free} free on the fullest disk', { free: fmtBytes(fullest.free) }) }}</small>
-          </li>
-          <li v-if="server && server.uptime_seconds > 0" class="lk-stat">
-            <strong>{{ uptimeText(server.uptime_seconds) }}</strong>
-            <span>{{ $t('Uptime') }}</span>
-          </li>
-        </ul>
-        <p v-else class="lk-muted">{{ $t('Server status unavailable.') }}</p>
-      </template>
-
-      <!-- Health checklist: attention items, then a tick for each disk with room -->
-      <template v-else-if="look === 'sysChecklist'">
-        <p v-if="!sys" class="lk-muted">{{ $t('Reading the server…') }}</p>
-        <template v-else>
-          <p v-if="!attention.length" class="lk-allclear">
-            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.ok" /></svg>
-            {{ $t('Nothing needs a look.') }}
-          </p>
-          <ul class="lk-checks">
-            <li v-for="(item, index) in attention" :key="index" class="lk-check">
-              <span class="lk-mark" :class="levelState(item.level).cls"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON[levelState(item.level).icon]" /></svg></span>
-              <span class="lk-check-text">
-                <strong>{{ item.title }}</strong>
-                <span v-if="item.detail" class="lk-meta">{{ item.detail }}</span>
-              </span>
-              <span class="lk-state" :class="levelState(item.level).cls">{{ levelState(item.level).text }}</span>
-            </li>
-            <li v-for="volume in okVolumes" :key="volume.labels.join()" class="lk-check">
-              <span class="lk-mark is-ok"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON.ok" /></svg></span>
-              <span class="lk-check-text">
-                <strong>{{ $t('{name} has room', { name: volume.labels.join(' · ') }) }}</strong>
-                <span class="lk-meta">{{ $t('{free} free', { free: fmtBytes(volume.free) }) }}</span>
-              </span>
-              <span class="lk-state is-ok">{{ $t('OK') }}</span>
-            </li>
-          </ul>
-        </template>
       </template>
 
       <!-- One line: whether anything needs the user -->
@@ -490,6 +436,9 @@ const greetingText = computed(() => {
   flex-direction: column;
   gap: 0.4rem;
 }
+.lk-posters > li {
+  scroll-snap-align: start;
+}
 .lk-poster .lk-art {
   width: 100%;
   aspect-ratio: 2 / 3;
@@ -504,6 +453,43 @@ const greetingText = computed(() => {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   line-height: 1.2;
+}
+/* Without artwork the card shows the cleaned title in its own frame. */
+.lk-art-title {
+  width: 100%;
+  padding: 0.6rem;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--text-heading);
+  font-size: var(--text-body);
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+}
+/* One to three downloads: each one is a row with a large cover and room for the speed and ETA, centred vertically. */
+.lk-posters.is-few {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.9rem;
+  margin: auto 0;
+}
+.lk-posters.is-few .lk-poster {
+  flex-direction: row;
+  align-items: center;
+  gap: 1rem;
+}
+.lk-posters.is-few .lk-poster .lk-art {
+  width: 6rem;
+  height: auto;
+  aspect-ratio: 2 / 3;
+}
+.lk-posters.is-few .lk-art-title {
+  font-size: var(--text-ui);
+}
+.lk-posters.is-few .lk-dl-title {
+  font-size: var(--text-strong);
 }
 
 /* Rows: one download or stream per line. */
@@ -612,10 +598,14 @@ const greetingText = computed(() => {
   padding: 0.9rem;
 }
 .lk-now-poster {
+  flex: 0 0 auto;
+  box-sizing: border-box;
   width: 22%;
   min-width: 3.5rem;
   max-width: 7rem;
+  height: auto;
   aspect-ratio: 2 / 3;
+  align-self: flex-end;
   border-radius: 10px;
 }
 .lk-now-text {
@@ -644,180 +634,6 @@ const greetingText = computed(() => {
   color: #fff;
   font-size: var(--text-kicker);
   font-weight: 700;
-}
-
-/* Storage ring */
-.lk-ring-wrap {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-}
-.lk-ring {
-  position: relative;
-  flex: none;
-  width: clamp(6rem, min(42cqw, 58cqh), 11rem);
-  aspect-ratio: 1;
-}
-.lk-ring svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.lk-ring-track {
-  fill: none;
-  stroke: color-mix(in srgb, var(--text-main) 14%, transparent);
-  stroke-width: 10;
-}
-.lk-ring-value {
-  fill: none;
-  stroke: var(--color-primary);
-  stroke-width: 10;
-  stroke-linecap: round;
-}
-.lk-ring.is-full .lk-ring-value {
-  stroke: var(--color-warning-fg);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .lk-ring-value {
-    transition: stroke-dasharray 240ms cubic-bezier(0.2, 0.75, 0.25, 1);
-  }
-}
-.lk-ring-text {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 0 14%;
-}
-.lk-ring-text strong {
-  font-size: var(--text-strong);
-  font-weight: 800;
-  color: var(--text-heading);
-  white-space: nowrap;
-}
-.lk-vols {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  flex: 1 1 11rem;
-  min-width: min(100%, 11rem);
-  display: grid;
-  gap: 0.6rem;
-}
-.lk-vols li {
-  display: grid;
-  gap: 0.25rem;
-  min-width: 0;
-}
-.lk-vol-name {
-  font-size: var(--text-body);
-  font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Stat tiles */
-.lk-stats {
-  list-style: none;
-  margin: auto 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr));
-  gap: 0.6rem;
-}
-.lk-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  min-width: 0;
-  padding: 0.75rem;
-  border-radius: var(--radius-tile);
-  background: color-mix(in srgb, var(--text-main) 7%, transparent);
-}
-.lk-stat strong {
-  font-size: clamp(1.25rem, min(7cqw, 12cqh), 2rem);
-  font-weight: 800;
-  line-height: 1.1;
-  color: var(--text-heading);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.lk-stat span {
-  font-size: var(--text-body);
-  font-weight: 600;
-  color: var(--text-main);
-}
-.lk-stat small {
-  font-size: var(--text-kicker);
-}
-
-/* Health checklist */
-.lk-allclear {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-weight: 700;
-  color: var(--color-success-fg);
-}
-.lk-checks {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0.5rem;
-}
-.lk-check {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.6rem;
-  min-width: 0;
-  padding: 0.5rem 0.7rem;
-  border-radius: var(--radius-tile);
-  background: color-mix(in srgb, var(--text-main) 7%, transparent);
-}
-.lk-mark {
-  display: grid;
-  place-items: center;
-  width: 1.6rem;
-  height: 1.6rem;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--text-main) 12%, transparent);
-  color: var(--text-main);
-}
-.lk-mark.is-ok {
-  background: var(--color-success-bg);
-  color: var(--color-success-fg);
-}
-.lk-mark.is-problem {
-  background: var(--color-danger-bg);
-  color: var(--color-danger-fg);
-}
-.lk-mark.is-warn {
-  background: var(--color-warning-bg);
-  color: var(--color-warning-fg);
-}
-.lk-check-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  gap: 0.1rem;
-}
-.lk-check-text strong {
-  font-size: var(--text-body);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Status strip */

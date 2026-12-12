@@ -30,6 +30,10 @@ const open = (event, item, fallback = item.href) => {
   emit('open', event, link(fallback), 'holyarrs')
 }
 const target = (item, fallback = item.href) => item.play_url || item.open_url || link(fallback)
+/** Artwork that failed to load is dropped, so the card shows its title instead. */
+const broken = ref(new Set())
+const usable = (url) => !!url && !broken.value.has(url)
+const failed = (url) => (broken.value = new Set(broken.value).add(url))
 /** The feed from Sonarr, Radarr and Seerr names where its header links go; HolyArrs's own feed does not. */
 const head = (kind, path) => {
   const own = props.feed.links?.[kind]
@@ -109,6 +113,32 @@ watch(rail, () => nextTick(more))
 // The requests list loads further pages the same way, downwards.
 const extraAsks = ref([])
 const list = ref(null)
+let askObserver = null
+// Caps the list at a whole number of rows, so no request is cut in half at the bottom.
+function fitWholeRows() {
+  const el = list.value
+  if (!el) return
+  el.style.maxHeight = ''
+  const row = el.querySelector('.hf-ask')
+  if (!row) return
+  const gap = parseFloat(getComputedStyle(el).rowGap) || 0
+  const step = row.offsetHeight + gap
+  const rows = Math.max(1, Math.floor((el.clientHeight + gap) / step))
+  el.style.maxHeight = `${rows * step - gap}px`
+}
+watch(list, (el) => {
+  askObserver?.disconnect()
+  askObserver = null
+  if (el && typeof ResizeObserver !== 'undefined') {
+    askObserver = new ResizeObserver(fitWholeRows)
+    askObserver.observe(el)
+  }
+  nextTick(fitWholeRows)
+})
+onUnmounted(() => {
+  clearInterval(timer)
+  askObserver?.disconnect()
+})
 const asks = computed(() => {
   const seen = new Set()
   return [...props.feed.asks, ...extraAsks.value].filter((ask) => {
@@ -138,6 +168,7 @@ async function moreAsks() {
   }
 }
 watch(list, () => nextTick(moreAsks))
+watch(() => asks.value.length, () => nextTick(fitWholeRows))
 const current = ref(0)
 // A slide loads its picture when it is first shown, so the banner costs one image instead of five.
 const seen = ref(new Set([0]))
@@ -154,7 +185,7 @@ watch(slides, (list) => {
 onMounted(() => {
   if (props.kind === 'new' && !still()) timer = setInterval(step, SLIDE_MS)
 })
-onUnmounted(() => clearInterval(timer))
+
 
 const DAY = 86400000
 const dayKey = (d) => d.getFullYear() * 1000 + Math.floor((d - new Date(d.getFullYear(), 0, 0)) / DAY)
@@ -227,6 +258,8 @@ function askState(ask) {
   return t(STATE_LABEL[ask.state] || ask.state_label)
 }
 const reviewOf = (ask) => (ask.state === 'asked' ? props.pending.find((item) => item.requestId === ask.id) : null)
+// A small thumbnail shows one letter, never the whole title.
+const initial = (name) => (name || '').trim().charAt(0).toUpperCase()
 const percent = (ask) => (ask.progress == null ? '' : `${Math.round(ask.progress * 100)}%`)
 const releaseOn = (ask) =>
   ask.release ? new Date(`${ask.release}T00:00:00`).toLocaleDateString(regionLocale(), { year: 'numeric', month: 'short', day: 'numeric' }) : ''
@@ -267,9 +300,24 @@ const headline = computed(() =>
           rel="noopener noreferrer"
           @click="open($event, item)"
         >
-          <img v-if="item.backdrop && seen.has(idx)" class="hf-art-img" :src="item.backdrop" alt="" loading="lazy" />
+          <img
+            v-if="usable(item.backdrop) && seen.has(idx)"
+            class="hf-art-img"
+            :src="item.backdrop"
+            alt=""
+            loading="lazy"
+            @error="failed(item.backdrop)"
+          />
           <span class="hf-hero-copy">
-            <img v-if="item.logo" class="hf-logo" :src="item.logo" :alt="item.name" loading="lazy" />
+            <!-- The wide title logo only ever sits over the backdrop; without one the title is text. -->
+            <img
+              v-if="usable(item.logo) && usable(item.backdrop)"
+              class="hf-logo"
+              :src="item.logo"
+              :alt="item.name"
+              loading="lazy"
+              @error="failed(item.logo)"
+            />
             <strong v-else class="hf-logo-text">{{ item.name }}</strong>
             <span v-if="item.line" class="hf-line">{{ item.line }}</span>
           </span>
@@ -298,8 +346,8 @@ const headline = computed(() =>
           @click="open($event, item)"
         >
           <span class="hf-art hf-poster">
-            <HomePoster v-if="item.poster" :src="item.poster" class="hf-art-img" />
-            <span v-else class="hf-fallback">{{ item.name.slice(0, 1) }}</span>
+            <HomePoster v-if="item.poster" :src="item.poster" :title="item.name" class="hf-art-img" />
+            <span v-else class="hf-art-title">{{ item.name }}</span>
           </span>
           <b>{{ item.name }}</b>
           <small v-if="item.line">{{ item.line }}</small>
@@ -327,8 +375,9 @@ const headline = computed(() =>
           @click="open($event, item)"
         >
           <span class="hf-art hf-still">
-            <img v-if="item.image" class="hf-art-img" :src="item.image" alt="" loading="lazy" />
-            <HomePoster v-else-if="item.poster" :src="item.poster" class="hf-art-img" />
+            <img v-if="usable(item.image)" class="hf-art-img" :src="item.image" alt="" loading="lazy" @error="failed(item.image)" />
+            <HomePoster v-else-if="item.poster" :src="item.poster" :title="item.name" class="hf-art-img" />
+            <span v-else class="hf-art-title">{{ item.name }}</span>
           </span>
           <span class="hf-ep-copy">
             <b>{{ item.name }}</b>
@@ -357,7 +406,8 @@ const headline = computed(() =>
       <div class="hf-body">
         <a v-for="item in feed.queue" :key="item.name + item.kind" class="hf-ask" :href="item.open_url" target="_blank" rel="noopener noreferrer" @click="open($event, item)">
           <span class="hf-art hf-ask-poster">
-            <HomePoster v-if="item.poster" :src="item.poster" class="hf-art-img" />
+            <HomePoster v-if="item.poster" :src="item.poster" :title="item.name" class="hf-art-img" />
+            <span v-else class="hf-art-title">{{ item.name }}</span>
           </span>
           <span class="hf-ask-copy">
             <b>{{ item.name }}</b>
@@ -379,7 +429,7 @@ const headline = computed(() =>
       </header>
       <div class="hf-body">
         <a v-if="next" class="hf-art hf-brief-art" :href="target(next)" target="_blank" rel="noopener noreferrer" @click="open($event, next)">
-          <img v-if="next.image" class="hf-art-img" :src="next.image" alt="" loading="lazy" />
+          <img v-if="usable(next.image)" class="hf-art-img" :src="next.image" alt="" loading="lazy" @error="failed(next.image)" />
           <span class="hf-hero-copy">
             <strong class="hf-logo-text hf-brief-name">{{ next.name }}</strong>
             <span class="hf-line">{{ dayLabel(whenOf(next)) }}<template v-if="next.timed"> · {{ whenOf(next).toLocaleTimeString(regionLocale(), { hour: '2-digit', minute: '2-digit' }) }}</template></span>
@@ -411,7 +461,8 @@ const headline = computed(() =>
         @click="open($event, ask, '/requests')"
       >
         <span class="hf-art hf-ask-poster">
-          <HomePoster v-if="ask.poster" :src="ask.poster" class="hf-art-img" />
+          <HomePoster v-if="ask.poster" :src="ask.poster" :title="initial(ask.name)" class="hf-art-img" />
+          <span v-else class="hf-art-title">{{ initial(ask.name) }}</span>
         </span>
         <span class="hf-ask-copy">
           <b>{{ ask.name }}</b>
@@ -600,14 +651,25 @@ const headline = computed(() =>
   color: var(--muted);
   font-size: var(--text-kicker);
 }
-.hf-fallback {
+/* Stands in for artwork that is missing or failed: the title, on the art's own dark background. */
+.hf-art-title {
   position: absolute;
   inset: 0;
   z-index: 1;
-  display: grid;
-  place-items: center;
-  font-size: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--text-kicker);
   font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+}
+.hf-ask-poster .hf-art-title {
+  padding: 2px;
+  font-size: 0.5rem;
 }
 
 /* Coming up */
@@ -687,6 +749,23 @@ const headline = computed(() =>
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   align-content: start;
   gap: 10px 14px;
+}
+/* The request list scrolls inside its card with no visible bar, and snaps so it stops on whole rows. */
+.hf-asks .hf-body {
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+}
+.hf-asks .hf-body::-webkit-scrollbar {
+  display: none;
+}
+.hf-asks .hf-ask {
+  scroll-snap-align: start;
+}
+.hf-ask-copy small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .hf-ask {
   display: grid;

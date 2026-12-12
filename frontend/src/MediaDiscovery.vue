@@ -104,7 +104,7 @@ watch(homeEditing, (on) => {
 const MEMBER_NEW_LOOKS = ['newCarousel', 'newBillboard', 'newPosters', 'newBanners', 'newSpotlight']
 const MEMBER_TREND_LOOKS = ['trendMosaic', 'trendSpotlight']
 const MEMBER_TOP_LOOKS = ['trendTop', 'trendTopTv']
-const MEMBER_PLANNED_LOOKS = ['reqPipeline', 'reqTiles', 'calWeek', 'calTimeline', 'calNext']
+const MEMBER_PLANNED_LOOKS = ['reqPipeline', 'reqTiles', 'calWeek', 'calNext']
 const lookRows = ref({ recent: [], requests: [], calendar: [], top: { movie: [], tv: [] } })
 // Later pages of the same three member feeds: page 1 is what the loaders below fetch, the looks ask for the rest.
 const recentLooks = useNewLooks(computed(() => lookRows.value.recent), 'member')
@@ -113,7 +113,7 @@ const calendarLooks = useUpcomingLooks(computed(() => lookRows.value.calendar), 
 const wanted = (ids) => computed(() => pickerOpen.value || layout.value.some((item) => ids.includes(item.id)))
 const wantRecent = wanted(MEMBER_NEW_LOOKS)
 const wantRequests = wanted(['reqPipeline', 'reqTiles'])
-const wantCalendar = wanted(['calWeek', 'calTimeline', 'calNext'])
+const wantCalendar = wanted(['calWeek', 'calNext'])
 // Top 10 films and series: this week's list from /api/media-discovery/trending/top, refreshed every 10 minutes while shown.
 const wantTop = wanted(MEMBER_TOP_LOOKS)
 async function loadTopLook() {
@@ -179,7 +179,6 @@ const MEMBER_ITEMS = {
   reqPipeline: memberRequests,
   reqTiles: memberRequests,
   calWeek: memberCalendar,
-  calTimeline: memberCalendar,
   calNext: memberCalendar,
 }
 function memberItemsOf(id) {
@@ -190,7 +189,7 @@ function moreMemberFor(id) {
   if (MEMBER_NEW_LOOKS.includes(id)) return recentLooks.more()
   if (MEMBER_TREND_LOOKS.includes(id)) return hasMore.value ? loadTrending() : undefined
   if (id === 'reqPipeline' || id === 'reqTiles') return requestLooks.more()
-  if (id === 'calWeek' || id === 'calTimeline') return calendarLooks.more()
+  if (id === 'calWeek') return calendarLooks.more()
   return undefined
 }
 /** Newly available titles open the member's detail page; trending, request and calendar titles open the title dialog. */

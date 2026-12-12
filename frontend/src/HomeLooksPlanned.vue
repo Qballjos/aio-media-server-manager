@@ -34,7 +34,7 @@ watch(
 onMounted(() => nextTick(() => nearEnd(scroller.value)))
 
 // Whole tiles at rest: the tile grid and the week column are sized from the scroller's box (see homeTileFit.js).
-const box = reactive({ w: 0, h: 0, fit: 0 })
+const box = reactive({ w: 0, h: 0, fit: 0, cap: 0 })
 function measure() {
   const el = scroller.value
   if (!el) return
@@ -45,7 +45,14 @@ function measure() {
   const headH = el.querySelector('.hl-day-head')?.offsetHeight || 0
   // A day column: head, then posters of 2:3 with a caption of 2.6rem each, and a line for the rest.
   const itemH = col * 1.5 + 2.6 * rootPx + 4
-  box.fit = col ? stackFit(box.h - headH - 1.6 * rootPx, itemH, 6) : 0
+  const availH = box.h - headH - 1.6 * rootPx
+  box.fit = col ? stackFit(availH, itemH, 6) : 0
+  // When the height is the limit, the day columns narrow so one whole poster and its caption still fit.
+  const cap = availH > 0 ? Math.max(0, (availH - 2.85 * rootPx) / 1.5) : 0
+  if (Math.abs(cap - box.cap) > 0.5) {
+    box.cap = cap
+    nextTick(measure)
+  }
 }
 let boxObserver = null
 watch(scroller, (el) => {
@@ -64,7 +71,11 @@ onMounted(() => {
   }
   measure()
 })
-onBeforeUnmount(() => boxObserver?.disconnect())
+onBeforeUnmount(() => {
+  boxObserver?.disconnect()
+  laterObserver?.disconnect()
+})
+const weekStyle = computed(() => (box.cap > 0 ? { '--week-col': `${box.cap}px` } : {}))
 const tilesStyle = computed(() => {
   const f = tileGridFit(box.w, box.h, { ideal: 156 })
   if (!f) return {}
@@ -75,7 +86,7 @@ const tilesStyle = computed(() => {
     gap: `${f.gap}px`,
   }
 })
-const { t: $t } = useI18n()
+const { t: $t, locale } = useI18n()
 
 const DAY = 24 * 60 * 60 * 1000
 const list = computed(() => props.items || [])
@@ -87,7 +98,18 @@ const fail = (url) => failed.add(url)
 const heroArt = (item) => art(item.hero) || art(item.backdrop) || art(item.banner)
 
 /* ---------- week strip caption: "S2E7" for episodes, the kind for movies ---------- */
-const dayCode = (item) => String(item.line || '').split(' · ')[0]
+// The feed sends a bare release kind ("digital", "physical", "cinema") when there is no episode line; show it translated.
+const KIND_LABEL = { digital: 'Digital release', physical: 'Disc release', cinema: 'In cinemas' }
+const KIND_TEXT = new Set(Object.values(KIND_LABEL))
+const kindText = (text) => (KIND_TEXT.has(text) || KIND_LABEL[text] ? $t(KIND_LABEL[text] || text) : text)
+const dayCode = (item) => kindText(String(item.line || '').split(' · ')[0])
+// Days whose posters are all showing after "N more" was pressed.
+const expandedDays = reactive(new Set())
+function toggleDay(key) {
+  if (expandedDays.has(key)) expandedDays.delete(key)
+  else expandedDays.add(key)
+}
+const dayShown = (day) => (expandedDays.has(day.key) ? day.items : day.items.slice(0, box.fit))
 
 /* ---------- clicks ---------- */
 function open(item, event) {
@@ -176,6 +198,7 @@ const todayStart = computed(() => {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate())
 })
 const weekDays = computed(() => {
+  void locale.value // the day labels follow the dashboard language
   const start = todayStart.value
   return Array.from({ length: 7 }, (_, i) => {
     const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)
@@ -186,9 +209,43 @@ const weekDays = computed(() => {
   })
 })
 
+/* Upcoming: on a narrow card the list below the hero shows whole rows only; the hero keeps its minimum height. */
+const nextBody = ref(null)
+const laterList = ref(null)
+function fitLater() {
+  const body = nextBody.value
+  const ul = laterList.value
+  if (!body || !ul) return
+  ul.style.maxHeight = ''
+  if (body.clientWidth >= 640) return
+  const row = ul.querySelector('li')
+  if (!row) return
+  const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  const gap = parseFloat(getComputedStyle(ul).rowGap) || 0
+  const step = row.offsetHeight + gap
+  const bodyGap = parseFloat(getComputedStyle(body).rowGap) || 0
+  const avail = body.clientHeight - 11 * rootPx - bodyGap
+  const rows = Math.max(0, Math.floor((avail + gap) / step))
+  ul.style.maxHeight = rows ? `${rows * step - gap}px` : '0px'
+}
+let laterObserver = null
+watch(nextBody, (el) => {
+  laterObserver?.disconnect()
+  laterObserver = null
+  if (el && typeof ResizeObserver !== 'undefined') {
+    laterObserver = new ResizeObserver(() => fitLater())
+    laterObserver.observe(el)
+  }
+  nextTick(fitLater)
+})
+
 /* Next up: the first dated item, with a countdown that updates every minute. */
 const next = computed(() => dated.value[0] || null)
-const later = computed(() => dated.value.slice(1, 4))
+const later = computed(() => dated.value.slice(1, 7))
+watch(
+  () => later.value.length,
+  () => nextTick(fitLater),
+)
 /** Whether the release is already due: the hero then says "Out now" instead of a countdown. */
 function isDue(when) {
   return when.getTime() - now.value <= 0
@@ -199,6 +256,7 @@ function countdown(when) {
   const days = Math.floor(mins / 1440)
   const hours = Math.floor((mins % 1440) / 60)
   const minutes = mins % 60
+  if (days === 1) return $t('{days} day {hours} hours', { days, hours })
   if (days >= 1) return $t('{days} days {hours} hours', { days, hours })
   if (hours >= 1) return $t('{hours} hours {minutes} minutes', { hours, minutes })
   return $t('{minutes} minutes', { minutes })
@@ -206,6 +264,7 @@ function countdown(when) {
 
 /* Month grid (Monday first) for the current month. */
 const month = computed(() => {
+  void locale.value
   const start = todayStart.value
   const first = new Date(start.getFullYear(), start.getMonth(), 1)
   const offset = (first.getDay() + 6) % 7
@@ -272,13 +331,15 @@ const showActions = computed(() => !props.member)
       </div>
     </template>
 
+    <!-- Calendar: seven days in one strip. Empty days stay as columns; a day with more posters than fit says "N more". -->
     <template v-else-if="look === 'calWeek'">
-      <p v-if="!dated.length" class="hl-empty">{{ $t('Nothing here yet') }}</p>
-      <div v-else class="hl-scroll hl-week" role="region" tabindex="0" :aria-label="$t('Next seven days')" ref="scroller" @scroll="onScroll">
-        <section v-for="day in weekDays" :key="day.key" class="hl-day" :data-day="day.key">
+      <div class="hl-week-wrap">
+      <h4 class="hl-look-title">{{ $t('Week strip') }}</h4>
+      <div class="hl-scroll hl-week" role="region" tabindex="0" :aria-label="$t('Next seven days')" ref="scroller" :style="weekStyle" @scroll="onScroll">
+        <section v-for="day in weekDays" :key="day.key" class="hl-day" :class="{ 'is-empty': !day.items.length }" :data-day="day.key">
           <h4 class="hl-day-head">{{ day.label }}</h4>
           <div class="hl-day-posters">
-            <div v-for="item in day.items.slice(0, box.fit)" :key="item.key" class="hl-day-item">
+            <div v-for="item in dayShown(day)" :key="item.key" class="hl-day-item">
               <button type="button" class="hl-tile hl-tile-day" @click="open(item, $event)">
                 <img v-if="art(item.poster)" :src="art(item.poster)" alt="" loading="lazy" decoding="async" @error="fail(item.poster)" />
                 <span v-else class="hl-art-empty" aria-hidden="true"></span>
@@ -289,25 +350,19 @@ const showActions = computed(() => !props.member)
                 <span class="hl-day-code">{{ dayCode(item) }}</span>
               </span>
             </div>
-            <span v-if="day.items.length > box.fit" class="hl-muted">{{ $t('{count} more', { count: day.items.length - box.fit }) }}</span>
-            <span v-if="!day.items.length" class="hl-muted">{{ $t('Nothing') }}</span>
+            <button
+              v-if="day.items.length > box.fit"
+              type="button"
+              class="hl-more"
+              :aria-expanded="expandedDays.has(day.key)"
+              @click="toggleDay(day.key)"
+            >
+              {{ expandedDays.has(day.key) ? $t('Show less') : $t('{count} more', { count: day.items.length - box.fit }) }}
+            </button>
+            <p v-if="!day.items.length" class="hl-day-none">{{ $t('Nothing') }}</p>
           </div>
         </section>
       </div>
-    </template>
-
-    <!-- Calendar: posters along a timeline, grouped by day -->
-    <template v-else-if="look === 'calTimeline'">
-      <p v-if="!dayGroups.length" class="hl-empty">{{ $t('Nothing here yet') }}</p>
-      <div v-else class="hl-scroll hl-timeline" role="region" tabindex="0" :aria-label="$t('Poster timeline')" ref="scroller" @scroll="onScroll">
-        <section v-for="group in dayGroups" :key="group.key" class="hl-slot">
-          <h4 class="hl-day-head">{{ fmtDay(group.when) }}</h4>
-          <button v-for="entry in group.items" :key="entry.item.key" type="button" class="hl-tile hl-tile-tl" @click="open(entry.item, $event)">
-            <img v-if="art(entry.item.poster)" :src="art(entry.item.poster)" alt="" loading="lazy" decoding="async" @error="fail(entry.item.poster)" />
-            <span v-else class="hl-art-empty" aria-hidden="true"></span>
-            <span class="hl-tile-cap">{{ entry.item.title }}</span>
-          </button>
-        </section>
       </div>
     </template>
 
@@ -315,6 +370,8 @@ const showActions = computed(() => !props.member)
     <template v-else-if="look === 'calNext'">
       <p v-if="!next" class="hl-empty">{{ $t('Nothing here yet') }}</p>
       <div v-else class="hl-next-wrap">
+        <h4 class="hl-look-title">{{ $t('Upcoming') }}</h4>
+        <div ref="nextBody" class="hl-next-body">
         <button type="button" class="hl-hero" @click="open(next.item, $event)">
           <img v-if="heroArt(next.item)" class="hl-hero-art" :src="heroArt(next.item)" alt="" loading="lazy" decoding="async" @error="fail(next.item.hero || next.item.backdrop || next.item.banner)" />
           <span class="hl-hero-shade" aria-hidden="true"></span>
@@ -322,11 +379,11 @@ const showActions = computed(() => !props.member)
           <span class="hl-hero-text">
             <span class="hl-kicker">{{ isDue(next.when) ? $t('Out now') : $t('Next up in {time}', { time: countdown(next.when) }) }}</span>
             <strong class="hl-hero-title">{{ next.item.title }}</strong>
-            <span class="hl-hero-line">{{ next.item.line }}</span>
+            <span class="hl-hero-line">{{ kindText(next.item.line) }}</span>
             <span class="hl-hero-line">{{ fmtDay(next.when) }}<template v-if="hasTime(next.item.date)"> · {{ fmtTime(next.when) }}</template></span>
           </span>
         </button>
-        <ul v-if="later.length" class="hl-plain hl-later">
+        <ul v-if="later.length" ref="laterList" class="hl-plain hl-later">
           <li v-for="entry in later" :key="entry.item.key">
             <button type="button" class="hl-row" @click="open(entry.item, $event)">
               <span class="hl-row-text">
@@ -336,6 +393,7 @@ const showActions = computed(() => !props.member)
             </button>
           </li>
         </ul>
+        </div>
       </div>
     </template>
 
@@ -602,19 +660,37 @@ const showActions = computed(() => !props.member)
   background: rgb(8 12 26 / 0.9);
 }
 
-/* Calendar: week strip */
+/* Calendar: week strip. Seven equal columns when they fit; otherwise a sideways scroll that
+   shows part of the next day. No vertical bar: the day lists hide theirs too. */
+.hl-week-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.hl-week-wrap > .hl-week {
+  flex: 1 1 auto;
+  min-height: 0;
+}
 .hl-week {
+  --week-gap: 0.5rem;
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(6.5rem, 1fr);
-  gap: 0.5rem;
-  align-items: start;
+  grid-auto-columns: min(var(--week-col, 100cqw), max(6.5rem, calc((100cqw - 7 * var(--week-gap)) / 6.3)));
+  gap: var(--week-gap);
+  align-items: stretch;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
 }
 .hl-day {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
   min-width: 0;
+  min-height: 0;
+  scroll-snap-align: start;
 }
 .hl-day-head {
   margin: 0;
@@ -624,9 +700,29 @@ const showActions = computed(() => !props.member)
   overflow-wrap: anywhere;
 }
 .hl-day-posters {
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 0.35rem;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.hl-day-posters::-webkit-scrollbar {
+  display: none;
+}
+.hl-day.is-empty .hl-day-posters {
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--text-main) 4%, transparent);
+}
+.hl-day-none {
+  margin: 0;
+  padding: 0.5rem 0;
+  font-size: var(--text-kicker);
+  color: var(--text-dim);
 }
 .hl-tile-day {
   aspect-ratio: 2 / 3;
@@ -634,6 +730,7 @@ const showActions = computed(() => !props.member)
 }
 .hl-day-item {
   display: flex;
+  flex: none;
   flex-direction: column;
   gap: 0.25rem;
   min-width: 0;
@@ -660,39 +757,27 @@ const showActions = computed(() => !props.member)
 .hl-day-code {
   color: var(--text-muted);
 }
-
-/* Calendar: timeline */
-.hl-timeline {
-  display: flex;
-  gap: 0.75rem;
-  align-items: stretch;
-  scroll-snap-type: x proximity;
-  padding-bottom: 0.25rem;
-}
-.hl-slot {
-  flex: 0 0 auto;
-  width: 7rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  scroll-snap-align: start;
-}
-.hl-tile-tl {
-  width: 100%;
-  aspect-ratio: 2 / 3;
-  border-radius: var(--radius-sm);
-}
-.hl-tile-cap {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 0.3rem 0.4rem;
+.hl-look .hl-more {
+  flex: none;
+  align-self: flex-start;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
   font-size: var(--text-kicker);
   font-weight: 600;
-  color: #fff;
-  background: rgb(8 12 26 / 0.85);
-  overflow-wrap: anywhere;
+  color: var(--color-primary-text);
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+}
+.hl-look .hl-more:hover {
+  background: color-mix(in srgb, var(--color-primary) 22%, transparent);
+}
+/* Seven equal columns once the box is about 36rem wide (the posters shrink to fit); narrower, the strip scrolls. */
+@container hl-look (min-width: 36rem) {
+  .hl-week {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-auto-columns: auto;
+    overflow-x: hidden;
+    scroll-snap-type: none;
+  }
 }
 
 /* Calendar: next up hero */
@@ -758,8 +843,44 @@ const showActions = computed(() => !props.member)
   line-height: 1.1;
   overflow-wrap: anywhere;
 }
+.hl-look-title {
+  margin: 0;
+  font-size: var(--text-kicker);
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.hl-next-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
 .hl-later {
-  flex: none;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  scroll-snap-type: y mandatory;
+}
+.hl-later::-webkit-scrollbar {
+  display: none;
+}
+.hl-later > li {
+  scroll-snap-align: start;
+}
+/* Wide card: the hero on the left and the upcoming list beside it, instead of a short hero over empty space. */
+@container hl-look (min-width: 40rem) {
+  .hl-next-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .hl-later {
+    min-height: 0;
+    overflow-y: auto;
+    align-content: start;
+  }
 }
 
 /* Calendar: agenda and month */
