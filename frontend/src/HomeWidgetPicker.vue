@@ -49,7 +49,13 @@ function presetsOf(id) {
   const spec = props.specs[id]
   if (!spec) return []
   const seen = new Set()
-  return spec.presets
+  // Compact member widgets (limits, support) have no presets of their own.
+  const presets = spec.presets || [
+    [4, 2, 'Small'],
+    [6, 2, 'Half'],
+    [12, 3, 'Full'],
+  ]
+  return presets
     .map(([w, h, name]) => [Math.max(Math.min(w, cols.value), Math.min(spec.min[0], cols.value)), h, name])
     .filter(([w, h]) => {
       const key = `${w}x${h}`

@@ -5,11 +5,16 @@ import HomeGreeting from './HomeGreeting.vue'
 import HomeGrid from './HomeGrid.vue'
 import MemberPosterRail from './MemberPosterRail.vue'
 import MemberPosterTile from './MemberPosterTile.vue'
+import HomeWidgetPicker from './HomeWidgetPicker.vue'
+import HomeLooksMedia from './HomeLooksMedia.vue'
+import HomeLooksPlanned from './HomeLooksPlanned.vue'
+import HomeLooksStatus from './HomeLooksStatus.vue'
+import MemberMediaDetails from './MemberMediaDetails.vue'
+import * as looks from './homeLooks.js'
 import { homeEditing, viewportBp } from './homeLayout.js'
-import { BREAKPOINTS, collapseEmptyRows, fitItem, resolve } from './homeGrid.js'
+import { BREAKPOINTS, collapseEmptyRows, firstFree, fitItem, resolve } from './homeGrid.js'
 import {
   MEMBER_WIDGETS,
-  addMemberWidget,
   defaultMemberLayout,
   memberLayoutFor,
   readMemberLayouts,
@@ -33,22 +38,144 @@ const calendarWide = computed(() => {
   const item = layout.value.find((entry) => entry.id === 'calendar')
   return !!item && !calendarPhone.value && item.w * 12 >= 7 * BREAKPOINTS[viewportBp.value].cols
 })
-const missingWidgets = computed(() =>
-  Object.keys(MEMBER_WIDGETS).filter((id) => !layout.value.some((item) => item.id === id)),
-)
 const editingWidget = ref('')
-function saveLayout(next) {
+/** Writes the given screen sizes' layouts; the other sizes keep what they have. */
+function writeLayouts(patch) {
   const upgraded = Object.fromEntries(
     Object.keys(BREAKPOINTS)
       .filter((bp) => Array.isArray(layouts.value[bp]))
       .map((bp) => [bp, memberLayoutFor(layouts.value, bp)]),
   )
-  layouts.value = { ...upgraded, greetingAdded: true, [viewportBp.value]: collapseEmptyRows(next) }
+  const changed = Object.fromEntries(Object.entries(patch).map(([bp, next]) => [bp, collapseEmptyRows(next)]))
+  layouts.value = { ...upgraded, greetingAdded: true, ...changed }
   saveMemberLayouts(props.accountId, layouts.value)
+}
+function saveLayout(next) {
+  writeLayouts({ [viewportBp.value]: next })
 }
 function removeWidget(id) {
   saveLayout(layout.value.filter((item) => item.id !== id))
   editingWidget.value = ''
+}
+
+/** The picker's add: a size chosen for this screen, the default for the others; "Every size" fills all three. */
+function addLook(id, size = null, everySize = false) {
+  const patch = {}
+  for (const bp of everySize ? Object.keys(BREAKPOINTS) : [viewportBp.value]) {
+    const current = memberLayoutFor(layouts.value, bp)
+    if (current.some((item) => item.id === id)) continue
+    const cols = BREAKPOINTS[bp].cols
+    const [w, h] = size && bp === viewportBp.value ? size : MEMBER_WIDGETS[id].size[bp]
+    const fitted = fitItem({ id, x: 0, y: 0, w, h }, cols, MEMBER_WIDGETS)
+    patch[bp] = [...current, { ...fitted, ...firstFree(current, fitted.w, fitted.h, cols) }]
+  }
+  if (Object.keys(patch).length) writeLayouts(patch)
+}
+
+const pickerOpen = ref(false)
+const pickerCategories = looks.memberPickerCategories()
+/** Per widget, the other screen sizes it is already on. */
+const elsewhere = computed(() =>
+  Object.fromEntries(
+    Object.keys(MEMBER_WIDGETS).map((id) => [
+      id,
+      Object.keys(BREAKPOINTS)
+        .filter(
+          (bp) => bp !== viewportBp.value && memberLayoutFor(layouts.value, bp).some((item) => item.id === id),
+        )
+        .map((bp) => BREAKPOINTS[bp].label),
+    ]),
+  ),
+)
+watch(homeEditing, (on) => {
+  if (!on) pickerOpen.value = false
+})
+
+// Member looks read /api/media-discovery/* only. Each source is fetched (page 1) while a look that uses it is on Home
+// or the picker is open. Trending reuses the list this page already loads.
+const MEMBER_NEW_LOOKS = ['newCarousel', 'newBillboard', 'newPosters', 'newBanners', 'newSpotlight']
+const MEMBER_TREND_LOOKS = ['trendTop', 'trendMosaic', 'trendSpotlight']
+const MEMBER_PLANNED_LOOKS = ['reqPipeline', 'reqTiles', 'calWeek', 'calTimeline', 'calNext']
+const PREVIEW_MEDIA = [...MEMBER_NEW_LOOKS, ...MEMBER_TREND_LOOKS]
+const PREVIEW_PLANNED = [...MEMBER_PLANNED_LOOKS, 'reqList', 'calMonth', 'calAgenda']
+const lookRows = ref({ recent: [], requests: [], calendar: [] })
+const wanted = (ids) => computed(() => pickerOpen.value || layout.value.some((item) => ids.includes(item.id)))
+const wantRecent = wanted(MEMBER_NEW_LOOKS)
+const wantRequests = wanted(['reqPipeline', 'reqTiles', 'reqList'])
+const wantCalendar = wanted(['calWeek', 'calTimeline', 'calNext', 'calMonth', 'calAgenda'])
+
+async function loadRecentLook() {
+  try {
+    const { res, data } = await apiJson('/api/media-discovery/recent?page=1')
+    if (!res.ok) return
+    lookRows.value.recent = data.items.map((item) => ({
+      ...item,
+      poster: `/api/media-discovery/recent/art/${encodeURIComponent(item.id)}`,
+    }))
+  } catch (_) {
+    /* the looks keep what they had */
+  }
+}
+async function loadRequestsLook() {
+  try {
+    const { res, data } = await apiJson('/api/media-discovery/requests?page=1')
+    // The looks read asked, approved and available; the API sends pending, approved or declined.
+    if (res.ok)
+      lookRows.value.requests = data.items.map((item) => ({
+        ...item,
+        status: item.available ? 'available' : item.status === 'pending' ? 'asked' : item.status,
+      }))
+  } catch (_) {
+    /* the looks keep what they had */
+  }
+}
+async function loadCalendarLook() {
+  try {
+    const now = new Date()
+    const start = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+    const { res, data } = await apiJson(`/api/media-discovery/calendar?start=${start}&days=28`)
+    if (res.ok) lookRows.value.calendar = data.items
+  } catch (_) {
+    /* the looks keep what they had */
+  }
+}
+watch(wantRecent, (on) => on && loadRecentLook(), { immediate: true })
+watch(wantRequests, (on) => on && loadRequestsLook(), { immediate: true })
+watch(wantCalendar, (on) => on && loadCalendarLook(), { immediate: true })
+const lookDetails = ref(null)
+
+const memberRecent = computed(() => looks.memberNewItems(lookRows.value.recent))
+const memberTrending = computed(() => looks.memberTrendingItems(trending.value))
+const memberRequests = computed(() => looks.memberRequestItems(lookRows.value.requests))
+const memberCalendar = computed(() => looks.memberCalendarItems(lookRows.value.calendar))
+const MEMBER_ITEMS = {
+  newCarousel: memberRecent,
+  newBillboard: memberRecent,
+  newPosters: memberRecent,
+  newBanners: memberRecent,
+  newSpotlight: memberRecent,
+  trendTop: memberTrending,
+  trendMosaic: memberTrending,
+  trendSpotlight: memberTrending,
+  reqPipeline: memberRequests,
+  reqTiles: memberRequests,
+  reqList: memberRequests,
+  calWeek: memberCalendar,
+  calTimeline: memberCalendar,
+  calNext: memberCalendar,
+  calMonth: memberCalendar,
+  calAgenda: memberCalendar,
+}
+function memberItemsOf(id) {
+  return MEMBER_ITEMS[id]?.value ?? []
+}
+/** Newly available titles open the member's detail page; trending, request and calendar titles open the title dialog. */
+function openRecentLook(item) {
+  if (item.raw?.id && !item.raw?.mediaId) lookDetails.value?.open({ ...item.raw, poster: item.poster }, 'Available')
+}
+function openMemberTitle(item) {
+  const { mediaType, mediaId } = item.raw || {}
+  if (mediaType && mediaId) trendingDialog.value?.open({ mediaType, mediaId })
 }
 function resizeWidget(w, h) {
   const item = layout.value.find((row) => row.id === editingWidget.value)
@@ -142,6 +269,7 @@ function onRequestSubmitted() {
   requestRevision.value += 1
   loadTrending({ replace: true })
 }
+watch(requestRevision, () => wantRequests.value && loadRequestsLook())
 
 onMounted(() => loadTrending())
 
@@ -172,16 +300,9 @@ watch(() => route.query.media, openLinkedMedia)
           {{ $t('Reset to defaults') }}
         </button>
       </div>
-      <div v-if="missingWidgets.length" class="member-edit-actions">
-        <span>{{ $t('Add widget') }}</span>
-        <button
-          v-for="id in missingWidgets"
-          :key="id"
-          type="button"
-          class="ui-btn ui-btn-ghost"
-          @click="saveLayout(addMemberWidget(layout, id, viewportBp))"
-        >
-          {{ $t(MEMBER_WIDGETS[id].label) }}
+      <div class="member-edit-actions">
+        <button type="button" class="ui-btn ui-btn-primary" @click="pickerOpen = true">
+          {{ $t('Add widget') }}
         </button>
       </div>
       <div v-if="editingWidget" class="member-edit-actions">
@@ -342,6 +463,15 @@ watch(() => route.query.media, openLinkedMedia)
       <template #requests
         ><MemberRequests :key="requestRevision" @report-sent="reportRevision += 1"
       /></template>
+      <template v-for="id in MEMBER_NEW_LOOKS" #[id] :key="id">
+        <HomeLooksMedia :look="id" :items="memberItemsOf(id)" member @open="openRecentLook" />
+      </template>
+      <template v-for="id in MEMBER_TREND_LOOKS" #[id] :key="id">
+        <HomeLooksMedia :look="id" :items="memberItemsOf(id)" member @open="openMemberTitle" />
+      </template>
+      <template v-for="id in MEMBER_PLANNED_LOOKS" #[id] :key="id">
+        <HomeLooksPlanned :look="id" :items="memberItemsOf(id)" member @open="openMemberTitle" />
+      </template>
       <template #resume><MemberResume /></template>
       <template #recent><MemberRecent @report-sent="reportRevision += 1" /></template>
       <template #calendar><CalendarFeed member :wide="calendarWide" :phone="calendarPhone" /></template>
@@ -378,6 +508,36 @@ watch(() => route.query.media, openLinkedMedia)
         </MemberPosterRail>
       </template>
     </HomeGrid>
+    <HomeWidgetPicker
+      v-if="homeEditing && pickerOpen"
+      :categories="pickerCategories"
+      :layout="layout"
+      :bp="viewportBp"
+      :specs="MEMBER_WIDGETS"
+      :elsewhere="elsewhere"
+      @add="addLook"
+      @remove="removeWidget"
+      @close="pickerOpen = false"
+    >
+      <template #preview="{ entry }">
+        <HomeLooksMedia
+          v-if="PREVIEW_MEDIA.includes(entry.preview)"
+          :look="entry.preview"
+          :items="memberItemsOf(entry.preview)"
+          member
+          preview
+        />
+        <HomeLooksPlanned
+          v-else-if="PREVIEW_PLANNED.includes(entry.preview)"
+          :look="entry.preview"
+          :items="memberItemsOf(entry.preview)"
+          member
+          preview
+        />
+        <HomeLooksStatus v-else :look="entry.preview" :items="memberItemsOf(entry.preview)" preview />
+      </template>
+    </HomeWidgetPicker>
+    <MemberMediaDetails ref="lookDetails" library-title />
     <MemberTrendingDialog ref="trendingDialog" @request="requestDialog.open($event)" />
     <MemberRequestDialog ref="requestDialog" @submitted="onRequestSubmitted" />
   </div>

@@ -1,32 +1,25 @@
 <script setup>
-/** The sheet over Home while arranging it: pick a widget to add, or set one widget's size and remove it. */
+/** The sheet over Home while arranging it: set one widget's size, or remove it. Adding is HomeWidgetPicker's job. */
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { BREAKPOINTS, WIDGETS } from './homeGrid.js'
 import { trapDialogTab } from './dialogFocus.js'
 
 const props = defineProps({
-  mode: { type: String, required: true },
   bp: { type: String, required: true },
-  /** The widget whose sheet this is (mode 'widget'). */
-  item: { type: Object, default: null },
-  /** Widgets not on this screen size (mode 'add'). */
-  missing: { type: Array, default: () => [] },
-  /** Per missing widget, the other screen sizes it is on. */
-  elsewhere: { type: Object, default: () => ({}) },
+  /** The widget whose sheet this is. */
+  item: { type: Object, required: true },
 })
-const emit = defineEmits(['add', 'resize', 'remove', 'close'])
+const emit = defineEmits(['resize', 'remove', 'close'])
 
-const everySize = ref(false)
 const closeButton = ref(null)
-const size = BREAKPOINTS[props.bp]
 
 /** The widget's presets as they fit this screen size, each once. */
 const presets = computed(() => {
-  if (!props.item) return []
   const spec = WIDGETS[props.item.id]
+  const cols = BREAKPOINTS[props.bp].cols
   const seen = new Set()
   return spec.presets
-    .map(([w, h, name]) => [Math.max(Math.min(w, size.cols), Math.min(spec.min[0], size.cols)), h, name])
+    .map(([w, h, name]) => [Math.max(Math.min(w, cols), Math.min(spec.min[0], cols)), h, name])
     .filter(([w, h]) => {
       const key = `${w}x${h}`
       if (seen.has(key)) return false
@@ -35,18 +28,13 @@ const presets = computed(() => {
     })
 })
 
-function startSize(id) {
-  const [w, h] = WIDGETS[id].size[props.bp]
-  return `${w} × ${h}`
-}
-
 function onKey(event) {
   if (event.key !== 'Escape') return
   event.preventDefault()
   event.stopPropagation()
   emit('close')
 }
-// Focus returns to what opened the sheet (the widget or the Add button) when it closes.
+// Focus returns to what opened the sheet (the widget) when it closes.
 const opener = typeof document === 'undefined' ? null : document.activeElement
 onMounted(() => {
   window.addEventListener('keydown', onKey, true)
@@ -66,17 +54,11 @@ onUnmounted(() => {
         role="dialog"
         aria-modal="true"
         @keydown="trapDialogTab($event, $event.currentTarget)"
-        :aria-label="
-          mode === 'add' ? $t('Add widget') : $t('{name} settings', { name: $t(WIDGETS[item.id].label) })
-        "
+        :aria-label="$t('{name} settings', { name: $t(WIDGETS[item.id].label) })"
       >
         <div class="home-sheet-head">
-          <h3>{{ mode === 'add' ? $t('Add widget') : $t(WIDGETS[item.id].label) }}</h3>
-          <span class="home-sheet-dim">{{
-            mode === 'add'
-              ? $t('{size} · {count} columns', { size: $t(size.label), count: size.cols })
-              : `${item.w} × ${item.h}`
-          }}</span>
+          <h3>{{ $t(WIDGETS[item.id].label) }}</h3>
+          <span class="home-sheet-dim">{{ `${item.w} × ${item.h}` }}</span>
           <button
             ref="closeButton"
             type="button"
@@ -97,82 +79,28 @@ onUnmounted(() => {
           </button>
         </div>
 
-        <template v-if="mode === 'add'">
-          <div class="home-sheet-section">
-            <span class="home-sheet-label">{{ $t('Add to') }}</span>
-            <div class="home-sheet-options" role="group" :aria-label="$t('Add to')">
-              <button
-                type="button"
-                class="home-sheet-option"
-                :class="{ 'is-on': !everySize }"
-                :aria-pressed="!everySize"
-                @click="everySize = false"
-              >
-                {{ $t('This size') }}<small>{{ $t('{size} only', { size: $t(size.label) }) }}</small>
-              </button>
-              <button
-                type="button"
-                class="home-sheet-option"
-                :class="{ 'is-on': everySize }"
-                :aria-pressed="everySize"
-                @click="everySize = true"
-              >
-                {{ $t('Every size') }}<small>{{ $t('Phone, Tablet and Desktop') }}</small>
-              </button>
-            </div>
+        <div class="home-sheet-section">
+          <span class="home-sheet-label">{{ $t('Size on {size}', { size: $t(BREAKPOINTS[bp].label) }) }}</span>
+          <div class="home-sheet-options">
+            <button
+              v-for="[w, h, name] in presets"
+              :key="`${w}x${h}`"
+              type="button"
+              class="home-sheet-option"
+              :class="{ 'is-on': item.w === w && item.h === h }"
+              :aria-pressed="item.w === w && item.h === h"
+              @click="emit('resize', w, h)"
+            >
+              {{ $t(name) }}<small>{{ w }} × {{ h }}</small>
+            </button>
           </div>
-          <div class="home-sheet-section">
-            <span class="home-sheet-label">{{ $t('Widgets') }}</span>
-            <div v-if="missing.length" class="home-sheet-pick">
-              <button
-                v-for="id in missing"
-                :key="id"
-                type="button"
-                class="home-sheet-row"
-                @click="emit('add', id, everySize)"
-              >
-                <span class="home-sheet-row-text">
-                  <strong
-                    >{{ $t(WIDGETS[id].label)
-                    }}<span v-if="WIDGETS[id].isNew" class="home-sheet-new">NEW</span></strong
-                  >
-                  <span>{{
-                    elsewhere[id]?.length
-                      ? $t('On {sizes}', { sizes: elsewhere[id].map((label) => $t(label)).join(', ') })
-                      : $t('Not on any screen size yet')
-                  }}</span>
-                </span>
-                <span class="home-sheet-dim">{{ startSize(id) }}</span>
-              </button>
-            </div>
-            <p v-else class="home-sheet-note">{{ $t('Every widget is already on this screen size.') }}</p>
-          </div>
-        </template>
-
-        <template v-else>
-          <div class="home-sheet-section">
-            <span class="home-sheet-label">{{ $t('Size on {size}', { size: $t(size.label) }) }}</span>
-            <div class="home-sheet-options">
-              <button
-                v-for="[w, h, name] in presets"
-                :key="`${w}x${h}`"
-                type="button"
-                class="home-sheet-option"
-                :class="{ 'is-on': item.w === w && item.h === h }"
-                :aria-pressed="item.w === w && item.h === h"
-                @click="emit('resize', w, h)"
-              >
-                {{ $t(name) }}<small>{{ w }} × {{ h }}</small>
-              </button>
-            </div>
-            <p class="home-sheet-note">
-              {{ $t('Or drag the corner of the widget for any size in between.') }}
-            </p>
-          </div>
-          <button type="button" class="ui-btn ui-btn-ghost home-sheet-remove" @click="emit('remove')">
-            {{ $t('Remove from {size}', { size: $t(size.label) }) }}
-          </button>
-        </template>
+          <p class="home-sheet-note">
+            {{ $t('Or drag the corner of the widget for any size in between.') }}
+          </p>
+        </div>
+        <button type="button" class="ui-btn ui-btn-ghost home-sheet-remove" @click="emit('remove')">
+          {{ $t('Remove from {size}', { size: $t(BREAKPOINTS[bp].label) }) }}
+        </button>
       </div>
     </div>
   </Teleport>
@@ -220,17 +148,6 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 0.5rem;
 }
-.home-sheet-new {
-  margin-left: 6px;
-  border-radius: 999px;
-  padding: 1px 7px;
-  background: var(--color-primary);
-  color: #fff;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  vertical-align: middle;
-}
 .home-sheet-label {
   font-size: var(--text-kicker);
   font-weight: 700;
@@ -269,37 +186,6 @@ onUnmounted(() => {
   background: var(--material-selected);
   box-shadow: var(--material-lift);
 }
-.home-sheet-pick {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-.home-sheet-row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.7rem 0.8rem;
-  border: 1px solid var(--border-subtle);
-  border-radius: 0.9rem;
-  background: var(--bg-surface);
-  color: var(--text-main);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.home-sheet-row:hover,
-.home-sheet-option:hover {
-  border-color: var(--border-strong);
-}
-.home-sheet-row-text {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-}
-.home-sheet-row-text span {
-  font-size: var(--text-body);
-  color: var(--text-muted);
-}
 .home-sheet-note {
   margin: 0;
   font-size: var(--text-body);
@@ -308,6 +194,9 @@ onUnmounted(() => {
 .home-sheet-remove {
   align-self: flex-start;
   color: var(--color-danger-fg);
+}
+.home-sheet-option:hover {
+  border-color: var(--border-strong);
 }
 @media (max-width: 719px) {
   .home-sheet-layer {
