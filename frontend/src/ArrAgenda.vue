@@ -114,16 +114,6 @@ const time = (item) =>
   item.timed ? item.at.toLocaleTimeString(regionLocale(), { hour: '2-digit', minute: '2-digit' }) : ''
 const weekday = (date) => date.toLocaleDateString(regionLocale(), { weekday: 'short' })
 
-// Each day shows its first three releases; "+N" opens the rest of that day in place.
-const PER_DAY = 3
-const expanded = ref(new Set())
-const shownList = (day) => (expanded.value.has(day.key) ? day.list : day.list.slice(0, PER_DAY))
-function toggleDay(day) {
-  const next = new Set(expanded.value)
-  if (next.has(day.key)) next.delete(day.key)
-  else next.add(day.key)
-  expanded.value = next
-}
 // Stills with no usable address show the placeholder; a still that fails to load falls back to it too.
 const failedStills = ref(new Set())
 const stillUrl = (item) => (typeof item.image === 'string' && item.image.trim() && !failedStills.value.has(item.image) ? item.image : '')
@@ -161,7 +151,7 @@ const stillUrl = (item) => (typeof item.image === 'string' && item.image.trim() 
         </span>
         <div class="aa-list">
           <a
-            v-for="(item, idx) in shownList(day)"
+            v-for="(item, idx) in day.list"
             :key="idx"
             class="aa-card"
             :href="item.open_url"
@@ -180,15 +170,6 @@ const stillUrl = (item) => (typeof item.image === 'string' && item.image.trim() 
             </span>
             <small :title="detail(item)">{{ detail(item) }}</small>
           </a>
-          <button
-            v-if="day.list.length > PER_DAY"
-            type="button"
-            class="aa-more"
-            :aria-expanded="expanded.has(day.key)"
-            @click="toggleDay(day)"
-          >
-            {{ expanded.has(day.key) ? $t('Show less') : $t('+ {count} more', { count: day.list.length - PER_DAY }) }}
-          </button>
         </div>
       </section>
     </div>
@@ -267,6 +248,8 @@ const stillUrl = (item) => (typeof item.image === 'string' && item.image.trim() 
   flex-direction: column;
   gap: 6px;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
   padding: 8px;
   border-radius: 10px;
   background: color-mix(in srgb, var(--text-main) 6%, transparent);
@@ -281,6 +264,7 @@ const stillUrl = (item) => (typeof item.image === 'string' && item.image.trim() 
   flex-basis: 144px;
 }
 .aa-colhead {
+  flex: none;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -340,16 +324,25 @@ const stillUrl = (item) => (typeof item.image === 'string' && item.image.trim() 
 }
 .aa-list {
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
   gap: 10px;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y proximity;
+  scrollbar-width: none;
+}
+.aa-list::-webkit-scrollbar {
+  display: none;
 }
 .aa-card {
   display: flex;
+  flex: none;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  scroll-snap-align: start;
   color: inherit;
   text-decoration: none;
 }
@@ -366,22 +359,6 @@ const stillUrl = (item) => (typeof item.image === 'string' && item.image.trim() 
   position: absolute;
   inset: 0;
   background: linear-gradient(160deg, color-mix(in srgb, var(--text-main) 14%, #2a2a2e), #2a2a2e);
-}
-.aa-more {
-  align-self: flex-start;
-  padding: 2px 8px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--s3);
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--text-kicker);
-  font-weight: 600;
-  cursor: pointer;
-}
-.aa-more:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
 }
 .aa-still img {
   position: absolute;
@@ -408,7 +385,7 @@ const stillUrl = (item) => (typeof item.image === 'string' && item.image.trim() 
 }
 .aa-title {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
   min-width: 0;
 }
@@ -416,18 +393,27 @@ const stillUrl = (item) => (typeof item.image === 'string' && item.image.trim() 
   flex: none;
   width: 9px;
   height: 9px;
+  margin-top: 0.4em;
   border-radius: 50%;
   box-shadow: 0 0 0 2px rgb(0 0 0 / 25%);
   opacity: 1;
 }
-.aa-card b,
 .aa-card small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .aa-card b {
+  flex: 0 1 auto;
+  display: -webkit-box;
   min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
   font-size: var(--text-body);
   font-weight: 700;
 }
@@ -436,6 +422,7 @@ const stillUrl = (item) => (typeof item.image === 'string' && item.image.trim() 
   font-size: var(--text-kicker);
 }
 .aa-key {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   gap: 14px;
