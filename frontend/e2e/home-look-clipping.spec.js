@@ -8,7 +8,7 @@ test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 
 const LOOKS = [
   'newCarousel', 'newBillboard', 'newPosters', 'newBanners', 'newSpotlight',
   'trendTop', 'trendTopTv', 'trendMosaic', 'trendSpotlight',
-  'calWeek', 'calTimeline', 'calNext', 'reqTiles',
+  'calWeek', 'calNext', 'reqTiles',
 ]
 const SIZE_NAMES = ['min', 'default', 'max']
 // Tiles whose picture and title are both checked in the rendered DOM.

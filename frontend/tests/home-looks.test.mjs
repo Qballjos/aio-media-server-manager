@@ -65,23 +65,23 @@ test('pickerCategories drops HolyArrs looks when HolyArrs is not installed', () 
 
 test('pickerCategories keeps the available source of an alternative entry', () => {
   // With no new calendar look available, the older Coming up entry is still offered, from its available source.
-  const offered = pickerCategories(['calWeek', 'calTimeline', 'calNext']).flatMap((c) => c.entries)
+  const offered = pickerCategories(['calWeek', 'calNext']).flatMap((c) => c.entries)
   const coming = offered.find((e) => e.label === 'Coming up')
   assert.equal(coming.id, 'arrsoon')
 })
 
 test('pickerCategories hides retired looks where a new look of the category is offered', () => {
-  const RETIRED = ['arrnew', 'holynew', 'recent', 'trending', 'arrtrending', 'arrasks', 'holyasks', 'requests', 'arrsoon', 'holysoon', 'arrbrief', 'arrbusy', 'playing', 'storage', 'server', 'attention']
+  const RETIRED = ['arrnew', 'holynew', 'recent', 'trending', 'arrtrending', 'arrasks', 'holyasks', 'requests', 'arrsoon', 'holysoon', 'arrbrief', 'arrbusy', 'playing']
   const offered = pickerCategories([]).flatMap((c) => c.entries.map((e) => e.id))
   for (const id of RETIRED) assert.ok(!offered.includes(id), `${id} is still offered`)
-  for (const id of ['approvals', 'downloads', 'other', 'calendar', 'arragenda', 'greeting', 'searchbar', 'holyarrs']) {
+  for (const id of ['approvals', 'downloads', 'other', 'calendar', 'arragenda', 'greeting', 'searchbar', 'holyarrs', 'storage', 'server', 'attention']) {
     assert.ok(offered.includes(id), `${id} is offered`)
   }
   for (const id of RETIRED) assert.ok(Object.hasOwn(WIDGETS, id), `${id} stays in WIDGETS`)
 })
 
 test('retired looks stay offered in a category with no new look available', () => {
-  const unavailable = ['calWeek', 'calTimeline', 'calNext']
+  const unavailable = ['calWeek', 'calNext']
   assert.ok(!hiddenRetiredIds(unavailable).includes('arrsoon'))
   const offered = pickerCategories(unavailable).flatMap((c) => c.entries.map((e) => e.id))
   assert.ok(offered.includes('arrsoon'))
@@ -92,7 +92,8 @@ test('hiddenRetiredIds lists only the retired ids of categories with a new look'
   const hidden = hiddenRetiredIds([])
   assert.ok(hidden.includes('playing'))
   assert.ok(hidden.includes('sysStrip') === false)
-  assert.ok(hidden.includes('storage'))
+  assert.ok(!hidden.includes('storage'), 'storage is offered again')
+  assert.ok(!hidden.includes('attention'), 'attention is offered again')
 })
 
 test('pickerCategories drops empty categories and keeps the shape', () => {
@@ -176,7 +177,7 @@ test('calendarItems keeps upcoming rows only, soonest first', () => {
   const items = calendarItems({ arrFeed, now: Date.parse('2026-06-01T00:00:00Z') })
   assert.deepEqual(items.map((item) => item.title), ['Movie', 'Show'])
   assert.equal(items[1].line, 'S2E4 · Pilot · HBO')
-  assert.equal(items[0].line, 'digital')
+  assert.equal(items[0].line, 'Digital release')
 })
 
 test('downloadItems reads progress and computes it from size when missing', () => {
@@ -204,7 +205,7 @@ test('lookHasContent is true only when the adapter has rows', () => {
   assert.equal(lookHasContent('trendTopTv', { top: { movie: [], tv: [{ title: 'Show' }] } }), true)
   assert.equal(lookHasContent('dlSpeed', { snapshot }), true)
   assert.equal(lookHasContent('playBackdrop', { playing: [] }), false)
-  assert.equal(lookHasContent('sysRing', {}), true)
+  assert.equal(lookHasContent('sysStrip', {}), true)
   assert.equal(lookHasContent('greeting', {}), false)
 })
 
@@ -237,7 +238,7 @@ for (const [bp, rows] of Object.entries(SAVED)) {
 const ADMIN_ONLY = [
   'downloads', 'other', 'arrbusy', 'playing', 'storage', 'server', 'attention', 'approvals',
   'holyarrs', 'holynew', 'holysoon', 'holyasks', 'arrnew', 'arrsoon', 'arrasks', 'arrbrief', 'arragenda', 'arrtrending',
-  'playBackdrop', 'dlPosters', 'dlSpeed', 'sysRing', 'sysStats', 'sysChecklist', 'sysStrip',
+  'playBackdrop', 'dlPosters', 'dlSpeed', 'sysStrip',
 ]
 
 test('MEMBER_WIDGETS contains no admin-only id', () => {

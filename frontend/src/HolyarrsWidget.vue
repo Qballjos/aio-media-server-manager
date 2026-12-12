@@ -114,7 +114,7 @@ onUnmounted(() => {
 
 <template>
   <div class="home-holyarrs glass-card">
-    <img :src="appIconSrc('holyarrs')" alt="" class="home-holyarrs-icon" />
+    <img v-if="appIconSrc('holyarrs')" :src="appIconSrc('holyarrs')" alt="" class="home-holyarrs-icon" />
     <span class="home-holyarrs-copy">
       <strong>HolyArrs</strong>
       <span v-if="error" class="home-holyarrs-error" role="alert" :title="error">{{ error }}</span>

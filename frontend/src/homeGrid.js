@@ -50,7 +50,7 @@ export const WIDGETS = {
     ],
   },
   holynew: {
-    label: 'New in HolyArrs',
+    label: 'New list',
     min: [4, 3],
     max: [12, 6],
     size: { desktop: [7, 4], tablet: [8, 4], phone: [4, 4] },
@@ -72,7 +72,7 @@ export const WIDGETS = {
     ],
   },
   holyasks: {
-    label: 'HolyArrs requests',
+    label: 'Request progress',
     min: [4, 2],
     max: [12, 6],
     size: { desktop: [12, 4], tablet: [8, 4], phone: [4, 4] },
@@ -84,7 +84,7 @@ export const WIDGETS = {
   },
   arrnew: {
     isNew: true,
-    label: 'Just added',
+    label: 'New list',
     min: [4, 3],
     max: [12, 6],
     size: { desktop: [7, 4], tablet: [8, 4], phone: [4, 4] },
@@ -120,7 +120,7 @@ export const WIDGETS = {
   },
   arrbusy: {
     isNew: true,
-    label: 'Downloading from Sonarr and Radarr',
+    label: 'Sonarr and Radarr queue',
     min: [4, 2],
     max: [12, 6],
     size: { desktop: [6, 3], tablet: [4, 3], phone: [4, 3] },
@@ -155,7 +155,7 @@ export const WIDGETS = {
   },
   arrtrending: {
     isNew: true,
-    label: 'Trending now',
+    label: 'Trending list',
     min: [4, 3],
     max: [12, 6],
     size: { desktop: [7, 4], tablet: [8, 4], phone: [4, 4] },
@@ -188,7 +188,7 @@ export const WIDGETS = {
     ],
   },
   downloads: {
-    label: 'Downloading',
+    label: 'Download list',
     min: [2, 2],
     max: [12, 8],
     size: { desktop: [4, 4], tablet: [4, 4], phone: [4, 4] },
@@ -221,7 +221,7 @@ export const WIDGETS = {
     ],
   },
   trending: {
-    label: 'Trending',
+    label: 'Trending list',
     min: [3, 3],
     max: [12, 6],
     size: { desktop: [6, 3], tablet: [4, 3], phone: [4, 3] },
@@ -417,19 +417,8 @@ export const WIDGETS = {
       [12, 4, 'Full'],
     ],
   },
-  calTimeline: {
-    label: 'Poster timeline',
-    min: [4, 3],
-    max: [12, 6],
-    size: { desktop: [6, 4], tablet: [8, 4], phone: [4, 4] },
-    presets: [
-      [4, 4, 'Small'],
-      [6, 4, 'Half'],
-      [12, 4, 'Full'],
-    ],
-  },
   calNext: {
-    label: 'Next up',
+    label: 'Upcoming',
     min: [4, 3],
     max: [12, 6],
     size: { desktop: [6, 4], tablet: [8, 4], phone: [4, 4] },
@@ -470,39 +459,6 @@ export const WIDGETS = {
       [4, 3, 'Small'],
       [6, 4, 'Half'],
       [12, 5, 'Full'],
-    ],
-  },
-  sysRing: {
-    label: 'Storage ring',
-    min: [2, 2],
-    max: [8, 4],
-    size: { desktop: [4, 3], tablet: [4, 3], phone: [4, 3] },
-    presets: [
-      [2, 2, 'Small'],
-      [4, 3, 'Half'],
-      [8, 3, 'Full'],
-    ],
-  },
-  sysStats: {
-    label: 'Stat tiles',
-    min: [2, 2],
-    max: [8, 4],
-    size: { desktop: [4, 3], tablet: [4, 3], phone: [4, 3] },
-    presets: [
-      [2, 2, 'Small'],
-      [4, 3, 'Half'],
-      [8, 3, 'Full'],
-    ],
-  },
-  sysChecklist: {
-    label: 'Health checklist',
-    min: [2, 2],
-    max: [8, 4],
-    size: { desktop: [4, 3], tablet: [4, 3], phone: [4, 3] },
-    presets: [
-      [2, 2, 'Small'],
-      [4, 3, 'Half'],
-      [8, 3, 'Full'],
     ],
   },
   sysStrip: {
@@ -604,7 +560,22 @@ export function fitItem(item, cols, specs = WIDGETS) {
   return { id: item.id, x: clamp(item.x, 0, cols - w), y: Math.max(0, item.y), w, h }
 }
 
-/** Saved data made safe: known widgets once each (the old greeting-and-search as two), whole numbers, inside the grid, nothing on top of anything else. */
+/** Retired widgets and the look that replaces each. A saved widget takes its replacement's id, size limits and spot. */
+export const RENAMED = {
+  calTimeline: 'calWeek',
+  sysRing: 'storage',
+  sysStats: 'server',
+  sysChecklist: 'attention',
+}
+
+/** The widget id a saved item is shown as, or null when it has no widget in these specs. */
+function idIn(id, specs) {
+  if (Object.hasOwn(specs, id)) return id
+  const target = RENAMED[id]
+  return target && Object.hasOwn(specs, target) ? target : null
+}
+
+/** Saved data made safe: known widgets once each (the old greeting-and-search as two, retired looks as their replacements), whole numbers, inside the grid, nothing on top of anything else. */
 export function normalizeLayout(list, bp, specs = WIDGETS) {
   const cols = BREAKPOINTS[bp].cols
   const seen = new Set()
@@ -615,11 +586,12 @@ export function normalizeLayout(list, bp, specs = WIDGETS) {
       : [raw],
   )
   for (const raw of saved) {
-    if (!raw || !Object.hasOwn(specs, raw.id) || seen.has(raw.id)) continue
+    const id = raw && typeof raw.id === 'string' ? idIn(raw.id, specs) : null
+    if (!id || seen.has(id)) continue
     const [x, y, w, h] = ['x', 'y', 'w', 'h'].map((key) => Math.round(Number(raw[key])))
     if (![x, y, w, h].every(Number.isFinite)) continue
-    seen.add(raw.id)
-    items.push(fitItem({ id: raw.id, x, y, w, h }, cols, specs))
+    seen.add(id)
+    items.push(fitItem({ id, x, y, w, h }, cols, specs))
   }
   items.sort((a, b) => a.y - b.y || a.x - b.x)
   const placed = []

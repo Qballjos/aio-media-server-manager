@@ -79,8 +79,7 @@ export const CATEGORIES = [
       { ids: ['arragenda'], label: 'Agenda', hint: 'The next weeks, day by day.' },
       { ids: ['arrbrief'], label: 'Series and movies', hint: 'A short brief of what is coming.' },
       { ids: ['calWeek'], label: 'Week strip', hint: 'Seven days in one strip of posters.' },
-      { ids: ['calTimeline'], label: 'Poster timeline', hint: 'Upcoming posters along a timeline.' },
-      { ids: ['calNext'], label: 'Next up', hint: 'Only the next release, large.' },
+      { ids: ['calNext'], label: 'Upcoming', hint: 'Only the next release, large.' },
     ],
   },
   {
@@ -99,7 +98,7 @@ export const CATEGORIES = [
     label: 'Now playing',
     entries: [
       { ids: ['playing'], label: 'Now playing', hint: 'What is playing on your media server.' },
-      { ids: ['playBackdrop'], label: 'Backdrop', hint: 'What is playing, over its backdrop.' },
+      { ids: ['playBackdrop'], label: 'Now playing backdrop', hint: 'What is playing, over its backdrop.' },
     ],
   },
   {
@@ -107,11 +106,8 @@ export const CATEGORIES = [
     label: 'System',
     entries: [
       { ids: ['storage'], label: 'Storage', hint: 'How full your disks are.' },
-      { ids: ['sysRing'], label: 'Storage ring', hint: 'Disk use as a ring.' },
       { ids: ['server'], label: 'Server', hint: 'The server at a glance.' },
-      { ids: ['sysStats'], label: 'Stat tiles', hint: 'The main numbers as tiles.' },
       { ids: ['attention'], label: 'Needs attention', hint: 'Anything that needs a look.' },
-      { ids: ['sysChecklist'], label: 'Health checklist', hint: 'Each service with a tick or a warning.' },
       { ids: ['sysStrip'], label: 'Status strip', hint: 'One thin row of service status.' },
     ],
   },
@@ -127,7 +123,7 @@ export const CATEGORIES = [
 ]
 
 /** The member's Home: only member-safe looks, from /api/media-discovery/* rows. */
-const MEMBER_CATEGORIES = [
+export const MEMBER_CATEGORIES = [
   {
     id: 'new',
     label: 'New',
@@ -165,9 +161,8 @@ const MEMBER_CATEGORIES = [
     label: 'Calendar',
     entries: [
       { ids: ['calendar'], label: 'Calendar', hint: 'A month of upcoming releases.' },
-      { ids: ['calNext'], label: 'Next up', hint: 'Only the next release, large.' },
+      { ids: ['calNext'], label: 'Upcoming', hint: 'Only the next release, large.' },
       { ids: ['calWeek'], label: 'Week strip', hint: 'Seven days in one strip of posters.' },
-      { ids: ['calTimeline'], label: 'Poster timeline', hint: 'Upcoming posters along a timeline.' },
     ],
   },
   {
@@ -225,12 +220,22 @@ const RETIRED = new Set([
   'arrbrief',
   'arrbusy',
   'playing',
+])
+/** Ids that are not new looks: the older ones the picker still offers, and the retired ones. */
+const NOT_NEW = new Set([
+  ...RETIRED,
+  'approvals',
+  'downloads',
+  'other',
+  'calendar',
+  'arragenda',
+  'greeting',
+  'searchbar',
+  'holyarrs',
   'storage',
   'server',
   'attention',
 ])
-/** Ids that are not new looks: the older ones the picker still offers, and the retired ones. */
-const NOT_NEW = new Set([...RETIRED, 'approvals', 'downloads', 'other', 'calendar', 'arragenda', 'greeting', 'searchbar', 'holyarrs'])
 
 /** The retired ids the admin picker hides, given the unavailable ids: only in a category with an available new look. */
 export function hiddenRetiredIds(unavailableIds = []) {
@@ -302,7 +307,6 @@ const AVAILABLE = {
   arragenda: (c) => c.sonarr || c.radarr,
   arrbrief: (c) => c.sonarr || c.radarr || c.seerr,
   calWeek: calendarOk,
-  calTimeline: calendarOk,
   calNext: calendarOk,
   playing: (c) => c.hasMediaServer,
   playBackdrop: (c) => c.hasMediaServer,
@@ -421,6 +425,9 @@ export function requestItems(ctx = {}) {
   )
 }
 
+// English labels for a bare release kind from the feed; the planned look translates them with $t.
+const RELEASE_KIND_LABEL = { digital: 'Digital release', physical: 'Disc release', cinema: 'In cinemas' }
+
 /** Upcoming releases only, soonest first. `ctx.now` is optional and defaults to the current time. */
 export function calendarItems(ctx = {}) {
   const feed = ctx.holyOnly ? ctx.holyFeed : ctx.arrFeed
@@ -437,7 +444,7 @@ export function calendarItems(ctx = {}) {
       return make(row, {
         key: `soon-${i}`,
         title: str(row.name),
-        line: parts.join(' · ') || str(row.kind),
+        line: parts.join(' · ') || RELEASE_KIND_LABEL[str(row.kind)] || '',
         poster: str(row.poster),
         backdrop: str(row.image),
         date: str(row.date),
@@ -507,7 +514,6 @@ export function lookHasContent(id, data = {}) {
     case 'reqTiles':
       return requestItems(data).length > 0
     case 'calWeek':
-    case 'calTimeline':
     case 'calNext':
       return calendarItems(data).length > 0
     case 'dlPosters':
@@ -515,9 +521,6 @@ export function lookHasContent(id, data = {}) {
       return downloadItems(data.snapshot?.downloads).length > 0
     case 'playBackdrop':
       return playingItems(data.playing).length > 0
-    case 'sysRing':
-    case 'sysStats':
-    case 'sysChecklist':
     case 'sysStrip':
       return true
     default:

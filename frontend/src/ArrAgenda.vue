@@ -9,7 +9,7 @@ import { regionLocale } from './regionLocale.js'
 // whenever it nears its end.
 const props = defineProps({ feed: { type: Object, required: true } })
 const emit = defineEmits(['open'])
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const WEEKS = 28
 const key = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -49,7 +49,8 @@ const byDay = computed(() => {
   return out
 })
 const days = computed(() =>
-  Array.from({ length: windows.value * WEEKS - Math.round((today - monday) / 86400000) }, (_, n) => {
+  // Re-label the days when the dashboard language changes.
+  (void locale.value, Array.from({ length: windows.value * WEEKS - Math.round((today - monday) / 86400000) }, (_, n) => {
     const date = new Date(today)
     date.setDate(today.getDate() + n)
     const list = byDay.value[key(date)] || []
@@ -63,7 +64,7 @@ const days = computed(() =>
       bar: Object.entries(seg).filter(([, c]) => c).map(([cls, c]) => ({ cls, c })),
       month: n === 0 || date.getDate() === 1 ? date.toLocaleDateString(regionLocale(), { month: 'short' }) : '',
     }
-  }),
+  })),
 )
 
 let exhausted = false
@@ -101,16 +102,31 @@ const FILTERS = [
   ['film', 'Movies'],
   ['missing', 'Missing'],
 ]
-const KINDS = { digital: 'Digital release', physical: 'Disc release' }
+const KINDS = { digital: 'Digital release', physical: 'Disc release', cinema: 'In cinemas' }
+const kindText = (kind) => (KINDS[kind] ? t(KINDS[kind]) : kind)
 const detail = (item) =>
   item.kind === 'episode'
     ? item.count > 1
       ? item.episode_name
       : `S${item.season}E${item.episode}${item.episode_name ? ` · ${item.episode_name}` : ''}`
-    : t(KINDS[item.kind] || item.kind)
+    : kindText(item.kind)
 const time = (item) =>
   item.timed ? item.at.toLocaleTimeString(regionLocale(), { hour: '2-digit', minute: '2-digit' }) : ''
 const weekday = (date) => date.toLocaleDateString(regionLocale(), { weekday: 'short' })
+
+// Each day shows its first three releases; "+N" opens the rest of that day in place.
+const PER_DAY = 3
+const expanded = ref(new Set())
+const shownList = (day) => (expanded.value.has(day.key) ? day.list : day.list.slice(0, PER_DAY))
+function toggleDay(day) {
+  const next = new Set(expanded.value)
+  if (next.has(day.key)) next.delete(day.key)
+  else next.add(day.key)
+  expanded.value = next
+}
+// Stills with no usable address show the placeholder; a still that fails to load falls back to it too.
+const failedStills = ref(new Set())
+const stillUrl = (item) => (typeof item.image === 'string' && item.image.trim() && !failedStills.value.has(item.image) ? item.image : '')
 </script>
 
 <template>
@@ -145,7 +161,7 @@ const weekday = (date) => date.toLocaleDateString(regionLocale(), { weekday: 'sh
         </span>
         <div class="aa-list">
           <a
-            v-for="(item, idx) in day.list"
+            v-for="(item, idx) in shownList(day)"
             :key="idx"
             class="aa-card"
             :href="item.open_url"
@@ -154,15 +170,25 @@ const weekday = (date) => date.toLocaleDateString(regionLocale(), { weekday: 'sh
             @click="emit('open', $event, item.open_url, item.open_app)"
           >
             <span class="aa-still">
-              <img v-if="item.image" :src="item.image" alt="" loading="lazy" />
+              <img v-if="stillUrl(item)" :src="stillUrl(item)" alt="" loading="lazy" decoding="async" @error="failedStills.add(item.image)" />
+              <span v-else class="aa-placeholder" aria-hidden="true"></span>
               <em v-if="time(item)">{{ time(item) }}</em>
             </span>
             <span class="aa-title">
-              <b>{{ item.name }}</b>
+              <b :title="item.name">{{ item.name }}</b>
               <i v-if="item.mark !== 'planned'" class="aa-dot" :class="item.mark" role="img" :title="item.mark === 'have' ? $t('In library') : $t('Missing')" :aria-label="item.mark === 'have' ? $t('In library') : $t('Missing')"></i>
             </span>
-            <small>{{ detail(item) }}</small>
+            <small :title="detail(item)">{{ detail(item) }}</small>
           </a>
+          <button
+            v-if="day.list.length > PER_DAY"
+            type="button"
+            class="aa-more"
+            :aria-expanded="expanded.has(day.key)"
+            @click="toggleDay(day)"
+          >
+            {{ expanded.has(day.key) ? $t('Show less') : $t('+ {count} more', { count: day.list.length - PER_DAY }) }}
+          </button>
         </div>
       </section>
     </div>
@@ -250,6 +276,10 @@ const weekday = (date) => date.toLocaleDateString(regionLocale(), { weekday: 'sh
   flex-basis: 64px;
   opacity: 0.7;
 }
+/* Today's header ("Vandaag" and the day number) needs room even on an empty day, so it never runs into the next header. */
+.aa-empty.aa-today {
+  flex-basis: 144px;
+}
 .aa-colhead {
   display: flex;
   align-items: baseline;
@@ -258,10 +288,15 @@ const weekday = (date) => date.toLocaleDateString(regionLocale(), { weekday: 'sh
   font-size: var(--text-kicker);
 }
 .aa-dow {
+  min-width: 0;
+  overflow: hidden;
   color: var(--muted);
   font-size: var(--text-kicker);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .aa-num {
+  flex: none;
   display: flex;
   align-items: baseline;
   gap: 4px;
@@ -326,6 +361,27 @@ const weekday = (date) => date.toLocaleDateString(regionLocale(), { weekday: 'sh
   border-radius: 8px;
   background: #2a2a2e;
   color: #fff;
+}
+.aa-placeholder {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--text-main) 14%, #2a2a2e), #2a2a2e);
+}
+.aa-more {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--s3);
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-kicker);
+  font-weight: 600;
+  cursor: pointer;
+}
+.aa-more:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 .aa-still img {
   position: absolute;

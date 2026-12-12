@@ -115,9 +115,32 @@
   flex-wrap: wrap;
   min-width: 0;
 }
+/* One heading style for every Home widget (rails, lists, status, looks): a title and one smaller subheading.
+   The sizes are fixed, not container-relative, so they match at every screen width. Layout stays with each header. */
+.home-rail-head,
+.home-widget-head,
+.gh-head,
+.lk-head,
+.hm-head {
+  --home-head-title: var(--text-strong);
+  --home-head-sub: var(--text-body);
+}
 .home-rail-head h3,
-.home-widget-head h3 {
+.home-widget-head h3,
+.gh-head h3,
+.lk-head h3,
+.hm-head h3,
+.cal-head h3 {
+  margin: 0;
   min-width: 0;
+  font-size: var(--home-head-title);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--text-heading);
+}
+.gh-status {
+  font-size: var(--home-head-sub);
 }
 /* One row of fixed height whether or not the card has filters, so rails in neighbouring cards start level. */
 .home-rail-head {
@@ -281,8 +304,6 @@
   margin-bottom: 0.75rem;
 }
 .cal-head h3 {
-  margin: 0;
-  font-size: var(--text-ui);
   min-width: 0;
 }
 .home-card li.cal-row {
@@ -422,11 +443,6 @@
     );
   }
 }
-@container (max-width: 320px) {
-  .home-card h3 {
-    font-size: var(--text-ui);
-  }
-}
 .home-card > :is(.home-rail-head, .home-widget-head, .cal-head) {
   flex: 0 0 auto;
 }
@@ -443,9 +459,6 @@
 .home-card .cal-head {
   margin: 0;
   gap: 0.4rem 0.6rem;
-}
-.home-card .cal-head h3 {
-  font-size: var(--text-strong);
 }
 .home-card .ui-input {
   width: auto;
@@ -583,7 +596,8 @@
 }
 .home-hero-title {
   margin: 0;
-  font-size: clamp(1.6rem, 5.5cqw, 3rem);
+  /* Grows with the viewport width only, so it never drops as the window widens. */
+  font-size: clamp(1.6rem, 1rem + 2.4vw, 3.25rem);
   font-weight: 800;
   letter-spacing: -0.035em;
   line-height: 1.02;
