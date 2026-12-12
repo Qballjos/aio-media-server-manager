@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 // One Home widget "look": a media picture (covers, billboard, posters, banners, spotlight or Top 10 rail) drawn from
 // the normalised items in homeLooks.js. The grid cell owns the size; this fills it and scrolls inside it.
@@ -8,7 +9,8 @@ const props = defineProps({
   items: { type: Array, default: () => [] },
   member: { type: Boolean, default: false },
 })
-const emit = defineEmits(['open'])
+const emit = defineEmits(['open', 'more'])
+const { t: $t } = useI18n()
 
 const POSTER = ['poster', 'backdrop', 'hero', 'banner']
 const WIDE = ['hero', 'backdrop', 'poster']
@@ -28,6 +30,19 @@ function art(item, keys) {
   }
   return ''
 }
+/** Blurred copy of the same artwork behind a letterboxed hero, so nothing is cropped. */
+function bgStyle(item) {
+  const url = art(item, WIDE)
+  return url ? { backgroundImage: `url("${url.replace(/"/g, '%22')}")` } : {}
+}
+
+const TYPE_KEY = { movie: 'Film', tv: 'Series' }
+/** Second title line: year and Film or Series; falls back to the source's own detail line. */
+function metaOf(item) {
+  const type = TYPE_KEY[item?.raw?.mediaType] ? $t(TYPE_KEY[item.raw.mediaType]) : ''
+  const year = item?.raw?.year
+  return [year, type].filter(Boolean).join(' · ') || item?.line || ''
+}
 
 const reduced = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
@@ -46,6 +61,77 @@ function choose(index) {
   pick.value = index
 }
 
+// Measured box of the body. Vertical grids are sized from it so that a whole number of rows fits exactly: nothing is
+// cut at the top or bottom edge at rest, and rows below the fold are only reached by scrolling.
+const GAP = 8
+const body = ref(null)
+const box = reactive({ w: 0, h: 0 })
+function measure() {
+  const el = body.value
+  if (!el) return
+  box.w = el.clientWidth
+  box.h = el.clientHeight
+}
+
+const fit = computed(() => {
+  const W = box.w
+  const H = box.h
+  if (!W || !H) return null
+  if (props.look === 'newPosters') {
+    // Posters are 2:3. Rows aim for about 150 px, rounded to a whole number that fits the height.
+    const rows = Math.max(1, Math.round((H + GAP) / (150 + GAP)))
+    const rowH = (H - GAP * (rows - 1)) / rows
+    const tileW = Math.min(W, (rowH * 2) / 3)
+    const cols = Math.max(1, Math.floor((W + GAP) / (tileW + GAP)))
+    return { cols, rowH, tileW }
+  }
+  if (props.look === 'trendMosaic') {
+    // Tall tiles (2:3): four columns, or two on a narrow box. The first title spans two by two.
+    const cols = W >= 360 ? 4 : 2
+    const cw = (W - GAP * (cols - 1)) / cols
+    const rows = Math.max(1, Math.round((H + GAP) / (cw * 1.5 + GAP)))
+    const rowH = (H - GAP * (rows - 1)) / rows
+    return { cols, cw, rowH, big: cols >= 2 && rows >= 2 }
+  }
+  if (props.look === 'newBanners') {
+    // Banners keep 16:9 and follow the width; when the box is too short they follow the height instead.
+    let h = (W * 9) / 16
+    let w = W
+    if (h > H) {
+      h = H
+      w = (H * 16) / 9
+    }
+    const rows = Math.max(1, Math.floor((H + GAP) / (h + GAP)))
+    const boxH = rows * h + GAP * (rows - 1)
+    return { stripW: Math.min(w, W), stripH: h, boxH, top: (H - boxH) / 2, left: (W - Math.min(w, W)) / 2 }
+  }
+  return null
+})
+
+const gridStyle = computed(() => {
+  const f = fit.value
+  if (!f) return {}
+  if (props.look === 'newPosters') {
+    return {
+      gridTemplateColumns: `repeat(${f.cols}, ${f.tileW}px)`,
+      gridAutoRows: `${f.rowH}px`,
+    }
+  }
+  return {
+    gridTemplateColumns: `repeat(${f.cols}, ${f.cw}px)`,
+    gridAutoRows: `${f.rowH}px`,
+  }
+})
+const stripsStyle = computed(() => {
+  const f = fit.value
+  if (!f) return {}
+  return { top: `${f.top}px`, height: `${f.boxH}px`, left: `${f.left}px`, right: 'auto', width: `${f.stripW}px` }
+})
+const stripStyle = computed(() => {
+  const f = fit.value
+  return f ? { height: `${f.stripH}px`, width: `${f.stripW}px` } : {}
+})
+
 // Scrollers: one ref serves whichever look is showing. Vertical ones get a cue at the bottom, horizontal at the end.
 const scroller = ref(null)
 const more = ref(false)
@@ -62,6 +148,8 @@ function check() {
   const view = vertical.value ? el.clientHeight : el.clientWidth
   const total = vertical.value ? el.scrollHeight : el.scrollWidth
   more.value = total - (pos + view) > 4
+  // Near the end, or not filling the box: ask for the next page. The parent does nothing when none is left.
+  if (total - (pos + view) <= view) emit('more')
 }
 
 // The cover nearest the middle of the carousel is drawn large.
@@ -108,18 +196,22 @@ watch(
     pick.value = 0
     midIndex.value = 0
     nextTick(() => {
+      measure()
       check()
       updateMid()
     })
   },
 )
 onMounted(() => {
+  measure()
   if (typeof ResizeObserver !== 'undefined') {
     ro = new ResizeObserver(() => {
+      measure()
       check()
       updateMid()
     })
     if (scroller.value) ro.observe(scroller.value)
+    if (body.value) ro.observe(body.value)
   }
   check()
   updateMid()
@@ -129,7 +221,7 @@ onBeforeUnmount(() => ro?.disconnect())
 
 <template>
   <article class="home-card glass-card hm" :class="{ 'is-bleed': look === 'newSpotlight' || look === 'trendSpotlight', 'is-member': member }" :data-look="look">
-    <div class="hm-body">
+    <div ref="body" class="hm-body">
       <p v-if="!items.length" class="hm-empty">{{ $t('Nothing here yet') }}</p>
 
       <!-- New: cover carousel -->
@@ -141,11 +233,13 @@ onBeforeUnmount(() => ro?.disconnect())
             type="button"
             class="hm-cv"
             :class="{ 'is-mid': i === midIndex }"
+            :title="item.title"
             :aria-label="item.title"
             @click="open(item, $event)"
           >
             <img v-if="art(item, POSTER)" :src="art(item, POSTER)" alt="" loading="lazy" decoding="async" class="hm-img" @error="fail" />
             <span v-else class="hm-ph">{{ item.title }}</span>
+            <span class="hm-tt"><strong>{{ item.title }}</strong><span v-if="metaOf(item)">{{ metaOf(item) }}</span></span>
           </button>
         </div>
         <button type="button" class="hm-arrow hm-arrow--prev" :aria-label="$t('Previous cover')" @click="step(-1)">
@@ -159,6 +253,7 @@ onBeforeUnmount(() => ro?.disconnect())
       <!-- New: billboard with a poster row that changes it -->
       <template v-else-if="look === 'newBillboard' && current">
         <button type="button" class="hm-bb" :aria-label="current.title" @click="open(current, $event)">
+          <span class="hm-bg" aria-hidden="true" :style="bgStyle(current)"></span>
           <img v-if="art(current, WIDE)" :src="art(current, WIDE)" alt="" loading="lazy" decoding="async" class="hm-img" @error="fail" />
           <span v-else class="hm-img hm-ph-bg" aria-hidden="true"></span>
           <span class="hm-shade" aria-hidden="true"></span>
@@ -183,6 +278,7 @@ onBeforeUnmount(() => ro?.disconnect())
               class="hm-bbp"
               :class="{ 'is-on': i === pick }"
               :aria-pressed="String(i === pick)"
+              :title="item.title"
               :aria-label="item.title"
               @click="choose(i)"
             >
@@ -194,10 +290,10 @@ onBeforeUnmount(() => ro?.disconnect())
         </div>
       </template>
 
-      <!-- New: poster grid -->
+      <!-- New: poster grid. Whole rows only; they snap when scrolled. -->
       <div v-else-if="look === 'newPosters'" class="hm-wrap">
-        <div ref="scroller" class="hm-scroll hm-grid" tabindex="0" role="group" :aria-label="$t('Scroll for more')" @scroll="onScroll">
-          <button v-for="item in items" :key="item.key" type="button" class="hm-gp" :aria-label="item.title" @click="open(item, $event)">
+        <div ref="scroller" class="hm-scroll hm-grid" :style="gridStyle" tabindex="0" role="group" :aria-label="$t('Scroll for more')" @scroll="onScroll">
+          <button v-for="item in items" :key="item.key" type="button" class="hm-gp" :title="item.title" :aria-label="item.title" @click="open(item, $event)">
             <img v-if="art(item, POSTER)" :src="art(item, POSTER)" alt="" loading="lazy" decoding="async" class="hm-img" @error="fail" />
             <span v-else class="hm-ph">{{ item.title }}</span>
           </button>
@@ -205,10 +301,10 @@ onBeforeUnmount(() => ro?.disconnect())
         <span class="hm-cue hm-cue--y" :class="{ 'is-on': more }" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg></span>
       </div>
 
-      <!-- New: stacked banners -->
+      <!-- New: stacked banners, 16:9 and whole -->
       <div v-else-if="look === 'newBanners'" class="hm-wrap">
-        <div ref="scroller" class="hm-scroll hm-strips" tabindex="0" role="group" :aria-label="$t('Scroll for more')" @scroll="onScroll">
-          <button v-for="item in items" :key="item.key" type="button" class="hm-strip" :aria-label="item.title" @click="open(item, $event)">
+        <div ref="scroller" class="hm-scroll hm-strips" :style="stripsStyle" tabindex="0" role="group" :aria-label="$t('Scroll for more')" @scroll="onScroll">
+          <button v-for="item in items" :key="item.key" type="button" class="hm-strip" :style="stripStyle" :title="item.title" :aria-label="item.title" @click="open(item, $event)">
             <img v-if="art(item, STRIP)" :src="art(item, STRIP)" alt="" loading="lazy" decoding="async" class="hm-img" @error="fail" />
             <span v-else class="hm-ph">{{ item.title }}</span>
             <span class="hm-shade" aria-hidden="true"></span>
@@ -224,6 +320,7 @@ onBeforeUnmount(() => ro?.disconnect())
       <!-- New and trending: full-bleed spotlight with dots -->
       <template v-else-if="(look === 'newSpotlight' || look === 'trendSpotlight') && current">
         <button type="button" class="hm-spot" :aria-label="current.title" @click="open(current, $event)">
+          <span class="hm-bg" aria-hidden="true" :style="bgStyle(current)"></span>
           <img v-if="art(current, WIDE)" :src="art(current, WIDE)" alt="" loading="lazy" decoding="async" class="hm-img" @error="fail" />
           <span v-else class="hm-img hm-ph-bg" aria-hidden="true"></span>
           <span class="hm-shade" aria-hidden="true"></span>
@@ -254,25 +351,39 @@ onBeforeUnmount(() => ro?.disconnect())
       </template>
 
       <!-- Trending: Top 10 with outlined numerals -->
-      <div v-else-if="look === 'trendTop'" class="hm-wrap">
+      <div v-else-if="look === 'trendTop' || look === 'trendTopTv'" class="hm-wrap">
         <div ref="scroller" class="hm-scroll hm-top" tabindex="0" role="group" :aria-label="$t('Scroll for more')" @scroll="onScroll">
           <div v-for="(item, i) in topItems" :key="item.key" class="hm-t">
             <span class="hm-num" aria-hidden="true">{{ i + 1 }}</span>
-            <button type="button" class="hm-tp" :aria-label="$t('{n}. {title}', { n: i + 1, title: item.title })" @click="open(item, $event)">
+            <button type="button" class="hm-tp" :title="item.title" :aria-label="$t('{n}. {title}', { n: i + 1, title: item.title })" @click="open(item, $event)">
               <img v-if="art(item, POSTER)" :src="art(item, POSTER)" alt="" loading="lazy" decoding="async" class="hm-img" @error="fail" />
               <span v-else class="hm-ph">{{ item.title }}</span>
+              <span class="hm-tt"><strong>{{ item.title }}</strong><span v-if="metaOf(item)">{{ metaOf(item) }}</span></span>
             </button>
+            <span v-if="item.inLibrary" class="hm-lib" role="img" :aria-label="$t('In your library')" :title="$t('In your library')">
+              <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+            </span>
           </div>
         </div>
         <span class="hm-cue hm-cue--x" :class="{ 'is-on': more }" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg></span>
       </div>
 
-      <!-- Trending: one large poster with small ones around it -->
+      <!-- Trending: one large poster with small ones around it. Whole rows only. -->
       <div v-else-if="look === 'trendMosaic'" class="hm-wrap">
-        <div ref="scroller" class="hm-scroll hm-mosaic" tabindex="0" role="group" :aria-label="$t('Scroll for more')" @scroll="onScroll">
-          <button v-for="(item, i) in items" :key="item.key" type="button" class="hm-mtile" :class="{ 'is-big': i === 0 }" :aria-label="item.title" @click="open(item, $event)">
+        <div ref="scroller" class="hm-scroll hm-mosaic" :style="gridStyle" tabindex="0" role="group" :aria-label="$t('Scroll for more')" @scroll="onScroll">
+          <button
+            v-for="(item, i) in items"
+            :key="item.key"
+            type="button"
+            class="hm-mtile"
+            :class="{ 'is-big': i === 0 && fit?.big }"
+            :title="item.title"
+            :aria-label="item.title"
+            @click="open(item, $event)"
+          >
             <img v-if="art(item, POSTER)" :src="art(item, POSTER)" alt="" loading="lazy" decoding="async" class="hm-img" @error="fail" />
             <span v-else class="hm-ph">{{ item.title }}</span>
+            <span class="hm-tt"><strong>{{ item.title }}</strong><span v-if="metaOf(item)">{{ metaOf(item) }}</span></span>
           </button>
         </div>
         <span class="hm-cue hm-cue--y" :class="{ 'is-on': more }" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg></span>
@@ -363,14 +474,23 @@ onBeforeUnmount(() => ro?.disconnect())
   outline-offset: 2px;
 }
 
-/* Artwork, fallbacks and scrims. Scrims over artwork stay fixed for legibility. */
+/* Artwork, fallbacks and scrims. Art is never cropped: it is fitted, and the empty space is filled behind it. */
 .hm-img {
   position: absolute;
   inset: 0;
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+}
+.hm-bg {
+  position: absolute;
+  inset: -4%;
+  background-size: cover;
+  background-position: center;
+  filter: blur(22px) saturate(1.15);
+  opacity: 0.55;
+  pointer-events: none;
 }
 .hm-ph,
 .hm-ph-bg {
@@ -394,6 +514,37 @@ onBeforeUnmount(() => ro?.disconnect())
 .hm-on {
   color: #fff;
   text-shadow: 0 1px 6px rgb(0 0 0 / 0.65);
+}
+/* Title strip under a tile: one or two lines, year and Film or Series beneath. */
+.hm-tt {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 1.6rem 0.4rem 0.35rem;
+  background: linear-gradient(0deg, rgb(0 0 0 / 0.88), rgb(0 0 0 / 0.5) 55%, transparent);
+  color: #fff;
+  text-align: left;
+  font-size: var(--text-kicker);
+  line-height: 1.15;
+  pointer-events: none;
+}
+.hm-tt strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-weight: 700;
+}
+.hm-tt span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.85;
 }
 .hm-logo {
   position: absolute;
@@ -551,30 +702,33 @@ onBeforeUnmount(() => ro?.disconnect())
   transform: translateY(-3px);
 }
 
-/* New: posters, banners */
+/* New: posters and banners. Rows are sized from the box in script (whole rows only). */
 .hm-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(clamp(4rem, 24cqi, 8rem), 1fr));
+  justify-content: center;
   align-content: start;
-  gap: 0.5rem;
-  padding: 0.1rem;
+  gap: 8px;
+  padding: 0;
+  scroll-snap-type: y mandatory;
 }
 .hm-gp {
-  aspect-ratio: 2 / 3;
+  scroll-snap-align: start;
   border-radius: 10px;
   box-shadow: 0 6px 14px -8px rgb(0 0 0 / 0.6);
+  background: var(--bg-surface-elevated);
 }
 .hm-strips {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.1rem;
+  gap: 8px;
+  padding: 0;
+  scroll-snap-type: y mandatory;
 }
 .hm-strip {
   flex: 0 0 auto;
-  width: 100%;
-  height: clamp(4.5rem, 30cqh, 9rem);
+  scroll-snap-align: start;
   border-radius: 12px;
+  background: var(--bg-surface-elevated);
 }
 .hm-strip-text {
   position: absolute;
@@ -658,24 +812,26 @@ onBeforeUnmount(() => ro?.disconnect())
   background: #fff;
 }
 
-/* Trending: Top 10 */
+/* Trending: Top 10. One row that scrolls sideways only; numbers and posters fit the widget's height. */
 .hm-top {
-  --hm-num: clamp(4rem, 62cqh, 9rem);
+  --hm-num: min(46cqh, 9rem);
   display: flex;
-  align-items: flex-end;
-  padding: 0.8rem 1rem 0.2rem;
+  align-items: stretch;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.6rem 1rem 0.4rem;
 }
 .hm-t {
   position: relative;
   flex: 0 0 auto;
-  height: 80cqh;
+  height: 100%;
   margin-right: 0.35rem;
   padding-left: calc(var(--hm-num) * 0.62);
 }
 .hm-num {
   position: absolute;
   left: 0;
-  bottom: -0.12em;
+  bottom: 0;
   z-index: 0;
   font-size: var(--hm-num);
   font-weight: 800;
@@ -688,27 +844,45 @@ onBeforeUnmount(() => ro?.disconnect())
 .hm-tp {
   z-index: 1;
   height: 100%;
+  max-height: 100%;
   aspect-ratio: 2 / 3;
   border-radius: 10px;
   box-shadow: 0 6px 14px -8px rgb(0 0 0 / 0.6);
+  background: var(--bg-surface-elevated);
+}
+.hm-lib {
+  position: absolute;
+  top: 0.35rem;
+  left: calc(var(--hm-num) * 0.62 + 0.35rem);
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.6);
+  color: var(--text-success);
+}
+.hm-lib svg {
+  width: 0.9rem;
+  height: 0.9rem;
+  stroke-width: 3;
 }
 
-/* Trending: mosaic */
+/* Trending: mosaic. Tracks are set in script; the large title spans two by two. */
 .hm-mosaic {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-auto-rows: clamp(4.5rem, 32cqh, 9rem);
+  justify-content: center;
   align-content: start;
-  gap: 0.4rem;
-  padding: 0.1rem;
-}
-@container hm (max-width: 360px) {
-  .hm-mosaic {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  gap: 8px;
+  padding: 0;
+  scroll-snap-type: y mandatory;
 }
 .hm-mtile {
+  scroll-snap-align: start;
   border-radius: 10px;
+  background: var(--bg-surface-elevated);
+  box-shadow: 0 6px 14px -8px rgb(0 0 0 / 0.6);
 }
 .hm-mtile.is-big {
   grid-column: span 2;

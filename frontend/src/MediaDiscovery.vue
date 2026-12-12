@@ -29,6 +29,14 @@ import MemberResume from './MemberResume.vue'
 import MemberRequests from './MemberRequests.vue'
 import { t } from './i18n/index.js'
 import { apiJson } from './api.js'
+import { startGuardedInterval } from './pageVisible.js'
+import {
+  memberRecentRow,
+  memberRequestRow,
+  useNewLooks,
+  useRequestLooks,
+  useUpcomingLooks,
+} from './composables/useLookFeeds.js'
 
 const props = defineProps({ accountId: { type: String, required: true }, displayName: String })
 const layouts = ref(readMemberLayouts(props.accountId))
@@ -94,22 +102,36 @@ watch(homeEditing, (on) => {
 // Member looks read /api/media-discovery/* only. Each source is fetched (page 1) while a look that uses it is on Home
 // or the picker is open. Trending reuses the list this page already loads.
 const MEMBER_NEW_LOOKS = ['newCarousel', 'newBillboard', 'newPosters', 'newBanners', 'newSpotlight']
-const MEMBER_TREND_LOOKS = ['trendTop', 'trendMosaic', 'trendSpotlight']
+const MEMBER_TREND_LOOKS = ['trendMosaic', 'trendSpotlight']
+const MEMBER_TOP_LOOKS = ['trendTop', 'trendTopTv']
 const MEMBER_PLANNED_LOOKS = ['reqPipeline', 'reqTiles', 'calWeek', 'calTimeline', 'calNext']
-const lookRows = ref({ recent: [], requests: [], calendar: [] })
+const lookRows = ref({ recent: [], requests: [], calendar: [], top: { movie: [], tv: [] } })
+// Later pages of the same three member feeds: page 1 is what the loaders below fetch, the looks ask for the rest.
+const recentLooks = useNewLooks(computed(() => lookRows.value.recent), 'member')
+const requestLooks = useRequestLooks(computed(() => lookRows.value.requests), 'member')
+const calendarLooks = useUpcomingLooks(computed(() => lookRows.value.calendar), 'member')
 const wanted = (ids) => computed(() => pickerOpen.value || layout.value.some((item) => ids.includes(item.id)))
 const wantRecent = wanted(MEMBER_NEW_LOOKS)
 const wantRequests = wanted(['reqPipeline', 'reqTiles'])
 const wantCalendar = wanted(['calWeek', 'calTimeline', 'calNext'])
+// Top 10 films and series: this week's list from /api/media-discovery/trending/top, refreshed every 10 minutes while shown.
+const wantTop = wanted(MEMBER_TOP_LOOKS)
+async function loadTopLook() {
+  try {
+    const { res, data } = await apiJson('/api/media-discovery/trending/top')
+    if (res.ok) lookRows.value.top = { movie: data.movie || [], tv: data.tv || [] }
+  } catch (_) {
+    /* the looks keep what they had */
+  }
+}
+watch(wantTop, (on) => on && loadTopLook(), { immediate: true })
+const topPoll = startGuardedInterval(() => wantTop.value && loadTopLook(), 600000)
 
 async function loadRecentLook() {
   try {
     const { res, data } = await apiJson('/api/media-discovery/recent?page=1')
     if (!res.ok) return
-    lookRows.value.recent = data.items.map((item) => ({
-      ...item,
-      poster: `/api/media-discovery/recent/art/${encodeURIComponent(item.id)}`,
-    }))
+    lookRows.value.recent = data.items.map(memberRecentRow)
   } catch (_) {
     /* the looks keep what they had */
   }
@@ -118,11 +140,7 @@ async function loadRequestsLook() {
   try {
     const { res, data } = await apiJson('/api/media-discovery/requests?page=1')
     // The looks read asked, approved and available; the API sends pending, approved or declined.
-    if (res.ok)
-      lookRows.value.requests = data.items.map((item) => ({
-        ...item,
-        status: item.available ? 'available' : item.status === 'pending' ? 'asked' : item.status,
-      }))
+    if (res.ok) lookRows.value.requests = data.items.map(memberRequestRow)
   } catch (_) {
     /* the looks keep what they had */
   }
@@ -142,17 +160,20 @@ watch(wantRequests, (on) => on && loadRequestsLook(), { immediate: true })
 watch(wantCalendar, (on) => on && loadCalendarLook(), { immediate: true })
 const lookDetails = ref(null)
 
-const memberRecent = computed(() => looks.memberNewItems(lookRows.value.recent))
+const memberRecent = computed(() => looks.memberNewItems(recentLooks.rows.value))
 const memberTrending = computed(() => looks.memberTrendingItems(trending.value))
-const memberRequests = computed(() => looks.memberRequestItems(lookRows.value.requests))
-const memberCalendar = computed(() => looks.memberCalendarItems(lookRows.value.calendar))
+const memberTopFilms = computed(() => looks.memberTopItems(lookRows.value.top.movie))
+const memberTopSeries = computed(() => looks.memberTopItems(lookRows.value.top.tv))
+const memberRequests = computed(() => looks.memberRequestItems(requestLooks.rows.value))
+const memberCalendar = computed(() => looks.memberCalendarItems(calendarLooks.rows.value))
 const MEMBER_ITEMS = {
   newCarousel: memberRecent,
   newBillboard: memberRecent,
   newPosters: memberRecent,
   newBanners: memberRecent,
   newSpotlight: memberRecent,
-  trendTop: memberTrending,
+  trendTop: memberTopFilms,
+  trendTopTv: memberTopSeries,
   trendMosaic: memberTrending,
   trendSpotlight: memberTrending,
   reqPipeline: memberRequests,
@@ -164,13 +185,22 @@ const MEMBER_ITEMS = {
 function memberItemsOf(id) {
   return MEMBER_ITEMS[id]?.value ?? []
 }
+/** A member look asked for more: the next page of its feed. Single-title looks have none. */
+function moreMemberFor(id) {
+  if (MEMBER_NEW_LOOKS.includes(id)) return recentLooks.more()
+  if (MEMBER_TREND_LOOKS.includes(id)) return hasMore.value ? loadTrending() : undefined
+  if (id === 'reqPipeline' || id === 'reqTiles') return requestLooks.more()
+  if (id === 'calWeek' || id === 'calTimeline') return calendarLooks.more()
+  return undefined
+}
 /** Newly available titles open the member's detail page; trending, request and calendar titles open the title dialog. */
 function openRecentLook(item) {
   if (item.raw?.id && !item.raw?.mediaId) lookDetails.value?.open({ ...item.raw, poster: item.poster }, 'Available')
 }
 function openMemberTitle(item) {
-  const { mediaType, mediaId } = item.raw || {}
-  if (mediaType && mediaId) trendingDialog.value?.open({ mediaType, mediaId })
+  const raw = item.raw || {}
+  // Keep the availability flags, so the dialog knows the title is already in the library or requested.
+  if (raw.mediaType && raw.mediaId) trendingDialog.value?.open(raw)
 }
 function resizeWidget(w, h) {
   const item = layout.value.find((row) => row.id === editingWidget.value)
@@ -180,6 +210,7 @@ function resizeWidget(w, h) {
 }
 onUnmounted(() => {
   homeEditing.value = false
+  topPoll()
 })
 
 const query = ref('')
@@ -465,13 +496,13 @@ watch(() => route.query.media, openLinkedMedia)
         ><MemberRequests :key="requestRevision" @report-sent="reportRevision += 1"
       /></template>
       <template v-for="id in MEMBER_NEW_LOOKS" #[id] :key="id">
-        <HomeLooksMedia :look="id" :items="memberItemsOf(id)" member @open="openRecentLook" />
+        <HomeLooksMedia :look="id" :items="memberItemsOf(id)" member @open="openRecentLook" @more="moreMemberFor(id)" />
       </template>
       <template v-for="id in MEMBER_TREND_LOOKS" #[id] :key="id">
-        <HomeLooksMedia :look="id" :items="memberItemsOf(id)" member @open="openMemberTitle" />
+        <HomeLooksMedia :look="id" :items="memberItemsOf(id)" member @open="openMemberTitle" @more="moreMemberFor(id)" />
       </template>
       <template v-for="id in MEMBER_PLANNED_LOOKS" #[id] :key="id">
-        <HomeLooksPlanned :look="id" :items="memberItemsOf(id)" member @open="openMemberTitle" />
+        <HomeLooksPlanned :look="id" :items="memberItemsOf(id)" member @open="openMemberTitle" @more="moreMemberFor(id)" />
       </template>
       <template #resume><MemberResume /></template>
       <template #recent><MemberRecent @report-sent="reportRevision += 1" /></template>

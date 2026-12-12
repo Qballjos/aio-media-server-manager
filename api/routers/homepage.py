@@ -28,6 +28,7 @@ from core.homepage import (
     homepage_snapshot,
     homepage_title,
     homepage_trending,
+    homepage_trending_top,
 )
 from core.homepage_arrs import (
     arrs_art,
@@ -37,7 +38,8 @@ from core.homepage_arrs import (
     homepage_arrs_new,
     homepage_arrs_soon,
 )
-from core.homepage_holyarrs import holyarrs_art, homepage_holyarrs
+from core.homepage_holyarrs import holyarrs_art, homepage_holyarrs, homepage_holyarrs_page
+from core.integrations.holyarrs import HolyarrsError
 from core.homepage_other import homepage_other_downloads
 from core.homepage_status import homepage_status
 from core.integrations.seerr import sync_seerr_external_links
@@ -168,6 +170,17 @@ async def get_homepage_trending(
     return await asyncio.to_thread(homepage_trending, host, page, scheme)
 
 
+@router.get("/trending/top", summary="This week's top ten films and series from Seerr")
+async def get_homepage_trending_top(request: Request, response: Response) -> dict[str, Any]:
+    auth_manager.authenticate_request(request)
+    response.headers["Cache-Control"] = "private, no-store"
+    return await asyncio.to_thread(
+        homepage_trending_top,
+        request.url.hostname or "127.0.0.1",
+        request.url.scheme or "http",
+    )
+
+
 @router.get(
     "/recent", summary="Another page of Jellyfin's shows and movies, newest first"
 )
@@ -273,6 +286,21 @@ async def get_homepage_holyarrs_art(request: Request, path: str = "") -> Respons
     if not body:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Artwork not found")
     return Response(content=body, media_type=content_type, headers={"Cache-Control": "private, max-age=3600"})
+
+
+@router.get("/holyarrs/{kind}", summary="A later page of a HolyArrs widget: new, soon or asks")
+async def get_homepage_holyarrs_page(
+    request: Request,
+    kind: Literal["new", "soon", "asks"],
+    page: int = Query(1, ge=1, le=500),
+) -> dict[str, Any]:
+    auth_manager.authenticate_request(request)
+    try:
+        return await asyncio.to_thread(
+            homepage_holyarrs_page, kind, page, request.url.hostname or "127.0.0.1", request.url.scheme or "http"
+        )
+    except HolyarrsError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "HolyArrs is not answering") from exc
 
 
 @router.get("/search", summary="Search Seerr or Prowlarr")

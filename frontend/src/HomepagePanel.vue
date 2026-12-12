@@ -6,7 +6,15 @@ import { appIconSrc } from './appIcons.js'
 import { youtubeIdFromUrl } from './trailer.js'
 import { apiError, apiRequest, readJson } from './api.js'
 import { appWebUrl } from './appWebUrl.js'
-import { homeSnapshotCache, partialRetryDelay } from './homeSnapshotCache.js'
+import {
+  clearHomeCache,
+  feedSignal,
+  homeSnapshotCache,
+  partialRetryDelay,
+  readHomeFeed,
+  setHomeCacheScope,
+  writeHomeFeed,
+} from './homeSnapshotCache.js'
 import {
   BP_ORDER,
   BREAKPOINTS,
@@ -51,6 +59,7 @@ import { formatBytes, formatUptime } from './format.js'
 import { t } from './i18n/index.js'
 import { useHomeDownloads } from './composables/useHomeDownloads.js'
 import { useHomeRails } from './composables/useHomeRails.js'
+import { useNewLooks, useRequestLooks, useUpcomingLooks } from './composables/useLookFeeds.js'
 import { useHomeRequests } from './composables/useHomeRequests.js'
 import { useHomeSearch } from './composables/useHomeSearch.js'
 import { useHomeStatus } from './composables/useHomeStatus.js'
@@ -111,17 +120,20 @@ const emptySnapshot = () => ({
   waiting: [],
 })
 
+// Cached feeds belong to this signed-in user only; another user (or a sign-out) starts empty.
+setHomeCacheScope(props.username)
 const snapshot = ref(homeSnapshotCache.snapshot || emptySnapshot())
 const installJobs = ref({})
 /** Job states during which an app is being installed, set up or updated. */
 const BUSY_JOBS = ['queued', 'installing', 'configuring', 'updating']
 const progressNow = ref(Date.now() / 1000)
 const loading = ref(!homeSnapshotCache.snapshot)
-// Widgets still on their way: the first response only carries the launcher.
-const widgetsPending = computed(() => loading.value || !!snapshot.value.partial)
+const snapshotError = ref('')
+// Widgets still on their way while the snapshot request is in flight, or while the server is still
+// collecting. A failed or timed-out request (snapshotError) ends the wait, so widgets show their empty state.
+const widgetsPending = computed(() => loading.value || (!snapshotError.value && !!snapshot.value.partial))
 let partialAttempts = 0
 let partialTimer = null
-const snapshotError = ref('')
 const widgetDebug = ref(false)
 const {
   downloadsFresh,
@@ -178,12 +190,14 @@ const {
   recentRail,
   trendingRail,
   loadMoreTrending,
+  loadMoreTrendingLook,
   loadMoreRecent,
   recentDetail,
 } = useHomeRails({ snapshot, withPublicUrls, mediaTypeMatches, apiRequest, readJson })
 let poll = null
 let downloadsPoll = null
 let statusPoll = null
+let topPoll = null
 let otherPoll = null
 let installPoll = null
 
@@ -200,13 +214,17 @@ const holyOnly = computed(
 watch(holyOnly, (only) => (holyHome.value = only), { immediate: true })
 /** Widgets that only make sense with HolyArrs installed. */
 const HOLY_WIDGETS = ['holyarrs', 'holynew', 'holysoon', 'holyasks']
-const holyFeed = ref({ new: [], soon: [], asks: [], waiting: 0 })
+const holyFeed = ref({ new: [], soon: [], asks: [], waiting: 0, ...(readHomeFeed('holyarrs') || {}) })
 let holyPoll = null
 async function loadHolyarrs() {
   if (!holyApp.value) return
   try {
-    const res = await apiRequest('/api/homepage/holyarrs')
-    if (res.ok) holyFeed.value = await readJson(res)
+    const res = await apiRequest('/api/homepage/holyarrs', { signal: feedSignal() })
+    if (res.ok) {
+      const data = await readJson(res)
+      holyFeed.value = data
+      writeHomeFeed('holyarrs', data)
+    }
   } catch (_) {
     /* the widgets keep what they had */
   }
@@ -216,13 +234,17 @@ watch(holyApp, (app) => app && loadHolyarrs())
 /** The same three widgets drawn from Sonarr, Radarr and Seerr; each needs the apps that feed it. */
 const ARR_WIDGETS = { arrnew: ['sonarr', 'radarr'], arrsoon: ['sonarr', 'radarr'], arrasks: ['seerr'], arrbusy: ['sonarr', 'radarr'], arragenda: ['sonarr', 'radarr'], arrtrending: ['seerr'], arrbrief: ['sonarr', 'radarr', 'seerr'] }
 const hasApp = (names) => (snapshot.value.apps || []).some((app) => names.includes(app.name))
-const arrFeed = ref({ new: [], soon: [], asks: [], waiting: 0, links: {}, queue: [], counts: {}, agenda: [] })
+const arrFeed = ref({ new: [], soon: [], asks: [], waiting: 0, links: {}, queue: [], counts: {}, agenda: [], ...(readHomeFeed('arrs') || {}) })
 let arrPoll = null
 async function loadArrs() {
   if (!hasApp(['sonarr', 'radarr', 'seerr'])) return
   try {
-    const res = await apiRequest('/api/homepage/arrs')
-    if (res.ok) arrFeed.value = await readJson(res)
+    const res = await apiRequest('/api/homepage/arrs', { signal: feedSignal() })
+    if (res.ok) {
+      const data = await readJson(res)
+      arrFeed.value = data
+      writeHomeFeed('arrs', data)
+    }
   } catch (_) {
     /* the widgets keep what they had */
   }
@@ -235,18 +257,19 @@ const holyArrReplaced = computed(() => {
   const noArr =Object.keys(ARR_WIDGETS).filter((id) => !hasApp(ARR_WIDGETS[id]) || holyOnly.value)
   if (!holyApp.value) return [...HOLY_WIDGETS, ...noArr]
   if (!holyOnly.value) return noArr
-  const gone = ['recent', 'calendar', 'requests', 'trending', 'approvals']
+  const gone = ['recent', 'requests', 'trending', 'approvals']
   // Search is left with Prowlarr only.
   if (!snapshot.value.apps.some((app) => app.name === 'prowlarr')) gone.push('searchbar')
   return [...gone, ...noArr]
 })
 /** The looks added with the picker, by the component that draws them. Ids match WIDGETS in homeGrid.js. */
 const MEDIA_LOOKS = ['newCarousel', 'newBillboard', 'newPosters', 'newBanners', 'newSpotlight']
-const TREND_LOOKS = ['trendTop', 'trendMosaic', 'trendSpotlight']
+const TOP_LOOKS = ['trendTop', 'trendTopTv']
+const TREND_LOOKS = ['trendMosaic', 'trendSpotlight']
 const PLANNED_LOOKS = ['reqPipeline', 'reqTiles', 'calWeek', 'calTimeline', 'calNext']
 const STATUS_LOOKS = ['dlPosters', 'dlSpeed', 'playBackdrop']
 const SYSTEM_LOOKS = ['sysRing', 'sysStats', 'sysChecklist', 'sysStrip']
-const NEW_LOOK_IDS = [...MEDIA_LOOKS, ...TREND_LOOKS, ...PLANNED_LOOKS, ...STATUS_LOOKS, ...SYSTEM_LOOKS]
+const NEW_LOOK_IDS = [...MEDIA_LOOKS, ...TOP_LOOKS, ...TREND_LOOKS, ...PLANNED_LOOKS, ...STATUS_LOOKS, ...SYSTEM_LOOKS]
 /** Looks that read the status call; a placed one, or the open picker, keeps it running. */
 const STATUS_LOOK_IDS = ['playBackdrop', ...SYSTEM_LOOKS]
 
@@ -629,20 +652,75 @@ const {
 } = useHomeStatus({ snapshot, gridLayout: statusLayout, formatSpeed, apiRequest, readJson })
 watch(statusNeeded, (on) => on && loadStatus())
 
-/** Inputs for the looks' adapters. Feeds are polled as before; the looks only read them. */
+/** This week's top ten films and series: fetched while a Top 10 look is on Home or the picker is open, every 10 minutes. */
+const topList = ref({ movie: [], tv: [], ...(readHomeFeed('trending-top') || {}) })
+const topNeeded = computed(
+  () => pickerOpen.value || gridLayout.value.some((item) => TOP_LOOKS.includes(item.id)),
+)
+async function loadTopTen() {
+  if (!topNeeded.value) return
+  try {
+    const response = await apiRequest('/api/homepage/trending/top', { signal: feedSignal() })
+    const data = await readJson(response)
+    if (response.ok && data) {
+      topList.value = { movie: data.movie || [], tv: data.tv || [] }
+      writeHomeFeed('trending-top', topList.value)
+    }
+  } catch (_) {
+    /* the looks keep what they had */
+  }
+}
+watch(topNeeded, (on) => on && loadTopTen())
+
+// Later pages for the looks, one pager per feed type and source. Page 1 is the snapshot; the looks ask for more.
+const arrNewLooks = useNewLooks(computed(() => arrFeed.value.new || []), 'arr')
+const holyNewLooks = useNewLooks(computed(() => holyFeed.value.new || []), 'holy')
+const arrRequestLooks = useRequestLooks(computed(() => arrFeed.value.asks || []), 'arr')
+const holyRequestLooks = useRequestLooks(computed(() => holyFeed.value.asks || []), 'holy')
+const arrUpcomingLooks = useUpcomingLooks(computed(() => arrFeed.value.soon || []), 'arr')
+const holyUpcomingLooks = useUpcomingLooks(computed(() => holyFeed.value.soon || []), 'holy')
+
+/** Inputs for the looks' adapters. Feeds are polled as before; the looks only read them, with their later pages added. */
 const lookCtx = computed(() => ({
   holyOnly: holyOnly.value,
-  arrFeed: arrFeed.value,
-  holyFeed: holyFeed.value,
+  arrFeed: { ...arrFeed.value, new: arrNewLooks.rows.value, asks: arrRequestLooks.rows.value, soon: arrUpcomingLooks.rows.value },
+  holyFeed: { ...holyFeed.value, new: holyNewLooks.rows.value, asks: holyRequestLooks.rows.value, soon: holyUpcomingLooks.rows.value },
   holyUrl: holyApp.value?.url || '',
   // The same rows the Trending and Recently added rails show: admin filter applied, public URLs.
   recent: recentItems.value,
   trending: trendingItems.value,
+  top: topList.value,
   snapshot: snapshot.value,
   playing: homeStatus.value.playing,
 }))
+// Which look draws which feed; the trending looks page through the Trending rails' pager.
+const LOOK_FEED = {
+  newCarousel: 'new',
+  newBillboard: 'new',
+  newPosters: 'new',
+  newBanners: 'new',
+  newSpotlight: 'new',
+  trendMosaic: 'trending',
+  trendSpotlight: 'trending',
+  reqPipeline: 'requests',
+  reqTiles: 'requests',
+  calWeek: 'upcoming',
+  calTimeline: 'upcoming',
+}
+/** A look asked for more: fetch the next page of its feed (HolyArrs's or Sonarr/Radarr's, whichever Home shows). */
+function moreFor(id) {
+  const feed = LOOK_FEED[id]
+  const holy = holyOnly.value
+  if (feed === 'trending') return loadMoreTrendingLook()
+  if (feed === 'new') return (holy ? holyNewLooks : arrNewLooks).more()
+  if (feed === 'requests') return (holy ? holyRequestLooks : arrRequestLooks).more()
+  if (feed === 'upcoming') return (holy ? holyUpcomingLooks : arrUpcomingLooks).more()
+  return undefined
+}
 const looksNew = computed(() => looks.newItems(lookCtx.value))
 const looksTrend = computed(() => looks.trendingItems(trendingItems.value))
+const looksTopFilms = computed(() => looks.topItems(topList.value.movie))
+const looksTopSeries = computed(() => looks.topItems(topList.value.tv))
 const looksRequests = computed(() => looks.requestItems(lookCtx.value))
 const looksCalendar = computed(() => looks.calendarItems(lookCtx.value))
 const looksDownloads = computed(() => looks.downloadItems(snapshot.value.downloads))
@@ -654,7 +732,8 @@ const LOOK_ITEMS = {
   newPosters: looksNew,
   newBanners: looksNew,
   newSpotlight: looksNew,
-  trendTop: looksTrend,
+  trendTop: looksTopFilms,
+  trendTopTv: looksTopSeries,
   trendMosaic: looksTrend,
   trendSpotlight: looksTrend,
   reqPipeline: looksRequests,
@@ -680,7 +759,15 @@ function openLookItem(item, event) {
   if (!item?.url) return
   openApp(event, item.app || 'jellyfin', item.url)
 }
+/** Top 10: in the library opens the media server; a title Seerr can still get opens the request; otherwise its detail. */
+function openTopItem(item, event) {
+  const row = item?.raw || {}
+  if (row.play_url) return openApp(event, row.play_app || 'jellyfin', row.play_url)
+  if (row.can_request) return requestTitle(row)
+  if (row.mediaId) return openTrending(row)
+}
 function openTrendingLook(item, event) {
+  if (item?.topList) return openTopItem(item, event)
   if (item?.raw?.mediaId) return openTrending(item.raw)
   openLookItem(item, event)
 }
@@ -803,7 +890,7 @@ const SOURCE_NAMES = {
 
 /** Still loading: first load, a cold server cache, or a source that has not answered yet. */
 function isPending(widget) {
-  return widgetsPending.value || (snapshot.value.waiting || []).includes(widget)
+  return widgetsPending.value || (!snapshotError.value && (snapshot.value.waiting || []).includes(widget))
 }
 
 function waitingLabel(widget) {
@@ -827,6 +914,7 @@ async function loadSnapshot(force = false) {
   try {
     const res = await apiRequest(
       force ? '/api/homepage?include_calendar=false&refresh=1' : '/api/homepage?include_calendar=false',
+      { signal: feedSignal() },
     )
     if (res.ok) {
       const data = await readJson(res)
@@ -842,7 +930,7 @@ async function loadSnapshot(force = false) {
         seerr: data.seerr || { available: false, url: null },
         waiting: data.waiting || [],
       }
-      homeSnapshotCache.snapshot = snapshot.value
+      writeHomeFeed('snapshot', snapshot.value)
       if (data.partial || data.stale || (data.waiting || []).length) {
         // Ask again soon instead of waiting for the 20-second poll.
         const delay = partialRetryDelay(partialAttempts++)
@@ -1057,12 +1145,17 @@ onMounted(() => {
   window.addEventListener('keydown', onArrangeKey)
   document.addEventListener('pointerdown', onSearchPointerDown)
   loadSnapshot()
+  // Cached feeds already name the apps, so these start with the snapshot instead of after it.
+  loadHolyarrs()
+  loadArrs()
+  loadTopTen()
   // Defer live queues so first paint is the launcher snapshot.
   setTimeout(() => loadDownloads(), 750)
   poll = startGuardedInterval(loadSnapshot, 20000)
   downloadsPoll = startGuardedInterval(loadDownloads, 8000)
   installPoll = startGuardedInterval(loadInstallJobs, 3000, { immediate: true })
   statusPoll = startGuardedInterval(loadStatus, 10000, { immediate: true })
+  topPoll = startGuardedInterval(loadTopTen, 600000)
   // History changes slowly, and NZBGet sends all of it.
   otherPoll = startGuardedInterval(loadOther, 60000, { immediate: true })
   holyPoll = startGuardedInterval(loadHolyarrs, 60000, { immediate: true })
@@ -1089,6 +1182,7 @@ onUnmounted(() => {
   if (downloadsPoll) downloadsPoll()
   if (installPoll) installPoll()
   if (statusPoll) statusPoll()
+  if (topPoll) topPoll()
   if (otherPoll) otherPoll()
   if (holyPoll) holyPoll()
   if (arrPoll) arrPoll()
@@ -1214,6 +1308,7 @@ onUnmounted(() => {
               v-if="holyApp"
               :kind="kind"
               :feed="holyFeed"
+              holy
               :url="holyApp.url"
               @open="(event, link, app) => openApp(event, app || 'holyarrs', link)"
             />
@@ -1267,15 +1362,19 @@ onUnmounted(() => {
           </template>
 
           <template v-for="id in MEDIA_LOOKS" #[id] :key="id">
-            <HomeLooksMedia :look="id" :items="itemsOf(id)" @open="openLookItem" />
+            <HomeLooksMedia :look="id" :items="itemsOf(id)" @open="openLookItem" @more="moreFor(id)" />
           </template>
 
           <template v-for="id in TREND_LOOKS" #[id] :key="id">
-            <HomeLooksMedia :look="id" :items="itemsOf(id)" @open="openTrendingLook" />
+            <HomeLooksMedia :look="id" :items="itemsOf(id)" @open="openTrendingLook" @more="moreFor(id)" />
+          </template>
+
+          <template v-for="id in TOP_LOOKS" #[id] :key="id">
+            <HomeLooksMedia :look="id" :items="itemsOf(id)" @open="openTopItem" />
           </template>
 
           <template v-for="id in PLANNED_LOOKS" #[id] :key="id">
-            <HomeLooksPlanned :look="id" :items="itemsOf(id)" @open="openLookItem" />
+            <HomeLooksPlanned :look="id" :items="itemsOf(id)" @open="openLookItem" @more="moreFor(id)" />
           </template>
 
           <template v-for="id in STATUS_LOOKS" #[id] :key="id">

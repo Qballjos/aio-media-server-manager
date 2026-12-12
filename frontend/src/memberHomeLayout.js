@@ -18,6 +18,7 @@ export const MEMBER_WIDGETS = {
   newBanners: WIDGETS.newBanners,
   newSpotlight: WIDGETS.newSpotlight,
   trendTop: WIDGETS.trendTop,
+  trendTopTv: WIDGETS.trendTopTv,
   trendMosaic: WIDGETS.trendMosaic,
   trendSpotlight: WIDGETS.trendSpotlight,
   reqPipeline: WIDGETS.reqPipeline,

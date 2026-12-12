@@ -3,16 +3,78 @@
  * Draws one Home widget look from the shared item shape (see homeLooks.js). Each look is a plain view over `items`;
  * artwork is optional and falls back to a neutral block when it is missing or fails to load.
  */
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { regionLocale } from './regionLocale.js'
+import { stackFit, tileGridFit } from './homeTileFit.js'
 
 const props = defineProps({
   look: { type: String, required: true },
   items: { type: Array, default: () => [] },
   member: { type: Boolean, default: false },
 })
-const emit = defineEmits(['open'])
+const emit = defineEmits(['open', 'more'])
+// The scrolling lists (requests and the calendar) ask for their next page near the end, and once when they do not fill.
+const scroller = ref(null)
+function nearEnd(el) {
+  if (!el) return
+  const vertical = el.scrollHeight > el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1
+  const pos = vertical ? el.scrollTop : el.scrollLeft
+  const view = vertical ? el.clientHeight : el.clientWidth
+  const total = vertical ? el.scrollHeight : el.scrollWidth
+  if (total - (pos + view) <= view) emit('more')
+}
+function onScroll(event) {
+  nearEnd(event.currentTarget)
+}
+watch(
+  () => props.items,
+  () => nextTick(() => nearEnd(scroller.value)),
+)
+onMounted(() => nextTick(() => nearEnd(scroller.value)))
+
+// Whole tiles at rest: the tile grid and the week column are sized from the scroller's box (see homeTileFit.js).
+const box = reactive({ w: 0, h: 0, fit: 0 })
+function measure() {
+  const el = scroller.value
+  if (!el) return
+  box.w = el.clientWidth
+  box.h = el.clientHeight
+  const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  const col = el.querySelector('.hl-day')?.clientWidth || 0
+  const headH = el.querySelector('.hl-day-head')?.offsetHeight || 0
+  // A day column: head, then posters of 2:3 with a caption of 2.6rem each, and a line for the rest.
+  const itemH = col * 1.5 + 2.6 * rootPx + 4
+  box.fit = col ? stackFit(box.h - headH - 1.6 * rootPx, itemH, 6) : 0
+}
+let boxObserver = null
+watch(scroller, (el) => {
+  boxObserver?.disconnect()
+  if (el && boxObserver) boxObserver.observe(el)
+  nextTick(measure)
+})
+watch(
+  () => [props.look, props.items],
+  () => nextTick(measure),
+)
+onMounted(() => {
+  if (typeof ResizeObserver !== 'undefined') {
+    boxObserver = new ResizeObserver(() => measure())
+    if (scroller.value) boxObserver.observe(scroller.value)
+  }
+  measure()
+})
+onBeforeUnmount(() => boxObserver?.disconnect())
+const tilesStyle = computed(() => {
+  const f = tileGridFit(box.w, box.h, { ideal: 156 })
+  if (!f) return {}
+  return {
+    gridTemplateColumns: `repeat(${f.cols}, ${f.tileW}px)`,
+    gridAutoRows: `${f.rowH}px`,
+    justifyContent: 'center',
+    gap: `${f.gap}px`,
+  }
+})
 const { t: $t } = useI18n()
 
 const DAY = 24 * 60 * 60 * 1000
@@ -41,7 +103,9 @@ function parseDate(value) {
   const ms = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime() : Date.parse(text)
   return Number.isFinite(ms) ? new Date(ms) : null
 }
-const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
+const pad2 = (n) => String(n).padStart(2, '0')
+/** A local calendar day as YYYY-MM-DD (month is 1-based). */
+const dayKey = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
 const fmtDay = (d) => new Intl.DateTimeFormat(regionLocale(), { weekday: 'short', day: 'numeric', month: 'short' }).format(d)
 const fmtTime = (d) => new Intl.DateTimeFormat(regionLocale(), { hour: '2-digit', minute: '2-digit' }).format(d)
 const fmtDayNum = (d) => new Intl.DateTimeFormat(regionLocale(), { day: 'numeric' }).format(d)
@@ -117,7 +181,8 @@ const weekDays = computed(() => {
     const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)
     const key = dayKey(d)
     const found = dayGroups.value.find((g) => g.key === key)
-    return { key, when: d, label: fmtDay(d), items: found ? found.items : [] }
+    // Groups hold {item, when, key} entries; the tiles read the item itself.
+    return { key, when: d, label: fmtDay(d), items: found ? found.items.map((entry) => entry.item) : [] }
   })
 })
 
@@ -166,7 +231,7 @@ const showActions = computed(() => !props.member)
     <!-- Requests: three columns, stacked when the card is narrow -->
     <template v-if="look === 'reqPipeline'">
       <p v-if="!list.length" class="hl-empty">{{ $t('Nothing here yet') }}</p>
-      <div v-else class="hl-scroll hl-pipe" role="region" tabindex="0" :aria-label="$t('Request progress')">
+      <div v-else class="hl-scroll hl-pipe" role="region" tabindex="0" :aria-label="$t('Request progress')" ref="scroller" @scroll="onScroll">
         <section v-for="col in columns" :key="col.id" class="hl-col" :data-stage="col.id">
           <h4 class="hl-col-head">
             <span>{{ col.title }}</span>
@@ -196,7 +261,7 @@ const showActions = computed(() => !props.member)
     <!-- Requests as poster tiles with a status ribbon -->
     <template v-else-if="look === 'reqTiles'">
       <p v-if="!list.length" class="hl-empty">{{ $t('Nothing here yet') }}</p>
-      <div v-else class="hl-scroll hl-tiles" role="region" tabindex="0" :aria-label="$t('Poster tiles')">
+      <div v-else class="hl-scroll hl-tiles" role="region" tabindex="0" :aria-label="$t('Poster tiles')" ref="scroller" :style="tilesStyle" @scroll="onScroll">
         <button v-for="item in list" :key="item.key" type="button" class="hl-tile" @click="open(item, $event)">
           <img v-if="art(item.poster)" :src="art(item.poster)" alt="" loading="lazy" decoding="async" @error="fail(item.poster)" />
           <span v-else class="hl-art-empty" aria-hidden="true"></span>
@@ -209,11 +274,11 @@ const showActions = computed(() => !props.member)
 
     <template v-else-if="look === 'calWeek'">
       <p v-if="!dated.length" class="hl-empty">{{ $t('Nothing here yet') }}</p>
-      <div v-else class="hl-scroll hl-week" role="region" tabindex="0" :aria-label="$t('Next seven days')">
+      <div v-else class="hl-scroll hl-week" role="region" tabindex="0" :aria-label="$t('Next seven days')" ref="scroller" @scroll="onScroll">
         <section v-for="day in weekDays" :key="day.key" class="hl-day" :data-day="day.key">
           <h4 class="hl-day-head">{{ day.label }}</h4>
           <div class="hl-day-posters">
-            <div v-for="item in day.items.slice(0, 3)" :key="item.key" class="hl-day-item">
+            <div v-for="item in day.items.slice(0, box.fit)" :key="item.key" class="hl-day-item">
               <button type="button" class="hl-tile hl-tile-day" @click="open(item, $event)">
                 <img v-if="art(item.poster)" :src="art(item.poster)" alt="" loading="lazy" decoding="async" @error="fail(item.poster)" />
                 <span v-else class="hl-art-empty" aria-hidden="true"></span>
@@ -224,7 +289,7 @@ const showActions = computed(() => !props.member)
                 <span class="hl-day-code">{{ dayCode(item) }}</span>
               </span>
             </div>
-            <span v-if="day.items.length > 3" class="hl-muted">{{ $t('{count} more', { count: day.items.length - 3 }) }}</span>
+            <span v-if="day.items.length > box.fit" class="hl-muted">{{ $t('{count} more', { count: day.items.length - box.fit }) }}</span>
             <span v-if="!day.items.length" class="hl-muted">{{ $t('Nothing') }}</span>
           </div>
         </section>
@@ -234,7 +299,7 @@ const showActions = computed(() => !props.member)
     <!-- Calendar: posters along a timeline, grouped by day -->
     <template v-else-if="look === 'calTimeline'">
       <p v-if="!dayGroups.length" class="hl-empty">{{ $t('Nothing here yet') }}</p>
-      <div v-else class="hl-scroll hl-timeline" role="region" tabindex="0" :aria-label="$t('Poster timeline')">
+      <div v-else class="hl-scroll hl-timeline" role="region" tabindex="0" :aria-label="$t('Poster timeline')" ref="scroller" @scroll="onScroll">
         <section v-for="group in dayGroups" :key="group.key" class="hl-slot">
           <h4 class="hl-day-head">{{ fmtDay(group.when) }}</h4>
           <button v-for="entry in group.items" :key="entry.item.key" type="button" class="hl-tile hl-tile-tl" @click="open(entry.item, $event)">
@@ -341,7 +406,7 @@ const showActions = computed(() => !props.member)
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 .hl-look button {
   font: inherit;
@@ -490,6 +555,10 @@ const showActions = computed(() => !props.member)
   grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
   gap: 0.55rem;
   align-content: start;
+  scroll-snap-type: y mandatory;
+}
+.hl-tiles > .hl-tile {
+  scroll-snap-align: start;
 }
 .hl-tile {
   position: relative;
@@ -571,6 +640,8 @@ const showActions = computed(() => !props.member)
 }
 .hl-day-cap {
   display: block;
+  height: 2.6rem;
+  overflow: hidden;
   min-width: 0;
   font-size: var(--text-kicker);
   line-height: 1.25;

@@ -136,6 +136,7 @@ from core.homepage_seerr import (
     homepage_request_options,
     homepage_title,
     homepage_trending,
+    homepage_trending_top,
     seerr_catalog_details,
     seerr_media_status,
 )

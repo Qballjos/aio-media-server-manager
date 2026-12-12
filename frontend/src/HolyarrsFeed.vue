@@ -10,6 +10,8 @@ const props = defineProps({
   kind: { type: String, required: true }, // 'new' | 'soon' | 'asks'
   feed: { type: Object, required: true },
   url: { type: String, required: true },
+  // HolyArrs's own feed (its later pages come from /api/homepage/holyarrs/*); Sonarr, Radarr and Seerr pass false.
+  holy: { type: Boolean, default: false },
   // Requests the admin still has to decide on; those in the list get a review button.
   pending: { type: Array, default: () => [] },
 })
@@ -17,6 +19,9 @@ const emit = defineEmits(['open', 'review'])
 const { t } = useI18n()
 
 const link = (href) => props.url.replace(/\/$/, '') + (href || '')
+// Later pages come from the feed's own endpoint: HolyArrs's or Sonarr/Radarr/Seerr's.
+const canPage = computed(() => !!props.feed.links || props.holy)
+const pageUrl = (kind, n) => (props.holy ? `/api/homepage/holyarrs/${kind}?page=${n}` : `/api/homepage/arrs/${kind}?page=${n}`)
 /** A title that is in the library opens in the media server, anything else in HolyArrs. */
 const open = (event, item, fallback = item.href) => {
   if (item.play_url) return emit('open', event, item.play_url, item.play_app)
@@ -41,15 +46,15 @@ const soonAll = computed(() => {
     return !seen.has(key) && seen.add(key)
   })
 })
-let soonPage = 0
+let soonPage = props.holy ? 1 : 0
 let soonLoading = false
 let soonDone = false
 async function moreSoon() {
   const el = soonList.value
-  if (!props.feed.links || soonLoading || soonDone || (el && el.scrollHeight - el.scrollTop - el.clientHeight > el.clientHeight)) return
+  if (!canPage.value || soonLoading || soonDone || (el && el.scrollHeight - el.scrollTop - el.clientHeight > el.clientHeight)) return
   soonLoading = true
   try {
-    const { res, data } = await apiJson(`/api/homepage/arrs/soon?page=${soonPage + 1}`)
+    const { res, data } = await apiJson(pageUrl('soon', soonPage + 1))
     if (res.ok) {
       soonPage += 1
       extraSoon.value = [...extraSoon.value, ...(data.items || [])]
@@ -82,10 +87,10 @@ let loading = false
 let exhausted = false
 async function more() {
   const el = rail.value
-  if (!props.feed.links || loading || exhausted || (el && el.scrollWidth - el.scrollLeft - el.clientWidth > el.clientWidth)) return
+  if (!canPage.value || loading || exhausted || (el && el.scrollWidth - el.scrollLeft - el.clientWidth > el.clientWidth)) return
   loading = true
   try {
-    const { res, data } = await apiJson(`/api/homepage/arrs/new?page=${page + 1}`)
+    const { res, data } = await apiJson(pageUrl('new', page + 1))
     if (res.ok) {
       page += 1
       extra.value = [...extra.value, ...(data.items || [])]
@@ -116,10 +121,10 @@ let askLoading = false
 let askDone = false
 async function moreAsks() {
   const el = list.value
-  if (!props.feed.links || askLoading || askDone || (el && el.scrollHeight - el.scrollTop - el.clientHeight > el.clientHeight)) return
+  if (!canPage.value || askLoading || askDone || (el && el.scrollHeight - el.scrollTop - el.clientHeight > el.clientHeight)) return
   askLoading = true
   try {
-    const { res, data } = await apiJson(`/api/homepage/arrs/asks?page=${askPage + 1}`)
+    const { res, data } = await apiJson(pageUrl('asks', askPage + 1))
     if (res.ok) {
       askPage += 1
       extraAsks.value = [...extraAsks.value, ...(data.items || [])]
