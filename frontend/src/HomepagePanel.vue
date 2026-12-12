@@ -222,6 +222,10 @@ async function loadArrs() {
     /* the widgets keep what they had */
   }
 }
+watch(
+  () => hasApp(['sonarr', 'radarr', 'seerr']),
+  (has) => has && loadArrs(),
+)
 const replacedWidgets = computed(() => {
   const noArr = Object.keys(ARR_WIDGETS).filter((id) => !hasApp(ARR_WIDGETS[id]) || holyOnly.value)
   if (!holyApp.value) return [...HOLY_WIDGETS, ...noArr]

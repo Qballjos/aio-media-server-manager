@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta
 from typing import Any
@@ -552,15 +553,28 @@ def _seerr_request_cards(
     return items
 
 
+_DETAILS_TTL = 600.0
+# (plugin port, media type, tmdb id) -> (stored at, details). Only titled results are kept.
+_DETAILS_CACHE: dict[tuple[Any, str, int], tuple[float, dict[str, Any]]] = {}
+
+
 def _seerr_media_details(
     plugin: Any,
     headers: dict[str, str],
     media_type: str,
     tmdb_id: int,
 ) -> dict[str, Any]:
-    return seerr_catalog_details(
+    key = (plugin.port, media_type, tmdb_id)
+    now = time.monotonic()
+    hit = _DETAILS_CACHE.get(key)
+    if hit and now - hit[0] < _DETAILS_TTL:
+        return hit[1]
+    details = seerr_catalog_details(
         f"http://127.0.0.1:{plugin.port}/api/v1", headers, media_type, tmdb_id
     )
+    if details.get("title"):
+        _DETAILS_CACHE[key] = (now, details)
+    return details
 
 
 def seerr_catalog_details(

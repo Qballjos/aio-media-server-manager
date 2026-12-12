@@ -1695,3 +1695,35 @@ def test_seerr_details_keep_translated_titles_without_extra_request():
             == "Dune"
         )
     assert calls == [None]
+
+
+@pytest.fixture(autouse=True)
+def _clear_seerr_details_cache():
+    import core.homepage_seerr as homepage_seerr
+
+    homepage_seerr._DETAILS_CACHE.clear()
+    yield
+    homepage_seerr._DETAILS_CACHE.clear()
+
+
+def test_seerr_media_details_cache_keeps_titled_results_only(monkeypatch):
+    import core.homepage_seerr as homepage_seerr
+
+    calls = []
+
+    def fake_details(base_url, headers, media_type, tmdb_id):
+        calls.append(tmdb_id)
+        return {"title": "Dune"} if tmdb_id == 1 else {}
+
+    monkeypatch.setattr(homepage_seerr, "seerr_catalog_details", fake_details)
+    plugin = SimpleNamespace(port=5055)
+
+    for _ in range(2):
+        assert homepage_seerr._seerr_media_details(plugin, {}, "movie", 1) == {
+            "title": "Dune"
+        }
+    assert calls == [1]
+
+    for _ in range(2):
+        assert homepage_seerr._seerr_media_details(plugin, {}, "movie", 2) == {}
+    assert calls == [1, 2, 2]
