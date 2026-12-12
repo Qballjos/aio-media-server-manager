@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { topPairFit } from './homeTileFit.js'
 
 // One Home widget "look": a media picture (covers, billboard, posters, banners, spotlight or Top 10 rail) drawn from
 // the normalised items in homeLooks.js. The grid cell owns the size; this fills it and scrolls inside it.
@@ -20,6 +21,7 @@ const TITLE = {
   trendTop: 'Top 10 films',
   trendTopTv: 'Top 10 series',
   trendMosaic: 'Mosaic',
+  newBillboard: 'Billboard',
 }
 const heading = computed(() => (TITLE[props.look] ? $t(TITLE[props.look]) : ''))
 
@@ -150,31 +152,21 @@ const gridStyle = computed(() => {
 })
 // Top 10: the width sets the tile size, so a whole number of rank-and-poster pairs fills the row exactly.
 const topFit = computed(() => {
-  const W = box.w
-  const H = box.h
-  if (!W || !H || !['trendTop', 'trendTopTv'].includes(props.look)) return null
-  const hMax = H - 16
-  const avail = W - 32 + 5.6
-  const itemW = (h) => 0.62 * Math.min(0.46 * h, 144) + (h * 2) / 3 + 5.6
-  const widest = (n) => {
-    let lo = 0
-    let hi = 1000
-    for (let i = 0; i < 40; i += 1) {
-      const mid = (lo + hi) / 2
-      if (n * itemW(mid) <= avail) lo = mid
-      else hi = mid
-    }
-    return lo
-  }
-  for (let n = 2; n <= 30; n += 1) {
-    const h = widest(n)
-    if (h <= hMax) return { h, num: Math.min(0.46 * h, 144) }
-  }
-  return null
+  if (!['trendTop', 'trendTopTv'].includes(props.look)) return null
+  return topPairFit(box.w, box.h)
 })
+// The rail is clipped to its whole pairs (clip), so nothing of the next pair shows at rest.
 const topStyle = computed(() => {
   const f = topFit.value
-  return f ? { '--hm-h': `${f.h}px`, '--hm-num': `${f.num}px` } : {}
+  if (!f) return {}
+  return {
+    '--hm-h': `${f.h}px`,
+    '--hm-num': `${f.num}px`,
+    left: `${(box.w - f.clip) / 2}px`,
+    right: 'auto',
+    width: `${f.clip}px`,
+    paddingRight: '0',
+  }
 })
 const coverStyle = computed(() => {
   const f = fit.value
@@ -660,7 +652,7 @@ onBeforeUnmount(() => ro?.disconnect())
   position: absolute;
   right: 0.35rem;
   top: 50%;
-  z-index: 2;
+  z-index: 3;
   translate: 0 -50%;
   display: grid;
   place-items: center;
@@ -907,6 +899,7 @@ onBeforeUnmount(() => ro?.disconnect())
 .hm-top {
   --hm-num: min(46cqh, 9rem);
   --hm-h: 100%;
+  z-index: 0;
   box-sizing: border-box;
   display: flex;
   align-items: center;

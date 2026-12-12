@@ -1208,3 +1208,53 @@ button.home-request-tile {
   inline-size: 1rem;
   block-size: 1rem;
 }
+
+/* Phone: the Downloads header keeps its filters on one line that scrolls sideways, so the list stays above the app dock. */
+@media (max-width: 640px) {
+  .home-card-downloads > .home-widget-head {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .home-card-downloads > .home-widget-head::-webkit-scrollbar {
+    display: none;
+  }
+  .home-card-downloads > .home-widget-head > * {
+    flex: 0 0 auto;
+  }
+}
+
+/* Server figures in a narrow card: labels wrap inside their column instead of being cut off. */
+.sv-figures > .gh-figure {
+  min-width: 0;
+}
+.sv-figures .gh-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+/* One to three downloads: bigger rows, centred in the card, speed and ETA on their own lines. */
+.home-card-downloads ul:not(:has(> li:nth-child(4))) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.1rem;
+  min-height: 100%;
+}
+.home-card-downloads ul:not(:has(> li:nth-child(4))) .home-dl-row strong {
+  font-size: var(--text-strong);
+}
+.home-card-downloads ul:not(:has(> li:nth-child(4))) .home-bar {
+  height: 10px;
+}
+.home-card-downloads ul:not(:has(> li:nth-child(4))) .home-dl-meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.5rem;
+  row-gap: 0.25rem;
+  font-size: var(--text-body);
+}
+.home-card-downloads ul:not(:has(> li:nth-child(4))) .home-dl-meta > span {
+  flex-basis: 100%;
+}

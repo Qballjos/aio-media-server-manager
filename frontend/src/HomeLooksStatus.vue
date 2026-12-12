@@ -132,6 +132,8 @@ const heading = computed(() => {
       return t('Downloads')
     case 'dlSpeed':
       return t('Download speed')
+    case 'sysStrip':
+      return t('Status')
     case 'playBackdrop':
     case 'playList':
       return t('Now playing')

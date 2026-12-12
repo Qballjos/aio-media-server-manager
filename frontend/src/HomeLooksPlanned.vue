@@ -6,6 +6,10 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { regionLocale } from './regionLocale.js'
+import { i18n } from './i18n/index.js'
+
+// Reading the i18n locale here makes every date re-render when the dashboard language switches.
+const dateLocale = () => (void i18n.global.locale.value, regionLocale())
 import { stackFit, tileGridFit } from './homeTileFit.js'
 
 const props = defineProps({
@@ -128,14 +132,14 @@ function parseDate(value) {
 const pad2 = (n) => String(n).padStart(2, '0')
 /** A local calendar day as YYYY-MM-DD (month is 1-based). */
 const dayKey = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
-const fmtDay = (d) => new Intl.DateTimeFormat(regionLocale(), { weekday: 'short', day: 'numeric', month: 'short' }).format(d)
-const fmtTime = (d) => new Intl.DateTimeFormat(regionLocale(), { hour: '2-digit', minute: '2-digit' }).format(d)
-const fmtDayNum = (d) => new Intl.DateTimeFormat(regionLocale(), { day: 'numeric' }).format(d)
-const fmtMonth = (d) => new Intl.DateTimeFormat(regionLocale(), { month: 'short' }).format(d)
+const fmtDay = (d) => new Intl.DateTimeFormat(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' }).format(d)
+const fmtTime = (d) => new Intl.DateTimeFormat(dateLocale(), { hour: '2-digit', minute: '2-digit' }).format(d)
+const fmtDayNum = (d) => new Intl.DateTimeFormat(dateLocale(), { day: 'numeric' }).format(d)
+const fmtMonth = (d) => new Intl.DateTimeFormat(dateLocale(), { month: 'short' }).format(d)
 const hasTime = (value) => /T\d{2}:\d{2}/.test(String(value || ''))
 function weekdayName(index) {
   // 1 January 2024 was a Monday, so index 0 is Monday.
-  return new Intl.DateTimeFormat(regionLocale(), { weekday: 'short' }).format(new Date(2024, 0, 1 + index))
+  return new Intl.DateTimeFormat(dateLocale(), { weekday: 'short' }).format(new Date(2024, 0, 1 + index))
 }
 
 /* ---------- the clock, for the countdown and the day columns ---------- */
@@ -277,7 +281,7 @@ const month = computed(() => {
     const group = dayGroups.value.find((g) => g.key === key)
     cells.push({ day, key, count: group ? group.items.length : 0 })
   }
-  return { label: new Intl.DateTimeFormat(regionLocale(), { month: 'long', year: 'numeric' }).format(first), cells }
+  return { label: new Intl.DateTimeFormat(dateLocale(), { month: 'long', year: 'numeric' }).format(first), cells }
 })
 
 /* Approvals are only offered to the admin; members see their own requests. */
@@ -760,15 +764,22 @@ const showActions = computed(() => !props.member)
 .hl-look .hl-more {
   flex: none;
   align-self: flex-start;
-  padding: 0.2rem 0.6rem;
+  min-height: 2rem;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 45%, transparent);
   border-radius: 999px;
-  font-size: var(--text-kicker);
-  font-weight: 600;
+  font-size: var(--text-body);
+  font-weight: 700;
+  cursor: pointer;
   color: var(--color-primary-text);
-  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  background: color-mix(in srgb, var(--color-primary) 18%, transparent);
 }
 .hl-look .hl-more:hover {
-  background: color-mix(in srgb, var(--color-primary) 22%, transparent);
+  background: color-mix(in srgb, var(--color-primary) 30%, transparent);
+}
+.hl-look .hl-more:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 /* Seven equal columns once the box is about 36rem wide (the posters shrink to fit); narrower, the strip scrolls. */
 @container hl-look (min-width: 36rem) {
@@ -845,9 +856,11 @@ const showActions = computed(() => !props.member)
 }
 .hl-look-title {
   margin: 0;
-  font-size: var(--text-kicker);
-  font-weight: 700;
-  color: var(--text-muted);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--text-heading);
 }
 .hl-next-body {
   flex: 1 1 auto;
