@@ -86,7 +86,7 @@ function measure() {
 
 // Vertical grids keep a strip free under them for the scroll cue, so no tile runs under the chevron.
 const CUE = 40
-const CUE_LOOKS = ['newPosters', 'newBanners', 'trendMosaic']
+const CUE_LOOKS = ['newPosters', 'newBanners']
 // The cover in the middle is drawn this much larger; the height leaves room for it.
 const MID = 1.08
 const fit = computed(() => {
@@ -424,7 +424,7 @@ onBeforeUnmount(() => ro?.disconnect())
 
       <!-- Trending: one large poster with small ones around it. Whole rows only. -->
       <div v-else-if="look === 'trendMosaic'" class="hm-wrap">
-        <div ref="scroller" class="hm-scroll hm-scroll--cue hm-mosaic" tabindex="0" role="group" :aria-label="$t('Scroll for more')" @scroll="onScroll">
+        <div ref="scroller" class="hm-scroll hm-mosaic" tabindex="0" role="group" :aria-label="$t('Scroll for more')" @scroll="onScroll">
           <div v-for="(col, c) in mosaicCols" :key="c" class="hm-mcol">
             <button
               v-for="tile in col.tiles"
@@ -442,7 +442,6 @@ onBeforeUnmount(() => ro?.disconnect())
             </button>
           </div>
         </div>
-        <span class="hm-cue hm-cue--y" :class="{ 'is-on': more }" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg></span>
       </div>
     </div>
   </article>

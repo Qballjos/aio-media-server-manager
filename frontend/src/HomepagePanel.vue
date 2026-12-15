@@ -183,6 +183,7 @@ const {
   trendingDetail,
   trailerPlayer,
   trendingItems,
+  allTrendingItems,
   closeTrending,
   closeTrailer,
   openTrailer,
@@ -685,7 +686,7 @@ const lookCtx = computed(() => ({
   holyUrl: holyApp.value?.url || '',
   // The same rows the Trending and Recently added rails show: admin filter applied, public URLs.
   recent: recentItems.value,
-  trending: trendingItems.value,
+  trending: allTrendingItems.value,
   top: topList.value,
   snapshot: snapshot.value,
   playing: homeStatus.value.playing,
@@ -714,7 +715,7 @@ function moreFor(id) {
   return undefined
 }
 const looksNew = computed(() => looks.newItems(lookCtx.value))
-const looksTrend = computed(() => looks.trendingItems(trendingItems.value))
+const looksTrend = computed(() => looks.trendingItems(allTrendingItems.value))
 const looksTopFilms = computed(() => looks.topItems(topList.value.movie))
 const looksTopSeries = computed(() => looks.topItems(topList.value.tv))
 const looksRequests = computed(() => looks.requestItems(lookCtx.value))

@@ -105,17 +105,21 @@ export function useHomeRails({
   const trendingMore = ref([])
   const trendingDetail = ref(null)
   const trailerPlayer = ref(null)
-  const trendingItems = computed(() => {
+  // Films and series together: the trending looks have no filter control, so the shared filter must not reach them.
+  const allTrendingItems = computed(() => {
     const seen = new Set()
     return [...(snapshot.value.trending || []), ...trendingMore.value]
       .filter((item) => {
         const key = `${item.mediaType}-${item.mediaId}`
         if (seen.has(key)) return false
         seen.add(key)
-        return mediaTypeMatches(item, trendingFilter.value) && !isHiddenTrendingStatus(item)
+        return !isHiddenTrendingStatus(item)
       })
       .map((item) => withPublicUrls(item, 'seerr'))
   })
+  const trendingItems = computed(() =>
+    allTrendingItems.value.filter((item) => mediaTypeMatches(item, trendingFilter.value)),
+  )
 
   function closeTrending() {
     closeTrailer()
@@ -247,7 +251,7 @@ export function useHomeRails({
     return load
   }
   const trendingPager = railPager(trendingRail, trendingMore, '/api/homepage/trending', 1)
-  // Rails ask for a page as they scroll; the trending looks ask directly and share the same pages and filter.
+  // Rails ask for a page as they scroll; the trending looks ask directly and share the same pages.
   const loadMoreTrending = () => trendingPager(false)
   const loadMoreTrendingLook = () => trendingPager(true)
   // Jellyfin's title pages start over from the newest, so the snapshot's tiles come again and are skipped.
@@ -269,6 +273,7 @@ export function useHomeRails({
     trendingDetail,
     trailerPlayer,
     trendingItems,
+    allTrendingItems,
     isHiddenTrendingStatus,
     closeTrending,
     closeTrailer,
