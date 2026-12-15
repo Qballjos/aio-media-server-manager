@@ -24,6 +24,12 @@ logger = logging.getLogger(__name__)
 # Python process can take a minute on a busy NAS; a rebuilt venv has a new inode and is checked again.
 _IMPORTS_OK: set[tuple[str, int]] = set()
 
+# SABnzbd 4.x serves its UI with CherryPy, 5.x with Starlette/uvicorn: either web stack counts.
+_IMPORT_PROBE = (
+    "import sabctools, importlib.util as u; "
+    "assert u.find_spec('cherrypy') or u.find_spec('uvicorn')"
+)
+
 MANIFEST = AppManifest(
     name="sabnzbd",
     display_name="SABnzbd",
@@ -94,7 +100,7 @@ class SabnzbdApp(BaseApplication):
         if key in _IMPORTS_OK:
             return True
         probe = run_app_tool(
-            [str(python), "-c", "import sabctools, cherrypy"],
+            [str(python), "-c", _IMPORT_PROBE],
             capture_output=True,
             text=True,
         )
