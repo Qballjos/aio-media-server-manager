@@ -468,15 +468,11 @@ const sheet = ref(null)
 const sheetItem = computed(() =>
   sheet.value?.mode === 'widget' ? gridLayout.value.find((item) => item.id === sheet.value.id) || null : null,
 )
-/** Older looks the picker no longer offers (a new look replaces them) are not missing from Home. */
-const hiddenRetired = computed(() => new Set(looks.hiddenRetiredIds(replacedWidgets.value)))
+/** What the picker offers, one id per entry: the count and the "On desktop" hints follow it exactly. */
 const missingIds = computed(() =>
-  GRID_IDS.filter(
-    (id) =>
-      !replacedWidgets.value.includes(id) &&
-      !hiddenRetired.value.has(id) &&
-      !gridLayout.value.some((item) => item.id === id),
-  ),
+  pickerCategories.value
+    .flatMap((category) => category.entries.map((entry) => entry.id))
+    .filter((id) => !gridLayout.value.some((item) => item.id === id)),
 )
 const elsewhere = computed(() => {
   const out = {}
