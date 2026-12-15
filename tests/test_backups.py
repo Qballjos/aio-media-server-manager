@@ -514,3 +514,10 @@ async def test_scheduled_backup_waits_for_window_end_not_quiet_end(
     _clock(monkeypatch, datetime(2026, 12, 5, 7, 30, tzinfo=utc))
     assert await jobs.tick() == "backed_up"
     assert events.count("create") == 1
+
+
+def test_holyarrs_snapshot_skips_artwork_and_its_own_backups(tmp_path):
+    manager = BackupManager(_settings(tmp_path))
+    assert manager.is_excluded("holyarrs/artwork/a.jpg")
+    assert manager.is_excluded("holyarrs/backups/old.tar.gz")
+    assert not manager.is_excluded("holyarrs/holyarrs.db")

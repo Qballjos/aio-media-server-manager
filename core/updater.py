@@ -95,6 +95,8 @@ class ApplicationUpdater:
             snapshot = await asyncio.to_thread(
                 self.backups.snapshot_application, plugin.name
             )
+            # The snapshot can take minutes; make sure nothing (a watchdog, a user) restarted the app meanwhile.
+            await supervisor.stop(plugin.name)
             step("Setting the current version aside…")
             await asyncio.to_thread(_set_aside, plugin.install_dir, previous_install)
         except Exception as exc:
@@ -122,6 +124,7 @@ class ApplicationUpdater:
             if start_after and plugin.manifest.daemon:
                 step(f"Starting {label}…")
                 try:
+                    await supervisor.stop(plugin.name)
                     await supervisor.start(
                         name=plugin.name,
                         cmd=plugin.start_command(),

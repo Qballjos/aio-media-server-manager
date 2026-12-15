@@ -68,6 +68,9 @@ _SKIP_DIR_NAMES = {
 _APP_SKIP_DIR_NAMES = {
     "jellyfin": {"metadata", "keyframes", "attachments", "subtitles"},
     "plex": {"media", "metadata", "codecs", "updates"},
+    # HolyArrs' poster cache is rebuilt on demand and its own backups folder is a copy of its data;
+    # together they made a pre-update snapshot ~5 GB and several minutes on a NAS.
+    "holyarrs": {"artwork", "backups"},
 }
 # Runtime / rebuildable names that must never be archived.
 _SKIP_FILE_NAMES = {"logs.db", "ipc-socket"}

@@ -611,11 +611,11 @@ class VpnRoutingMixin:
                     (result.stderr or "")[:160],
                 )
                 return
-        logger.info(
-            "VPN uid %s DNS redirected to %s; other apps keep the container resolver.",
-            VPN_APP_UID,
-            _VPN_UID_DNS,
-        )
+            logger.info(
+                "VPN uid %s DNS redirected to %s; other apps keep the container resolver.",
+                VPN_APP_UID,
+                _VPN_UID_DNS,
+            )
 
     def _clear_uid_dns_redirect(self) -> None:
         helper = self._host_iptables
