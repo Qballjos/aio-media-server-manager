@@ -114,12 +114,8 @@ const fit = computed(() => {
     return { cols, rowH, tileW }
   }
   if (props.look === 'trendMosaic') {
-    // Tall tiles (2:3): four columns, or two on a narrow box. The first title spans two by two.
-    const cols = W >= 360 ? 4 : 2
-    const cw = (W - GAP * (cols - 1)) / cols
-    const rows = Math.max(1, Math.round((H + GAP) / (cw * 1.5 + GAP)))
-    const rowH = (H - GAP * (rows - 1)) / rows
-    return { cols, cw, rowH, big: cols >= 2 && rows >= 2 }
+    // Masonry: columns of about 120 px, no gaps. Tiles keep their own ratio, so the columns end ragged.
+    return { cols: Math.max(2, Math.round(W / 120)) }
   }
   if (props.look === 'newBanners') {
     // Banners keep 16:9 and follow the width; when the box is too short they follow the height instead.
@@ -145,10 +141,26 @@ const gridStyle = computed(() => {
       gridAutoRows: `${f.rowH}px`,
     }
   }
-  return {
-    gridTemplateColumns: `repeat(${f.cols}, ${f.cw}px)`,
-    gridAutoRows: `${f.rowH}px`,
-  }
+  return {}
+})
+
+// Mosaic: posters (2:3) and banners (16:9) mixed. Every third title with a wide image is a banner; each tile goes
+// to the currently shortest column, so the columns stay level without gaps or borders.
+const BANNER_ART = ['banner', 'backdrop', 'hero']
+const mosaicCols = computed(() => {
+  const n = fit.value?.cols || 2
+  const cols = Array.from({ length: n }, () => ({ h: 0, tiles: [] }))
+  props.items.forEach((item, i) => {
+    const wide = art(item, BANNER_ART)
+    const tall = art(item, ['poster'])
+    const banner = !!wide && (!tall || i % 3 === 2)
+    const src = banner ? wide : tall || wide
+    const ratio = banner ? 9 / 16 : 3 / 2
+    const col = cols.reduce((m, c) => (c.h < m.h ? c : m), cols[0])
+    col.h += ratio
+    col.tiles.push({ item, src, ratio })
+  })
+  return cols
 })
 // Top 10: the width sets the tile size, so a whole number of rank-and-poster pairs fills the row exactly.
 const topFit = computed(() => {
@@ -412,21 +424,23 @@ onBeforeUnmount(() => ro?.disconnect())
 
       <!-- Trending: one large poster with small ones around it. Whole rows only. -->
       <div v-else-if="look === 'trendMosaic'" class="hm-wrap">
-        <div ref="scroller" class="hm-scroll hm-scroll--cue hm-mosaic" :style="gridStyle" tabindex="0" role="group" :aria-label="$t('Scroll for more')" @scroll="onScroll">
-          <button
-            v-for="(item, i) in items"
-            :key="item.key"
-            type="button"
-            class="hm-mtile"
-            :class="{ 'is-big': i === 0 && fit?.big }"
-            :title="item.title"
-            :aria-label="item.title"
-            @click="open(item, $event)"
-          >
-            <img v-if="art(item, POSTER)" :src="art(item, POSTER)" alt="" loading="lazy" decoding="async" class="hm-img" @error="fail" />
-            <span v-else class="hm-ph">{{ item.title }}</span>
-            <span class="hm-tt"><strong>{{ item.title }}</strong><span v-if="metaOf(item)">{{ metaOf(item) }}</span></span>
-          </button>
+        <div ref="scroller" class="hm-scroll hm-scroll--cue hm-mosaic" tabindex="0" role="group" :aria-label="$t('Scroll for more')" @scroll="onScroll">
+          <div v-for="(col, c) in mosaicCols" :key="c" class="hm-mcol">
+            <button
+              v-for="tile in col.tiles"
+              :key="tile.item.key"
+              type="button"
+              class="hm-mtile"
+              :style="{ aspectRatio: 1 / tile.ratio }"
+              :title="tile.item.title"
+              :aria-label="tile.item.title"
+              @click="open(tile.item, $event)"
+            >
+              <img v-if="tile.src && !failed.has(tile.src)" :src="tile.src" alt="" loading="lazy" decoding="async" class="hm-img" @error="fail" />
+              <span v-else class="hm-ph">{{ tile.item.title }}</span>
+              <span class="hm-tt"><strong>{{ tile.item.title }}</strong><span v-if="metaOf(tile.item)">{{ metaOf(tile.item) }}</span></span>
+            </button>
+          </div>
         </div>
         <span class="hm-cue hm-cue--y" :class="{ 'is-on': more }" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg></span>
       </div>
@@ -922,24 +936,31 @@ onBeforeUnmount(() => ro?.disconnect())
   stroke-width: 3;
 }
 
-/* Trending: mosaic. Tracks are set in script; the large title spans two by two. */
+/* Trending: mosaic. Masonry columns without gaps; each tile keeps the ratio of its image. */
 .hm-mosaic {
-  display: grid;
-  justify-content: center;
-  align-content: start;
-  gap: 8px;
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
   padding: 0;
-  scroll-snap-type: y mandatory;
+}
+.hm-mcol {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 .hm-mtile {
-  scroll-snap-align: start;
-  border-radius: 10px;
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
   background: var(--bg-surface-elevated);
-  box-shadow: 0 6px 14px -8px rgb(0 0 0 / 0.6);
 }
-.hm-mtile.is-big {
-  grid-column: span 2;
-  grid-row: span 2;
+.hm-mtile .hm-img {
+  object-fit: cover;
 }
 
 @media (prefers-reduced-motion: reduce) {
