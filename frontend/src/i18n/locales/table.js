@@ -73,6 +73,7 @@ export const TABLE = {
   "Series premiere": ["Seriepremière", "Serienpremiere", "Première de la série"],
   "Season premiere": ["Seizoenspremière", "Staffelpremiere", "Première de la saison"],
   "Series finale": ["Seriefinale", "Serienfinale", "Finale de la série"],
+  "Premiere": ["Première", "Premiere", "Première"],
   "Season break": ["Seizoenspauze", "Staffelpause", "Pause de saison"],
   "Season {season}": ["Seizoen {season}", "Staffel {season}", "Saison {season}"],
   "S{season} · episodes {range}": ["S{season} · afleveringen {range}", "S{season} · Folgen {range}", "S{season} · épisodes {range}"],

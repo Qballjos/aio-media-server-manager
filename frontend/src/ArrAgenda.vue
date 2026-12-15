@@ -103,6 +103,14 @@ const FILTERS = [
   ['film', 'Movies'],
   ['missing', 'Missing'],
 ]
+const STATES = { have: 'In library', planned: 'Upcoming', missed: 'Missing' }
+// Season and series premieres share one icon, so the legend names them once.
+const MARKS = [
+  ['season-premiere', 'Premiere'],
+  ['season-finale', 'Season finale'],
+  ['series-finale', 'Series finale'],
+  ['midseason-finale', 'Season break'],
+]
 const KINDS = { digital: 'Digital release', physical: 'Disc release', cinema: 'In cinemas' }
 const kindText = (kind) => (KINDS[kind] ? t(KINDS[kind]) : kind)
 /** 1,2,3,4,6 -> "1–4, 6" */
@@ -176,11 +184,13 @@ const stillUrl = (item) => (typeof item.image === 'string' && item.image.trim() 
               <img v-if="stillUrl(item)" :src="stillUrl(item)" alt="" loading="lazy" decoding="async" @error="failedStills.add(item.image)" />
               <span v-else class="aa-placeholder" aria-hidden="true"></span>
               <em v-if="time(item)">{{ time(item) }}</em>
+              <i class="aa-line" :class="item.mark" role="img" :title="$t(STATES[item.mark])" :aria-label="$t(STATES[item.mark])"></i>
             </span>
             <span class="aa-title">
               <b :title="item.name">{{ item.name }}</b>
-              <CalendarMilestones :milestones="item.milestones" />
-              <i v-if="item.mark !== 'planned'" class="aa-dot" :class="item.mark" role="img" :title="item.mark === 'have' ? $t('In library') : $t('Missing')" :aria-label="item.mark === 'have' ? $t('In library') : $t('Missing')"></i>
+              <span class="aa-marks">
+                <CalendarMilestones :milestones="item.milestones" />
+              </span>
             </span>
             <small :title="detail(item)">{{ detail(item) }}</small>
           </a>
@@ -191,6 +201,7 @@ const stillUrl = (item) => (typeof item.image === 'string' && item.image.trim() 
       <span><i class="have"></i>{{ $t('In library') }}</span>
       <span><i class="planned"></i>{{ $t('Upcoming') }}</span>
       <span><i class="missed"></i>{{ $t('Missing') }}</span>
+      <span v-for="[mark, label] in MARKS" :key="mark"><CalendarMilestones :milestones="[mark]" />{{ $t(label) }}</span>
     </p>
   </article>
 </template>
@@ -389,7 +400,7 @@ const stillUrl = (item) => (typeof item.image === 'string' && item.image.trim() 
 }
 .aa-still em {
   position: absolute;
-  bottom: 5px;
+  bottom: 8px;
   left: 7px;
   z-index: 1;
   font-size: var(--text-kicker);
@@ -403,14 +414,21 @@ const stillUrl = (item) => (typeof item.image === 'string' && item.image.trim() 
   gap: 6px;
   min-width: 0;
 }
-.aa-dot {
+/* Marks sit at the right edge, centred on the title's first line. */
+.aa-marks {
+  display: flex;
   flex: none;
-  width: 9px;
-  height: 9px;
-  margin-top: 0.4em;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px rgb(0 0 0 / 25%);
-  opacity: 1;
+  align-items: center;
+  gap: 4px;
+  height: 1.25em;
+  margin-inline-start: auto;
+  font-size: var(--text-body);
+}
+.aa-line {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  height: 4px;
 }
 .aa-card small {
   overflow: hidden;
@@ -444,11 +462,13 @@ const stillUrl = (item) => (typeof item.image === 'string' && item.image.trim() 
   color: var(--muted);
   font-size: var(--text-kicker);
 }
+.aa-key > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .aa-key i {
-  display: inline-block;
   width: 14px;
   height: 4px;
-  margin-right: 6px;
-  vertical-align: middle;
 }
 </style>
