@@ -57,8 +57,6 @@ function metaOf(item) {
   return [year, type].filter(Boolean).join(' · ') || item?.line || ''
 }
 
-const reduced = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-
 function open(item, event) {
   emit('open', item, event)
 }
@@ -89,17 +87,19 @@ function measure() {
 // Vertical grids keep a strip free under them for the scroll cue, so no tile runs under the chevron.
 const CUE = 40
 const CUE_LOOKS = ['newPosters', 'newBanners', 'trendMosaic']
+// The cover in the middle is drawn this much larger; the height leaves room for it.
+const MID = 1.08
 const fit = computed(() => {
   const W = box.w
   const H = box.h - (CUE_LOOKS.includes(props.look) ? CUE : 0)
   if (!W || !H) return null
   if (props.look === 'newCarousel') {
     // Whole covers only: the smallest number that lets a cover fit the height, each spanning the strip exactly.
-    const S = W - 2 * 54.4
+    const S = W
     const G = 12
     let n = 1
     let w = S
-    while (n < 30 && w * 1.5 > H - 8) {
+    while (n < 30 && w * 1.5 * MID > H - 8) {
       n += 1
       w = (S - (n - 1) * G) / n
     }
@@ -225,13 +225,6 @@ function onScroll() {
   updateMid()
 }
 
-function step(dir) {
-  const el = scroller.value
-  const kids = el ? el.children : []
-  const target = kids[Math.min(kids.length - 1, Math.max(0, midIndex.value + dir))]
-  target?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' })
-}
-
 let ro = null
 watch(scroller, (el) => {
   ro?.disconnect()
@@ -297,12 +290,6 @@ onBeforeUnmount(() => ro?.disconnect())
             <span class="hm-tt"><strong>{{ item.title }}</strong><span v-if="metaOf(item)">{{ metaOf(item) }}</span></span>
           </button>
         </div>
-        <button type="button" class="hm-arrow hm-arrow--prev" :aria-label="$t('Previous cover')" @click="step(-1)">
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 6l-6 6 6 6" /></svg>
-        </button>
-        <button type="button" class="hm-arrow hm-arrow--next" :aria-label="$t('Next cover')" @click="step(1)">
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6" /></svg>
-        </button>
       </div>
 
       <!-- New: billboard with a poster row that changes it -->
@@ -676,31 +663,9 @@ onBeforeUnmount(() => ro?.disconnect())
   left: 50%;
   translate: -50% 0;
 }
-.hm-arrow {
-  position: absolute;
-  top: 50%;
-  z-index: 3;
-  translate: 0 -50%;
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 999px;
-  background: var(--bg-surface-elevated);
-  color: var(--text-main);
-  border: 1px solid var(--border-subtle);
-}
-.hm-arrow--prev {
-  left: 0.3rem;
-}
-.hm-arrow--next {
-  right: 0.3rem;
-}
 
-/* New: covers. The arrows sit in gutters beside the strip, so no cover slides under them. */
+/* New: covers. Scroll only; the strip fills the box. */
 .hm-cov {
-  left: 3.4rem;
-  right: 3.4rem;
   display: flex;
   align-items: center;
   justify-content: safe center;
@@ -716,12 +681,15 @@ onBeforeUnmount(() => ro?.disconnect())
   flex: 0 0 auto;
   border-radius: 16px;
   scroll-snap-align: center;
-  opacity: 0.9;
+  opacity: 0.85;
   box-shadow: 0 14px 26px -12px rgb(0 0 0 / 0.7);
-  transition: opacity 0.25s ease;
+  transition: opacity 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
 }
 .hm-cv.is-mid {
   opacity: 1;
+  z-index: 1;
+  transform: scale(1.08);
+  box-shadow: 0 20px 34px -10px rgb(0 0 0 / 0.85);
 }
 .hm-scroll--cue {
   bottom: 40px;
