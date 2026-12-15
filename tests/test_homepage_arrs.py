@@ -184,3 +184,31 @@ def test_calendar_rows_carry_banner_and_hero(monkeypatch):
 def test_art_only_passes_known_apps_and_files():
     assert ha.arrs_art("seerr", 1, "poster-250.jpg") == (None, "")
     assert ha.arrs_art("sonarr", 1, "../../config.xml") == (None, "")
+
+
+def _sonarr_ep(n, day="2026-12-20", season=2, finale=None):
+    return {
+        "airDateUtc": f"{day}T20:00:00Z", "seasonNumber": season, "episodeNumber": n, "title": f"E{n}",
+        "finaleType": finale, "hasFile": False,
+        "series": {"id": 1, "title": "Show", "titleSlug": "show",
+                   "seasons": [{"seasonNumber": 2, "statistics": {"totalEpisodeCount": 4}}]},
+    }
+
+
+def test_agenda_groups_episodes_and_marks_premiere_break_and_finale(monkeypatch):
+    def fake(app, path, params=None):
+        return [_sonarr_ep(1), _sonarr_ep(2), _sonarr_ep(3), _sonarr_ep(4, finale="midseason")] if app == "sonarr" else []
+
+    monkeypatch.setattr(ha, "_get", fake)
+    (item,) = ha.arrs_calendar({}, ha.date(2026, 12, 20), ha.date(2026, 12, 27))
+    assert item["episodes"] == [1, 2, 3, 4]
+    assert item["whole_season"] is True
+    assert item["milestones"] == ["season-premiere", "midseason-finale"]
+
+
+def test_agenda_partial_season_is_a_range_not_the_whole_season(monkeypatch):
+    monkeypatch.setattr(ha, "_get", lambda app, path, params=None: [_sonarr_ep(5), _sonarr_ep(6, finale="season")] if app == "sonarr" else [])
+    (item,) = ha.arrs_calendar({}, ha.date(2026, 12, 20), ha.date(2026, 12, 27))
+    assert item["whole_season"] is False
+    assert item["episodes"] == [5, 6]
+    assert item["milestones"] == ["season-finale"]
