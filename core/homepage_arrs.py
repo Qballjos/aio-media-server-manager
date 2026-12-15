@@ -129,6 +129,28 @@ def arrs_new(web: dict[str, str], page: int = 1) -> tuple[list[dict[str, Any]], 
     return out, not found
 
 
+def _season_total(series: dict[str, Any], season: Any) -> int:
+    """How many episodes the series has in this season (0 when Sonarr does not say)."""
+    for entry in series.get("seasons") or []:
+        if isinstance(entry, dict) and entry.get("seasonNumber") == season:
+            stats = entry.get("statistics") or {}
+            return int(stats.get("totalEpisodeCount") or stats.get("episodeCount") or 0)
+    return 0
+
+
+def _episode_milestones(rows: list[dict[str, Any]]) -> list[str]:
+    """First episode of a season or series, and last episode of a season or series, or a mid-season break."""
+    marks: list[str] = []
+    for row in rows:
+        season, episode = row.get("seasonNumber"), row.get("episodeNumber")
+        if episode == 1 and isinstance(season, int) and season > 0:
+            marks.append("series-premiere" if season == 1 else "season-premiere")
+        finale = row.get("finaleType")
+        if finale in ("season", "series", "midseason"):
+            marks.append(f"{finale}-finale")
+    return list(dict.fromkeys(marks))
+
+
 def arrs_calendar(web: dict[str, str], start: date, end: date) -> list[dict[str, Any]]:
     """Episodes (one item per series and day) and digital or disc releases between two dates, in time order."""
     items: list[dict[str, Any]] = []
@@ -144,11 +166,16 @@ def arrs_calendar(web: dict[str, str], start: date, end: date) -> list[dict[str,
     for rows in groups.values():
         rows.sort(key=lambda row: row.get("airDateUtc") or "")
         first, series = rows[0], rows[0]["series"]
+        numbers = sorted({row["episodeNumber"] for row in rows if isinstance(row.get("episodeNumber"), int)})
+        total = _season_total(series, first.get("seasonNumber"))
         art = _art(series.get("images"), "sonarr", series.get("id"))
         items.append({
             "name": series.get("title") or "", "kind": "episode", "season": first.get("seasonNumber"),
             "episode": first.get("episodeNumber"),
             "count": len(rows),
+            "episodes": numbers if len(rows) > 1 else [],
+            "whole_season": bool(total and len(numbers) >= total and first.get("seasonNumber")),
+            "milestones": _episode_milestones(rows),
             "episode_name": (first.get("title") or "") if len(rows) == 1 else f"{len(rows)} episodes",
             "network": series.get("network") or "", "date": first["airDateUtc"], "air_day": "", "timed": True,
             "poster": art.get("poster", ""), "image": art.get("fanart", ""), "banner": art.get("banner", ""),

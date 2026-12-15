@@ -249,7 +249,7 @@ def _parse_sonarr_calendar(data: Any) -> list[dict[str, Any]]:
         if episode == 1 and season is not None and season > 0:
             milestones.append("series-premiere" if season == 1 else "season-premiere")
         finale_type = row.get("finaleType")
-        if finale_type in ("season", "series"):
+        if finale_type in ("season", "series", "midseason"):
             milestones.append(f"{finale_type}-finale")
         items.append(
             {

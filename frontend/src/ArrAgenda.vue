@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { apiJson } from './api.js'
 import { regionLocale } from './regionLocale.js'
+import CalendarMilestones from './CalendarMilestones.vue'
 
 // Sonarr and Radarr as a strip of days that scrolls sideways: each day has a bar (in the library, to come, aired
 // without a file) and its releases with a still. Four weeks come with the feed; the strip asks for the next four
@@ -104,12 +105,24 @@ const FILTERS = [
 ]
 const KINDS = { digital: 'Digital release', physical: 'Disc release', cinema: 'In cinemas' }
 const kindText = (kind) => (KINDS[kind] ? t(KINDS[kind]) : kind)
-const detail = (item) =>
-  item.kind === 'episode'
-    ? item.count > 1
-      ? item.episode_name
-      : `S${item.season}E${item.episode}${item.episode_name ? ` · ${item.episode_name}` : ''}`
-    : kindText(item.kind)
+/** 1,2,3,4,6 -> "1–4, 6" */
+const ranges = (numbers) => {
+  const out = []
+  for (const n of numbers) {
+    const last = out[out.length - 1]
+    if (last && n === last[1] + 1) last[1] = n
+    else out.push([n, n])
+  }
+  return out.map(([a, b]) => (a === b ? a : `${a}–${b}`)).join(', ')
+}
+const detail = (item) => {
+  if (item.kind !== 'episode') return kindText(item.kind)
+  if (item.count <= 1) return `S${item.season}E${item.episode}${item.episode_name ? ` · ${item.episode_name}` : ''}`
+  if (item.whole_season) return t('Season {season}', { season: item.season })
+  return item.episodes?.length
+    ? t('S{season} · episodes {range}', { season: item.season, range: ranges(item.episodes) })
+    : item.episode_name
+}
 const time = (item) =>
   item.timed ? item.at.toLocaleTimeString(regionLocale(), { hour: '2-digit', minute: '2-digit' }) : ''
 const weekday = (date) => date.toLocaleDateString(regionLocale(), { weekday: 'short' })
@@ -166,6 +179,7 @@ const stillUrl = (item) => (typeof item.image === 'string' && item.image.trim() 
             </span>
             <span class="aa-title">
               <b :title="item.name">{{ item.name }}</b>
+              <CalendarMilestones :milestones="item.milestones" />
               <i v-if="item.mark !== 'planned'" class="aa-dot" :class="item.mark" role="img" :title="item.mark === 'have' ? $t('In library') : $t('Missing')" :aria-label="item.mark === 'have' ? $t('In library') : $t('Missing')"></i>
             </span>
             <small :title="detail(item)">{{ detail(item) }}</small>

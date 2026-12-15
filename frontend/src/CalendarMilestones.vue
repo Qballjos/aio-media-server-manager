@@ -6,6 +6,7 @@ const labels = {
   'season-premiere': 'Season premiere',
   'series-finale': 'Series finale',
   'season-finale': 'Season finale',
+  'midseason-finale': 'Season break',
 }
 </script>
 
@@ -24,6 +25,7 @@ const labels = {
       <circle cx="12" cy="12" r="11" />
       <path v-if="milestone.endsWith('-premiere')" d="M9 7v10l8-5Z" />
       <rect v-else-if="milestone === 'series-finale'" x="8" y="8" width="8" height="8" rx="1" />
+      <path v-else-if="milestone === 'midseason-finale'" d="M7 11h10v2H7z" />
       <path v-else d="M8 8h3v8H8z M13 8h3v8h-3z" />
     </svg>
   </span>
@@ -46,6 +48,9 @@ const labels = {
 }
 .cal-milestones .season-finale {
   color: #ffbc20;
+}
+.cal-milestones .midseason-finale {
+  color: #b79cff;
 }
 .cal-milestones .series-finale {
   color: #ff5b60;
