@@ -569,3 +569,15 @@ def test_disabling_power_save_restores_held_apps_at_once(tmp_path: Path, monkeyp
     assert res.status_code == 200
     assert restored == [True]
     assert power_state.is_quiet() is False
+
+
+def test_cleanup_after_update_is_returned_and_saved(tmp_path: Path, monkeypatch):
+    client, cfg = _client(tmp_path, monkeypatch)
+    headers = _auth_headers(client)
+    assert client.get("/api/settings", headers=headers).json()["cleanup_after_update"] is False
+    patched = client.patch(
+        "/api/settings", json={"cleanup_after_update": True}, headers=headers
+    )
+    assert patched.status_code == 200
+    assert patched.json()["cleanup_after_update"] is True
+    assert cfg.cleanup_after_update is True

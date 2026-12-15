@@ -268,6 +268,7 @@ def public_settings() -> dict[str, Any]:
         "bind_mounts_editable": False,
         "updates": _public_updates(),
         "backups": _public_backups(),
+        "cleanup_after_update": settings.cleanup_after_update,
         "power_save_enabled": settings.power_save_enabled,
         "power_save_start": settings.power_save_start,
         "power_save_end": settings.power_save_end,
