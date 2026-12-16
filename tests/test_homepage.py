@@ -1092,7 +1092,7 @@ def test_homepage_title_reads_series_ratings_and_season_states(tmp_path):
     assert detail["trailer"] == "https://www.youtube.com/watch?v=fromurl01"
     assert detail["can_request"] is True
     assert detail["genres"] == ["Drama"]
-    assert detail["backdrop"].endswith("/w780/b.jpg")
+    assert detail["backdrop"].endswith("/w1280/b.jpg")
     assert (detail["year"], detail["endYear"], detail["continuing"]) == ("2025", "2024", True)
     assert [(row["number"], row["state"]) for row in detail["seasons"]] == [
         (1, "library"),

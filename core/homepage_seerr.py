@@ -96,7 +96,7 @@ def homepage_title(
         "rtCritics": _score_percent(rt.get("criticsScore")),
         "rtAudience": _score_percent(rt.get("audienceScore")),
         "trailer": _seerr_trailer(data.get("relatedVideos")),
-        "backdrop": f"https://image.tmdb.org/t/p/w780{backdrop}" if backdrop else "",
+        "backdrop": f"https://image.tmdb.org/t/p/w1280{backdrop}" if backdrop else "",
         "genres": [
             str(genre["name"])
             for genre in data.get("genres") or []

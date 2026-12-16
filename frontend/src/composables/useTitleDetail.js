@@ -8,14 +8,28 @@ export function useTitleDetail() {
   const detail = ref(null)
   const loading = ref(false)
   const error = ref('')
+  const logo = ref('')
   let version = 0
 
-  async function load(media, url) {
+  /** The logo is extra: it may come late or not at all, and the card does not wait for it. */
+  async function loadLogo(url, current) {
+    try {
+      const res = await apiRequest(url)
+      const data = await readJson(res)
+      if (res.ok && current === version) logo.value = data.logo || ''
+    } catch (_) {
+      /* the title stays in letters */
+    }
+  }
+
+  async function load(media, url, logoUrl = '') {
     const current = ++version
     item.value = media
     detail.value = null
     error.value = ''
+    logo.value = ''
     loading.value = !!url
+    if (logoUrl) loadLogo(logoUrl, current)
     if (!url) return
     try {
       const res = await apiRequest(url, { signal: AbortSignal.timeout(12000) })
@@ -34,6 +48,7 @@ export function useTitleDetail() {
     version += 1
     item.value = null
     detail.value = null
+    logo.value = ''
   }
 
   const title = computed(() => detail.value?.title || item.value?.title || '')
@@ -61,5 +76,5 @@ export function useTitleDetail() {
     return out
   })
 
-  return { item, detail, loading, error, title, series, facts, load, clear }
+  return { item, detail, logo, loading, error, title, series, facts, load, clear }
 }

@@ -31,6 +31,7 @@ from core.homepage import (
     homepage_trending_top,
     seerr_catalog_details,
 )
+from core.title_art import title_logo
 
 router = APIRouter(prefix="/api/media-discovery", tags=["Media discovery"])
 TrendingFilter = Literal["all", "movie", "tv"]
@@ -622,6 +623,16 @@ def get_member_calendar(
         items = member_calendar(*request.state.media_account, token, start, end)
     response.headers["Cache-Control"] = "private, no-store"
     return {"items": items}
+
+
+@router.get("/titles/{kind}/{media_id}/logo")
+def member_title_logo(
+    request: Request,
+    kind: Literal["movie", "tv"],
+    media_id: Annotated[int, Path(gt=0)],
+):
+    auth_manager.authenticate_member_request(request)
+    return {"logo": title_logo(kind, media_id)}
 
 
 @router.get("/titles/{kind}/{media_id}")

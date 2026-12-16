@@ -13,7 +13,7 @@ const emit = defineEmits(['submitted', 'report-sent'])
 const { t } = useI18n()
 const card = ref(null)
 const title = useTitleDetail()
-const { item, detail, loading, error, series, facts } = title
+const { item, detail, logo, loading, error, series, facts } = title
 
 const mode = ref('request')
 const status = ref('')
@@ -48,7 +48,8 @@ function start(media, nextMode) {
   reportFailed.value = false
   reportSent.value = false
   description.value = ''
-  title.load(media, media.mediaId ? `/api/media-discovery/titles/${media.mediaType}/${media.mediaId}` : '')
+  const url = media.mediaId ? `/api/media-discovery/titles/${media.mediaType}/${media.mediaId}` : ''
+  title.load(media, url, url && `${url}/logo`)
   card.value.show()
 }
 
@@ -189,6 +190,7 @@ defineExpose({ open, details })
     :title="heading"
     :backdrop="detail?.backdrop || ''"
     :trailer="detail?.trailer || ''"
+    :logo="logo"
     :facts="reference && title.title.value ? [...facts, reference] : facts"
     :busy="submitting || reportBusy"
     @close="closed"

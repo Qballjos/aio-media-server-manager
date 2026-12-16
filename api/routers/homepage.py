@@ -38,6 +38,7 @@ from core.homepage_arrs import (
     homepage_arrs_new,
     homepage_arrs_soon,
 )
+from core.title_art import title_logo
 from core.homepage_holyarrs import holyarrs_art, homepage_holyarrs, homepage_holyarrs_page
 from core.integrations.holyarrs import HolyarrsError
 from core.homepage_other import homepage_other_downloads
@@ -143,6 +144,14 @@ async def get_homepage_status(request: Request) -> dict[str, Any]:
     host = request.url.hostname or "127.0.0.1"
     scheme = request.url.scheme or "http"
     return await asyncio.to_thread(homepage_status, host, scheme)
+
+
+@router.get("/title-logo", summary="Logo art for a title, from Radarr or Sonarr")
+async def get_title_logo(
+    request: Request, mediaType: str = "", mediaId: int = Query(0, ge=0)
+) -> dict[str, str]:
+    _ensure_authenticated(request)
+    return {"logo": await asyncio.to_thread(title_logo, mediaType, mediaId)}
 
 
 @router.get("/title", summary="Overview, ratings and trailer for one Seerr title")

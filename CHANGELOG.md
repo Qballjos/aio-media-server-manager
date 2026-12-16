@@ -26,7 +26,7 @@ Everything on `beta` since the last stable release (`bcd6d03`).
 
 ### Home
 
-- Titles open in one card with ratings, trailer, seasons and where to stream on your own services; administrators can change quality and folder while approving a request.
+- Titles open in one card with large artwork, the title's logo (from Radarr or Sonarr), ratings, trailer, seasons and where to stream on your own services; administrators can change quality and folder while approving a request.
 - Search shows posters while you type, for media users too. **Advanced** (administrators with Prowlarr) searches everything, with filters for category, resolution, indexer, seeders, file size, age and protocol.
 
 ### Security
