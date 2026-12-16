@@ -293,6 +293,7 @@ const showActions = computed(() => !props.member)
     <div class="hl-frame">
     <!-- Requests: three columns, stacked when the card is narrow -->
     <template v-if="look === 'reqPipeline'">
+      <h3 class="hl-look-title">{{ $t('Your requests') }}</h3>
       <p v-if="!list.length" class="hl-empty">{{ $t('Nothing here yet') }}</p>
       <div v-else class="hl-scroll hl-pipe" role="region" tabindex="0" :aria-label="$t('Request progress')" ref="scroller" @scroll="onScroll">
         <section v-for="col in columns" :key="col.id" class="hl-col" :data-stage="col.id">
@@ -323,6 +324,7 @@ const showActions = computed(() => !props.member)
 
     <!-- Requests as poster tiles with a status ribbon -->
     <template v-else-if="look === 'reqTiles'">
+      <h3 class="hl-look-title">{{ $t('Your requests') }}</h3>
       <p v-if="!list.length" class="hl-empty">{{ $t('Nothing here yet') }}</p>
       <div v-else class="hl-scroll hl-tiles" role="region" tabindex="0" :aria-label="$t('Poster tiles')" ref="scroller" :style="tilesStyle" @scroll="onScroll">
         <button v-for="item in list" :key="item.key" type="button" class="hl-tile" @click="open(item, $event)">
@@ -840,9 +842,13 @@ const showActions = computed(() => !props.member)
   line-height: 1.1;
   overflow-wrap: anywhere;
 }
-.hl-look-title {
+.hl-look .hl-frame > .hl-look-title {
+  flex: none;
+  margin-bottom: 0.5rem;
+}
+.hl-look .hl-look-title {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--text-strong);
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: -0.01em;

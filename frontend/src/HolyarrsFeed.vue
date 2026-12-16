@@ -139,21 +139,33 @@ watch(rail, () => nextTick(more))
 const extraAsks = ref([])
 const list = ref(null)
 let askObserver = null
-// Caps the list at a whole number of rows, so no request is cut in half at the bottom.
+// Shows a whole number of rows that fills the list exactly, so no request is cut in half and no strip stays empty.
 function fitWholeRows() {
   const el = list.value
   if (!el) return
   el.style.maxHeight = ''
+  el.style.gridAutoRows = ''
   const items = [...el.querySelectorAll('.hf-ask')]
   if (!items.length) return
   // Grid rows are found from the items' tops, so the cap ends at the bottom of a whole row of any column count.
   const top = el.getBoundingClientRect().top
+  const rows = new Set()
   let cap = 0
+  let rowH = 0
   for (const item of items) {
-    const bottom = item.getBoundingClientRect().bottom - top + el.scrollTop
-    if (bottom <= el.clientHeight + 0.5) cap = Math.max(cap, bottom)
+    const box = item.getBoundingClientRect()
+    const bottom = box.bottom - top + el.scrollTop
+    if (bottom <= el.clientHeight + 0.5) {
+      cap = Math.max(cap, bottom)
+      rows.add(Math.round(box.top))
+      rowH = Math.max(rowH, box.height)
+    }
   }
-  if (cap > 0) el.style.maxHeight = `${cap}px`
+  if (!cap) return
+  // Less than a row left over: share it out. More than that means the requests ran out, so rows keep their size.
+  const spare = el.clientHeight - cap
+  if (spare < rowH) el.style.gridAutoRows = `${rowH + spare / rows.size}px`
+  else el.style.maxHeight = `${cap}px`
 }
 watch(list, (el) => {
   askObserver?.disconnect()

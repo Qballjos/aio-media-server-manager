@@ -13,8 +13,7 @@ const props = defineProps({
 const emit = defineEmits(['open', 'more'])
 const { t: $t } = useI18n()
 
-// Widget titles: the labels homeLooks.js gives these looks in the picker. The posters, banners and billboard looks
-// have no separate title; their artwork and text carry the content.
+// Every look carries a title, so headings line up across Home.
 const TITLE = {
   newCarousel: 'Cover carousel',
   newSpotlight: 'Spotlight',
@@ -22,6 +21,9 @@ const TITLE = {
   trendTopTv: 'Top 10 series',
   trendMosaic: 'Mosaic',
   newBillboard: 'Billboard',
+  newPosters: 'Just added',
+  newBanners: 'Just added',
+  trendSpotlight: 'Trending',
 }
 const heading = computed(() => (TITLE[props.look] ? $t(TITLE[props.look]) : ''))
 
@@ -94,15 +96,8 @@ const fit = computed(() => {
   const H = box.h - (CUE_LOOKS.includes(props.look) ? CUE : 0)
   if (!W || !H) return null
   if (props.look === 'newCarousel') {
-    // Whole covers only: the smallest number that lets a cover fit the height, each spanning the strip exactly.
-    const S = W
-    const G = 12
-    let n = 1
-    let w = S
-    while (n < 30 && w * 1.5 * MID > H - 8) {
-      n += 1
-      w = (S - (n - 1) * G) / n
-    }
+    // The covers take the whole height; the neighbours run off the sides.
+    const w = Math.min((H - 8) / MID / 1.5, W)
     return { cw: w, ch: w * 1.5 }
   }
   if (props.look === 'newPosters') {
@@ -167,18 +162,9 @@ const topFit = computed(() => {
   if (!['trendTop', 'trendTopTv'].includes(props.look)) return null
   return topPairFit(box.w, box.h)
 })
-// The rail is clipped to its whole pairs (clip), so nothing of the next pair shows at rest.
 const topStyle = computed(() => {
   const f = topFit.value
-  if (!f) return {}
-  return {
-    '--hm-h': `${f.h}px`,
-    '--hm-num': `${f.num}px`,
-    left: `${(box.w - f.clip) / 2}px`,
-    right: 'auto',
-    width: `${f.clip}px`,
-    paddingRight: '0',
-  }
+  return f ? { '--hm-h': `${f.h}px`, '--hm-num': `${f.num}px` } : {}
 })
 const coverStyle = computed(() => {
   const f = fit.value
@@ -236,6 +222,22 @@ function onScroll() {
   check()
   updateMid()
 }
+
+// The carousel opens on its second cover, so there is one to see on both sides.
+watch(
+  () => fit.value?.cw,
+  (cw) => {
+    if (!cw || props.look !== 'newCarousel') return
+    nextTick(() => {
+      const el = scroller.value
+      const node = el?.children[1]
+      if (!node) return
+      el.scrollLeft = node.offsetLeft + node.offsetWidth / 2 - el.clientWidth / 2
+      updateMid()
+    })
+  },
+  { immediate: true },
+)
 
 let ro = null
 watch(scroller, (el) => {

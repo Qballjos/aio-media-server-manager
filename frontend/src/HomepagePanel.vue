@@ -725,17 +725,6 @@ const looksCalendar = computed(() => looks.calendarItems(lookCtx.value))
 const looksDownloads = computed(() => looks.downloadItems(snapshot.value.downloads))
 const missingLogos = ref({})
 const missingArt = ref({})
-// The picture behind the widget follows the stream that is swiped into view.
-const playingSlide = ref(0)
-const playingBackdrop = computed(() => {
-  const rows = homeStatus.value.playing
-  const row = rows[Math.min(playingSlide.value, rows.length - 1)]
-  return row ? artwork(row, missingArt.value) : ''
-})
-function onPlayingScroll(event) {
-  const el = event.target
-  if (el.clientWidth) playingSlide.value = Math.round(el.scrollLeft / el.clientWidth)
-}
 /** Items for each look that reads them. */
 const LOOK_ITEMS = {
   newCarousel: looksNew,
@@ -1993,11 +1982,7 @@ onUnmounted(() => {
             </article>
           </template>
           <template #playing>
-            <article
-              class="home-card glass-card home-card-playing"
-              :class="{ 'has-backdrop': playingBackdrop }"
-            >
-              <img v-if="playingBackdrop" class="np-bg" :src="playingBackdrop" alt="" aria-hidden="true" />
+            <article class="home-card glass-card home-card-playing">
               <header class="gh-head">
                 <h3>{{ $t('Now playing') }}</h3>
                 <span v-if="!homeStatus.playing.length" class="gh-status is-idle">{{
@@ -2015,7 +2000,6 @@ onUnmounted(() => {
                 :tabindex="homeStatus.playing.length > 1 ? 0 : undefined"
                 role="region"
                 :aria-label="$t('Now playing')"
-                @scroll.passive="onPlayingScroll"
               >
                 <div
                   v-for="(nowItem, index) in homeStatus.playing"

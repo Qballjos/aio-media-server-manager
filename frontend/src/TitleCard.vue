@@ -65,7 +65,7 @@ defineExpose({ show, close })
       @cancel="busy && $event.preventDefault()"
     >
       <div class="tc">
-        <header class="tc-hero">
+        <header class="tc-hero" :class="{ 'has-trailer': trailerId }">
           <img
             v-if="backdrop"
             :src="backdrop"
@@ -83,13 +83,17 @@ defineExpose({ show, close })
             v-if="trailerId"
             type="button"
             class="tc-trailer"
+            :aria-label="$t('Trailer')"
+            :title="$t('Trailer')"
             :aria-pressed="playing"
             @click="playing = !playing"
           >
-            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-              <path d="M7 4l13 8-13 8z" fill="currentColor" />
+            <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+              <path
+                d="M7 4.8c0-.9 1-1.5 1.8-1L20 11c.8.5.8 1.5 0 2L8.8 20.2c-.8.5-1.8-.1-1.8-1z"
+                fill="currentColor"
+              />
             </svg>
-            {{ $t('Trailer') }}
           </button>
           <div class="tc-hero-text">
             <h2>

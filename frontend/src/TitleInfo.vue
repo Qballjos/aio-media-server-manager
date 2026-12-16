@@ -2,6 +2,12 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { streamingUrl } from './streamingLinks.js'
+import tmdbMark from './assets/ratings/tmdb.svg'
+import imdbMark from './assets/ratings/imdb.svg'
+import criticsFresh from './assets/ratings/rt_fresh.svg'
+import criticsRotten from './assets/ratings/rt_rotten.svg'
+import audienceFresh from './assets/ratings/rt_aud_fresh.svg'
+import audienceRotten from './assets/ratings/rt_aud_rotten.svg'
 
 const props = defineProps({
   detail: { type: Object, default: null },
@@ -20,17 +26,21 @@ watch(
 )
 
 const text = computed(() => props.detail?.overview || props.overview)
+// Rotten Tomatoes shows another mark under 60%.
+const tomato = (fresh, rotten) => (score) => (score >= 60 ? fresh : rotten)
 const ratings = computed(() =>
   [
-    ['TMDB', props.detail?.voteAverage, false],
-    ['IMDb', props.detail?.imdb, false],
-    [`RT ${t('Critics')}`, props.detail?.rtCritics, true],
-    [`RT ${t('Audience')}`, props.detail?.rtAudience, true],
+    ['TMDB', props.detail?.voteAverage, () => tmdbMark, 'tmdb'],
+    ['IMDb', props.detail?.imdb, () => imdbMark, 'imdb'],
+    [`RT ${t('Critics')}`, props.detail?.rtCritics, tomato(criticsFresh, criticsRotten), 'rt'],
+    [`RT ${t('Audience')}`, props.detail?.rtAudience, tomato(audienceFresh, audienceRotten), 'rt'],
   ]
     .filter(([, score]) => score != null)
-    .map(([label, score, percent]) => ({
+    .map(([label, score, mark, kind]) => ({
       label,
-      value: percent ? `${score}%` : Number(score).toFixed(1),
+      kind,
+      mark: mark(score),
+      value: kind === 'rt' ? `${score}%` : Number(score).toFixed(1),
     })),
 )
 const providers = computed(() => props.detail?.streaming?.providers || [])
@@ -42,7 +52,8 @@ const providers = computed(() => props.detail?.streaming?.providers || [])
     <div v-if="ratings.length || providers.length" class="tc-scores">
       <ul v-if="ratings.length" class="tc-ratings" :aria-label="$t('Ratings')">
         <li v-for="row in ratings" :key="row.label">
-          <span>{{ row.label }}</span> <b>{{ row.value }}</b>
+          <img :src="row.mark" :alt="row.label" :title="row.label" :class="`is-${row.kind}`" />
+          <b>{{ row.value }}</b>
         </li>
       </ul>
       <!-- Only services that carry the title; the logo is the one link on the card. -->

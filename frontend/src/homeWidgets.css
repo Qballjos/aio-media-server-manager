@@ -181,7 +181,7 @@
 }
 .home-tile {
   /* Every poster card sizes its tiles from the card height alone, so cards side by side match. */
-  --tile-w: clamp(2.5rem, calc((100cqh - var(--rail-chrome)) * 2 / 3), 9.5rem);
+  --tile-w: clamp(2.5rem, calc((100cqh - var(--rail-chrome)) * 2 / 3), 14rem);
   flex: 0 0 var(--tile-w);
   width: var(--tile-w);
   display: flex;
@@ -644,5 +644,37 @@
 @container (max-width: 460px) {
   .home-rail-tools > .home-type-filter .ui-btn {
     padding: 0 0.6rem;
+  }
+}
+
+/* One inset and one heading line for every Home card, so titles and content line up across the grid. */
+.home-shell .home-card.glass-card:not(.is-bleed) {
+  padding: 1rem;
+}
+.home-shell .home-card.hm.is-bleed > .hm-head {
+  padding: 1rem 1rem 0;
+}
+/* Controls in a heading are taller than the line and centre on it. Phones keep their own layout, where they wrap. */
+@media (min-width: 720px) {
+  .home-shell .home-card.glass-card {
+    --rail-head-h: 1.35rem;
+  }
+  .home-shell .home-card.glass-card:not(.hm) {
+    gap: 0.5rem;
+  }
+  .home-shell .home-card:not(.is-bleed) > :is(.home-rail-head, .home-widget-head, .cal-head) {
+    flex: 0 0 auto;
+    height: 1.35rem;
+    align-items: center;
+    align-content: center;
+  }
+  .home-shell .home-card-playing > .np-scroll {
+    margin-top: 0;
+  }
+}
+/* With a mouse the heading controls are smaller, so they keep clear of the card edge and the content under them. */
+@media (min-width: 720px) and (pointer: fine) {
+  .home-shell .home-card > :is(.home-rail-head, .home-widget-head, .cal-head) {
+    --btn-h: 1.75rem;
   }
 }

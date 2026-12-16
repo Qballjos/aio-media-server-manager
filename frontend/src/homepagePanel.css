@@ -692,33 +692,12 @@ button.home-tile-link {
   scrollbar-width: none;
 }
 /* A blurred picture fills the tile; the card sits on it. */
-.home-card-playing {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-}
-.np-bg {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  filter: blur(6px) brightness(0.55);
-  transform: scale(1.06);
-  pointer-events: none;
-}
 .home-card-playing > .gh-head {
   display: flex;
   flex-direction: row;
   align-items: baseline;
   justify-content: flex-start;
   gap: 0.6rem;
-}
-.home-card-playing.has-backdrop .gh-head h3,
-.home-card-playing.has-backdrop .np-count {
-  color: #fff;
-  text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
 }
 .np-count {
   font-size: var(--text-kicker);
