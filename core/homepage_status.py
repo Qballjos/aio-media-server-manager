@@ -21,6 +21,7 @@ from core.integrations.jellyfin import jellyfin_auth_headers
 from core.integrations.plex import PlexClient
 from core.metrics import collect_metrics
 from core.settings import settings
+from core.viewer_location import add_places
 
 logger = logging.getLogger(__name__)
 
@@ -578,7 +579,7 @@ def homepage_status(host: str, scheme: str = "http") -> dict[str, Any]:
         return attention_items(snap, _display_names(snap), volumes)
 
     return {
-        "playing": _safe("playing", lambda: now_playing(host, scheme), []),
+        "playing": _safe("playing", lambda: add_places(now_playing(host, scheme)), []),
         "server": _safe(
             "server",
             lambda: server_summary(collect_metrics(), _boot_time(), time.time()),

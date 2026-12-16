@@ -1961,4 +1961,6 @@ export const TABLE = {
   "Sam": ["Sam", "Sam", "Sam"],
   "Show title {n}": ["Toon titel {n}", "Titel {n} anzeigen", "Afficher le titre {n}"],
   "{n}. {title}": ["{n}. {title}", "{n}. {title}", "{n}. {title}"],
+  "Show the city of remote viewers": ["Plaats van kijkers op afstand tonen", "Ort externer Zuschauer anzeigen", "Afficher la ville des spectateurs distants"],
+  "Sends their IP address to ipwho.is.": ["Stuurt hun IP-adres naar ipwho.is.", "Sendet ihre IP-Adresse an ipwho.is.", "Envoie leur adresse IP à ipwho.is."],
 }

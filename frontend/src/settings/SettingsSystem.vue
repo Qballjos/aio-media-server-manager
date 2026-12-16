@@ -89,6 +89,28 @@ function archName(arch) {
   </div>
   <div class="glass-card settings-card">
     <div class="settings-card-head">
+      <h3>{{ $t('Now playing') }}</h3>
+    </div>
+    <div class="ui-switch-row">
+      <div class="ui-switch-copy">
+        <strong>{{ $t('Show the city of remote viewers') }}</strong>
+        <span>{{ $t('Sends their IP address to ipwho.is.') }}</span>
+      </div>
+      <button
+        type="button"
+        class="ui-switch"
+        role="switch"
+        :aria-label="$t('Show the city of remote viewers')"
+        :aria-checked="snapshot.viewer_location_lookup ? 'true' : 'false'"
+        :disabled="saving"
+        @click="patchSettings({ viewer_location_lookup: !snapshot.viewer_location_lookup })"
+      >
+        <span class="ui-switch-thumb"></span>
+      </button>
+    </div>
+  </div>
+  <div class="glass-card settings-card">
+    <div class="settings-card-head">
       <h3>{{ $t('File permissions') }}</h3>
       <p>{{ $t('Saving PUID/PGID restarts running apps so new files stay owned correctly.') }}</p>
     </div>

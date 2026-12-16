@@ -46,6 +46,7 @@ _PERSISTED_KEYS = (
     "update_weekday",
     "update_day_of_month",
     "cleanup_after_update",
+    "viewer_location_lookup",
     "backup_schedule",
     "backup_time",
     "backup_weekday",
@@ -67,6 +68,7 @@ _FILE_WINS_KEYS = frozenset(
         "vpn_config_path",
         "cloudflare_tunnel_enabled",
         "cloudflared_auto_update",
+        "viewer_location_lookup",
     }
 )
 
@@ -91,6 +93,7 @@ _PERSISTED_ENV = {
     "update_weekday": ("AMM_UPDATE_WEEKDAY",),
     "update_day_of_month": ("AMM_UPDATE_DAY",),
     "cleanup_after_update": ("AMM_CLEANUP_AFTER_UPDATE",),
+    "viewer_location_lookup": ("AMM_VIEWER_LOCATION_LOOKUP",),
     "backup_schedule": ("AMM_BACKUP_SCHEDULE",),
     "backup_time": ("AMM_BACKUP_TIME",),
     "backup_weekday": ("AMM_BACKUP_WEEKDAY",),
@@ -329,6 +332,11 @@ class Settings(BaseSettings):
         description="Delete an app's pre-update settings snapshot once its update succeeded.",
         validation_alias="AMM_CLEANUP_AFTER_UPDATE",
     )
+    viewer_location_lookup: bool = Field(
+        default=False,
+        description="Send remote viewers' addresses to ipwho.is to show their city on Home.",
+        validation_alias="AMM_VIEWER_LOCATION_LOOKUP",
+    )
 
     # ------------------------------------------------------------------
     # Power save (quiet hours)
@@ -494,6 +502,7 @@ class Settings(BaseSettings):
             "update_weekday": self.update_weekday,
             "update_day_of_month": self.update_day_of_month,
             "cleanup_after_update": self.cleanup_after_update,
+            "viewer_location_lookup": self.viewer_location_lookup,
             "backup_schedule": self.backup_schedule,
             "backup_time": self.backup_time,
             "backup_weekday": self.backup_weekday,
