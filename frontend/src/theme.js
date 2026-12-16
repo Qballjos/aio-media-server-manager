@@ -15,6 +15,8 @@ let mediaQuery = null
 let mediaHandler = null
 /** First-run setup / wizard always follow OS theme until unlocked. */
 let lockedToSystem = false
+/** A style with one colour mode (Cinema is dark) shows it without touching the saved preference. */
+let forced = null
 
 function normalizePreference(value) {
   return PREFS.has(value) ? value : 'dark'
@@ -56,9 +58,14 @@ export function applyThemePreference(preference = getThemePreference()) {
     bindSystemListener('system')
     return applyResolvedTheme(resolveTheme('system'))
   }
-  const pref = normalizePreference(preference)
+  const pref = forced || normalizePreference(preference)
   bindSystemListener(pref)
   return applyResolvedTheme(resolveTheme(pref))
+}
+
+export function forceTheme(theme) {
+  forced = theme === 'dark' ? 'dark' : null
+  return applyThemePreference()
 }
 
 export function cacheThemePreference(preference) {
@@ -77,7 +84,6 @@ export function setThemePreference(preference) {
     bindSystemListener('system')
     return applyResolvedTheme(resolveTheme('system'))
   }
-  bindSystemListener(pref)
   return applyThemePreference(pref)
 }
 

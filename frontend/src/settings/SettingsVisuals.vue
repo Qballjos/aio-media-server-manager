@@ -2,13 +2,15 @@
 import { inject, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppearancePreview from './AppearancePreview.vue'
+import StylePicker from './StylePicker.vue'
+import { uiStyle } from '../uiStyle.js'
 import LanguageSelect from '../LanguageSelect.vue'
 import { THEME_OPTIONS } from '../theme.js'
 import { wallpaperCss } from '../background.js'
 import { GLASS_DEFAULTS, GLASS_RANGES, applyGlass, glass } from '../glass.js'
 import { THEMES } from '../themes.js'
 import { DISPLAY_SIZES, displaySize, setDisplaySize } from '../displaySize.js'
-import { saveGlassToProfile } from '../visualsProfile.js'
+import { saveGlassToProfile, saveStyleToProfile } from '../visualsProfile.js'
 import { ACCENT_PRESETS } from '../branding.js'
 
 const { t } = useI18n()
@@ -91,6 +93,12 @@ const GLASS_SLIDERS = [
     fmt: (v) => `${Math.round(v)} px`,
   },
 ]
+function chooseStyle(style) {
+  saveStyleToProfile(style).catch(() => {
+    error.value = t('Could not save visual preferences.')
+  })
+}
+
 let glassTimer = 0
 function tuneGlass(row, value) {
   chooseGlass(row.set(Number(value)))
@@ -114,8 +122,9 @@ function resetGlass() {
 </script>
 
 <template>
-  <AppearancePreview @select-glass="chooseGlass" />
-  <div class="glass-card settings-card">
+  <StylePicker @change="chooseStyle" />
+  <AppearancePreview v-if="uiStyle !== 'cinema'" @select-glass="chooseGlass" />
+  <div v-if="uiStyle !== 'cinema'" class="glass-card settings-card">
     <div class="settings-card-head">
       <span class="accent-badge">{{ $t('THEME') }}</span>
       <h3>{{ $t('Color mode') }}</h3>
@@ -155,7 +164,7 @@ function resetGlass() {
     </div>
     <LanguageSelect persist />
   </div>
-  <div class="glass-card settings-card">
+  <div v-if="uiStyle !== 'cinema'" class="glass-card settings-card">
     <div class="settings-card-head">
       <span class="accent-badge">{{ $t('THEMES') }}</span>
       <h3>{{ $t('Themes') }}</h3>
@@ -279,7 +288,7 @@ function resetGlass() {
       </button>
     </div>
   </div>
-  <div class="glass-card settings-card">
+  <div v-if="uiStyle !== 'cinema'" class="glass-card settings-card">
     <div class="settings-card-head">
       <span class="accent-badge">{{ $t('GLASS') }}</span>
       <h3>{{ $t('Background and transparency') }}</h3>

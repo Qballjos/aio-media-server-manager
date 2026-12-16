@@ -78,11 +78,14 @@ def homepage_art(
         plugin = catalog.get("plex")
         client = PlexClient(port=plugin.port, config_dir=plugin.config_dir)
         kind = {"Backdrop": "art", "Logo": "clearLogo"}.get(image, "thumb")
-        body, ctype, _err = hp._fetch_bytes(
-            f"{client.base_url}/library/metadata/{quote(ident, safe='')}/{kind}",
-            headers=client._headers(),
-            params={"width": str(fill_width), "height": str(fill_height)},
-        )
+        path = f"/library/metadata/{quote(ident, safe='')}/{kind}"
+        url = f"{client.base_url}{path}"
+        params = {"width": str(fill_width), "height": str(fill_height)}
+        if image == "Backdrop" and fill_width <= 256:
+            # Plex ignores a size on the picture itself; its transcoder makes the thumbnail.
+            url = f"{client.base_url}/photo/:/transcode"
+            params = {"url": path, "minSize": "1", **params}
+        body, ctype, _err = hp._fetch_bytes(url, headers=client._headers(), params=params)
         return body, ctype
     return None, ""
 

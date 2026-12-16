@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import Any, Optional
+from typing import Literal, Any, Optional
 from urllib.parse import quote, urlencode
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
@@ -120,6 +120,7 @@ class AuthStatusResponse(BaseModel):
     glass_blur: Optional[int] = None
     glass_depth: Optional[float] = None
     wallpaper_blur: Optional[int] = None
+    ui_style: Optional[str] = None
     passkey_available: Optional[bool] = None
 
 
@@ -154,6 +155,7 @@ def _empty_auth(*, setup_required: bool) -> dict:
         "glass_blur": None,
         "glass_depth": None,
         "wallpaper_blur": None,
+        "ui_style": None,
     }
 
 
@@ -655,6 +657,7 @@ async def delete_avatar(request: Request) -> dict:
 
 class VisualsPatch(BaseModel):
     theme: Optional[str] = None
+    ui_style: Optional[Literal["glass", "cinema"]] = None
     locale: Optional[str] = None
     wallpaper: Optional[str] = None
     homepage_widget_debug: Optional[bool] = None
@@ -674,7 +677,7 @@ async def patch_visuals(body: VisualsPatch, request: Request) -> dict:
     if all(value is None for value in body.model_dump().values()):
         raise HTTPException(
             status_code=422,
-            detail="Provide theme, locale, wallpaper, homepage_widget_debug, homepage_layout, homepage_hidden, homepage_sizes, homepage_grid or a glass_* value.",
+            detail="Provide ui_style, theme, locale, wallpaper, homepage_widget_debug, homepage_layout, homepage_hidden, homepage_sizes, homepage_grid or a glass_* value.",
         )
     if body.theme is not None and body.theme not in profile_mod.THEMES:
         raise HTTPException(
@@ -702,6 +705,7 @@ async def patch_visuals(body: VisualsPatch, request: Request) -> dict:
         glass_blur=body.glass_blur,
         glass_depth=body.glass_depth,
         wallpaper_blur=body.wallpaper_blur,
+        ui_style=body.ui_style,
     )
     return {"status": "ok", **visuals}
 

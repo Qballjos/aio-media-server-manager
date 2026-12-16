@@ -1558,3 +1558,60 @@ test.describe('Recommended settings', () => {
     expect(calls).toEqual(['apply:arr.loglevel.info.sonarr', 'dismiss:arr.folder_names.plex.radarr'])
   })
 })
+
+test.describe('cinema style', () => {
+  // The service worker would answer around the held request below.
+  test.use({ serviceWorkers: 'block' })
+
+  test('choosing the cinema style shows the header and switching back restores the wallpaper', async ({ page }) => {
+    const flow = new SetupFlow(page)
+    await flow.complete()
+    await expect(page.locator('.wallpaper')).toHaveCount(1)
+
+    await flow.settings('visuals')
+    await page.getByRole('button', { name: 'Cinema', exact: true }).click()
+    await expect(page.locator('html')).toHaveAttribute('data-style', 'cinema')
+    await page.goto('/#/')
+    const header = page.locator('.cinema-header')
+    await expect(header.getByRole('heading', { name: 'Synthetic Premiere', exact: true })).toBeVisible()
+    await expect(header.getByRole('searchbox', { name: 'Search', exact: true })).toBeVisible()
+    await expect(page.locator('.cinema-status')).toBeVisible()
+    await expect(page.locator('.wallpaper')).toHaveCount(0)
+    // The picture's hue becomes the accent.
+    await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--cinema-h'))).not.toBe('')
+    await assertFitsViewport(page)
+
+    // The greeting ends above the title; a tall logo must not run through it.
+    const space = await header.evaluate(
+      (node) =>
+        node.querySelector('.cinema-title').getBoundingClientRect().top -
+        node.querySelector('.home-hero-title').getBoundingClientRect().bottom,
+    )
+    expect(space).toBeGreaterThanOrEqual(0)
+
+    // A notice above the header (VPN waiting, an error) stays readable: the artwork does not slide over it.
+    const gap = await header.evaluate((node) => {
+      const notice = document.createElement('p')
+      notice.textContent = 'Synthetic notice'
+      node.before(notice)
+      const space = node.getBoundingClientRect().top - notice.getBoundingClientRect().bottom
+      notice.remove()
+      return space
+    })
+    expect(gap).toBeGreaterThanOrEqual(0)
+
+    // A media server that does not answer leaves no empty band behind.
+    await page.route('**/api/homepage/cinema', () => {})
+    await page.reload()
+    await expect(header).toHaveClass(/is-plain/, { timeout: 8000 })
+    await expect(header.getByRole('searchbox', { name: 'Search', exact: true })).toBeVisible()
+    await page.unroute('**/api/homepage/cinema')
+
+    await flow.settings('visuals')
+    await page.getByRole('button', { name: 'Liquid Glass', exact: true }).click()
+    await page.goto('/#/')
+    await expect(page.locator('.cinema-header')).toHaveCount(0)
+    await expect(page.locator('.wallpaper')).toHaveCount(1)
+    await expect(page.getByRole('searchbox', { name: 'Search', exact: true })).toBeVisible()
+  })
+})

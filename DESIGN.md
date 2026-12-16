@@ -58,6 +58,17 @@ One dialog for a film or series: looking, requesting, reviewing a request and fo
 - Administrators with Prowlarr get **Advanced** inside the field. It switches to "Search all": releases as a list, searched on Enter or a category change, with filters applied in the browser. Release names wrap and are never cut off.
 - On a phone an open search fills the screen. The `.home-search` element goes to the top layer as a popover, so the field keeps focus and grid transforms cannot trap it. Filters open as a bottom sheet there.
 
+### Cinema style
+
+A second style next to Liquid Glass, chosen on Appearance (`data-style="cinema"`, `frontend/src/cinema.css`). Widgets keep their code, so fixes and new widgets arrive in both.
+
+- Dark only: solid surfaces tinted by one hue, no blur, no wallpaper. Liquid Glass, its themes, wallpapers and saved settings stay as they are.
+- Only the hue comes from the picture: accent `oklch(0.8 0.125 h)`, text on it `oklch(0.17 0.03 h)`. It is never saved and never sets `--color-primary*`, status colours, danger buttons or the focus ring. A picture without colour keeps the previous hue.
+- Header (`CinemaHeader.vue`): six newest titles with a backdrop, nine seconds each, fetched once per visit. Rolling stops when the tab is hidden, while the pointer or keyboard focus is on it, and with reduced motion. Without a server or titles it is just greeting and search.
+- Greeting and search move into the header; their grid places are skipped, not deleted. The administrator's status strip is fixed below it and is not a grid widget.
+- A media account's header uses that account's own token for titles and artwork, cached privately and tied to the session (`Vary`). Never use the administrator's artwork route for it.
+- Sign-in shows no library artwork. Other pages only take the surfaces and accent.
+
 ## Controls, copy and behavior
 
 - Reuse `.ui-input`, `.ui-btn`, `.ui-btn-primary`, `.ui-btn-ghost` and `.ui-switch`. Shared control changes belong in the shared stylesheet, not isolated scoped overrides.

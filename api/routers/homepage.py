@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from api.routers.media_users import _client as _seerr_client
 from core.auth import auth_manager
+from core.cinema import admin_titles
 from core.integrations.streaming import ADMIN_STREAMING_ACCOUNT, streaming_availability
 from core.tv_devices import is_tv_request
 from core.debug_access import require_local_or_session
@@ -212,6 +213,14 @@ async def get_homepage_recent(
     host = request.url.hostname or "127.0.0.1"
     scheme = request.url.scheme or "http"
     return await asyncio.to_thread(homepage_recent, host, page, scheme, mediaType)
+
+
+@router.get("/cinema", summary="Newest titles with artwork for the Cinema header")
+async def get_homepage_cinema(request: Request, response: Response) -> dict[str, Any]:
+    auth_manager.authenticate_request(request)
+    response.headers["Cache-Control"] = "private, no-store"
+    host = request.url.hostname or "127.0.0.1"
+    return {"items": await asyncio.to_thread(admin_titles, host, request.url.scheme or "http")}
 
 
 @router.get("/art", summary="Poster or backdrop image for Home rails")
