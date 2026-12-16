@@ -66,7 +66,7 @@ def homepage_art(
                 "quality": "90",
             },
         )
-        if error == "HTTP 404" and image != "Primary":
+        if error == "HTTP 404" and image in ("Backdrop", "Thumb"):
             # Keep a full-resolution poster when this title has no landscape art.
             body, ctype, _error = hp._fetch_bytes(
                 base + "Primary",
@@ -77,8 +77,9 @@ def homepage_art(
     if source == "plex" and catalog.has("plex") and "plex" in running:
         plugin = catalog.get("plex")
         client = PlexClient(port=plugin.port, config_dir=plugin.config_dir)
+        kind = {"Backdrop": "art", "Logo": "clearLogo"}.get(image, "thumb")
         body, ctype, _err = hp._fetch_bytes(
-            f"{client.base_url}/library/metadata/{quote(ident, safe='')}/{'art' if image == 'Backdrop' else 'thumb'}",
+            f"{client.base_url}/library/metadata/{quote(ident, safe='')}/{kind}",
             headers=client._headers(),
             params={"width": str(fill_width), "height": str(fill_height)},
         )

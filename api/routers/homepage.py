@@ -200,7 +200,7 @@ async def homepage_artwork(
     request: Request,
     source: str = "",
     item_id: str = "",
-    image: Literal["Primary", "Backdrop", "Thumb"] = "Primary",
+    image: Literal["Primary", "Backdrop", "Thumb", "Logo"] = "Primary",
     fillWidth: int = Query(240, ge=1, le=3840),
     fillHeight: int = Query(360, ge=1, le=2160),
 ) -> Response:
