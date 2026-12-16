@@ -9,6 +9,7 @@ from fastapi import HTTPException
 
 from applications.catalog import ApplicationCatalog
 from core.integrations.jellyfin import jellyfin_auth_headers
+from core.integrations.media_titles import jellyfin_titles, plex_titles
 
 _RECENT_PAGE_SIZE = 20
 
@@ -183,6 +184,30 @@ def recent_for_member(
     raise HTTPException(409, "This media server is not supported.")
 
 
+def cinema_for_member(
+    provider: str, server_id: str, account_id: str, token: str
+) -> list[dict]:
+    """The newest titles this account may see, for the Cinema header."""
+    base = f"http://127.0.0.1:{ApplicationCatalog().get(provider).port}"
+    try:
+        if provider == "jellyfin":
+            headers = _jellyfin_headers(base, server_id, token)
+            return jellyfin_titles(base, headers, account_id)
+        if provider == "plex":
+            headers, sections = _plex_sections(base, server_id, token)
+            return plex_titles(base, headers, sections)
+    except (
+        requests.RequestException,
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+        ET.ParseError,
+    ) as exc:
+        raise HTTPException(502, "Recently added media is temporarily unavailable.") from exc
+    raise HTTPException(409, "This media server is not supported.")
+
+
 def resume_for_member(
     provider: str, server_id: str, account_id: str, token: str
 ) -> list[dict]:
@@ -261,6 +286,41 @@ def resume_for_member(
 def poster_for_member(
     provider: str, server_id: str, account_id: str, token: str, item_id: str
 ) -> tuple[bytes, str]:
+    return art_for_member(provider, server_id, account_id, token, item_id)
+
+
+_JELLYFIN_ART = {
+    "primary": ("Primary", {"MaxWidth": 360, "MaxHeight": 540, "Format": "jpg"}),
+    "backdrop": ("Backdrop", {"MaxWidth": 1920, "Format": "jpg"}),
+    "logo": ("Logo", {"MaxWidth": 800}),
+}
+
+
+def _plex_art_path(row: dict, item_id: str, kind: str) -> tuple[str, dict]:
+    """The picture's own path when the server names one inside this title, else the plain one."""
+    name = {"primary": "thumb", "backdrop": "art", "logo": "clearLogo"}[kind]
+    path = f"/library/metadata/{item_id}/{name}"
+    if kind == "logo":
+        named = next(
+            (image.get("url") for image in row.get("Image", []) if image.get("type") == "clearLogo"),
+            None,
+        )
+    else:
+        named = row.get(name)
+    if isinstance(named, str) and re.fullmatch(rf"{path}(?:/[0-9]+)?", named):
+        path = named
+    return path, {"width": 1920, "height": 1080} if kind == "backdrop" else {}
+
+
+def art_for_member(
+    provider: str,
+    server_id: str,
+    account_id: str,
+    token: str,
+    item_id: str,
+    kind: str = "primary",
+) -> tuple[bytes, str]:
+    """One picture of a title, only after the server confirms this account may see the title."""
     port = ApplicationCatalog().get(provider).port
     base = f"http://127.0.0.1:{port}"
     missing = HTTPException(404, "Artwork not found.")
@@ -283,8 +343,8 @@ def poster_for_member(
                 for row in rows
             ):
                 raise missing
-            path = f"/Items/{item_id}/Images/Primary"
-            params = {"MaxWidth": 360, "MaxHeight": 540, "Format": "jpg"}
+            image_type, params = _JELLYFIN_ART[kind]
+            path = f"/Items/{item_id}/Images/{image_type}"
         elif provider == "plex" and re.fullmatch(r"[0-9]{1,20}", item_id):
             headers, sections = _plex_sections(base, server_id, token)
             metadata = _get(base, f"/library/metadata/{item_id}", headers).json()[
@@ -304,11 +364,7 @@ def poster_for_member(
             )
             if row is None:
                 raise missing
-            path = f"/library/metadata/{item_id}/thumb"
-            thumb = row.get("thumb")
-            if isinstance(thumb, str) and re.fullmatch(rf"{path}(?:/[0-9]+)?", thumb):
-                path = thumb
-            params = {}
+            path, params = _plex_art_path(row, item_id, kind)
         else:
             raise missing
         image = requests.get(
@@ -330,10 +386,11 @@ def poster_for_member(
                 "image/avif",
             ):
                 raise missing
+            limit = (6 if kind == "backdrop" else 2) * 1024 * 1024
             body = bytearray()
             for chunk in image.iter_content(chunk_size=65536):
                 body.extend(chunk)
-                if len(body) > 2 * 1024 * 1024:
+                if len(body) > limit:
                     raise missing
             return bytes(body), mime
         finally:

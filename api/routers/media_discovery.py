@@ -21,6 +21,8 @@ from core.integrations.streaming import streaming_availability
 from core.integrations.member_library import (
     member_inventory,
     poster_for_member,
+    art_for_member,
+    cinema_for_member,
     recent_for_member,
     resume_for_member,
 )
@@ -586,6 +588,35 @@ def member_recent(
     _add_member_play_links(request, provider, server_id, items)
     response.headers["Cache-Control"] = "no-store"
     return {"items": items, "has_more": has_more and page < 100}
+
+
+@router.get("/cinema")
+def member_cinema(request: Request, response: Response):
+    token = auth_manager.member_library_token(request)
+    provider, server_id, account_id = request.state.media_account
+    items = cinema_for_member(provider, server_id, account_id, token)
+    for item in items:
+        art = f"/api/media-discovery/cinema/art/{quote(item['id'], safe='')}"
+        item["backdropUrl"] = f"{art}/backdrop"
+        item["logoUrl"] = f"{art}/logo" if item.pop("hasLogo") else None
+    _add_member_play_links(request, provider, server_id, items)
+    response.headers["Cache-Control"] = "private, no-store"
+    return {"items": items}
+
+
+@router.get("/cinema/art/{item_id}/{kind}")
+def member_cinema_art(
+    request: Request,
+    item_id: Annotated[str, Path(max_length=36)],
+    kind: Literal["backdrop", "logo"],
+):
+    token = auth_manager.member_library_token(request)
+    body, media_type = art_for_member(*request.state.media_account, token, item_id, kind)
+    return Response(
+        body,
+        media_type=media_type,
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+    )
 
 
 @router.get("/recent/art/{item_id}")

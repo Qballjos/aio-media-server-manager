@@ -2,6 +2,7 @@
 
 from types import SimpleNamespace
 
+import pytest
 import requests
 from fastapi.testclient import TestClient
 
@@ -136,3 +137,128 @@ def test_cinema_route_is_for_the_administrator_only(tmp_path, monkeypatch, signe
     member = auth_manager.issue_member_token("jellyfin", "server-a", "42")
     refused = TestClient(app).get("/api/homepage/cinema", headers={"Authorization": f"Bearer {member}"})
     assert refused.status_code == 403
+
+
+ITEM = "a" * 32
+
+
+def _member_server(monkeypatch, provider, *, visible=True):
+    """A media server as one member sees it; records every call."""
+    from core.integrations import member_library
+
+    calls = []
+    monkeypatch.setattr(
+        member_library, "ApplicationCatalog", lambda: SimpleNamespace(get=lambda _: SimpleNamespace(port=8096))
+    )
+
+    def get(url, headers=None, params=None, **_):
+        path = url.split("8096", 1)[1]
+        calls.append((path, headers, params or {}))
+        if "/Images/" in path or "/art" in path or "/clearLogo" in path:
+            return SimpleNamespace(
+                status_code=200,
+                headers={"Content-Type": "image/jpeg"},
+                iter_content=lambda chunk_size: [b"picture"],
+                close=lambda: None,
+            )
+        if path == "/System/Info/Public":
+            return _reply({"Id": "server"})
+        if path == "/identity":
+            return SimpleNamespace(status_code=200, text='<MediaContainer machineIdentifier="server" />')
+        if path == "/library/sections":
+            return _reply({"MediaContainer": {"Directory": [{"key": "1", "type": "movie"}]}})
+        if provider == "jellyfin":
+            return _reply({"Items": [_jellyfin_row(ITEM)] if visible else []})
+        if path.startswith("/library/metadata/"):
+            row = _plex_row("10", 1) | {"librarySectionID": 1 if visible else 2}
+            return _reply({"MediaContainer": {"Metadata": [row]}})
+        return _reply({"MediaContainer": {"Metadata": [_plex_row("10", 1)]}})
+
+    monkeypatch.setattr(member_library.requests, "get", get)
+    return calls
+
+
+@pytest.mark.parametrize("provider", ["jellyfin", "plex"])
+def test_member_titles_use_the_member_token_and_user(monkeypatch, provider):
+    from core.integrations import member_library
+
+    calls = _member_server(monkeypatch, provider)
+
+    rows = member_library.cinema_for_member(provider, "server", "member", "viewer-token")
+
+    assert [row["title"] for row in rows] == ["Title " + (ITEM if provider == "jellyfin" else "10")]
+    for path, headers, params in calls:
+        if path != "/identity":
+            assert "viewer-token" in " ".join(headers.values()), path
+    if provider == "jellyfin":
+        assert any(params.get("UserId") == "member" for _, _, params in calls)
+
+
+@pytest.mark.parametrize("provider", ["jellyfin", "plex"])
+@pytest.mark.parametrize("kind", ["backdrop", "logo"])
+def test_member_is_refused_art_outside_their_libraries(monkeypatch, provider, kind):
+    from fastapi import HTTPException
+
+    from core.integrations import member_library
+
+    calls = _member_server(monkeypatch, provider, visible=False)
+    item = ITEM if provider == "jellyfin" else "10"
+
+    with pytest.raises(HTTPException) as refused:
+        member_library.art_for_member(provider, "server", "member", "viewer-token", item, kind)
+
+    assert refused.value.status_code == 404
+    assert not any("/Images/" in path or path.endswith(("/art/1", "/clearLogo")) for path, _, _ in calls)
+
+
+@pytest.mark.parametrize(
+    ("provider", "kind", "expected"),
+    [
+        ("jellyfin", "backdrop", f"/Items/{ITEM}/Images/Backdrop"),
+        ("jellyfin", "logo", f"/Items/{ITEM}/Images/Logo"),
+        ("plex", "backdrop", "/library/metadata/10/art/1"),
+        ("plex", "logo", "/library/metadata/10/clearLogo"),
+    ],
+)
+def test_member_art_reads_the_asked_picture(monkeypatch, provider, kind, expected):
+    from core.integrations import member_library
+
+    calls = _member_server(monkeypatch, provider)
+    item = ITEM if provider == "jellyfin" else "10"
+
+    assert member_library.art_for_member(provider, "server", "member", "viewer-token", item, kind)[0] == b"picture"
+    assert calls[-1][0] == expected
+
+
+def test_member_routes_are_private_and_bound_to_the_account(tmp_path, monkeypatch, signed_in):
+    from api.app import create_app
+    from api.routers import media_discovery
+    from core.auth import auth_manager
+
+    signed_in(TestClient(create_app()))
+    auth_manager.media_users.grant("jellyfin", "server-a", "42")
+    token = auth_manager.issue_member_token("jellyfin", "server-a", "42")
+    monkeypatch.setattr(auth_manager, "member_library_token", lambda request: (auth_manager.authenticate_member_request(request), "viewer-token")[1])
+    seen = []
+    monkeypatch.setattr(
+        media_discovery,
+        "cinema_for_member",
+        lambda *args: seen.append(args) or [{"id": ITEM, "title": "A", "mediaType": "movie", "year": 2025, "tmdbId": 1, "hasLogo": False}],
+    )
+    monkeypatch.setattr(media_discovery, "art_for_member", lambda *args: (b"picture", "image/jpeg"))
+    member = TestClient(create_app(), headers={"Authorization": f"Bearer {token}"})
+
+    reply = member.get("/api/media-discovery/cinema")
+    (row,) = reply.json()["items"]
+
+    assert seen == [("jellyfin", "server-a", "42", "viewer-token")]
+    assert row["backdropUrl"] == f"/api/media-discovery/cinema/art/{ITEM}/backdrop"
+    assert row["logoUrl"] is None and "hasLogo" not in row
+    assert row["playUrl"].endswith(f"/web/#/details?id={ITEM}")
+    assert reply.headers["cache-control"] == "private, no-store"
+    art = member.get(f"/api/media-discovery/cinema/art/{ITEM}/backdrop")
+    assert art.content == b"picture"
+    assert art.headers["cache-control"] == "private, no-store"
+    assert art.headers["x-content-type-options"] == "nosniff"
+    assert member.get(f"/api/media-discovery/cinema/art/{ITEM}/banner").status_code == 422
+    assert TestClient(create_app()).get("/api/media-discovery/cinema").status_code == 401
