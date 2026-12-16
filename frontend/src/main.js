@@ -8,6 +8,7 @@ import { i18n, initLocale } from './i18n/index.js'
 import { router } from './router'
 import { initPwaInstall } from './pwaInstall.js'
 import { initTheme } from './theme.js'
+import { initStyle } from './uiStyle.js'
 import { initWallpaper } from './background.js'
 import { initGlass } from './glass.js'
 import { initDisplaySize } from './displaySize.js'
@@ -15,6 +16,7 @@ import { initAccentFromCache, loadBranding } from './branding.js'
 
 const localeReady = initLocale()
 initTheme()
+initStyle()
 initGlass()
 initDisplaySize()
 initWallpaper()

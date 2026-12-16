@@ -1,6 +1,8 @@
 <script setup>
 import { computed, ref } from 'vue'
 import AppearancePreview from './AppearancePreview.vue'
+import StylePicker from './StylePicker.vue'
+import { applyStyle, uiStyle } from '../uiStyle.js'
 import LanguageSelect from '../LanguageSelect.vue'
 import { ACCENT_PRESETS, applyAccentColor, brandAccent, DEFAULT_ACCENT } from '../branding.js'
 import {
@@ -61,14 +63,15 @@ async function loadWallpaper(event) {
 </script>
 
 <template>
-  <AppearancePreview @select-glass="applyGlass" />
+  <StylePicker @change="applyStyle" />
+  <AppearancePreview v-if="uiStyle !== 'cinema'" @select-glass="applyGlass" />
   <div class="glass-card settings-card">
     <div class="settings-card-head">
       <h3>{{ $t('Language') }}</h3>
     </div>
     <LanguageSelect />
   </div>
-  <div class="glass-card settings-card">
+  <div v-if="uiStyle !== 'cinema'" class="glass-card settings-card">
     <div class="settings-card-head">
       <h3>{{ $t('Themes') }}</h3>
     </div>
@@ -104,7 +107,7 @@ async function loadWallpaper(event) {
       {{ expanded ? $t('Show fewer themes') : $t('Show all {count} themes', { count: THEMES.length }) }}
     </button>
   </div>
-  <div class="glass-card settings-card">
+  <div v-if="uiStyle !== 'cinema'" class="glass-card settings-card">
     <div class="settings-card-head">
       <h3>{{ $t('Color mode') }}</h3>
     </div>
@@ -140,7 +143,7 @@ async function loadWallpaper(event) {
       </button>
     </div>
   </div>
-  <div class="glass-card settings-card">
+  <div v-if="uiStyle !== 'cinema'" class="glass-card settings-card">
     <div class="settings-card-head">
       <h3>{{ $t('Background and transparency') }}</h3>
     </div>

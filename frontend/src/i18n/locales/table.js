@@ -255,6 +255,8 @@ export const TABLE = {
   'HIGH': ['HOOG', 'HOCH', 'ÉLEVÉ'],
   'Update': ['Bijwerken', 'Aktualisieren', 'Mettre à jour'],
   'View logs': ['Logboeken bekijken', 'Protokolle anzeigen', 'Voir les journaux'],
+  'Style': ['Stijl', 'Stil', 'Style'],
+  'Cinema has its own dark surfaces. Switch to Liquid Glass to change the theme, colour mode or glass.': ['Cinema heeft eigen donkere vlakken. Kies Liquid Glass om het thema, de kleurmodus of het glas te veranderen.', 'Cinema hat eigene dunkle Flächen. Wechsle zu Liquid Glass, um Thema, Farbmodus oder Glas zu ändern.', 'Cinema a ses propres surfaces sombres. Choisissez Liquid Glass pour changer le thème, le mode couleur ou le verre.'],
   'Display size': ['Weergavegrootte', 'Anzeigegröße', 'Taille d’affichage'],
   'Adjust text and spacing. Applies immediately and is saved only in this browser.': ['Pas tekst en tussenruimte aan. Werkt direct en wordt alleen in deze browser bewaard.', 'Text und Abstände anpassen. Wird sofort angewendet und nur in diesem Browser gespeichert.', 'Ajustez le texte et les espacements. Application immédiate, enregistrée uniquement dans ce navigateur.'],
   'Compact': ['Compact', 'Kompakt', 'Compact'],

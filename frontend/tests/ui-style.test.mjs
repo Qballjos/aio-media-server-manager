@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+// Vue looks for a document when it loads, so it loads before the stub below.
+await import('vue')
+
+const attrs = new Map()
+const cache = new Map()
+globalThis.document = {
+  documentElement: {
+    style: { setProperty: () => {} },
+    setAttribute: (name, value) => attrs.set(name, value),
+    getAttribute: (name) => attrs.get(name) ?? null,
+  },
+  querySelector: () => null,
+}
+globalThis.localStorage = {
+  getItem: (key) => cache.get(key) ?? null,
+  setItem: (key, value) => cache.set(key, String(value)),
+  removeItem: (key) => cache.delete(key),
+}
+
+const { getThemePreference, setThemePreference } = await import('../src/theme.js')
+const { applyStyle, getStylePreference, uiStyle } = await import('../src/uiStyle.js')
+
+test('cinema forces dark and leaving it restores the saved colour mode', () => {
+  setThemePreference('light')
+  applyStyle('cinema')
+  assert.equal(attrs.get('data-style'), 'cinema')
+  assert.equal(attrs.get('data-theme'), 'dark')
+  assert.equal(uiStyle.value, 'cinema')
+  assert.equal(getStylePreference(), 'cinema')
+  // Choosing a colour mode while Cinema is on is remembered but not shown.
+  setThemePreference('light')
+  assert.equal(attrs.get('data-theme'), 'dark')
+  applyStyle('glass')
+  assert.equal(attrs.get('data-style'), 'glass')
+  assert.equal(attrs.get('data-theme'), 'light')
+  assert.equal(getThemePreference(), 'light')
+})
+
+test('an unknown style is glass', () => assert.equal(applyStyle('x'), 'glass'))

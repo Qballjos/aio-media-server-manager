@@ -12,6 +12,7 @@ import {
 } from './background.js'
 import { setLocale } from './i18n/index.js'
 import { getThemePreference, setThemePreference } from './theme.js'
+import { applyStyle } from './uiStyle.js'
 import { applyGlass, glassProfileBody } from './glass.js'
 import { cacheHomepageWidgetDebug, readHomepageWidgetDebug } from './homepageDebug.js'
 
@@ -37,6 +38,11 @@ export async function saveLocaleToProfile(locale) {
 export async function saveThemeToProfile(theme) {
   setThemePreference(theme)
   return patchVisuals({ theme })
+}
+
+export async function saveStyleToProfile(style) {
+  applyStyle(style)
+  return patchVisuals({ ui_style: style })
 }
 
 export async function saveWallpaperToProfile(wallpaper) {

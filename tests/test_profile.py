@@ -303,3 +303,15 @@ def test_home_grid_keeps_up_to_sixty_widgets_per_size():
 
     assert len(kept) == 60
     assert kept[-1]["id"] == "w59"
+
+
+def test_ui_style_defaults_to_glass_and_round_trips(tmp_path: Path, monkeypatch):
+    client, _ = _client(tmp_path, monkeypatch)
+    headers = _auth_headers(client)
+
+    assert client.get("/api/auth/me", headers=headers).json()["ui_style"] == "glass"
+    saved = client.patch("/api/auth/visuals", json={"ui_style": "cinema"}, headers=headers)
+    assert saved.status_code == 200, saved.text
+    assert client.get("/api/auth/status").json()["ui_style"] == "cinema"
+    assert client.patch("/api/auth/visuals", json={"ui_style": "neon"}, headers=headers).status_code == 422
+    assert profile_mod.save_visual_preferences(ui_style="nonsense")["ui_style"] == "glass"

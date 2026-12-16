@@ -61,6 +61,7 @@ _DEFAULT_META: dict[str, Any] = {
     "locale": "",
     "wallpaper": "default",
     "wallpaper_image": None,
+    "ui_style": "glass",
     "homepage_widget_debug": False,
     "homepage_layout": [],
     "homepage_hidden": [],
@@ -173,6 +174,13 @@ def _normalize_theme(value: Any) -> str:
     return text if text in THEMES else "dark"
 
 
+UI_STYLES = frozenset({"glass", "cinema"})
+
+
+def _normalize_ui_style(value: Any) -> str:
+    return value if isinstance(value, str) and value in UI_STYLES else "glass"
+
+
 def _normalize_wallpaper(value: Any) -> str:
     text = str(value or "").strip().lower()
     return text if text in WALLPAPERS else "default"
@@ -194,6 +202,7 @@ def _load_meta() -> dict[str, Any]:
         meta["avatar"] = str(data["avatar"])
     meta["theme"] = _normalize_theme(data.get("theme", meta["theme"]))
     meta["locale"] = _normalize_locale(data.get("locale", meta.get("locale")))
+    meta["ui_style"] = _normalize_ui_style(data.get("ui_style"))
     meta["wallpaper"] = _normalize_wallpaper(data.get("wallpaper", meta["wallpaper"]))
     if data.get("wallpaper_image"):
         meta["wallpaper_image"] = str(data["wallpaper_image"])
@@ -212,6 +221,7 @@ def _save_meta(meta: dict[str, Any]) -> None:
     payload = {
         "avatar": meta.get("avatar") or None,
         "theme": _normalize_theme(meta.get("theme")),
+        "ui_style": _normalize_ui_style(meta.get("ui_style")),
         "locale": _normalize_locale(meta.get("locale")),
         "wallpaper": _normalize_wallpaper(meta.get("wallpaper")),
         "wallpaper_image": meta.get("wallpaper_image") or None,
@@ -263,6 +273,7 @@ def visual_preferences() -> dict[str, Any]:
     url = wallpaper_url()
     return {
         "theme": _normalize_theme(meta.get("theme")),
+        "ui_style": _normalize_ui_style(meta.get("ui_style")),
         "locale": _normalize_locale(meta.get("locale")),
         "wallpaper": _normalize_wallpaper(meta.get("wallpaper")),
         "wallpaper_url": url,
@@ -305,8 +316,11 @@ def save_visual_preferences(
     glass_blur: float | None = None,
     glass_depth: float | None = None,
     wallpaper_blur: float | None = None,
+    ui_style: str | None = None,
 ) -> dict[str, Any]:
     meta = _load_meta()
+    if ui_style is not None:
+        meta["ui_style"] = _normalize_ui_style(ui_style)
     if theme is not None:
         meta["theme"] = _normalize_theme(theme)
     if locale is not None:

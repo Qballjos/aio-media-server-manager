@@ -3,6 +3,7 @@
 import { ref } from 'vue'
 import { applyLocaleFromProfile } from './i18n/index.js'
 import { getThemePreference, setThemePreference } from './theme.js'
+import { applyStyle } from './uiStyle.js'
 import { applyHomepageWidgetDebugFromProfile, readHomepageWidgetDebug } from './homepageDebug.js'
 import { applyHomeLayoutFromProfile } from './homeLayout.js'
 import { applyGlassFromProfile } from './glass.js'
@@ -362,6 +363,9 @@ export function applyVisualsFromProfile(payload = {}) {
     setThemePreference(payload.theme)
   }
   applyLocaleFromProfile(payload.locale)
+  if (payload.ui_style) {
+    applyStyle(payload.ui_style)
+  }
   if (payload.wallpaper) {
     cacheWallpaperPreference(payload.wallpaper)
   }
