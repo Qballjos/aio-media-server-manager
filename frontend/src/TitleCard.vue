@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { youtubeIdFromUrl } from './trailer.js'
 import './titleCard.css'
 
@@ -8,6 +8,7 @@ const props = defineProps({
   title: { type: String, default: '' },
   backdrop: { type: String, default: '' },
   trailer: { type: String, default: '' },
+  logo: { type: String, default: '' },
   facts: { type: Array, default: () => [] },
   busy: Boolean,
 })
@@ -16,6 +17,23 @@ const emit = defineEmits(['close'])
 const dialog = ref(null)
 const playing = ref(false)
 const trailerId = computed(() => youtubeIdFromUrl(props.trailer))
+
+// The logo replaces the letters only once it has loaded, so a broken address changes nothing.
+const art = ref('')
+watch(
+  () => props.logo,
+  (url) => {
+    art.value = ''
+    if (!url) return
+    const image = new Image()
+    image.referrerPolicy = 'no-referrer'
+    image.onload = () => {
+      if (props.logo === url) art.value = url
+    }
+    image.src = url
+  },
+  { immediate: true },
+)
 
 function show() {
   playing.value = false
@@ -74,7 +92,10 @@ defineExpose({ show, close })
             {{ $t('Trailer') }}
           </button>
           <div class="tc-hero-text">
-            <h2>{{ title }}</h2>
+            <h2>
+              <img v-if="art" :src="art" :alt="title" class="tc-logo" referrerpolicy="no-referrer" />
+              <template v-else>{{ title }}</template>
+            </h2>
             <p v-if="facts.length" class="tc-facts">
               <span v-for="fact in facts" :key="fact">{{ fact }}</span>
             </p>

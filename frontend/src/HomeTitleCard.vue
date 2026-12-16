@@ -21,7 +21,7 @@ const props = defineProps({
 const { t } = useI18n()
 const card = ref(null)
 const title = useTitleDetail()
-const { item, detail, loading, error, series, facts } = title
+const { item, detail, logo, loading, error, series, facts } = title
 
 const mode = ref('view')
 const servers = ref([])
@@ -104,7 +104,11 @@ function start(media, nextMode) {
   problem.value = ''
   confirming.value = false
   const query = new URLSearchParams({ mediaType: media.mediaType || '', mediaId: media.mediaId || '' })
-  title.load(media, media.mediaId ? `/api/homepage/title?${query}` : '')
+  title.load(
+    media,
+    media.mediaId ? `/api/homepage/title?${query}` : '',
+    media.mediaId ? `/api/homepage/title-logo?${query}` : '',
+  )
   card.value.show()
   if (nextMode === 'review' || media.can_request) loadOptions(media, current)
 }
@@ -210,6 +214,7 @@ defineExpose({ open, review })
     :title="title.title.value"
     :backdrop="detail?.backdrop || ''"
     :trailer="detail?.trailer || ''"
+    :logo="logo"
     :facts="facts"
     :busy="busy"
     @close="closed"
