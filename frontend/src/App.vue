@@ -6,6 +6,7 @@ import LogsModal from './LogsModal.vue'
 import HealthModal from './HealthModal.vue'
 import AppSettingsModal from './AppSettingsModal.vue'
 import WallpaperLayer from './WallpaperLayer.vue'
+import { uiStyle } from './uiStyle.js'
 import AppLoader from './AppLoader.vue'
 import MediaAccountView from './MediaAccountView.vue'
 import { isLocale, readStoredLocale, t } from './i18n/index.js'
@@ -456,7 +457,7 @@ onUnmounted(() => {
 
 <template>
   <div class="app-container">
-    <WallpaperLayer />
+    <WallpaperLayer v-if="uiStyle !== 'cinema'" />
     <header class="top-nav">
       <div class="nav-brand glass-pill" :class="{ 'is-logo-only': brandHeaderLogoOnly }">
         <h1 v-if="brandHeaderLogoOnly" class="brand-image-title">

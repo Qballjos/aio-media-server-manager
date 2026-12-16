@@ -40,3 +40,17 @@ test('cinema forces dark and leaving it restores the saved colour mode', () => {
 })
 
 test('an unknown style is glass', () => assert.equal(applyStyle('x'), 'glass'))
+
+test('cinema styling only applies to cinema and leaves status colours and the accent alone', async () => {
+  const { readFileSync } = await import('node:fs')
+  const css = readFileSync(new URL('../src/cinema.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const selectors = [...css.matchAll(/([^{};]+)\{/g)].map((match) => match[1].trim())
+  assert.ok(selectors.length > 3)
+  for (const selector of selectors) {
+    if (selector.startsWith('@')) continue
+    for (const part of selector.split(',\n'))
+      assert.match(part.trim(), /^html\[data-style='cinema'\]/, part)
+  }
+  for (const name of ['--color-primary', '--color-danger', '--color-success', '--color-warning'])
+    assert.ok(!css.includes(name), name)
+})
