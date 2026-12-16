@@ -432,7 +432,7 @@ const showActions = computed(() => !props.member)
 .hl-scroll {
   overflow: auto;
   scrollbar-width: none;
-  overscroll-behavior: contain;
+  overscroll-behavior: contain auto;
   border-radius: var(--radius-sm);
 }
 .hl-scroll::-webkit-scrollbar {

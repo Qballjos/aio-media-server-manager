@@ -258,7 +258,7 @@ const greetingText = computed(() => {
   flex-direction: column;
   gap: 0.6rem;
   overflow: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: contain auto;
   border-radius: var(--radius-tile);
 }
 .home-look :focus-visible {

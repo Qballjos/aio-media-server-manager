@@ -509,7 +509,7 @@ onBeforeUnmount(() => ro?.disconnect())
   position: absolute;
   inset: 0;
   overflow: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: contain auto;
   scrollbar-width: none;
 }
 .hm-scroll::-webkit-scrollbar {

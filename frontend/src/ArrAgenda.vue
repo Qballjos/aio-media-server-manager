@@ -354,7 +354,7 @@ const stillUrl = (item) => (typeof item.image === 'string' && item.image.trim() 
   gap: 10px;
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: contain auto;
   scroll-snap-type: y proximity;
   scrollbar-width: none;
 }
