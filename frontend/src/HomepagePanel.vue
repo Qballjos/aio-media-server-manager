@@ -1,9 +1,11 @@
 <script setup>
-import StreamingAvailability from './StreamingAvailability.vue'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import HomeTitleCard from './HomeTitleCard.vue'
+import HomeSearch from './HomeSearch.vue'
+import SearchResults from './SearchResults.vue'
+import ReleaseSearch from './ReleaseSearch.vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { appIconSrc } from './appIcons.js'
-import { youtubeIdFromUrl } from './trailer.js'
 import { apiError, apiRequest, readJson } from './api.js'
 import { appWebUrl } from './appWebUrl.js'
 import { cleanReleaseTitle } from './releaseTitle.js'
@@ -67,7 +69,6 @@ import { useHomeSearch } from './composables/useHomeSearch.js'
 import { useHomeStatus } from './composables/useHomeStatus.js'
 import { MOOD_COLORS } from './statusMood.js'
 import { readHomepageWidgetDebug, HOMEPAGE_WIDGET_DEBUG_EVENT } from './homepageDebug.js'
-import { trapDialogTab } from './dialogFocus.js'
 
 const props = defineProps({
   systemInfo: { type: Object, default: null },
@@ -160,12 +161,8 @@ const {
   requestsFilter,
   requestAvailability,
   pendingRequests,
-  reviewDialog,
-  pendingReview,
   reviewBusy,
-  reviewError,
   reviewNotice,
-  openRequestReview,
   reviewRequest,
   requestsWindowStart,
   requestItems,
@@ -181,15 +178,8 @@ const {
   setTrendingFilter,
   recentItems,
   trendingMore,
-  trendingDetail,
-  trailerPlayer,
   trendingItems,
   allTrendingItems,
-  closeTrending,
-  closeTrailer,
-  openTrailer,
-  openTrending,
-  trendingRatings,
   recentRail,
   trendingRail,
   loadMoreTrending,
@@ -570,18 +560,8 @@ function resizeWidget(w, h) {
 
 function onArrangeKey(event) {
   if (event.key !== 'Escape' || event.defaultPrevented) return
-  if (requestChoice.value) {
-    if (!requestBusy.value) requestChoice.value = null
-    return
-  }
-  if (trailerPlayer.value) {
-    closeTrailer()
-    return
-  }
-  if (trendingDetail.value) {
-    trendingDetail.value = null
-    return
-  }
+  // The title card closes itself on Escape; that press must not also leave arrange mode.
+  if (event.target?.closest?.('dialog')) return
   if (searchOpen.value) {
     closeSearch()
     return
@@ -1012,19 +992,22 @@ function formatSpeed(bps) {
 }
 
 const {
-  searchProvider,
+  searchMode,
+  searchCategory,
+  searchActive,
+  setSearchMode,
+  setSearchCategory,
+  setHolyOnly,
+  onSearchFocus,
   query,
   results,
   searching,
-  searchSeerr,
   searchError,
   searchedFor,
   notice,
   requestBusy,
-  requestChoice,
   searchPlaceholder,
   runSearch,
-  onProviderChange,
   onQueryInput,
   resultKey,
   searchAnchor,
@@ -1033,40 +1016,37 @@ const {
   closeSearch,
   clearSearchQuery,
   onSearchPointerDown,
-  onRequestServer,
-  choiceServer,
   requestTitle,
-  confirmRequest,
-} = useHomeSearch({ snapshot, shownLayout, activeBp, trendingMore, loadSnapshot, apiRequest, readJson })
-watch(
-  holyOnly,
-  (only) => {
-    if (only) searchProvider.value = 'prowlarr'
-  },
-  { immediate: true },
-)
+  submitRequest,
+} = useHomeSearch({
+  snapshot,
+  shownLayout,
+  activeBp,
+  trendingMore,
+  loadSnapshot,
+  apiRequest,
+  readJson,
+  openTitle: openTrending,
+})
 
-/** Move focus into a Home dialog when it opens and back to what opened it when it closes. */
-function focusDialog(source, selector) {
-  let opener = null
-  watch(
-    () => !!source.value,
-    (open) => {
-      if (open) {
-        opener = document.activeElement
-        const dialog = document.querySelector(selector)
-        ;(dialog?.querySelector('button:not([disabled]), input:not([disabled]), a[href]') || dialog)?.focus()
-      } else {
-        if (opener?.isConnected) opener.focus()
-        opener = null
-      }
-    },
-    { flush: 'post' },
-  )
+const titleCard = ref(null)
+function openTrending(item) {
+  if (item?.mediaId) titleCard.value?.open(item)
 }
-focusDialog(trendingDetail, '.home-title-dialog')
-focusDialog(trailerPlayer, '.home-trailer-dialog')
-focusDialog(requestChoice, '.home-request-dialog')
+function openRequestReview(item) {
+  reviewNotice.value = ''
+  titleCard.value?.review(item)
+}
+watch(holyOnly, setHolyOnly, { immediate: true })
+
+const hasProwlarr = computed(() => (snapshot.value.apps || []).some((app) => app.name === 'prowlarr'))
+/** What a poster says about a title; nothing when there is nothing to say. */
+function searchState(item) {
+  if (item.status === 'available') return 'library'
+  if (item.status === 'partial') return 'partial'
+  return item.status === 'requested' ? 'requested' : ''
+}
+
 
 const STATUS_LABELS = {
   available: 'Available',
@@ -1413,153 +1393,58 @@ onUnmounted(() => {
           </template>
 
           <template #searchbar>
-            <section :ref="(el) => (searchRoot = looks.liveEl(searchRoot, el))" class="home-search">
-              <form class="home-search-pill glass-pill" role="search" @submit.prevent="runSearch">
-                <label class="home-sr" for="home-search-provider">{{ $t('Search in') }}</label>
-                <UiSelect
-                  v-if="!holyOnly"
-                  id="home-search-provider"
-                  v-model="searchProvider"
-                  class="home-search-provider"
-                  variant="search"
-                  :aria-label="$t('Search in')"
-                  :options="[
-                    { value: 'seerr', label: $t('Movies & Series'), short: $t('Media') },
-                    { value: 'prowlarr', label: $t('Other') },
-                  ]"
-                  @change="onProviderChange"
-                />
-                <svg
-                  class="home-search-mark"
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  aria-hidden="true"
-                >
-                  <circle cx="11" cy="11" r="7" />
-                  <path d="M20 20l-3.5-3.5" />
-                </svg>
-                <label class="home-sr" for="home-search">{{ $t('Search') }}</label>
-                <input
-                  id="home-search"
-                  v-model="query"
-                  class="home-search-input"
-                  type="search"
-                  enterkeyhint="search"
-                  autocomplete="off"
-                  :placeholder="searchPlaceholder"
-                  @input="onQueryInput"
-                  @keydown.esc="closeSearch"
-                />
+            <HomeSearch
+              v-model:query="query"
+              :root-ref="(el) => (searchRoot = looks.liveEl(searchRoot, el))"
+              :open="searchOpen"
+              :active="searchActive"
+              :phone="activeBp === 'phone' && !editing"
+              :anchor="searchAnchor"
+              :placeholder="searchPlaceholder"
+              :input-label="$t('Search')"
+              :title="searchMode === 'all' ? $t('Search all') : $t('Search')"
+              @input="onQueryInput"
+              @submit="runSearch"
+              @focus="onSearchFocus"
+              @clear="clearSearchQuery"
+              @close="closeSearch"
+            >
+              <template v-if="!holyOnly && hasProwlarr" #action>
                 <button
-                  v-if="query.trim()"
                   type="button"
-                  class="home-search-clear"
-                  :aria-label="$t('Clear search')"
-                  :title="$t('Clear search')"
-                  @click="clearSearchQuery"
+                  class="ui-btn home-search-mode"
+                  @click="setSearchMode(searchMode === 'all' ? 'media' : 'all')"
                 >
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.4"
-                    stroke-linecap="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M6 6l12 12M18 6L6 18" />
-                  </svg>
+                  {{ searchMode === 'all' ? $t('Films and series') : $t('Advanced') }}
                 </button>
-                <button
-                  type="submit"
-                  class="ui-btn ui-btn-primary home-search-btn"
-                  :aria-label="$t('Search')"
-                  :disabled="searching"
-                >
-                  <svg
-                    class="home-search-go"
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.4"
-                    stroke-linecap="round"
-                    aria-hidden="true"
-                  >
-                    <circle cx="11" cy="11" r="7" />
-                    <path d="M20 20l-3.5-3.5" />
-                  </svg>
-                  <span>{{ $t('Search') }}</span>
-                </button>
-              </form>
-              <div v-if="searchOpen" class="home-hero-results glass-popover" :class="searchAnchor">
-                <div class="home-results-scroll">
-                  <p v-if="notice" class="home-notice" role="status">{{ notice }}</p>
-                  <p v-if="searchError" class="home-notice home-notice-error" role="alert">
-                    {{ searchError }}
-                  </p>
-                  <p
-                    v-else-if="searchProvider === 'seerr' && !snapshot.seerr.available && !notice"
-                    class="home-muted"
-                  >
-                    {{ $t('Install and start Seerr to request titles from this page.') }}
-                  </p>
-                  <p v-if="searching" class="home-muted" role="status">{{ $t('Searching…') }}</p>
-                  <p
-                    v-else-if="searchedFor && !results.length && !searchError"
-                    class="home-muted"
-                    role="status"
-                  >
-                    {{ $t('No results for “{query}”.', { query: searchedFor }) }}
-                  </p>
-                  <ul v-if="results.length" class="home-results">
-                    <li v-for="item in results" :key="resultKey(item)" class="home-result">
-                      <img
-                        v-if="item.poster"
-                        :src="item.poster"
-                        loading="lazy"
-                        decoding="async"
-                        alt=""
-                        class="home-poster"
-                      />
-                      <div class="home-result-body">
-                        <strong>{{ item.title }}</strong>
-                        <span v-if="item.source === 'prowlarr'">{{ item.detail }}</span>
-                        <span v-else
-                          >{{ item.mediaType === 'tv' ? $t('TV') : 'Movie' }}
-                          {{ String(item.year || '').slice(0, 4) }}</span
-                        >
-                        <span v-if="statusLabel(item)" class="home-status" :class="`is-${item.status}`">{{
-                          statusLabel(item)
-                        }}</span>
-                      </div>
-                      <button
-                        v-if="item.can_request && (searchSeerr || item.source === 'prowlarr')"
-                        type="button"
-                        class="ui-btn ui-btn-primary"
-                        :disabled="requestBusy === resultKey(item)"
-                        @click="requestTitle(item)"
-                      >
-                        {{
-                          requestBusy === resultKey(item)
-                            ? item.source === 'prowlarr'
-                              ? $t('Sending…')
-                              : $t('Requesting…')
-                            : item.source === 'prowlarr'
-                              ? $t('Download')
-                              : $t(item.mediaType === 'tv' ? 'Request seasons' : 'Request')
-                        }}
-                      </button>
-                    </li>
-                  </ul>
-                </div>
-              </div>
-            </section>
+              </template>
+              <p v-if="notice" class="home-notice" role="status">{{ notice }}</p>
+              <p v-if="searchError" class="home-notice home-notice-error" role="alert">{{ searchError }}</p>
+              <ReleaseSearch
+                v-if="searchMode === 'all'"
+                :items="results"
+                :searching="searching"
+                :searched="!!searchedFor"
+                :failed="!!searchError"
+                :category="searchCategory"
+                :busy="requestBusy"
+                @category="setSearchCategory"
+                @download="requestTitle"
+              />
+              <template v-else>
+                <p v-if="!snapshot.seerr.available && !notice && !searchError" class="home-muted">
+                  {{ $t('Install and start Seerr to request titles from this page.') }}
+                </p>
+                <SearchResults
+                  :items="results"
+                  :loading="searching"
+                  :searched="!!searchedFor && !searchError"
+                  :state="searchState"
+                  :openable="(item) => item.source === 'seerr'"
+                  @open="openTrending"
+                />
+              </template>
+            </HomeSearch>
           </template>
 
           <template #recent>
@@ -2533,256 +2418,12 @@ onUnmounted(() => {
       </ul>
       <p v-else class="home-muted">{{ $t('No widget sources reported yet. Reload Home.') }}</p>
     </article>
-    <dialog
-      ref="reviewDialog"
-      class="glass-dialog home-review-dialog"
-      :aria-label="$t('Review request')"
-      @close="pendingReview = null"
-      @cancel="reviewBusy && $event.preventDefault()"
-    >
-      <template v-if="pendingReview">
-        <h2>{{ pendingReview.title }}</h2>
-        <p v-if="pendingReview.detail">{{ $t('Requested by {name}', { name: pendingReview.detail }) }}</p>
-        <p v-if="reviewError" role="alert" class="ui-alert ui-alert-error">{{ reviewError }}</p>
-        <div class="home-review-actions">
-          <button
-            type="button"
-            class="ui-btn ui-btn-ghost"
-            :disabled="reviewBusy"
-            @click="reviewDialog.close()"
-          >
-            {{ $t('Cancel') }}
-          </button>
-          <button
-            type="button"
-            class="ui-btn ui-btn-ghost"
-            :disabled="reviewBusy"
-            @click="reviewRequest('decline')"
-          >
-            {{ $t('Decline') }}
-          </button>
-          <button
-            type="button"
-            class="ui-btn ui-btn-primary"
-            :disabled="reviewBusy"
-            @click="reviewRequest('approve')"
-          >
-            {{ $t('Approve') }}
-          </button>
-        </div>
-      </template>
-    </dialog>
-    <Teleport to="body">
-      <div v-if="trendingDetail" class="modal-backdrop" @click.self="closeTrending">
-        <div
-          class="modal-content glass-dialog home-title-dialog"
-          tabindex="-1"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="home-title-heading"
-          @keydown="trapDialogTab($event, $event.currentTarget)"
-        >
-          <div class="home-title-head">
-            <h3 id="home-title-heading">{{ trendingDetail.data?.title || trendingDetail.item.title }}</h3>
-            <button type="button" class="ui-btn ui-btn-ghost" @click="closeTrending">
-              {{ $t('Close') }}
-            </button>
-          </div>
-          <p v-if="trendingDetail.error" class="home-notice home-notice-error" role="alert">
-            {{ trendingDetail.error }}
-          </p>
-          <div v-else class="home-title-body">
-            <img
-              v-if="trendingDetail.data?.poster || trendingDetail.item.poster"
-              :src="trendingDetail.data?.poster || trendingDetail.item.poster"
-              loading="lazy"
-              decoding="async"
-              alt=""
-              class="home-title-poster"
-            />
-            <div>
-              <p class="home-title-meta">
-                <span v-if="mediaKind(trendingDetail.item)" class="media-badge">{{
-                  $t(MEDIA_LABELS[mediaKind(trendingDetail.item)])
-                }}</span>
-                <span>{{ trendingDetail.data?.year || trendingDetail.item.detail }}</span>
-                <span v-if="statusLabel(trendingDetail.data || trendingDetail.item)">{{
-                  statusLabel(trendingDetail.data || trendingDetail.item)
-                }}</span>
-              </p>
-              <p v-if="trendingDetail.data?.overview" class="home-title-overview">
-                {{ trendingDetail.data.overview }}
-              </p>
-              <p v-else-if="trendingDetail.loading" class="home-muted" role="status">
-                {{ $t('Loading title…') }}
-              </p>
-              <p v-else class="home-title-overview home-muted">{{ $t('No overview from Seerr.') }}</p>
-              <ul v-if="trendingRatings.length" class="home-title-ratings" :aria-label="$t('Ratings')">
-                <li v-for="row in trendingRatings" :key="row.label">
-                  <span>{{ row.label }}</span> {{ row.value }}
-                </li>
-              </ul>
-              <p v-else-if="!trendingDetail.pending" class="home-muted">
-                {{ $t('Seerr did not include ratings.') }}
-              </p>
-            </div>
-          </div>
-          <StreamingAvailability
-            :streaming="trendingDetail.data?.streaming"
-            :series="mediaKind(trendingDetail.item) === 'tv'"
-            @setup="closeTrending"
-          />
-          <div
-            v-if="youtubeIdFromUrl(trendingDetail.data?.trailer) || trendingDetail.item.can_request"
-            class="home-request-actions"
-          >
-            <button
-              v-if="trendingDetail.data?.trailer && youtubeIdFromUrl(trendingDetail.data.trailer)"
-              type="button"
-              class="ui-btn ui-btn-primary"
-              @click="openTrailer(trendingDetail.data)"
-            >
-              {{ $t('Trailer') }}
-            </button>
-            <button
-              v-if="trendingDetail.item.can_request"
-              type="button"
-              class="ui-btn"
-              :disabled="requestBusy === resultKey(trendingDetail.item)"
-              @click="requestTitle(trendingDetail.item)"
-            >
-              {{
-                requestBusy === resultKey(trendingDetail.item)
-                  ? $t('Requesting…')
-                  : $t(trendingDetail.item.mediaType === 'tv' ? 'Request seasons' : 'Request')
-              }}
-            </button>
-          </div>
-        </div>
-      </div>
-      <div v-if="trailerPlayer" class="modal-backdrop home-trailer-backdrop" @click.self="closeTrailer">
-        <div
-          class="modal-content glass-dialog home-trailer-dialog"
-          tabindex="-1"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="home-trailer-heading"
-        >
-          <div class="home-title-head">
-            <h3 id="home-trailer-heading">{{ trailerPlayer.title }}</h3>
-            <button type="button" class="ui-btn ui-btn-ghost" @click="closeTrailer">{{ $t('Close') }}</button>
-          </div>
-          <div class="home-trailer-frame">
-            <iframe
-              :src="trailerPlayer.embedUrl"
-              :title="trailerPlayer.title"
-              allow="
-                accelerometer;
-                autoplay;
-                clipboard-write;
-                encrypted-media;
-                gyroscope;
-                picture-in-picture;
-                web-share;
-              "
-              allowfullscreen
-              referrerpolicy="strict-origin-when-cross-origin"
-            ></iframe>
-          </div>
-        </div>
-      </div>
-      <div v-if="requestChoice" class="modal-backdrop" @click.self="!requestBusy && (requestChoice = null)">
-        <form
-          class="modal-content glass-dialog home-request-dialog"
-          tabindex="-1"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="home-request-title"
-          @keydown="trapDialogTab($event, $event.currentTarget)"
-          @submit.prevent="confirmRequest"
-        >
-          <h3 id="home-request-title">{{ $t('Request') }} {{ requestChoice.item.title }}</h3>
-          <p v-if="requestChoice.loading" role="status" class="home-muted">
-            {{ $t('Loading request options…') }}
-          </p>
-          <p v-if="requestChoice.error" role="alert" class="home-notice home-notice-error">
-            {{ requestChoice.error }}
-          </p>
-          <fieldset
-            v-if="requestChoice.seasons.length"
-            class="home-request-seasons"
-            :disabled="!!requestBusy"
-          >
-            <legend>{{ $t('Select seasons') }}</legend>
-            <label v-for="season in requestChoice.seasons" :key="season">
-              <input v-model="requestChoice.selected" type="checkbox" :value="season" />
-              {{ season === 0 ? $t('Specials') : $t('Season {number}', { number: season }) }}
-            </label>
-          </fieldset>
-          <p
-            v-else-if="
-              requestChoice.item.mediaType === 'tv' && !requestChoice.loading && !requestChoice.error
-            "
-            class="home-muted"
-          >
-            {{ $t('No seasons left to request.') }}
-          </p>
-          <p v-if="choiceServer" class="home-muted">{{ $t('Choose where Seerr should add it.') }}</p>
-          <label v-if="requestChoice.servers.length > 1" class="home-request-field">
-            {{ $t('Server') }}
-            <UiSelect
-              :model-value="requestChoice.serverId"
-              :options="
-                requestChoice.servers.map((server) => ({
-                  value: server.id,
-                  label: server.name + (server.is4k ? ' (4K)' : ''),
-                }))
-              "
-              @update:model-value="onRequestServer"
-            />
-          </label>
-          <label v-if="choiceServer?.profiles.length > 1" class="home-request-field">
-            {{ $t('Quality profile') }}
-            <UiSelect
-              v-model="requestChoice.profileId"
-              :options="choiceServer.profiles.map((profile) => ({ value: profile.id, label: profile.name }))"
-            />
-          </label>
-          <label v-if="choiceServer?.folders.length > 1" class="home-request-field">
-            {{ $t('Folder') }}
-            <UiSelect
-              v-model="requestChoice.rootFolder"
-              :options="choiceServer.folders.map((folder) => ({ value: folder.path, label: folder.path }))"
-            />
-          </label>
-          <label v-if="choiceServer?.languages.length > 1" class="home-request-field">
-            {{ $t('Language profile') }}
-            <UiSelect
-              v-model="requestChoice.languageProfileId"
-              :options="
-                choiceServer.languages.map((language) => ({ value: language.id, label: language.name }))
-              "
-            />
-          </label>
-          <div class="home-request-actions">
-            <button type="button" class="ui-btn" :disabled="!!requestBusy" @click="requestChoice = null">
-              {{ $t('Cancel') }}
-            </button>
-            <button
-              type="submit"
-              class="ui-btn ui-btn-primary"
-              :disabled="
-                !requestChoice.ready ||
-                !!requestBusy ||
-                (requestChoice.item.mediaType === 'tv' && !requestChoice.selected.length)
-              "
-            >
-              {{ requestBusy === resultKey(requestChoice.item) ? $t('Requesting…') : $t('Request') }}
-            </button>
-          </div>
-        </form>
-      </div>
-    </Teleport>
+    <HomeTitleCard
+      ref="titleCard"
+      :submit="submitRequest"
+      :decide="reviewRequest"
+      :busy="!!requestBusy || reviewBusy"
+    />
   </section>
 </template>
 

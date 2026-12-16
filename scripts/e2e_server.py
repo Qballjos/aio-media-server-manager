@@ -170,7 +170,7 @@ def build_app(root: Path, *, preview: bool = False):
     homepage.homepage_snapshot = snapshot
     homepage.homepage_calendar = lambda *_: {"items": snapshot()["calendar"]}
     netflix = {"id": 8, "name": "Netflix"}
-    videoland = {"id": 20, "name": "Videoland"}
+    videoland = {"id": 72, "name": "Videoland"}
     streaming._client = lambda: nullcontext(SimpleNamespace(
         watch_provider_regions=lambda: [{"iso_3166_1": code} for code in ("NL", "US")],
         watch_provider_catalog=lambda country: [netflix, videoland] if country == "NL" else [netflix],
@@ -204,7 +204,7 @@ def build_app(root: Path, *, preview: bool = False):
         return {"playing": playing, "server": None, "storage": [], "attention": []}
 
     homepage.homepage_status = homepage_status
-    homepage.homepage_search = lambda host, q, provider: {"query": q, "seerr": True, "provider": "seerr", "results": [{"title": "Synthetic Journey", "mediaType": "tv", "mediaId": 9001, "source": "seerr", "status": "missing", "can_request": True, "poster": ""}]}
+    homepage.homepage_search = lambda host, q, provider, category="": {"query": q, "seerr": True, "provider": "seerr", "results": [{"title": "Synthetic Journey", "mediaType": "tv", "mediaId": 9001, "source": "seerr", "status": "missing", "can_request": True, "poster": ""}]}
     homepage.homepage_request_options = lambda *a, **kw: {"needsChoice": False, "servers": []}
     homepage._seerr_client = lambda: nullcontext(SimpleNamespace(admin_requestable_seasons=lambda _: [1, 2]))
     def request_title(payload):

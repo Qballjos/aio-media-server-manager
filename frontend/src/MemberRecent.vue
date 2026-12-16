@@ -69,5 +69,5 @@ onMounted(() => load())
       </p>
     </template>
   </MemberPosterRail>
-  <MemberMediaDetails ref="details" library-title @report-sent="emit('report-sent')" />
+  <MemberMediaDetails ref="details" @report-sent="emit('report-sent')" />
 </template>

@@ -331,14 +331,19 @@ class SeerrClient:
         self.http.close()
 
     def _media_users_api(
-        self, path: str, payload: dict | None = None, *, as_user: int | None = None
+        self,
+        path: str,
+        payload: dict | None = None,
+        *,
+        as_user: int | None = None,
+        method: str | None = None,
     ) -> Any:
         headers = self._headers()
         if as_user is not None:
             headers["X-API-User"] = str(as_user)
         try:
             response = self.http.request(
-                "GET" if payload is None else "POST",
+                method or ("GET" if payload is None else "POST"),
                 f"{self.base_url}{path}",
                 headers=headers,
                 json=payload,
@@ -548,6 +553,19 @@ class SeerrClient:
             if type(tvdb) is int and tvdb > 0:
                 coverage.setdefault(("episode", tvdb), set()).update(seasons)
         return coverage
+
+    def request_detail(self, request_id: int) -> dict:
+        result = self._media_users_api(f"/request/{int(request_id)}")
+        if not isinstance(result, dict) or result.get("id") != request_id:
+            raise HTTPException(502, "Seerr could not load this request.")
+        return result
+
+    def update_request(self, request_id: int, body: dict) -> None:
+        result = self._media_users_api(
+            f"/request/{int(request_id)}", body, method="PUT"
+        )
+        if not isinstance(result, dict) or result.get("id") != request_id:
+            raise HTTPException(502, "Seerr did not confirm the change.")
 
     def review_request(self, request_id: int, action: str) -> None:
         result = self._media_users_api(f"/request/{request_id}/{action}", {})

@@ -267,88 +267,6 @@
   text-decoration: underline;
 }
 /* Greeting: date, greeting and a line about today, centred like the mockup. */
-/* Search: the pill, centred in a wide card and filling a small one. */
-.home-search-provider {
-  align-self: stretch;
-  flex: 0 1 12.4rem;
-  width: 12.4rem;
-  max-width: 12.4rem;
-  min-width: 0;
-  border-right: 1px solid var(--border-subtle);
-}
-/* Clear takes a slot in the pill; give the field room before the worded Search button collapses. */
-.home-search-pill:has(.home-search-clear) .home-search-provider {
-  flex-basis: 11rem;
-  max-width: min(11rem, 42%);
-}
-/* A phone-width bar keeps the field typeable. The worded button becomes an icon; Enter still submits.
-   640px covers half-width search widgets once the clear control is visible. */
-@container (max-width: 640px) {
-  .home-search-provider {
-    flex: 0 1 10.4rem;
-    width: auto;
-    max-width: min(10.4rem, 46%);
-    --ui-select-font: 0.92rem;
-    --ui-select-pad: 0.7rem;
-  }
-  .home-search-pill:has(.home-search-clear) .home-search-provider {
-    flex-basis: 8.6rem;
-    max-width: min(8.6rem, 36%);
-  }
-  /* Show the short label; keep the full one for screen readers instead of cutting it off. */
-  .home-search-provider .ui-select-value-short {
-    display: block;
-  }
-  .home-search-provider .ui-select-value:has(+ .ui-select-value-short) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-@container (max-width: 360px) {
-  .home-search-provider {
-    max-width: min(7.2rem, 40%);
-    --ui-select-pad: 0.55rem;
-  }
-  .home-search-pill:has(.home-search-clear) .home-search-provider {
-    max-width: min(6.2rem, 32%);
-  }
-}
-@container (max-width: 280px) {
-  .home-search-provider {
-    max-width: min(5.6rem, 38%);
-    --ui-select-pad: 0.45rem;
-  }
-  .home-search-pill:has(.home-search-clear) .home-search-provider {
-    max-width: min(5rem, 30%);
-  }
-}
-.home-request-dialog {
-  overflow: auto;
-  max-width: 28rem;
-  padding: 1.15rem 1.25rem 1.2rem;
-  gap: 0.75rem;
-}
-.home-trailer-backdrop {
-  z-index: 110;
-}
-.home-trailer-dialog {
-  width: min(56rem, calc(100vw - 1.5rem));
-  max-width: none;
-  padding: 1rem 1.1rem 1.15rem;
-  gap: 0.75rem;
-}
-.home-request-dialog h3 {
-  margin: 0;
-}
-.home-request-field {
-  display: grid;
-  gap: 0.3rem;
-  font-size: var(--text-body);
-}
 .home-notice {
   color: var(--color-info);
   font-size: var(--text-body);
@@ -1292,21 +1210,6 @@ button.home-request-tile {
   text-align: start;
   cursor: pointer;
 }
-.home-review-dialog {
-  inline-size: min(28rem, calc(100% - 2rem));
-  max-block-size: calc(100dvh - 2rem);
-  color: var(--text-main);
-  padding: 1.25rem;
-}
-.home-review-dialog h2 {
-  margin-block-start: 0;
-  overflow-wrap: anywhere;
-}
-.home-review-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
 
 .home-approval-list {
   display: grid;
@@ -1322,34 +1225,6 @@ button.home-request-tile {
   justify-content: space-between;
   gap: 0.5rem;
   overflow-wrap: anywhere;
-}
-
-.home-request-seasons {
-  min-inline-size: 0;
-  margin: 0;
-  padding: 0.2rem 0.85rem 0.45rem;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-inset);
-}
-.home-request-seasons legend {
-  margin-inline-start: -0.2rem;
-  padding-inline: 0.2rem;
-  color: var(--text-muted);
-  font-size: var(--text-body);
-  font-weight: 600;
-}
-.home-request-seasons label {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  min-block-size: max(44px, 2.75rem);
-  font-size: var(--text-body);
-}
-.home-request-seasons input {
-  flex: 0 0 auto;
-  margin: 0;
-  inline-size: 1rem;
-  block-size: 1rem;
 }
 
 /* Phone: the Downloads header keeps its filters on one line that scrolls sideways, so the list stays above the app dock. */

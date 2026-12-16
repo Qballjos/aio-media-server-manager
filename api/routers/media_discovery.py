@@ -42,6 +42,7 @@ _CATALOG_FIELDS = (
     "detail",
     "poster",
     "overview",
+    "voteAverage",
 )
 
 
@@ -118,8 +119,6 @@ def _mark_availability(
                 row["hideFromTrending"] = True
             elif key[0] == "tv" and (seasons or requested):
                 series.append((row, seasons or {}, requested or set()))
-        if own_requests:
-            row.pop("mediaId", None)
     if series:
         with ThreadPoolExecutor(max_workers=6) as pool:
             list(pool.map(lambda entry: _mark_trending_series(*entry), series))
@@ -157,6 +156,33 @@ def _mark_trending_series(
         row["requestableSeasons"] = remaining
     else:
         row["hideFromTrending"] = True
+
+
+def _member_seasons(
+    request: Request, media_id: int, title: str, seasons: list[dict]
+) -> list[dict]:
+    """Season states from the member's own libraries, not the household-wide ones."""
+    key = ("tv", media_id)
+    try:
+        with _seerr_client() as client:
+            requested = client.trending_request_coverage({key}).get(key, set())
+        episodes = _member_availability(request, {key: title}).get(key, {})
+    except (HTTPException, TypeError, KeyError, AttributeError):
+        requested, episodes = set(), {}
+    rows = []
+    for season in seasons:
+        number = season["number"]
+        have = episodes.get(number, set())
+        if _season_complete(season["episodes"], have):
+            state = "library"
+        elif have:
+            state = "partial"
+        elif number in requested:
+            state = "requested"
+        else:
+            state = ""
+        rows.append({**season, "state": state})
+    return rows
 
 
 def _season_complete(count: int | None, episodes: set[int]) -> bool:
@@ -619,10 +645,21 @@ def member_title(
         "rtCritics",
         "rtAudience",
         "trailer",
+        "backdrop",
+        "genres",
+        "runtime",
+        "endYear",
+        "continuing",
     )
     response.headers["Cache-Control"] = "no-store"
     preference = auth_manager.media_users.streaming(request.state.media_account)
+    seasons = details.get("seasons")
     return {
         **{key: details[key] for key in fields if key in details},
+        **(
+            {"seasons": _member_seasons(request, media_id, details["title"], seasons)}
+            if seasons
+            else {}
+        ),
         "streaming": streaming_availability(details.get("watchProviders"), preference),
     }

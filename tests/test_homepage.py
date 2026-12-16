@@ -957,7 +957,7 @@ def test_homepage_title_uses_seerr_overview_ratings_and_trailer(tmp_path):
     catalog = FakeCatalog([_plugin("seerr", 5055, tmp_path)])
 
     def fake_fetch(url, **_kwargs):
-        if url.endswith("/ratings"):
+        if url.endswith("/ratingscombined"):
             return (
                 {
                     "rt": {"criticsScore": 91, "audienceScore": 84},
@@ -1037,12 +1037,12 @@ def test_homepage_title_uses_seerr_overview_ratings_and_trailer(tmp_path):
     assert detail["url"].endswith("/movie/99")
 
 
-def test_homepage_title_keeps_tmdb_score_when_ratings_fail(tmp_path):
+def test_homepage_title_reads_series_ratings_and_season_states(tmp_path):
     catalog = FakeCatalog([_plugin("seerr", 5055, tmp_path)])
 
     def fake_fetch(url, **_kwargs):
         if url.endswith("/ratings"):
-            return (None, "HTTP 404")
+            return ({"criticsScore": 85, "audienceScore": 86}, None)
         return (
             {
                 "name": "Hot Show",
@@ -1050,7 +1050,24 @@ def test_homepage_title_keeps_tmdb_score_when_ratings_fail(tmp_path):
                 "firstAirDate": "2025-05-01",
                 "voteAverage": 8,
                 "voteCount": 10,
-                "mediaInfo": {"status": 5},
+                "mediaInfo": {
+                    "status": 4,
+                    "seasons": [{"seasonNumber": 1, "status": 5}],
+                    "requests": [
+                        {"status": 1, "seasons": [{"seasonNumber": 2}]},
+                        {"status": 2, "seasons": [{"seasonNumber": 3}]},
+                        {"status": 3, "seasons": [{"seasonNumber": 4}]},
+                        {"status": 1, "is4k": True, "seasons": [{"seasonNumber": 4}]},
+                    ],
+                },
+                "seasons": [
+                    {"seasonNumber": n, "airDate": f"202{n}-01-01", "episodeCount": 8}
+                    for n in range(5)
+                ],
+                "inProduction": True,
+                "lastAirDate": "2024-03-01",
+                "genres": [{"id": 18, "name": "Drama"}],
+                "backdropPath": "/b.jpg",
                 "relatedVideos": [
                     {
                         "url": "https://www.youtube.com/watch?v=fromurl01",
@@ -1070,10 +1087,19 @@ def test_homepage_title_keeps_tmdb_score_when_ratings_fail(tmp_path):
     ):
         detail = homepage_title("host.local", "http", "tv", 7)
     assert detail["imdb"] is None
-    assert detail["rtCritics"] is None
+    assert (detail["rtCritics"], detail["rtAudience"]) == (85, 86)
     assert detail["voteAverage"] == 8.0
     assert detail["trailer"] == "https://www.youtube.com/watch?v=fromurl01"
-    assert detail["can_request"] is False
+    assert detail["can_request"] is True
+    assert detail["genres"] == ["Drama"]
+    assert detail["backdrop"].endswith("/w780/b.jpg")
+    assert (detail["year"], detail["endYear"], detail["continuing"]) == ("2025", "2024", True)
+    assert [(row["number"], row["state"]) for row in detail["seasons"]] == [
+        (1, "library"),
+        (2, "requested"),
+        (3, "coming"),
+        (4, ""),
+    ]
 
 
 def test_homepage_recent_pages_through_jellyfin_titles(tmp_path):
@@ -1842,3 +1868,43 @@ def test_homepage_calendar_ignores_holyarrs_when_sonarr_installed(tmp_path):
         snap = homepage_calendar("host.local", "http", date(2026, 12, 1), date(2026, 12, 7))
     assert calls == []
     assert not any(item["source"] == "holyarrs" for item in snap["widgets"])
+
+
+def test_prowlarr_search_filters_category_and_keeps_links_out(monkeypatch):
+    from types import SimpleNamespace
+
+    from core import homepage_lookup
+
+    seen = {}
+    release = {
+        "title": "Ubuntu 26.04 1080p",
+        "guid": "g1",
+        "protocol": "torrent",
+        "size": 10,
+        "seeders": "7",
+        "age": 3,
+        "indexer": "Example",
+        "downloadUrl": "http://x/download?apikey=secret",
+        "magnetUrl": "magnet:?xt=secret",
+    }
+
+    def fetch(_url, **kwargs):
+        seen.update(kwargs["params"])
+        return [release], None
+
+    monkeypatch.setattr(homepage_lookup.hp, "_fetch_json", fetch)
+    monkeypatch.setattr(homepage_lookup, "_arr_headers", lambda *_: {})
+    plugin = SimpleNamespace(port=1, config_dir=None, is_installed=lambda: True)
+    catalog = SimpleNamespace(has=lambda _: True, get=lambda _: plugin)
+
+    result = homepage_lookup._prowlarr_search(catalog, {"prowlarr"}, "ubuntu", "games")
+
+    assert seen["categories"] == [1000, 4050]
+    assert seen["limit"] == 100
+    item = result["results"][0]
+    assert (item["size"], item["seeders"], item["age"]) == (10, 7, 3)
+    assert "secret" not in str(result)
+
+    seen.clear()
+    homepage_lookup._prowlarr_search(catalog, {"prowlarr"}, "ubuntu", "nonsense")
+    assert "categories" not in seen

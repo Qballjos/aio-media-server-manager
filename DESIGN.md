@@ -39,6 +39,23 @@ Reuse tokens rather than hardcoding these values in components. Check both theme
 - Settings separates its glass navigation from the form surface. Mobile uses the existing section picker. Administrator and media-account Appearance both preview the active theme, wallpaper and material using the same classes as the live UI.
 - Glass presets set existing opacity, blur and depth values. Matching values select Clear, Balanced or Tinted. Other values appear as Custom. Changing glass keeps the current colour mode, wallpaper, wallpaper blur and accent. Existing profile values stay valid. Manual glass controls and custom accent colour are under Advanced.
 
+### Title card
+
+One dialog for a film or series: looking, requesting, reviewing a request and following your own (`TitleCard.vue` with `HomeTitleCard.vue` and `MemberTitleCard.vue`, styles in `titleCard.css`). Do not add a second popup for a title.
+
+- Order: picture with title and facts, ratings with streaming logos, genres and a short overview, quality and folder (administrator), seasons, then a fixed footer with a summary and the action.
+- The fill is a little denser than other dialogs, so the page behind it does not compete with the facts.
+- A streaming service appears only when it carries the title. Its logo is the only link on the card.
+- Seasons are film frames with their number and air year; the legend names only the states on screen.
+- On a phone it is a bottom sheet and the seasons scroll sideways.
+- Declining is confirmed in the footer, in place.
+
+### Home search
+
+- One search widget, one row high. It finds films and series while typing and shows them as posters with title, year, type and TMDB score. A badge appears only when there is something to say (in library, partly, requested). Every poster opens the title card; the list has no request buttons.
+- Administrators with Prowlarr get **Advanced** inside the field. It switches to "Search all": releases as a list, searched on Enter or a category change, with filters applied in the browser. Release names wrap and are never cut off.
+- On a phone an open search fills the screen. The `.home-search` element goes to the top layer as a popover, so the field keeps focus and grid transforms cannot trap it. Filters open as a bottom sheet there.
+
 ## Controls, copy and behavior
 
 - Reuse `.ui-input`, `.ui-btn`, `.ui-btn-primary`, `.ui-btn-ghost` and `.ui-switch`. Shared control changes belong in the shared stylesheet, not isolated scoped overrides.

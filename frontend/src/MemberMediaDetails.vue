@@ -1,12 +1,8 @@
 <script setup>
-import { regionLocale } from './regionLocale.js'
 import { computed, nextTick, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
 import { apiJson } from './api.js'
 
-const props = defineProps({ libraryTitle: Boolean })
 const emit = defineEmits(['report-sent'])
-const { t } = useI18n()
 const dialog = ref(null)
 const request = ref(null)
 const status = ref('')
@@ -14,28 +10,7 @@ const description = ref('')
 const busy = ref(false)
 const error = ref(false)
 const sent = ref(false)
-const reference = computed(() =>
-  request.value && !props.libraryTitle ? t('Request #{id}', { id: request.value.id }) : '',
-)
-const title = computed(() => request.value?.title || reference.value)
-const createdAt = computed(() => {
-  if (!request.value?.createdAt) return ''
-  const date = new Date(request.value.createdAt)
-  return Number.isNaN(date.getTime())
-    ? ''
-    : date.toLocaleString(regionLocale(), {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      })
-})
-function formatSeasons(numbers) {
-  return (numbers || [])
-    .map((number) => (number === 0 ? t('Specials') : t('Season {number}', { number })))
-    .join(', ')
-}
-
-const seasons = computed(() => formatSeasons(request.value?.seasons))
-const availableSeasons = computed(() => formatSeasons(request.value?.availableSeasons))
+const title = computed(() => request.value?.title || '')
 
 async function open(item, statusLabel) {
   request.value = item
@@ -56,7 +31,7 @@ async function sendReport() {
       method: 'POST',
       body: JSON.stringify({
         subject: title.value.slice(0, 160),
-        message: [reference.value, description.value.trim()].filter(Boolean).join('\n\n'),
+        message: description.value.trim(),
       }),
     })
     if (!res.ok) throw new Error()
@@ -76,7 +51,7 @@ defineExpose({ open })
   <dialog
     ref="dialog"
     class="glass-dialog request-details"
-    :aria-label="$t(libraryTitle ? 'Title details' : 'Request details')"
+    :aria-label="$t('Title details')"
     @close="request = null"
     @cancel="busy && $event.preventDefault()"
   >
@@ -91,32 +66,16 @@ defineExpose({ open })
         />
         <div>
           <h2>{{ title }}</h2>
-          <p>
-            {{ reference ? reference + ' · ' : '' }}{{ $t(request.mediaType === 'tv' ? 'Series' : 'Movie') }}
-          </p>
-          <dl v-if="status || createdAt || seasons">
-            <template v-if="status"
-              ><dt>{{ $t('Status') }}</dt>
-              <dd>{{ $t(status) }}</dd></template
-            >
-            <template v-if="createdAt">
-              <dt>{{ $t('Requested on') }}</dt>
-              <dd>{{ createdAt }}</dd>
-            </template>
-            <template v-if="seasons">
-              <dt>{{ $t('Seasons') }}</dt>
-              <dd>{{ seasons }}</dd>
-            </template>
-            <template v-if="availableSeasons">
-              <dt>{{ $t('Available seasons') }}</dt>
-              <dd>{{ availableSeasons }}</dd>
-            </template>
+          <p>{{ $t(request.mediaType === 'tv' ? 'Series' : 'Movie') }}</p>
+          <dl v-if="status">
+            <dt>{{ $t('Status') }}</dt>
+            <dd>{{ $t(status) }}</dd>
           </dl>
         </div>
       </header>
       <p v-if="request.overview">{{ request.overview }}</p>
       <a
-        v-if="libraryTitle && request.playUrl"
+        v-if="request.playUrl"
         class="ui-btn ui-btn-primary member-play"
         :href="request.playUrl"
         target="_blank"
@@ -133,7 +92,7 @@ defineExpose({ open })
             v-model="description"
             class="ui-input"
             rows="3"
-            :maxlength="reference ? 3998 - reference.length : 4000"
+            maxlength="4000"
             :disabled="busy"
             required
           />

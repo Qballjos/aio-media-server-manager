@@ -4,7 +4,7 @@ import { t } from '../i18n/index.js'
 
 const REQUESTS_WINDOW_SIZE = 20
 
-/** Requests rail, filters and the approve/decline review dialog for the Home Requests and Approvals widgets. */
+/** Requests rail, filters and the approve/decline answer for the Home Requests and Approvals widgets. */
 export function useHomeRequests({
   snapshot,
   loadSnapshot,
@@ -17,37 +17,29 @@ export function useHomeRequests({
   const pendingRequests = computed(() =>
     snapshot.value.requests.filter((item) => item.requestStatus === 1 && item.requestId),
   )
-  const reviewDialog = ref(null)
-  const pendingReview = ref(null)
   const reviewBusy = ref(false)
-  const reviewError = ref('')
   const reviewNotice = ref('')
 
-  async function openRequestReview(item) {
-    pendingReview.value = item
-    reviewError.value = ''
-    reviewNotice.value = ''
-    await nextTick()
-    reviewDialog.value.showModal()
-  }
-
-  async function reviewRequest(action) {
-    const item = pendingReview.value
-    if (!item || reviewBusy.value) return
+  /** `choice` holds what the administrator changed before approving. */
+  async function reviewRequest(item, action, choice = {}) {
+    if (!item || reviewBusy.value) return false
     reviewBusy.value = true
-    reviewError.value = ''
+    reviewNotice.value = ''
     try {
-      const res = await apiRequest(`/api/homepage/requests/${item.requestId}/${action}`, { method: 'POST' })
+      const res = await apiRequest(`/api/homepage/requests/${item.requestId}/${action}`, {
+        method: 'POST',
+        ...(Object.keys(choice).length ? { body: JSON.stringify(choice) } : {}),
+      })
       if (!res.ok) throw new Error()
       const requestStatus = action === 'approve' ? 2 : 3
       snapshot.value.requests = snapshot.value.requests.map((row) =>
         row.requestId === item.requestId ? { ...row, requestStatus } : row,
       )
       reviewNotice.value = t(action === 'approve' ? 'Request approved.' : 'Request declined.')
-      reviewDialog.value.close()
-      await loadSnapshot(true)
+      loadSnapshot(true)
+      return true
     } catch (_) {
-      reviewError.value = t('Could not update the request.')
+      return false
     } finally {
       reviewBusy.value = false
     }
@@ -112,12 +104,8 @@ export function useHomeRequests({
     requestsFilter,
     requestAvailability,
     pendingRequests,
-    reviewDialog,
-    pendingReview,
     reviewBusy,
-    reviewError,
     reviewNotice,
-    openRequestReview,
     reviewRequest,
     requestsWindowStart,
     requestItems,

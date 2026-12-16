@@ -21,8 +21,9 @@ import {
   saveMemberLayouts,
 } from './memberHomeLayout.js'
 import MemberUtilityWidgets from './MemberUtilityWidgets.vue'
-import MemberTrendingDialog from './MemberTrendingDialog.vue'
-import MemberRequestDialog from './MemberRequestDialog.vue'
+import MemberTitleCard from './MemberTitleCard.vue'
+import HomeSearch from './HomeSearch.vue'
+import SearchResults from './SearchResults.vue'
 import CalendarFeed from './CalendarFeed.vue'
 import MemberRecent from './MemberRecent.vue'
 import MemberResume from './MemberResume.vue'
@@ -199,7 +200,7 @@ function openRecentLook(item) {
 function openMemberTitle(item) {
   const raw = item.raw || {}
   // Keep the availability flags, so the dialog knows the title is already in the library or requested.
-  if (raw.mediaType && raw.mediaId) trendingDialog.value?.open(raw)
+  if (raw.mediaType && raw.mediaId) titleCard.value?.open(raw)
 }
 function resizeWidget(w, h) {
   const item = layout.value.find((row) => row.id === editingWidget.value)
@@ -220,8 +221,7 @@ function liveSearchInput(el) {
 }
 const gridRef = ref(null)
 let searchVersion = 0
-const requestDialog = ref(null)
-const trendingDialog = ref(null)
+const titleCard = ref(null)
 const requestRevision = ref(0)
 const reportRevision = ref(0)
 const results = ref([])
@@ -240,18 +240,37 @@ function seasonLabel(numbers) {
 }
 
 function clearSearch() {
-  searchVersion += 1
   query.value = ''
+  closeSearch()
+}
+
+let searchTimer = null
+const searchActive = computed(() => searched.value || searchBusy.value || searchError.value)
+
+/** Results follow the field; the version drops the answers to what was typed before. */
+function onSearchInput() {
+  clearTimeout(searchTimer)
+  if (query.value.trim().length < 2) return closeSearch()
+  searchTimer = setTimeout(search, 350)
+}
+function closeSearch() {
+  clearTimeout(searchTimer)
+  searchVersion += 1
   searched.value = false
   searchBusy.value = false
   searchError.value = false
   results.value = []
-  searchInput.value?.focus()
+}
+function searchState(item) {
+  if (item.available) return 'library'
+  if (item.partiallyAvailable || item.availableSeasons?.length) return 'partial'
+  return item.requestUnavailable ? 'requested' : ''
 }
 
 async function search() {
+  clearTimeout(searchTimer)
   const term = query.value.trim()
-  if (searchBusy.value || term.length < 2) return
+  if (term.length < 2) return
   const current = ++searchVersion
   searchBusy.value = true
   searchError.value = false
@@ -297,6 +316,7 @@ async function loadTrending({ replace = false } = {}) {
 
 function onRequestSubmitted() {
   requestRevision.value += 1
+  if (searched.value) search()
   loadTrending({ replace: true })
 }
 watch(requestRevision, () => wantRequests.value && loadRequestsLook())
@@ -311,7 +331,7 @@ function openLinkedMedia() {
   if (!route.query.media) return
   const { media: _media, ...query } = route.query
   router.replace({ query })
-  if (match) trendingDialog.value?.open({ mediaType: match[1], mediaId: Number(match[2]) })
+  if (match) titleCard.value?.open({ mediaType: match[1], mediaId: Number(match[2]) })
 }
 onMounted(openLinkedMedia)
 watch(() => route.query.media, openLinkedMedia)
@@ -369,127 +389,33 @@ watch(() => route.query.media, openLinkedMedia)
     >
       <template #greeting><HomeGreeting :name="displayName" /></template>
       <template #searchbar>
-        <section class="home-search member-search" :aria-label="$t('Search')">
-          <form class="home-search-pill glass-pill" role="search" @submit.prevent="search">
-            <svg
-              class="home-search-mark"
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              aria-hidden="true"
-            >
-              <circle cx="11" cy="11" r="7" />
-              <path d="m20 20-4-4" />
-            </svg>
-            <input
-              :ref="liveSearchInput"
-              v-model="query"
-              class="home-search-input"
-              type="search"
-              maxlength="160"
-              enterkeyhint="search"
-              :aria-label="$t('Search films and series')"
-              :placeholder="$t('Search movies and TV to request')"
-            />
-            <button
-              v-if="query"
-              type="button"
-              class="home-search-clear"
-              :aria-label="$t('Clear search')"
-              @click="clearSearch"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.5"
-                aria-hidden="true"
-              >
-                <path d="m6 6 12 12M18 6 6 18" />
-              </svg>
-            </button>
-            <button
-              class="ui-btn ui-btn-primary home-search-btn"
-              type="submit"
-              :aria-label="$t('Search')"
-              :disabled="searchBusy || query.trim().length < 2"
-            >
-              <svg
-                class="home-search-go"
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                aria-hidden="true"
-              >
-                <circle cx="11" cy="11" r="7" />
-                <path d="m20 20-4-4" />
-              </svg>
-              <span>{{ $t('Search') }}</span>
-            </button>
-          </form>
-          <div
-            v-if="!homeEditing && (searched || searchBusy || searchError)"
-            class="home-hero-results glass-popover"
-          >
-            <div class="home-results-scroll">
-              <div class="home-widget-head">
-                <h3>{{ $t('Search') }}</h3>
-                <button type="button" class="ui-btn ui-btn-ghost" @click="clearSearch">
-                  {{ $t('Close') }}
-                </button>
-              </div>
-              <p v-if="searchBusy" class="home-muted" role="status">{{ $t('Searching…') }}</p>
-              <p v-else-if="searchError" class="home-muted" role="alert">
-                {{ $t('Media search is temporarily unavailable.') }}
-              </p>
-              <p v-else-if="!results.length" class="home-muted">{{ $t('No matching titles.') }}</p>
-              <ul v-else class="home-results">
-                <li v-for="item in results" :key="`${item.mediaType}:${item.mediaId}`" class="home-result">
-                  <img
-                    v-if="item.poster"
-                    :src="item.poster"
-                    alt=""
-                    loading="lazy"
-                    referrerpolicy="no-referrer"
-                    class="home-poster"
-                  />
-                  <div class="home-result-body">
-                    <strong>{{ item.title }}</strong>
-                    <span
-                      >{{ $t(item.mediaType === 'tv' ? 'TV' : 'Movie') }} {{ item.year?.slice(0, 4) }}</span
-                    >
-                    <span v-if="item.available" class="home-status is-available">{{ $t('Available') }}</span>
-                    <span v-else-if="item.availableSeasons?.length" class="home-status is-partial">
-                      {{
-                        $t('Available seasons: {seasons}', { seasons: seasonLabel(item.availableSeasons) })
-                      }}
-                    </span>
-                    <span v-else-if="item.partiallyAvailable" class="home-status is-partial">{{
-                      $t('Partially available')
-                    }}</span>
-                  </div>
-                  <span v-if="item.requestUnavailable" class="home-status">{{
-                    $t('Nothing left to request.')
-                  }}</span>
-                  <button
-                    v-if="!item.available && !item.requestUnavailable"
-                    type="button"
-                    class="ui-btn ui-btn-primary"
-                    @click="requestDialog.open(item)"
-                  >
-                    {{ $t(item.mediaType === 'tv' ? 'Request seasons' : 'Request') }}
-                  </button>
-                </li>
-              </ul>
-            </div>
-          </div>
-        </section>
+        <HomeSearch
+          v-model:query="query"
+          class="member-search"
+          :input-ref="liveSearchInput"
+          :open="!homeEditing && searchActive"
+          :active="searchActive"
+          :phone="viewportBp === 'phone' && !homeEditing"
+          :input-label="$t('Search films and series')"
+          :placeholder="$t('Search movies and TV to request')"
+          :title="$t('Search')"
+          @input="onSearchInput"
+          @submit="search"
+          @clear="clearSearch"
+          @close="closeSearch"
+        >
+          <p v-if="searchError" class="home-muted" role="alert">
+            {{ $t('Media search is temporarily unavailable.') }}
+          </p>
+          <SearchResults
+            v-else
+            :items="results"
+            :loading="searchBusy"
+            :searched="searched"
+            :state="searchState"
+            @open="titleCard.open($event)"
+          />
+        </HomeSearch>
       </template>
       <template #requests
         ><MemberRequests :key="requestRevision" @report-sent="reportRevision += 1"
@@ -524,7 +450,7 @@ watch(() => route.query.media, openLinkedMedia)
             :meta="item.partiallyAvailable || item.availableSeasons?.length ? $t('Partially available') : ''"
             :tone="item.partiallyAvailable || item.availableSeasons?.length ? 'is-partial' : ''"
             :action-label="item.title"
-            @open="trendingDialog.open(item)"
+            @open="titleCard.open(item)"
           />
           <template #status>
             <p v-if="trendingBusy" class="home-muted" role="status">{{ $t('Loading Trending…') }}</p>
@@ -553,9 +479,8 @@ watch(() => route.query.media, openLinkedMedia)
       @close="pickerOpen = false"
     >
     </HomeWidgetPicker>
-    <MemberMediaDetails ref="lookDetails" library-title />
-    <MemberTrendingDialog ref="trendingDialog" @request="requestDialog.open($event)" />
-    <MemberRequestDialog ref="requestDialog" @submitted="onRequestSubmitted" />
+    <MemberMediaDetails ref="lookDetails" />
+    <MemberTitleCard ref="titleCard" @submitted="onRequestSubmitted" />
   </div>
 </template>
 
@@ -574,8 +499,5 @@ watch(() => route.query.media, openLinkedMedia)
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-}
-.member-search .home-search-pill {
-  padding-inline-start: 1rem;
 }
 </style>

@@ -2,11 +2,11 @@
 import { onMounted, ref } from 'vue'
 import MemberPosterRail from './MemberPosterRail.vue'
 import MemberPosterTile from './MemberPosterTile.vue'
-import MemberMediaDetails from './MemberMediaDetails.vue'
+import MemberTitleCard from './MemberTitleCard.vue'
 import { apiJson } from './api.js'
 
 const emit = defineEmits(['report-sent'])
-const details = ref(null)
+const card = ref(null)
 const items = ref([])
 const busy = ref(false)
 const error = ref(false)
@@ -64,7 +64,7 @@ onMounted(() => load())
       :action-label="
         $t('Open request details for {title}', { title: item.title || $t('Request #{id}', { id: item.id }) })
       "
-      @open="details.open(item, statusLabel(item))"
+      @open="card.details(item, statusLabel(item))"
     />
     <template #status>
       <p v-if="busy" class="home-muted" role="status">{{ $t('Loading requests…') }}</p>
@@ -75,5 +75,5 @@ onMounted(() => load())
       <p v-else-if="!items.length && !hasMore" class="home-muted">{{ $t('You have no requests yet.') }}</p>
     </template>
   </MemberPosterRail>
-  <MemberMediaDetails ref="details" @report-sent="emit('report-sent')" />
+  <MemberTitleCard ref="card" @report-sent="emit('report-sent')" />
 </template>
