@@ -24,7 +24,7 @@ from core.homepage_shared import (
 def homepage_title(
     host: str, scheme: str, media_type: str, media_id: int
 ) -> dict[str, Any]:
-    """Overview, ratings and trailer for one Seerr title. Home opens this when a trending tile is clicked."""
+    """Overview, ratings, seasons and trailer for one Seerr title, for the title card."""
     catalog = hp.ApplicationCatalog()
     running = hp._running_names()
     media_type = str(media_type or "").strip().lower()
@@ -50,8 +50,10 @@ def homepage_title(
     pool = ThreadPoolExecutor(max_workers=2)
     try:
         fut_detail = pool.submit(hp._fetch_json, base, headers=headers, timeout=6)
+        # Films have Rotten Tomatoes and IMDb together; series only have Rotten Tomatoes, not nested.
+        ratings_path = "ratingscombined" if kind == "movie" else "ratings"
         fut_ratings = pool.submit(
-            hp._fetch_json, f"{base}/ratings", headers=headers, timeout=3
+            hp._fetch_json, f"{base}/{ratings_path}", headers=headers, timeout=3
         )
         try:
             data, error = fut_detail.result(timeout=7)
@@ -75,16 +77,11 @@ def homepage_title(
     vote_count = _as_int(data.get("voteCount"))
     path = f"tv/{int(media_id)}" if media_type == "tv" else f"movie/{int(media_id)}"
     status = seerr_media_status(data)
-    rt = (
-        ratings.get("rt")
-        if isinstance(ratings, dict) and isinstance(ratings.get("rt"), dict)
-        else {}
-    )
-    imdb = (
-        ratings.get("imdb")
-        if isinstance(ratings, dict) and isinstance(ratings.get("imdb"), dict)
-        else {}
-    )
+    ratings = ratings if isinstance(ratings, dict) else {}
+    rt = ratings.get("rt") if kind == "movie" else ratings
+    rt = rt if isinstance(rt, dict) else {}
+    imdb = ratings.get("imdb") if isinstance(ratings.get("imdb"), dict) else {}
+    backdrop = data.get("backdropPath") or ""
     return {
         "ok": True,
         "watchProviders": data.get("watchProviders"),
@@ -99,10 +96,67 @@ def homepage_title(
         "rtCritics": _score_percent(rt.get("criticsScore")),
         "rtAudience": _score_percent(rt.get("audienceScore")),
         "trailer": _seerr_trailer(data.get("relatedVideos")),
+        "backdrop": f"https://image.tmdb.org/t/p/w780{backdrop}" if backdrop else "",
+        "genres": [
+            str(genre["name"])
+            for genre in data.get("genres") or []
+            if isinstance(genre, dict) and genre.get("name")
+        ][:4],
+        "runtime": _as_int(data.get("runtime")) if media_type == "movie" else 0,
+        "endYear": str(data.get("lastAirDate") or "")[:4],
+        "continuing": bool(data.get("inProduction")),
+        "seasons": _season_rows(data) if media_type == "tv" else [],
         "url": f"{hp._web_url(plugin.name, plugin.port, host, scheme)}/{path}",
         "status": status,
         "can_request": status in {"missing", "partial", "deleted"},
     }
+
+
+def _season_rows(data: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every season of a series with its state. Specials only count when there is nothing else."""
+    info = data.get("mediaInfo") if isinstance(data.get("mediaInfo"), dict) else {}
+    held = {
+        row.get("seasonNumber"): row.get("status")
+        for row in info.get("seasons") or []
+        if isinstance(row, dict)
+    }
+    pending: set[int] = set()
+    approved: set[int] = set()
+    for request in info.get("requests") or []:
+        if not isinstance(request, dict) or request.get("is4k"):
+            continue
+        target = {1: pending, 2: approved}.get(request.get("status"))
+        if target is not None:
+            target.update(
+                row.get("seasonNumber")
+                for row in request.get("seasons") or []
+                if isinstance(row, dict)
+            )
+    rows = []
+    for season in data.get("seasons") or []:
+        if not isinstance(season, dict) or type(season.get("seasonNumber")) is not int:
+            continue
+        number = season["seasonNumber"]
+        media = held.get(number)
+        if media == 5:
+            state = "library"
+        elif media == 4:
+            state = "partial"
+        elif media == 3 or number in approved:
+            state = "coming"
+        elif media == 2 or number in pending:
+            state = "requested"
+        else:
+            state = ""
+        rows.append(
+            {
+                "number": number,
+                "year": str(season.get("airDate") or "")[:4],
+                "episodes": _as_int(season.get("episodeCount")),
+                "state": state,
+            }
+        )
+    return [row for row in rows if row["number"] > 0] or rows
 
 
 def _score_10(value: Any) -> float | None:
@@ -627,8 +681,25 @@ def _seerr_request_cards(
         title = info.get("title") or f"{media_type} {tmdb_id}"
         path = f"tv/{tmdb_id}" if media_type == "tv" else f"movie/{tmdb_id}"
         media = row.get("media") if isinstance(row.get("media"), dict) else {}
+        choice = {}
+        if pending:
+            # What the admin sees, and may change, before approving.
+            choice = {
+                "seasons": sorted(
+                    season["seasonNumber"]
+                    for season in row.get("seasons") or []
+                    if isinstance(season, dict)
+                    and type(season.get("seasonNumber")) is int
+                ),
+                "serverId": row.get("serverId"),
+                "profileId": row.get("profileId"),
+                "rootFolder": row.get("rootFolder") or "",
+                "is4k": bool(row.get("is4k")),
+                "createdAt": row.get("createdAt") or "",
+            }
         items.append(
             {
+                **choice,
                 "source": "seerr",
                 "title": title,
                 "detail": requester,

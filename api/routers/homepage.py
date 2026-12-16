@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Path, Query, Request, Response, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from api.routers.media_users import _client as _seerr_client
 from core.auth import auth_manager
@@ -55,6 +55,16 @@ class HomepageRequestBody(BaseModel):
     profileId: int | None = None
     rootFolder: str | None = None
     languageProfileId: int | None = None
+
+
+class RequestChoiceBody(BaseModel):
+    """What the admin changed on a pending request before approving it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    serverId: int | None = None
+    profileId: int | None = None
+    rootFolder: str | None = None
 
 
 class HomepageGrabBody(BaseModel):
@@ -305,11 +315,11 @@ async def get_homepage_holyarrs_page(
 
 @router.get("/search", summary="Search Seerr or Prowlarr")
 async def search_homepage(
-    request: Request, q: str = "", provider: str = "seerr"
+    request: Request, q: str = "", provider: str = "seerr", category: str = ""
 ) -> dict[str, Any]:
     _ensure_authenticated(request)
     host = request.url.hostname or "127.0.0.1"
-    return await asyncio.to_thread(homepage_search, host, q, provider)
+    return await asyncio.to_thread(homepage_search, host, q, provider, category)
 
 
 def _request_options(media_type: str, media_id: int | None) -> dict[str, Any]:
@@ -370,14 +380,63 @@ async def request_media(request: Request, body: HomepageRequestBody) -> dict[str
     return result
 
 
+def _apply_request_choice(client, request_id: int, choice: dict) -> None:
+    """Write the chosen quality and folder to a pending request. Only Seerr's own options are accepted."""
+    current = client.request_detail(request_id)
+    if current.get("status") != 1:
+        raise HTTPException(409, "This request has already been handled.")
+    media_type = current.get("type") or (current.get("media") or {}).get("mediaType")
+    servers = [
+        server
+        for server in homepage_request_options(media_type).get("servers") or []
+        if server["is4k"] == bool(current.get("is4k"))
+    ]
+    wanted = choice.get("serverId", current.get("serverId"))
+    if wanted is None:
+        server = next((one for one in servers if one["isDefault"]), None)
+    else:
+        server = next((one for one in servers if one["id"] == wanted), None)
+    if server is None:
+        raise HTTPException(422, "That server is not available for this request.")
+    # A profile or folder stored on the request only means something on the same server.
+    same = current.get("serverId") == server["id"]
+    profile = choice.get("profileId") or (same and current.get("profileId")) or server.get("profileId")
+    folder = choice.get("rootFolder") or (same and current.get("rootFolder")) or server.get("rootFolder")
+    if "profileId" in choice and profile not in [one["id"] for one in server["profiles"]]:
+        raise HTTPException(422, "Choose a quality profile from the list.")
+    if "rootFolder" in choice and folder not in [one["path"] for one in server["folders"]]:
+        raise HTTPException(422, "Choose a folder from the list.")
+    # Seerr replaces these fields with what is sent, so everything unchanged goes back with it.
+    body = {
+        "mediaType": media_type,
+        "serverId": server["id"],
+        "profileId": profile or None,
+        "rootFolder": folder or None,
+        "languageProfileId": current.get("languageProfileId") if same else None,
+        "tags": current.get("tags") if same else None,
+    }
+    if media_type == "tv":
+        body["seasons"] = [
+            season["seasonNumber"] for season in current.get("seasons") or []
+        ]
+    client.update_request(
+        request_id, {key: value for key, value in body.items() if value is not None}
+    )
+
+
 @router.post("/requests/{request_id}/{action}")
 def review_media_request(
     request: Request,
     request_id: Annotated[int, Path(gt=0)],
     action: Literal["approve", "decline"],
+    body: RequestChoiceBody | None = None,
 ):
     auth_manager.authenticate_request(request)
+    choice = body.model_dump(exclude_none=True) if body else {}
     with _seerr_client() as client:
+        if action == "approve" and choice:
+            # A failed change raises here, so nothing is approved with other settings than chosen.
+            _apply_request_choice(client, request_id, choice)
         client.review_request(request_id, action)
     clear_homepage_snapshot_cache()
     return {"ok": True}

@@ -27,6 +27,8 @@ const list = ref(null)
 const searchInput = ref(null)
 const query = ref('')
 const activeIndex = ref(-1)
+// Inside a modal dialog the menu has to live in it, or it opens behind the dialog.
+const menuTarget = ref('body')
 const menuStyle = ref({})
 const listId = `ui-select-${Math.random().toString(36).slice(2, 9)}`
 
@@ -84,6 +86,7 @@ function highlightCurrent() {
 
 async function setOpen(next) {
   if (props.disabled) return
+  if (next) menuTarget.value = root.value?.closest('dialog, [popover]') || 'body'
   open.value = next
   if (!next) {
     query.value = ''
@@ -286,7 +289,7 @@ watch(query, () => {
         <path d="M6 9l6 6 6-6" />
       </svg>
     </button>
-    <Teleport to="body">
+    <Teleport :to="menuTarget">
       <div v-if="open" ref="menu" class="ui-select-menu glass-popover" :style="menuStyle">
         <div v-if="searchable" class="ui-select-search-bar">
           <input

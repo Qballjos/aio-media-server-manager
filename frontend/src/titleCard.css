@@ -1,0 +1,505 @@
+/* The title card: one dialog for looking, requesting and reviewing (DESIGN.md, "Title card").
+   The <dialog> is a see-through sheet over the whole screen, so menus placed inside it are not
+   clipped or offset by the card's own glass. */
+.title-card {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 24px;
+  border: 0;
+  background: transparent;
+  color: var(--text-main);
+  justify-content: center;
+  align-items: center;
+}
+.title-card[open] {
+  display: flex;
+}
+.title-card::backdrop {
+  background: var(--modal-scrim);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.tc {
+  display: flex;
+  flex-direction: column;
+  width: min(54rem, 100%);
+  max-height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-glass);
+  /* Denser than --material-dialog: a whole page of text sits behind the facts. */
+  background: var(--material-reflection), rgb(var(--glass-tint) / 0.86);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+}
+.tc-hero {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  min-height: 9rem;
+  padding: 3.5rem 2rem 0.75rem;
+  isolation: isolate;
+}
+.tc-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 30%;
+  /* Fades into the card so the title stays readable on any picture and in both themes. */
+  -webkit-mask-image: linear-gradient(#000 0%, rgb(0 0 0 / 0.55) 45%, transparent 96%);
+  mask-image: linear-gradient(#000 0%, rgb(0 0 0 / 0.55) 45%, transparent 96%);
+}
+.tc-hero-text {
+  min-width: 0;
+}
+.tc-hero h2 {
+  margin: 0;
+  font-size: clamp(1.625rem, 4vw, 2.5rem);
+  line-height: 1.05;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--text-heading);
+  overflow-wrap: anywhere;
+}
+.tc-facts,
+.tc-genres,
+.tc-asker .tc-muted {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0.5rem 0 0;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.tc-facts span + span::before,
+.tc-genres span + span::before,
+.tc-asker .tc-muted span + span::before {
+  content: '·';
+  padding-inline: 0.5rem;
+}
+.tc-close,
+.tc-trailer {
+  position: absolute;
+  top: 1rem;
+  height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--material-menu);
+  color: var(--text-main);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tc-close {
+  right: 1rem;
+  width: 2.75rem;
+  padding: 0;
+}
+.tc-trailer {
+  right: 4.5rem;
+  padding: 0 1rem;
+}
+.tc-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0.25rem 2rem 1rem;
+}
+.tc-player {
+  aspect-ratio: 16 / 9;
+  margin-block-end: 0.75rem;
+  overflow: hidden;
+  border-radius: var(--radius-tile);
+  background: #000;
+}
+.tc-player iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.tc-section {
+  padding-block: 0.625rem;
+}
+.tc-section + .tc-section {
+  border-top: 1px solid var(--border-subtle);
+}
+.tc-section h3,
+.tc-head h3 {
+  margin: 0;
+  font-size: var(--text-strong);
+}
+.tc-muted {
+  margin: 0.5rem 0 0;
+  font-size: var(--text-body);
+  color: var(--text-muted);
+}
+.tc-ratings,
+.tc-streaming ul,
+.tc-strip,
+.tc-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tc-scores,
+.tc-ratings,
+.tc-streaming,
+.tc-streaming ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.tc-scores {
+  column-gap: 0.75rem;
+}
+.tc-ratings li {
+  padding: 0.25rem 0.625rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  font-size: var(--text-body);
+  font-variant-numeric: tabular-nums;
+}
+.tc-ratings span {
+  font-size: var(--text-kicker);
+  color: var(--text-muted);
+  margin-inline-end: 0.25rem;
+}
+.tc-streaming .tc-muted {
+  margin: 0;
+  font-size: var(--text-kicker);
+}
+.tc-service {
+  display: block;
+  line-height: 0;
+  border-radius: var(--radius-inset);
+}
+.tc-service img {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--radius-inset);
+  object-fit: contain;
+}
+.tc-service-name {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding-inline: 0.25rem;
+  color: var(--text-main);
+  font-weight: 700;
+}
+.tc-genres {
+  font-size: var(--text-body);
+}
+.tc-overview {
+  margin: 0.5rem 0 0;
+  max-width: 70ch;
+  line-height: 1.55;
+}
+.tc-overview.is-clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+.tc-text-btn {
+  min-height: 2.75rem;
+  padding: 0 0.25rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-primary-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tc-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  min-height: 2.75rem;
+}
+
+/* Seasons as frames of a film strip. */
+.tc-strip {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 0.5rem;
+  padding-block: 0.375rem;
+}
+.tc-frame {
+  --sprocket: color-mix(in srgb, var(--text-main) 26%, transparent);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 4.75rem;
+  padding-block: 0.875rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  font-variant-numeric: tabular-nums;
+}
+.tc-frame::before,
+.tc-frame::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 5px;
+  background: radial-gradient(circle at 2.5px 2.5px, var(--sprocket) 1.8px, transparent 2.2px) 0 0 / 9px 5px
+    repeat-x;
+}
+.tc-frame::before {
+  top: 4px;
+}
+.tc-frame::after {
+  bottom: 4px;
+}
+.tc-frame b {
+  font-size: var(--text-title);
+  line-height: 1;
+}
+.tc-frame small {
+  font-size: var(--text-kicker);
+  line-height: 1;
+  color: var(--text-muted);
+}
+.tc-frame[data-state='library'],
+.tc-legend [data-state='library']::before {
+  background: var(--color-success-bg);
+  border-color: var(--color-success);
+}
+.tc-frame[data-state='partial'],
+.tc-legend [data-state='partial']::before {
+  background: linear-gradient(to top, var(--color-success-bg) 50%, transparent 50%);
+  border-color: var(--color-success);
+}
+.tc-frame[data-state='requested'],
+.tc-legend [data-state='requested']::before {
+  background: repeating-linear-gradient(-45deg, var(--color-warning-bg) 0 5px, transparent 5px 10px);
+  border-color: var(--color-warning);
+}
+.tc-frame[data-state='coming'],
+.tc-legend [data-state='coming']::before {
+  border: 2px dashed var(--color-primary);
+}
+.tc-frame.is-pick {
+  cursor: pointer;
+  border-color: var(--border-strong);
+}
+.tc-frame input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 1;
+}
+.tc-frame:has(input:checked) {
+  background: var(--color-primary-button);
+  border-color: transparent;
+  color: var(--color-primary-contrast);
+  transform: translateY(-3px);
+  --sprocket: rgb(255 255 255 / 0.55);
+}
+.tc-frame:has(input:checked) small {
+  color: inherit;
+}
+.tc-frame:has(input:focus-visible) {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.tc-frame:not(.is-pick):not([data-state='library']) b {
+  color: var(--text-muted);
+}
+.tc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1rem;
+  margin: 0;
+  font-size: var(--text-kicker);
+  color: var(--text-muted);
+}
+.tc-head .tc-text-btn {
+  margin-inline-start: auto;
+}
+.tc-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.tc-legend span::before {
+  content: '';
+  width: 0.75rem;
+  height: 1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+}
+.tc-legend [data-state='chosen']::before {
+  background: var(--color-primary-button);
+  border-color: transparent;
+}
+.tc-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.tc-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.75rem;
+}
+.tc-fields label {
+  display: grid;
+  gap: 0.375rem;
+  min-width: 0;
+  font-size: var(--text-kicker);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.tc-asker p {
+  margin: 0;
+}
+.tc-status {
+  display: inline-block;
+  margin: 0 0 0.75rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-elevated);
+  font-weight: 700;
+}
+.tc-steps {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+.tc-steps li {
+  display: grid;
+  gap: 0.2rem;
+  align-content: start;
+  padding-block-start: 0.625rem;
+  border-top: 4px solid var(--border-strong);
+}
+.tc-steps li.is-done {
+  border-top-color: var(--color-success);
+}
+.tc-steps span {
+  font-size: var(--text-kicker);
+  color: var(--text-muted);
+}
+.tc-report {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.tc-dock {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 2rem;
+  border-top: 1px solid var(--border-subtle);
+}
+.tc-dock p {
+  margin: 0;
+}
+.tc-dock.is-confirm {
+  background: var(--color-danger-bg);
+  flex-wrap: wrap;
+}
+.tc-actions {
+  display: flex;
+  gap: 0.625rem;
+  margin-inline-start: auto;
+}
+.tc-actions .ui-btn {
+  min-height: 3rem;
+  padding-inline: 1.5rem;
+}
+
+@media (max-width: 600px) {
+  .title-card {
+    padding: 0;
+    align-items: flex-end;
+  }
+  .tc {
+    max-height: 94%;
+    border-radius: var(--radius-glass) var(--radius-glass) 0 0;
+    border-bottom: 0;
+  }
+  .tc-hero {
+    min-height: 8rem;
+    padding: 4rem 1.25rem 0.75rem;
+  }
+  .tc-body {
+    padding-inline: 1.25rem;
+  }
+  /* The legend takes its own line, so "Select all" stays beside the heading. */
+  .tc-head .tc-legend {
+    order: 1;
+    width: 100%;
+  }
+  .tc-strip {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 3.75rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    margin-inline: -1.25rem;
+    padding-inline: 1.25rem;
+  }
+  .tc-strip li {
+    scroll-snap-align: start;
+  }
+  .tc-frame {
+    height: 100%;
+    box-sizing: border-box;
+  }
+  .tc-dock {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.625rem;
+    padding: 0.75rem 1.25rem calc(1rem + env(safe-area-inset-bottom));
+  }
+  .tc-actions {
+    margin: 0;
+  }
+  .tc-actions .ui-btn {
+    flex: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tc-frame {
+    transition:
+      transform 0.2s,
+      background-color 0.16s;
+  }
+}

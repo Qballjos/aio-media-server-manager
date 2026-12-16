@@ -1,0 +1,261 @@
+/* What the Home search opens: posters for films and series, a list with filters for everything else. */
+.home-search-pill {
+  padding-inline-start: 1rem;
+}
+.home-search-mode {
+  flex: 0 0 auto;
+  min-height: 0;
+  height: min(2.6rem, calc(100% - 0.35rem));
+  padding: 0 0.9rem;
+  white-space: nowrap;
+}
+
+.search-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 0.9rem 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.search-grid li {
+  min-width: 0;
+}
+.search-tile {
+  display: grid;
+  gap: 0.2rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  align-content: start;
+}
+button.search-tile {
+  cursor: pointer;
+}
+.search-tile:focus-visible {
+  outline: none;
+}
+.search-tile:focus-visible .search-art {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.search-art {
+  position: relative;
+  display: block;
+  aspect-ratio: 2 / 3;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg-surface-elevated);
+}
+.search-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.search-tile.is-loading {
+  opacity: 0.6;
+}
+.search-tile strong {
+  overflow-wrap: anywhere;
+  font-size: var(--text-body);
+}
+.search-meta {
+  color: var(--text-muted);
+  font-size: var(--text-kicker);
+}
+.search-badge {
+  position: absolute;
+  top: 0.4rem;
+  left: 0.4rem;
+  max-width: calc(100% - 0.8rem);
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: rgb(var(--glass-tint) / 0.9);
+  font-size: var(--text-kicker);
+  font-weight: 600;
+}
+.search-badge.is-library {
+  color: var(--color-success-fg);
+}
+.search-badge.is-partial,
+.search-badge.is-requested {
+  color: var(--color-warning-fg);
+}
+.search-count {
+  margin: 0;
+  font-size: var(--text-kicker);
+}
+.search-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 1.5rem 0.5rem;
+  text-align: center;
+}
+
+.release-search {
+  display: grid;
+  gap: 0.6rem;
+}
+.release-cats,
+.release-bar,
+.release-panel fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.release-chip {
+  min-height: 2.25rem;
+  padding: 0 0.8rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--control-bg);
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.release-chip[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--color-primary-button);
+  color: var(--color-primary-contrast);
+  font-weight: 600;
+}
+.release-filters-toggle {
+  margin-left: auto;
+}
+.release-count {
+  margin-left: 0.4rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--bg-surface-elevated);
+}
+.release-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 0.75rem 1.25rem;
+  padding: 0.9rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  text-align: left;
+}
+.release-panel fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.release-panel legend,
+.release-panel label {
+  font-size: var(--text-kicker);
+  color: var(--text-muted);
+}
+.release-panel legend {
+  margin-bottom: 0.3rem;
+}
+.release-panel label {
+  display: grid;
+  gap: 0.3rem;
+  align-content: start;
+}
+.release-panel-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+/* A release name says what it is at its end too: never cut it off. */
+.release-name strong {
+  overflow-wrap: anywhere;
+}
+.release-search .home-result .ui-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+/* Stay clear of the dock: the last filter button has to be reachable. */
+.home-search:not([popover]) .home-results-scroll {
+  max-height: max(18rem, min(60vh, 34rem, 100dvh - 25rem));
+}
+
+/* Phone: the search is the screen. */
+.home-search-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.home-search-top h2 {
+  margin: 0;
+  font-size: var(--text-ui);
+}
+.home-search[popover],
+.hg .home-search[popover] {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + 0.75rem) 0.75rem 0;
+  border: 0;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0.75rem;
+  overflow: hidden;
+  background: rgb(var(--glass-tint));
+  color: var(--text-main);
+}
+.home-search[popover] .home-search-pill {
+  flex: 0 0 auto;
+  height: 3.25rem;
+  translate: none;
+}
+.home-search[popover] .home-hero-results {
+  position: static;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  max-width: none;
+  transform: none;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.home-search[popover] .home-results-scroll {
+  height: 100%;
+  max-height: none;
+  box-sizing: border-box;
+  align-content: start;
+  padding: 0 0 calc(env(safe-area-inset-bottom, 0px) + 1rem);
+}
+.home-search[popover] .search-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.home-search[popover] .release-cats {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.home-search[popover] .release-panel {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 2;
+  max-height: 80dvh;
+  overflow-y: auto;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.9rem);
+  border-radius: 20px 20px 0 0;
+  background: rgb(var(--glass-tint));
+  grid-template-columns: 1fr;
+}

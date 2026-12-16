@@ -23,6 +23,17 @@ _grab_guard = threading.Lock()
 _grab_releases: dict[str, tuple[float, dict[str, Any]]] = {}
 _GRAB_TTL = 15 * 60
 _PROWLARR_SEARCH_TIMEOUT = 25.0
+_PROWLARR_LIMIT = 100  # enough rows for the dashboard to filter and sort
+# Newznab category ids. Games and software both live partly under PC (4000).
+_PROWLARR_CATEGORIES = {
+    "movies": [2000],
+    "series": [5000],
+    "music": [3000],
+    "books": [7000],
+    "games": [1000, 4050],
+    "software": [4010, 4020, 4030, 4040, 4060, 4070],
+    "other": [8000],
+}
 
 
 def clear_prowlarr_grab_cache() -> None:
@@ -30,7 +41,9 @@ def clear_prowlarr_grab_cache() -> None:
         _grab_releases.clear()
 
 
-def homepage_search(host: str, query: str, provider: str = "seerr") -> dict[str, Any]:
+def homepage_search(
+    host: str, query: str, provider: str = "seerr", category: str = ""
+) -> dict[str, Any]:
     catalog = hp.ApplicationCatalog()
     running = hp._running_names()
     term = (query or "").strip()
@@ -43,7 +56,7 @@ def homepage_search(host: str, query: str, provider: str = "seerr") -> dict[str,
             "error": None,
         }
     if (provider or "").strip().lower() in {"prowlarr", "other"}:
-        return _prowlarr_search(catalog, running, term)
+        return _prowlarr_search(catalog, running, term, category)
     seerr_error: str | None = None
     if (
         catalog.has("seerr")
@@ -122,7 +135,7 @@ def homepage_prowlarr_grab(token: str) -> dict[str, Any]:
 
 
 def _prowlarr_search(
-    catalog: hp.ApplicationCatalog, running: set[str], term: str
+    catalog: hp.ApplicationCatalog, running: set[str], term: str, category: str = ""
 ) -> dict[str, Any]:
     if not (
         catalog.has("prowlarr")
@@ -137,10 +150,18 @@ def _prowlarr_search(
             "error": "Start Prowlarr to search other releases.",
         }
     plugin = catalog.get("prowlarr")
+    params: dict[str, Any] = {
+        "query": term,
+        "type": "search",
+        "limit": _PROWLARR_LIMIT,
+        "offset": 0,
+    }
+    if category in _PROWLARR_CATEGORIES:
+        params["categories"] = _PROWLARR_CATEGORIES[category]
     data, error = hp._fetch_json(
         f"http://127.0.0.1:{plugin.port}/api/v1/search",
         headers=_arr_headers("prowlarr", plugin.config_dir),
-        params={"query": term, "type": "search", "limit": 20, "offset": 0},
+        params=params,
         timeout=_PROWLARR_SEARCH_TIMEOUT,
     )
     if error:
@@ -173,10 +194,14 @@ def _prowlarr_search(
                     "detail": _prowlarr_detail(row),
                     "protocol": protocol,
                     "indexer": str(row.get("indexer") or ""),
+                    # Only these numbers: the raw row has download links with keys in them.
+                    "size": _whole(row.get("size")),
+                    "seeders": _whole(row.get("seeders")),
+                    "age": _whole(row.get("age")),
                     "can_request": True,
                 }
             )
-            if len(items) >= 20:
+            if len(items) >= _PROWLARR_LIMIT:
                 break
     return {
         "query": term,
@@ -185,6 +210,21 @@ def _prowlarr_search(
         "provider": "prowlarr",
         "error": None,
     }
+
+
+def _whole(value: Any) -> int | None:
+    try:
+        return max(int(value), 0)
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _score(value: Any) -> float | None:
+    try:
+        score = round(float(value), 1)
+    except (TypeError, ValueError):
+        return None
+    return score if 0 < score <= 10 else None
 
 
 def _prowlarr_detail(row: dict[str, Any]) -> str:
@@ -275,6 +315,7 @@ def _seerr_search(
                 "year": row.get("releaseDate") or row.get("firstAirDate") or "",
                 "poster": f"https://image.tmdb.org/t/p/w154{poster}" if poster else "",
                 "status": status,
+                "voteAverage": _score(row.get("voteAverage")),
                 "can_request": status in {"missing", "partial", "deleted"},
             }
         )

@@ -952,6 +952,7 @@ def test_member_requests_use_session_identity_and_ignore_global_availability(
                 "status": "approved",
                 "poster": "",
                 "mediaType": "movie",
+                "mediaId": 4,
                 "createdAt": None,
                 "seasons": [],
             }
