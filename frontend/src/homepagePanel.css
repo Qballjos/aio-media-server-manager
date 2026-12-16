@@ -785,47 +785,75 @@ button.home-tile-link {
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
 }
-.np-slide {
-  display: flex;
-  flex-direction: column;
-  flex: 0 0 100%;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  border-radius: var(--radius-tile);
-  scroll-snap-align: start;
-}
-/* Artwork on top; it takes whatever height the text below leaves. */
-.np-hero {
+/* A blurred picture fills the tile; the card sits on it. */
+.home-card-playing {
   position: relative;
   isolation: isolate;
-  flex: 1 1 0;
-  min-height: 3.5rem;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 0.75rem;
   overflow: hidden;
-  border-radius: var(--radius-tile);
-  background: #16181f;
-  color: #fff;
 }
-.np-hero::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(180deg, rgb(0 0 0 / 0) 45%, rgb(0 0 0 / 0.8) 100%);
-}
-.np-art {
+.np-bg {
   position: absolute;
   inset: 0;
   z-index: -1;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  filter: blur(6px) brightness(0.55);
+  transform: scale(1.06);
+  pointer-events: none;
+}
+.home-card-playing.has-backdrop .gh-head h3,
+.home-card-playing.has-backdrop .home-card-playing > .gh-head {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 0.6rem;
+}
+.np-count {
+  color: #fff;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
+}
+.np-count {
+  font-size: var(--text-kicker);
+  font-weight: 600;
+  opacity: 0.8;
+}
+.np-slide {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid rgb(111 209 122 / 0.35);
+  border-radius: var(--radius-tile);
+  background: #0f1015;
+  color: #fff;
+  scroll-snap-align: start;
+}
+/* The artwork fades into the black the details sit on. */
+.np-art {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  width: 100%;
+  height: 78%;
+  object-fit: cover;
   object-position: center 22%;
   pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, #000 35%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 35%, transparent 100%);
+}
+.np-hero {
+  flex: 1 1 0;
+  min-height: 3.5rem;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0.5rem 0.75rem 0;
+  overflow: hidden;
 }
 .np-logo {
   max-width: 70%;
@@ -888,7 +916,7 @@ button.home-tile-link {
   align-items: center;
   gap: 0.35rem;
   min-width: 0;
-  padding: 0.6rem 0.25rem 0.15rem;
+  padding: 0.6rem 0.9rem 0.75rem;
   color: inherit;
   text-align: center;
   text-decoration: none;
@@ -915,23 +943,40 @@ button.home-tile-link {
 }
 .np-who,
 .np-where {
-  color: var(--text-muted);
+  color: rgb(255 255 255 / 0.68);
 }
 .np-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   padding: 0.2rem 0.75rem;
-  border: 1px solid currentColor;
+  color: #6fd17a;
+  background: rgb(111 209 122 / 0.12);
+  border: 1px solid rgb(111 209 122 / 0.45);
   border-radius: var(--radius-control);
   font-size: var(--text-kicker);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+.np-badge svg {
+  width: 0.85rem;
+  height: 0.85rem;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.np-badge.is-paused {
+  color: #f2c14e;
+  background: rgb(242 193 78 / 0.12);
+  border-color: rgb(242 193 78 / 0.45);
+}
 .np-progress {
   align-self: stretch;
   display: block;
   height: 4px;
   border-radius: 999px;
-  background: var(--switch-track);
+  background: rgb(255 255 255 / 0.18);
   overflow: hidden;
 }
 .np-progress span {
@@ -956,11 +1001,39 @@ button.home-tile-link {
   }
   .np-bottom {
     gap: 0.25rem;
-    padding-top: 0.45rem;
+    padding: 0.3rem 0.75rem 0.45rem;
+  }
+  /* Little height: the text sits on the picture, so dim it. */
+  .np-art {
+    height: 100%;
+    -webkit-mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.6), rgb(0 0 0 / 0.12));
+    mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.6), rgb(0 0 0 / 0.12));
   }
   .np-badge {
     padding: 0.1rem 0.6rem;
     letter-spacing: 0.04em;
+  }
+}
+/* Short but wide: artwork on the left, details on black on the right. */
+@container (max-height: 320px) and (min-width: 480px) {
+  .np-slide {
+    flex-direction: row;
+  }
+  .np-art {
+    width: 55%;
+    -webkit-mask-image: linear-gradient(90deg, #000 65%, transparent);
+    mask-image: linear-gradient(90deg, #000 65%, transparent);
+  }
+  .np-hero {
+    flex: 0 0 45%;
+    padding-bottom: 0.6rem;
+  }
+  .np-logo {
+    max-width: 90%;
+  }
+  .np-bottom {
+    flex: 1 1 0;
+    justify-content: center;
   }
 }
 /* Shorter still: title, badge and progress; detail lines go first. */
@@ -971,7 +1044,7 @@ button.home-tile-link {
     display: none;
   }
 }
-@container (max-height: 170px) {
+@container (max-height: 210px) {
   .np-meta,
   .np-badge {
     display: none;

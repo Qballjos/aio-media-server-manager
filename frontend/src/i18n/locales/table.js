@@ -1968,4 +1968,5 @@ export const TABLE = {
   "Direct stream": ["Direct streamen", "Direktstream", "Flux direct"],
   "At home": ["Thuis", "Zu Hause", "À la maison"],
   "Remote": ["Op afstand", "Extern", "À distance"],
+  "{n} playing now": ["{n} speelt nu", "{n} läuft gerade", "{n} en lecture"],
 }
