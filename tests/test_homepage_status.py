@@ -6,6 +6,7 @@ from collections import namedtuple
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
 from fastapi.testclient import TestClient
 
 from api.app import create_app
@@ -19,6 +20,13 @@ from core.settings import Settings
 
 WEB = "http://nas:8096"
 GB = 1024**3
+
+
+OLD_KEYS = "source user device title detail poster url progress paused transcoding minutes_left".split()
+
+
+def _old_keys(rows):
+    return [{key: row[key] for key in OLD_KEYS} for row in rows]
 
 
 def test_jellyfin_sessions_become_playing_rows():
@@ -62,7 +70,7 @@ def test_jellyfin_sessions_become_playing_rows():
         {"UserName": "idle", "DeviceName": "Web"},
         "not a session",
     ]
-    assert status_mod.parse_jellyfin_sessions(rows, WEB) == [
+    assert _old_keys(status_mod.parse_jellyfin_sessions(rows, WEB)) == [
         {
             "source": "jellyfin",
             "user": "ramon",
@@ -138,6 +146,98 @@ def test_plex_sessions_become_playing_rows():
     ] == [(25, False, True, 38), (50, True, False, 50)]
     assert rows[0]["poster"] == "/api/homepage/art?source=plex&item_id=100"
     assert status_mod.parse_plex_sessions(None, "http://nas:32400") == []
+
+
+def test_jellyfin_rows_describe_playback_and_location():
+    episode = {
+        "Id": "e1",
+        "Type": "Episode",
+        "Name": "Chapter 3",
+        "SeriesName": "Lupin",
+        "SeriesId": "s1",
+        "ProductionYear": 2023,
+        "ParentIndexNumber": 3,
+        "IndexNumber": 3,
+        "RunTimeTicks": 30_000_000_000,
+    }
+    session = {
+        "Client": "Jellyfin Android TV",
+        "DeviceName": "Living room TV",
+        "RemoteEndPoint": "8.8.8.8",
+        "NowPlayingItem": episode,
+        "PlayState": {"PositionTicks": 12_000_000_000, "PlayMethod": "Transcode"},
+        "TranscodingInfo": {"IsVideoDirect": False, "HardwareAccelerationType": "qsv"},
+    }
+    row = status_mod.parse_jellyfin_sessions([session], WEB)[0]
+    assert (row["method"], row["hardware"]) == ("transcode", True)
+    assert (row["position_seconds"], row["duration_seconds"]) == (1200, 3000)
+    assert (row["client"], row["device_name"]) == ("Jellyfin Android TV", "Living room TV")
+    assert (row["year"], row["episode"], row["episode_title"]) == ("2023", "S03E03", "Chapter 3")
+    assert (row["location"], row["ip"], row["place"]) == ("remote", "8.8.8.8", "")
+    assert "item_id=s1" in row["logo"] and "image=Logo" in row["logo"]
+    assert "item_id=s1" in row["backdrop"] and "image=Backdrop" in row["backdrop"]
+
+    session["TranscodingInfo"] = {"IsVideoDirect": True, "IsAudioDirect": True}
+    row = status_mod.parse_jellyfin_sessions([session], WEB)[0]
+    assert (row["method"], row["hardware"]) == ("direct_stream", None)
+    session["TranscodingInfo"] = {"IsVideoDirect": False, "HardwareAccelerationType": "none"}
+    assert status_mod.parse_jellyfin_sessions([session], WEB)[0]["hardware"] is False
+
+    session["NowPlayingItem"] = {"Id": "t1", "Type": "Audio", "Name": "Song"}
+    row = status_mod.parse_jellyfin_sessions([session], WEB)[0]
+    assert (row["backdrop"], row["logo"], row["duration_seconds"]) == ("", "", 0)
+
+
+def test_plex_rows_describe_playback_and_location():
+    movie = {
+        "type": "movie",
+        "ratingKey": "7",
+        "title": "Dune",
+        "year": 2021,
+        "duration": 3_000_000,
+        "viewOffset": 1_200_000,
+        "Player": {"title": "Living room TV", "product": "Plex for LG", "remotePublicAddress": "8.8.8.8"},
+        "Session": {"location": "wan"},
+        "TranscodeSession": {"videoDecision": "transcode", "transcodeHwEncoding": "qsv"},
+    }
+
+    def parse():
+        return status_mod.parse_plex_sessions({"MediaContainer": {"Metadata": [movie]}}, WEB)[0]
+
+    row = parse()
+    assert (row["method"], row["hardware"]) == ("transcode", True)
+    assert (row["position_seconds"], row["duration_seconds"]) == (1200, 3000)
+    assert (row["client"], row["device_name"]) == ("Plex for LG", "Living room TV")
+    assert (row["year"], row["episode"]) == ("2021", "")
+    assert (row["location"], row["ip"]) == ("remote", "8.8.8.8")
+    assert "item_id=7" in row["logo"] and "image=Logo" in row["logo"]
+
+    movie["TranscodeSession"] = {"videoDecision": "transcode", "transcodeHwRequested": True}
+    assert parse()["hardware"] is False
+    movie["TranscodeSession"] = {"videoDecision": "copy", "audioDecision": "copy"}
+    movie["Session"] = {"location": "lan"}
+    row = parse()
+    assert (row["method"], row["hardware"], row["location"], row["ip"]) == ("direct_stream", None, "home", "")
+    del movie["TranscodeSession"]
+    assert parse()["method"] == "direct_play"
+
+
+@pytest.mark.parametrize(
+    "address,expected",
+    [
+        ("192.168.1.5", ("home", "")),
+        ("::ffff:192.168.1.5", ("home", "")),
+        ("192.168.1.5:5123", ("home", "")),
+        ("127.0.0.1", ("", "")),
+        ("::1", ("", "")),
+        ("", ("", "")),
+        ("8.8.8.8:5123", ("remote", "8.8.8.8")),
+        ("2001:4860:4860::8888", ("remote", "2001:4860:4860::8888")),
+        ("[2001:4860:4860::8888]:5123", ("remote", "2001:4860:4860::8888")),
+    ],
+)
+def test_viewer_location(address, expected):
+    assert status_mod._viewer_location(address) == expected
 
 
 def test_storage_volumes_group_paths_on_one_disk_and_skip_missing_ones(tmp_path: Path):
