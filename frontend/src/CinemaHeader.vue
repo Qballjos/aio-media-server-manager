@@ -234,7 +234,8 @@ watch(
   z-index: 3;
   top: 1.25rem;
   right: clamp(0.85rem, 3vw, 2.5rem);
-  width: min(440px, 45%);
+  /* Wide enough for the longer Dutch and German prompts. */
+  width: min(520px, 50%);
   height: 3.25rem;
 }
 .cinema-now {
@@ -250,6 +251,8 @@ watch(
   gap: 0.15rem;
   height: auto;
   padding: 0;
+  /* In a widget it is sized by its tile; here its own text gives it its height. */
+  container-type: normal;
   text-shadow: 0 1px 8px rgb(0 0 0 / 0.9);
 }
 .cinema-now :deep(.home-hero-date) {

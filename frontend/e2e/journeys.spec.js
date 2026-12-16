@@ -1581,6 +1581,14 @@ test.describe('cinema style', () => {
     await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--cinema-h'))).not.toBe('')
     await assertFitsViewport(page)
 
+    // The greeting ends above the title; a tall logo must not run through it.
+    const space = await header.evaluate(
+      (node) =>
+        node.querySelector('.cinema-title').getBoundingClientRect().top -
+        node.querySelector('.home-hero-title').getBoundingClientRect().bottom,
+    )
+    expect(space).toBeGreaterThanOrEqual(0)
+
     // A notice above the header (VPN waiting, an error) stays readable: the artwork does not slide over it.
     const gap = await header.evaluate((node) => {
       const notice = document.createElement('p')
