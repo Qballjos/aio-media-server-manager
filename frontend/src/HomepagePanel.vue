@@ -67,6 +67,11 @@ import { useNewLooks, useRequestLooks, useUpcomingLooks } from './composables/us
 import { useHomeRequests } from './composables/useHomeRequests.js'
 import { useHomeSearch } from './composables/useHomeSearch.js'
 import { useHomeStatus } from './composables/useHomeStatus.js'
+import CinemaHeader from './CinemaHeader.vue'
+import { restoreIds, withoutIds } from './cinemaLayout.js'
+import { useCinemaTitles } from './composables/useCinemaTitles.js'
+import { reusableTemplate } from './composables/reusableTemplate.js'
+import { uiStyle } from './uiStyle.js'
 import { MOOD_COLORS } from './statusMood.js'
 import { readHomepageWidgetDebug, HOMEPAGE_WIDGET_DEBUG_EVENT } from './homepageDebug.js'
 
@@ -454,8 +459,19 @@ const shownLayout = computed(() => {
   return collapseEmptyRows(layout.filter((item) => widgetDebug.value || widgetHasContent.value[item.id]))
 })
 
+// Cinema carries the greeting and the search in its header; their places in the layout are kept.
+const HEADER_IDS = ['greeting', 'searchbar']
+const cinema = computed(() => uiStyle.value === 'cinema')
+const { items: cinemaTitles } = useCinemaTitles('/api/homepage/cinema')
+const [DefineSearch, ReuseSearch] = reusableTemplate()
+const placedLayout = computed(() => {
+  if (!cinema.value) return shownLayout.value
+  const rest = withoutIds(shownLayout.value, HEADER_IDS)
+  return editing.value ? rest : collapseEmptyRows(rest)
+})
+
 function onGridChange(layout) {
-  saveGridLayout(activeBp.value, layout)
+  saveGridLayout(activeBp.value, cinema.value ? restoreIds(layout, gridLayout.value, HEADER_IDS) : layout)
 }
 
 /** While arranging: the Add widget or widget sheet, and the note after a removal. */
@@ -1280,6 +1296,72 @@ onUnmounted(() => {
         </nav>
       </Teleport>
 
+      <DefineSearch>
+        <HomeSearch
+          v-model:query="query"
+          :root-ref="(el) => (searchRoot = looks.liveEl(searchRoot, el))"
+          :open="searchOpen"
+          :active="searchActive"
+          :phone="activeBp === 'phone' && !editing"
+          :anchor="cinema ? 'is-right' : searchAnchor"
+          :placeholder="searchPlaceholder"
+          :input-label="$t('Search')"
+          :title="searchMode === 'all' ? $t('Search all') : $t('Search')"
+          @input="onQueryInput"
+          @submit="runSearch"
+          @focus="onSearchFocus"
+          @clear="clearSearchQuery"
+          @close="closeSearch"
+        >
+          <template v-if="!holyOnly && hasProwlarr" #action>
+            <button
+              type="button"
+              class="ui-btn home-search-mode"
+              @click="setSearchMode(searchMode === 'all' ? 'media' : 'all')"
+            >
+              {{ searchMode === 'all' ? $t('Films and series') : $t('Advanced') }}
+            </button>
+          </template>
+          <p v-if="notice" class="home-notice" role="status">{{ notice }}</p>
+          <p v-if="searchError" class="home-notice home-notice-error" role="alert">{{ searchError }}</p>
+          <ReleaseSearch
+            v-if="searchMode === 'all'"
+            :items="results"
+            :searching="searching"
+            :searched="!!searchedFor"
+            :failed="!!searchError"
+            :category="searchCategory"
+            :busy="requestBusy"
+            @category="setSearchCategory"
+            @download="requestTitle"
+          />
+          <template v-else>
+            <p v-if="!snapshot.seerr.available && !notice && !searchError" class="home-muted">
+              {{ $t('Install and start Seerr to request titles from this page.') }}
+            </p>
+            <SearchResults
+              :items="results"
+              :loading="searching"
+              :searched="!!searchedFor && !searchError"
+              :state="searchState"
+              :openable="(item) => item.source === 'seerr'"
+              @open="openTrending"
+            />
+          </template>
+        </HomeSearch>
+      </DefineSearch>
+      <CinemaHeader
+        v-if="cinema"
+        :items="cinemaTitles"
+        :name="firstName.trim() || username"
+        :summary="heroSummary"
+        :can-info="(item) => !!item.tmdbId && snapshot.seerr.available"
+        :raise="searchOpen"
+        @info="(item) => titleCard?.open({ mediaId: item.tmdbId, mediaType: item.mediaType, title: item.title })"
+      >
+        <template #search><ReuseSearch /></template>
+      </CinemaHeader>
+
       <div
         class="home-grid-wrap"
         :class="{ 'is-preview': previewing }"
@@ -1287,7 +1369,7 @@ onUnmounted(() => {
       >
         <HomeGrid
           ref="gridRef"
-          :layout="shownLayout"
+          :layout="placedLayout"
           :bp="activeBp"
           :editing="editing"
           :highlight="highlight"
@@ -1393,58 +1475,7 @@ onUnmounted(() => {
           </template>
 
           <template #searchbar>
-            <HomeSearch
-              v-model:query="query"
-              :root-ref="(el) => (searchRoot = looks.liveEl(searchRoot, el))"
-              :open="searchOpen"
-              :active="searchActive"
-              :phone="activeBp === 'phone' && !editing"
-              :anchor="searchAnchor"
-              :placeholder="searchPlaceholder"
-              :input-label="$t('Search')"
-              :title="searchMode === 'all' ? $t('Search all') : $t('Search')"
-              @input="onQueryInput"
-              @submit="runSearch"
-              @focus="onSearchFocus"
-              @clear="clearSearchQuery"
-              @close="closeSearch"
-            >
-              <template v-if="!holyOnly && hasProwlarr" #action>
-                <button
-                  type="button"
-                  class="ui-btn home-search-mode"
-                  @click="setSearchMode(searchMode === 'all' ? 'media' : 'all')"
-                >
-                  {{ searchMode === 'all' ? $t('Films and series') : $t('Advanced') }}
-                </button>
-              </template>
-              <p v-if="notice" class="home-notice" role="status">{{ notice }}</p>
-              <p v-if="searchError" class="home-notice home-notice-error" role="alert">{{ searchError }}</p>
-              <ReleaseSearch
-                v-if="searchMode === 'all'"
-                :items="results"
-                :searching="searching"
-                :searched="!!searchedFor"
-                :failed="!!searchError"
-                :category="searchCategory"
-                :busy="requestBusy"
-                @category="setSearchCategory"
-                @download="requestTitle"
-              />
-              <template v-else>
-                <p v-if="!snapshot.seerr.available && !notice && !searchError" class="home-muted">
-                  {{ $t('Install and start Seerr to request titles from this page.') }}
-                </p>
-                <SearchResults
-                  :items="results"
-                  :loading="searching"
-                  :searched="!!searchedFor && !searchError"
-                  :state="searchState"
-                  :openable="(item) => item.source === 'seerr'"
-                  @open="openTrending"
-                />
-              </template>
-            </HomeSearch>
+            <ReuseSearch />
           </template>
 
           <template #recent>

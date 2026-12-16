@@ -38,6 +38,11 @@ import {
   useRequestLooks,
   useUpcomingLooks,
 } from './composables/useLookFeeds.js'
+import CinemaHeader from './CinemaHeader.vue'
+import { restoreIds, withoutIds } from './cinemaLayout.js'
+import { useCinemaTitles } from './composables/useCinemaTitles.js'
+import { reusableTemplate } from './composables/reusableTemplate.js'
+import { uiStyle } from './uiStyle.js'
 
 const props = defineProps({ accountId: { type: String, required: true }, displayName: String })
 const layouts = ref(readMemberLayouts(props.accountId))
@@ -59,8 +64,24 @@ function writeLayouts(patch) {
   layouts.value = { ...upgraded, greetingAdded: true, ...changed }
   saveMemberLayouts(props.accountId, layouts.value)
 }
+// Cinema carries the greeting and the search in its header; their places in the layout are kept.
+const HEADER_IDS = ['greeting', 'searchbar']
+const cinema = computed(() => uiStyle.value === 'cinema')
+const { items: cinemaTitles } = useCinemaTitles('/api/media-discovery/cinema')
+const [DefineSearch, ReuseSearch] = reusableTemplate()
+const placedLayout = computed(() => {
+  if (!cinema.value) return layout.value
+  const rest = withoutIds(layout.value, HEADER_IDS)
+  return homeEditing.value ? rest : collapseEmptyRows(rest)
+})
+function openCinemaTitle(item) {
+  lookDetails.value?.open({ ...item, poster: `/api/media-discovery/recent/art/${item.id}` }, 'Available')
+}
 function saveLayout(next) {
   writeLayouts({ [viewportBp.value]: next })
+}
+function onGridChange(next) {
+  saveLayout(cinema.value ? restoreIds(next, layout.value, HEADER_IDS) : next)
 }
 function removeWidget(id) {
   saveLayout(layout.value.filter((item) => item.id !== id))
@@ -90,7 +111,8 @@ const elsewhere = computed(() =>
       id,
       Object.keys(BREAKPOINTS)
         .filter(
-          (bp) => bp !== viewportBp.value && memberLayoutFor(layouts.value, bp).some((item) => item.id === id),
+          (bp) =>
+            bp !== viewportBp.value && memberLayoutFor(layouts.value, bp).some((item) => item.id === id),
         )
         .map((bp) => BREAKPOINTS[bp].label),
     ]),
@@ -108,9 +130,18 @@ const MEMBER_TOP_LOOKS = ['trendTop', 'trendTopTv']
 const MEMBER_PLANNED_LOOKS = ['reqPipeline', 'reqTiles', 'calWeek', 'calNext']
 const lookRows = ref({ recent: [], requests: [], calendar: [], top: { movie: [], tv: [] } })
 // Later pages of the same three member feeds: page 1 is what the loaders below fetch, the looks ask for the rest.
-const recentLooks = useNewLooks(computed(() => lookRows.value.recent), 'member')
-const requestLooks = useRequestLooks(computed(() => lookRows.value.requests), 'member')
-const calendarLooks = useUpcomingLooks(computed(() => lookRows.value.calendar), 'member')
+const recentLooks = useNewLooks(
+  computed(() => lookRows.value.recent),
+  'member',
+)
+const requestLooks = useRequestLooks(
+  computed(() => lookRows.value.requests),
+  'member',
+)
+const calendarLooks = useUpcomingLooks(
+  computed(() => lookRows.value.calendar),
+  'member',
+)
 const wanted = (ids) => computed(() => pickerOpen.value || layout.value.some((item) => ids.includes(item.id)))
 const wantRecent = wanted(MEMBER_NEW_LOOKS)
 const wantRequests = wanted(['reqPipeline', 'reqTiles'])
@@ -195,7 +226,8 @@ function moreMemberFor(id) {
 }
 /** Newly available titles open the member's detail page; trending, request and calendar titles open the title dialog. */
 function openRecentLook(item) {
-  if (item.raw?.id && !item.raw?.mediaId) lookDetails.value?.open({ ...item.raw, poster: item.poster }, 'Available')
+  if (item.raw?.id && !item.raw?.mediaId)
+    lookDetails.value?.open({ ...item.raw, poster: item.poster }, 'Available')
 }
 function openMemberTitle(item) {
   const raw = item.raw || {}
@@ -376,58 +408,87 @@ watch(() => route.query.media, openLinkedMedia)
       </div>
     </div>
     <p v-if="requestRevision" class="home-muted" role="status">{{ $t('Request sent.') }}</p>
+    <DefineSearch>
+      <HomeSearch
+        v-model:query="query"
+        class="member-search"
+        :anchor="cinema ? 'is-right' : ''"
+        :input-ref="liveSearchInput"
+        :open="!homeEditing && searchActive"
+        :active="searchActive"
+        :phone="viewportBp === 'phone' && !homeEditing"
+        :input-label="$t('Search films and series')"
+        :placeholder="$t('Search movies and TV to request')"
+        :title="$t('Search')"
+        @input="onSearchInput"
+        @submit="search"
+        @clear="clearSearch"
+        @close="closeSearch"
+      >
+        <p v-if="searchError" class="home-muted" role="alert">
+          {{ $t('Media search is temporarily unavailable.') }}
+        </p>
+        <SearchResults
+          v-else
+          :items="results"
+          :loading="searchBusy"
+          :searched="searched"
+          :state="searchState"
+          @open="titleCard.open($event)"
+        />
+      </HomeSearch>
+    </DefineSearch>
+    <CinemaHeader
+      v-if="cinema"
+      :items="cinemaTitles"
+      :name="displayName"
+      :raise="!homeEditing && !!(searched || searchBusy || searchError)"
+      @info="openCinemaTitle"
+    >
+      <template #search><ReuseSearch /></template>
+    </CinemaHeader>
     <HomeGrid
       ref="gridRef"
-      :layout="layout"
+      :layout="placedLayout"
       :bp="viewportBp"
       :editing="homeEditing"
       :widget-specs="MEMBER_WIDGETS"
       :raise="!homeEditing && (searched || searchBusy || searchError) ? 'searchbar' : ''"
-      @change="saveLayout"
+      @change="onGridChange"
       @remove="removeWidget"
       @open="editingWidget = $event"
     >
       <template #greeting><HomeGreeting :name="displayName" /></template>
-      <template #searchbar>
-        <HomeSearch
-          v-model:query="query"
-          class="member-search"
-          :input-ref="liveSearchInput"
-          :open="!homeEditing && searchActive"
-          :active="searchActive"
-          :phone="viewportBp === 'phone' && !homeEditing"
-          :input-label="$t('Search films and series')"
-          :placeholder="$t('Search movies and TV to request')"
-          :title="$t('Search')"
-          @input="onSearchInput"
-          @submit="search"
-          @clear="clearSearch"
-          @close="closeSearch"
-        >
-          <p v-if="searchError" class="home-muted" role="alert">
-            {{ $t('Media search is temporarily unavailable.') }}
-          </p>
-          <SearchResults
-            v-else
-            :items="results"
-            :loading="searchBusy"
-            :searched="searched"
-            :state="searchState"
-            @open="titleCard.open($event)"
-          />
-        </HomeSearch>
-      </template>
+      <template #searchbar><ReuseSearch /></template>
       <template #requests
         ><MemberRequests :key="requestRevision" @report-sent="reportRevision += 1"
       /></template>
       <template v-for="id in MEMBER_NEW_LOOKS" #[id] :key="id">
-        <HomeLooksMedia :look="id" :items="memberItemsOf(id)" member @open="openRecentLook" @more="moreMemberFor(id)" />
+        <HomeLooksMedia
+          :look="id"
+          :items="memberItemsOf(id)"
+          member
+          @open="openRecentLook"
+          @more="moreMemberFor(id)"
+        />
       </template>
       <template v-for="id in MEMBER_TREND_LOOKS" #[id] :key="id">
-        <HomeLooksMedia :look="id" :items="memberItemsOf(id)" member @open="openMemberTitle" @more="moreMemberFor(id)" />
+        <HomeLooksMedia
+          :look="id"
+          :items="memberItemsOf(id)"
+          member
+          @open="openMemberTitle"
+          @more="moreMemberFor(id)"
+        />
       </template>
       <template v-for="id in MEMBER_PLANNED_LOOKS" #[id] :key="id">
-        <HomeLooksPlanned :look="id" :items="memberItemsOf(id)" member @open="openMemberTitle" @more="moreMemberFor(id)" />
+        <HomeLooksPlanned
+          :look="id"
+          :items="memberItemsOf(id)"
+          member
+          @open="openMemberTitle"
+          @more="moreMemberFor(id)"
+        />
       </template>
       <template #resume><MemberResume /></template>
       <template #recent><MemberRecent @report-sent="reportRevision += 1" /></template>

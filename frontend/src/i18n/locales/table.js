@@ -1871,4 +1871,8 @@ export const TABLE = {
   "{n} result": ["{n} resultaat", "{n} Ergebnis", "{n} résultat"],
   "{n} results": ["{n} resultaten", "{n} Ergebnisse", "{n} résultats"],
   "File size": ["Bestandsgrootte", "Dateigröße", "Taille du fichier"],
+  "Play": ["Afspelen", "Abspielen", "Lire"],
+  "More info": ["Meer info", "Mehr Infos", "Plus d’infos"],
+  "Film from {year}": ["Film uit {year}", "Film von {year}", "Film de {year}"],
+  "Series from {year}": ["Serie uit {year}", "Serie von {year}", "Série de {year}"],
 }

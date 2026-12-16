@@ -3,6 +3,8 @@ import { useHomeDownloads } from '../src/composables/useHomeDownloads.js'
 import { useHomeRequests } from '../src/composables/useHomeRequests.js'
 import { useHomeSearch } from '../src/composables/useHomeSearch.js'
 import { useHomeStatus } from '../src/composables/useHomeStatus.js'
+import { restoreIds, withoutIds } from '../src/cinemaLayout.js'
+import { reusableTemplate } from '../src/composables/reusableTemplate.js'
 import { useHomeRails } from '../src/composables/useHomeRails.js'
 import { useNewLooks, useRequestLooks, useUpcomingLooks } from '../src/composables/useLookFeeds.js'
 import assert from 'node:assert/strict'
@@ -41,6 +43,11 @@ function panel(apiRequest, timers) {
     useHomeRequests,
     useHomeSearch,
     useHomeStatus,
+    restoreIds,
+    withoutIds,
+    reusableTemplate,
+    uiStyle: ref('glass'),
+    useCinemaTitles: () => ({ items: ref(null) }),
     homeSnapshotCache,
     partialRetryDelay,
     clearHomeCache,
