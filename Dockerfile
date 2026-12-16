@@ -175,8 +175,8 @@ RUN set -eux; \
     apt-get autoremove -y; \
     rm -rf /var/lib/apt/lists/*
 
-# Pinned so Dependabot-style bumps (see cloudflared-bump.yml) change the Dockerfile
-# digest and trigger Nightly / Docker rebuilds. Do not switch back to floating :latest.
+# Pinned for reproducible images; the appliance updates cloudflared itself at runtime
+# (core/cloudflared_update.py). Do not switch back to floating :latest.
 ARG CLOUDFLARED_VERSION=2026.12.0
 RUN set -eux; \
     case "${TARGETARCH:-amd64}" in \

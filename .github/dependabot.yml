@@ -23,7 +23,7 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
-    # vue-router 5 is a major migration; keep on 4.x until explicitly upgraded.
+    # vue-router majors are migrations; upgrade them by hand.
     ignore:
       - dependency-name: "vue-router"
         update-types: ["version-update:semver-major"]

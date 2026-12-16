@@ -178,9 +178,6 @@ def test_dockerfile_pins_cloudflared_version():
     assert "ARG CLOUDFLARED_VERSION=" in text
     assert "releases/latest/download/cloudflared" not in text
     assert "releases/download/${CLOUDFLARED_VERSION}/cloudflared-linux-" in text
-    assert (
-        Path(__file__).resolve().parents[1] / ".github/workflows/cloudflared-bump.yml"
-    ).is_file()
 
 
 def test_discover_jellyfin_api_key_from_login(tmp_path, monkeypatch):
