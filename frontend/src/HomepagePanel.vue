@@ -68,6 +68,8 @@ import { useHomeRequests } from './composables/useHomeRequests.js'
 import { useHomeSearch } from './composables/useHomeSearch.js'
 import { useHomeStatus } from './composables/useHomeStatus.js'
 import CinemaHeader from './CinemaHeader.vue'
+import CinemaStatus from './CinemaStatus.vue'
+import { cinemaStatus } from './cinemaStatus.js'
 import { restoreIds, withoutIds } from './cinemaLayout.js'
 import { useCinemaTitles } from './composables/useCinemaTitles.js'
 import { reusableTemplate } from './composables/reusableTemplate.js'
@@ -647,7 +649,7 @@ const {
   loadOther,
   loadStatus,
   upFor,
-} = useHomeStatus({ snapshot, gridLayout: statusLayout, formatSpeed, apiRequest, readJson })
+} = useHomeStatus({ snapshot, gridLayout: statusLayout, formatSpeed, apiRequest, readJson, always: cinema })
 watch(statusNeeded, (on) => on && loadStatus())
 
 /** This week's top ten films and series: fetched while a Top 10 look is on Home or the picker is open, every 10 minutes. */
@@ -1361,6 +1363,18 @@ onUnmounted(() => {
       >
         <template #search><ReuseSearch /></template>
       </CinemaHeader>
+      <CinemaStatus
+        v-if="cinema"
+        :status="
+          cinemaStatus({
+            playing: homeStatus.playing,
+            storage: homeStatus.storage,
+            downloads: snapshot.downloads,
+            apps: snapshot.apps,
+          })
+        "
+        @open="(event, item) => openApp(event, item.source, item.url)"
+      />
 
       <div
         class="home-grid-wrap"

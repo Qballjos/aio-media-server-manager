@@ -7,7 +7,7 @@ import { addNetSample } from '../netRates.js'
 import { attentionMood, serverMood, storageMood } from '../statusMood.js'
 import { regionLocale } from '../regionLocale.js'
 
-/** Now playing, Storage, Server and Needs attention share one status call, made only while one of them is on Home. */
+/** Now playing, Storage, Server and Needs attention share one status call, made only while one of them is on Home or ``always`` is set. */
 const STATUS_IDS = ['playing', 'storage', 'server', 'attention']
 /** Per kind of download: its name and the outline icon it gets (24 × 24, stroked). */
 const OTHER_KINDS = {
@@ -29,6 +29,7 @@ export function useHomeStatus({
   snapshot,
   gridLayout,
   formatSpeed,
+  always,
   apiRequest = defaultApiRequest,
   readJson = defaultReadJson,
 }) {
@@ -38,7 +39,9 @@ export function useHomeStatus({
   const otherDownloads = ref([])
   const homeStatus = ref({ playing: [], server: null, storage: [], attention: [] })
   const statusLoaded = ref(false)
-  const statusWanted = computed(() => gridLayout.value.some((item) => STATUS_IDS.includes(item.id)))
+  const statusWanted = computed(
+    () => !!always?.value || gridLayout.value.some((item) => STATUS_IDS.includes(item.id)),
+  )
   const fullestVolume = computed(() => homeStatus.value.storage[0] || null)
   const fullestFree = computed(() =>
     fullestVolume.value ? formatBytes(fullestVolume.value.free).split(' ') : ['', ''],

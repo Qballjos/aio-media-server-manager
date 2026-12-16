@@ -1875,4 +1875,9 @@ export const TABLE = {
   "More info": ["Meer info", "Mehr Infos", "Plus d’infos"],
   "Film from {year}": ["Film uit {year}", "Film von {year}", "Film de {year}"],
   "Series from {year}": ["Serie uit {year}", "Serie von {year}", "Série de {year}"],
+  "+{n} more": ["+{n} meer", "+{n} weitere", "+{n} de plus"],
+  "{n} active": ["{n} actief", "{n} aktiv", "{n} en cours"],
+  "None active": ["Niets actief", "Nichts aktiv", "Aucun en cours"],
+  "{size} free": ["{size} vrij", "{size} frei", "{size} libres"],
+  "{up} of {total} running": ["{up} van {total} actief", "{up} von {total} aktiv", "{up} sur {total} en cours"],
 }
