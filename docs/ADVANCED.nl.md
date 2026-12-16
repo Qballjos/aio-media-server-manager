@@ -39,3 +39,5 @@ Tijdens stille uren houdt de manager deze taken in de apps hieronder vast en her
 Stille uren beginnen pas na 10 minuten zonder download, afspelen of onderhoud. Zodra een van die activiteiten start, eindigen de stille uren meteen en worden de vastgehouden taken hervat. Tijdens stille uren draait de VPN-isolatiecontrole elke 30 seconden in plaats van elke 5, draaien meldingscontroles (inclusief VPN- en tunnelmeldingen) elke 5 minuten in plaats van elke minuut, en kan een herstart na een crash een paar seconden langer duren. Geplande back-ups en updatecontroles die in stille uren vallen, draaien na afloop van het venster.
 
 De variabelen `AMM_POWER_SAVE_ENABLED`, `AMM_POWER_SAVE_START`, `AMM_POWER_SAVE_END` en `AMM_POWER_SAVE_DAYS` (weekdagnummers, maandag = 0) komen overeen met de velden in Instellingen.
+
+Nu aan het afspelen op Home kan de plaats tonen van kijkers buiten je netwerk (Instellingen → Systeem, of `AMM_VIEWER_LOCATION_LOOKUP=true`). Dit staat standaard uit, omdat hun IP-adres naar ipwho.is wordt gestuurd.

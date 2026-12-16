@@ -55,6 +55,7 @@ import HomeLooksStatus from './HomeLooksStatus.vue'
 import * as looks from './homeLooks.js'
 import PullToRefresh from './PullToRefresh.vue'
 import { openApp } from './appOpen.js'
+import { artwork, clock, facts, locationText, playBadge } from './nowPlaying.js'
 import { startGuardedInterval } from './pageVisible.js'
 import { formatBytes, formatUptime } from './format.js'
 import { t } from './i18n/index.js'
@@ -721,6 +722,19 @@ const looksTopSeries = computed(() => looks.topItems(topList.value.tv))
 const looksRequests = computed(() => looks.requestItems(lookCtx.value))
 const looksCalendar = computed(() => looks.calendarItems(lookCtx.value))
 const looksDownloads = computed(() => looks.downloadItems(snapshot.value.downloads))
+const missingLogos = ref({})
+const missingArt = ref({})
+// The picture behind the widget follows the stream that is swiped into view.
+const playingSlide = ref(0)
+const playingBackdrop = computed(() => {
+  const rows = homeStatus.value.playing
+  const row = rows[Math.min(playingSlide.value, rows.length - 1)]
+  return row ? artwork(row, missingArt.value) : ''
+})
+function onPlayingScroll(event) {
+  const el = event.target
+  if (el.clientWidth) playingSlide.value = Math.round(el.scrollLeft / el.clientWidth)
+}
 const looksPlaying = computed(() => looks.playingItems(homeStatus.value.playing))
 /** Items for each look that reads them. */
 const LOOK_ITEMS = {
@@ -2048,7 +2062,11 @@ onUnmounted(() => {
             </article>
           </template>
           <template #playing>
-            <article class="home-card glass-card home-card-playing">
+            <article
+              class="home-card glass-card home-card-playing"
+              :class="{ 'has-backdrop': playingBackdrop }"
+            >
+              <img v-if="playingBackdrop" class="np-bg" :src="playingBackdrop" alt="" aria-hidden="true" />
               <header class="gh-head">
                 <h3>{{ $t('Now playing') }}</h3>
                 <span v-if="!homeStatus.playing.length" class="gh-status is-idle">{{
@@ -2058,6 +2076,7 @@ onUnmounted(() => {
                       ? $t('Nobody is watching')
                       : $t('Install Jellyfin or Plex')
                 }}</span>
+                <span v-else class="np-count">{{ $t('{n} playing now', { n: homeStatus.playing.length }) }}</span>
               </header>
               <div
                 v-if="homeStatus.playing.length"
@@ -2065,30 +2084,29 @@ onUnmounted(() => {
                 :tabindex="homeStatus.playing.length > 1 ? 0 : undefined"
                 role="region"
                 :aria-label="$t('Now playing')"
+                @scroll.passive="onPlayingScroll"
               >
                 <div
                   v-for="(nowItem, index) in homeStatus.playing"
                   :key="index"
                   class="np-slide"
-                  :class="{ 'has-art': nowItem.poster }"
                 >
                   <img
-                    v-if="nowItem.poster"
+                    v-if="artwork(nowItem, missingArt)"
                     class="np-art"
-                    :src="nowItem.poster"
+                    :src="artwork(nowItem, missingArt)"
+                    @error="missingArt[artwork(nowItem, missingArt)] = true"
                     loading="lazy"
                     decoding="async"
                     alt=""
                     aria-hidden="true"
                   />
-                  <span v-if="nowItem.poster" class="np-shade" aria-hidden="true"></span>
-                  <div class="np-top">
-                    <span class="gh-pill">
-                      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                        <path d="M8 5.5v13l10.5-6.5z" />
-                      </svg>
-                      {{ nowItem.device || (nowItem.source === 'plex' ? 'Plex' : 'Jellyfin') }}
-                    </span>
+                  <div class="np-hero">
+                    <span
+                      class="np-dot"
+                      :class="{ 'is-paused': nowItem.paused }"
+                      aria-hidden="true"
+                    ></span>
                     <span
                       v-if="homeStatus.playing.length > 1"
                       class="gh-pill np-position"
@@ -2112,6 +2130,14 @@ onUnmounted(() => {
                         />
                       </svg>
                     </span>
+                    <img
+                      v-if="nowItem.logo && !missingLogos[nowItem.logo]"
+                      class="np-logo"
+                      :src="nowItem.logo"
+                      :alt="nowItem.title"
+                      @error="missingLogos[nowItem.logo] = true"
+                    />
+                    <strong v-else class="np-title" :title="nowItem.title">{{ nowItem.title }}</strong>
                   </div>
                   <component
                     :is="nowItem.url ? 'a' : 'div'"
@@ -2121,21 +2147,35 @@ onUnmounted(() => {
                     "
                     @click="nowItem.url && openApp($event, nowItem.source, nowItem.url)"
                   >
-                    <strong class="np-title" :title="nowItem.title">{{ nowItem.title }}</strong>
-                    <span v-if="nowItem.detail" class="np-sub">{{ nowItem.detail }}</span>
-                    <span class="np-progress"><span :style="{ width: `${nowItem.progress}%` }" /></span>
-                    <span class="np-foot">
-                      <span
-                        >{{ nowItem.user
-                        }}<template v-if="nowItem.paused"> {{ $t('· Paused') }}</template></span
-                      >
-                      <span
-                        >{{ nowItem.transcoding ? $t('Transcoding') : $t('Direct play')
-                        }}<template v-if="nowItem.minutes_left != null">
-                          · {{ nowItem.minutes_left }} {{ $t('min left') }}</template
-                        ></span
-                      >
+                    <span class="np-head">
+                      <span v-if="facts(nowItem)" class="np-meta">{{ facts(nowItem) }}</span>
+                      <span class="np-badge" :class="{ 'is-paused': nowItem.paused }">
+                        <svg viewBox="0 0 16 16" aria-hidden="true">
+                          <path d="M2 6v4M5 4v8M8 2v12M11 5v6M14 7v2" />
+                        </svg>
+                        {{ $t(playBadge(nowItem)) }}<template v-if="nowItem.paused"> {{ $t('· Paused') }}</template>
+                      </span>
                     </span>
+                    <template v-if="nowItem.duration_seconds > 0">
+                      <span
+                        class="np-progress"
+                        role="progressbar"
+                        :aria-label="$t('Progress')"
+                        aria-valuemin="0"
+                        aria-valuemax="100"
+                        :aria-valuenow="nowItem.progress"
+                        ><span :style="{ width: `${nowItem.progress}%` }"
+                      /></span>
+                      <span class="np-times">
+                        <span>{{ clock(nowItem.position_seconds) }}</span>
+                        <strong>{{ $t('{percent}%', { percent: nowItem.progress }) }}</strong>
+                        <span>-{{ clock(nowItem.duration_seconds - nowItem.position_seconds) }}</span>
+                      </span>
+                    </template>
+                    <span class="np-who">{{
+                      [nowItem.user, nowItem.device_name, nowItem.client].filter(Boolean).join(' · ')
+                    }}</span>
+                    <span v-if="nowItem.location" class="np-where">{{ locationText(nowItem, $t) }}</span>
                   </component>
                 </div>
               </div>

@@ -181,6 +181,7 @@ class SettingsPatch(BaseModel):
     update_weekday: Optional[int] = Field(default=None, ge=0, le=6)
     update_day_of_month: Optional[int] = Field(default=None, ge=1, le=28)
     cleanup_after_update: Optional[bool] = None
+    viewer_location_lookup: Optional[bool] = None
     backup_schedule: Optional[str] = None
     backup_time: Optional[str] = None
     backup_weekday: Optional[int] = Field(default=None, ge=0, le=6)
@@ -269,6 +270,7 @@ def public_settings() -> dict[str, Any]:
         "updates": _public_updates(),
         "backups": _public_backups(),
         "cleanup_after_update": settings.cleanup_after_update,
+        "viewer_location_lookup": settings.viewer_location_lookup,
         "power_save_enabled": settings.power_save_enabled,
         "power_save_start": settings.power_save_start,
         "power_save_end": settings.power_save_end,
@@ -484,6 +486,8 @@ async def patch_settings(body: SettingsPatch, request: Request) -> dict[str, Any
         settings.update_day_of_month = body.update_day_of_month
     if body.cleanup_after_update is not None:
         settings.cleanup_after_update = body.cleanup_after_update
+    if body.viewer_location_lookup is not None:
+        settings.viewer_location_lookup = body.viewer_location_lookup
     if body.backup_schedule is not None:
         from core.update_schedule import normalize_check_schedule
 

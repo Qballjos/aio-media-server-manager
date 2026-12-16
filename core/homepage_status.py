@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import logging
 import os
 import threading
@@ -20,6 +21,7 @@ from core.integrations.jellyfin import jellyfin_auth_headers
 from core.integrations.plex import PlexClient
 from core.metrics import collect_metrics
 from core.settings import settings
+from core.viewer_location import add_places
 
 logger = logging.getLogger(__name__)
 
@@ -76,6 +78,64 @@ def _art(source: str, item_id: str) -> str:
     )
 
 
+def _viewer_location(address: str) -> tuple[str, str]:
+    """('home', ''), ('remote', ip), or ('', '') when a local proxy or tunnel hides the viewer."""
+    text = str(address or "").strip()
+    if text.startswith("["):
+        text = text[1:].partition("]")[0]
+    elif text.count(":") == 1:
+        text = text.partition(":")[0]
+    try:
+        ip = ipaddress.ip_address(text)
+    except ValueError:
+        return "", ""
+    ip = getattr(ip, "ipv4_mapped", None) or ip
+    if ip.is_loopback or ip.is_unspecified:
+        return "", ""
+    return ("remote", str(ip)) if ip.is_global else ("home", "")
+
+
+def _wide_art(source: str, item_id: str, image: str, width: int, height: int) -> str:
+    base = _art(source, item_id)
+    return f"{base}&image={image}&fillWidth={width}&fillHeight={height}" if base else ""
+
+
+def _playback(
+    source: str,
+    art_id: str,
+    *,
+    year: Any,
+    episode: str,
+    episode_title: Any,
+    client: Any,
+    device_name: Any,
+    method: str,
+    hardware: bool | None,
+    position: int,
+    duration: int,
+    per_minute: int,
+    location: tuple[str, str],
+) -> dict[str, Any]:
+    """The fields the Now playing card adds to a session row. `place` is filled in for Home only."""
+    seconds = per_minute / 60
+    return {
+        "year": str(year or ""),
+        "episode": episode,
+        "episode_title": str(episode_title or ""),
+        "client": str(client or ""),
+        "device_name": str(device_name or ""),
+        "method": method,
+        "hardware": hardware,
+        "position_seconds": int(position / seconds),
+        "duration_seconds": int(duration / seconds),
+        "location": location[0],
+        "ip": location[1],
+        "place": "",
+        "backdrop": _wide_art(source, art_id, "Backdrop", 1280, 720),
+        "logo": _wide_art(source, art_id, "Logo", 800, 310),
+    }
+
+
 def parse_jellyfin_sessions(rows: Any, web_base: str) -> list[dict[str, Any]]:
     """Jellyfin's /Sessions: only the ones playing something, newest first as Jellyfin lists them."""
     out: list[dict[str, Any]] = []
@@ -86,26 +146,39 @@ def parse_jellyfin_sessions(rows: Any, web_base: str) -> list[dict[str, Any]]:
         state = row.get("PlayState") if isinstance(row.get("PlayState"), dict) else {}
         kind = str(item.get("Type") or "")
         item_id = str(item.get("Id") or "")
+        episode = episode_title = ""
+        art_id = item_id
         if kind == "Episode":
             title = item.get("SeriesName") or item.get("Name") or "Episode"
-            detail = _joined(
-                _episode_code(
-                    _as_int(item.get("ParentIndexNumber")),
-                    _as_int(item.get("IndexNumber")),
-                ),
-                item.get("Name"),
+            episode = _episode_code(
+                _as_int(item.get("ParentIndexNumber")),
+                _as_int(item.get("IndexNumber")),
             )
-            poster_id = str(item.get("SeriesId") or item_id)
+            episode_title = item.get("Name")
+            detail = _joined(episode, episode_title)
+            poster_id = art_id = str(item.get("SeriesId") or item_id)
         elif kind == "Audio":
             title = item.get("Name") or "Track"
             detail = _joined(item.get("AlbumArtist"), item.get("Album"))
             poster_id = str(item.get("AlbumId") or item_id)
+            art_id = ""
         else:
             title = item.get("Name") or kind or "Playing"
             detail = str(item.get("ProductionYear") or "")
             poster_id = item_id
         runtime = _as_int(item.get("RunTimeTicks")) or 0
         position = _as_int(state.get("PositionTicks")) or 0
+        info = row.get("TranscodingInfo")
+        info = info if isinstance(info, dict) else {}
+        method = {"Transcode": "transcode", "DirectStream": "direct_stream"}.get(
+            str(state.get("PlayMethod")), "direct_play"
+        )
+        if method == "transcode" and info.get("IsVideoDirect") and info.get("IsAudioDirect"):
+            method = "direct_stream"
+        acceleration = str(info.get("HardwareAccelerationType") or "").lower()
+        hardware = None
+        if method == "transcode" and acceleration and not info.get("IsVideoDirect"):
+            hardware = acceleration != "none"
         out.append(
             {
                 "source": "jellyfin",
@@ -125,9 +198,40 @@ def parse_jellyfin_sessions(rows: Any, web_base: str) -> list[dict[str, Any]]:
                 "minutes_left": _minutes_left(
                     position, runtime, JELLYFIN_TICKS_PER_MINUTE
                 ),
+                **_playback(
+                    "jellyfin",
+                    art_id,
+                    year=item.get("ProductionYear"),
+                    episode=episode,
+                    episode_title=episode_title,
+                    client=row.get("Client"),
+                    device_name=row.get("DeviceName"),
+                    method=method,
+                    hardware=hardware,
+                    position=position,
+                    duration=runtime,
+                    per_minute=JELLYFIN_TICKS_PER_MINUTE,
+                    location=_viewer_location(row.get("RemoteEndPoint")),
+                ),
             }
         )
     return out
+
+
+def _plex_location(row: dict[str, Any], player: dict[str, Any]) -> tuple[str, str]:
+    """The address decides first: behind a bridge network Plex calls LAN clients "wan"."""
+    session = row.get("Session") if isinstance(row.get("Session"), dict) else {}
+    address = str(player.get("address") or "")
+    seen = _viewer_location(address)
+    if address and seen == ("", ""):
+        return "", ""
+    where = session.get("location")
+    if seen[0] == "home" or where == "lan" or (where is None and player.get("local") is True):
+        return "home", ""
+    if where == "wan" or player.get("local") is False:
+        public = seen[1] or _viewer_location(player.get("remotePublicAddress"))[1]
+        return "remote", public
+    return seen
 
 
 def parse_plex_sessions(payload: Any, web_base: str) -> list[dict[str, Any]]:
@@ -140,19 +244,21 @@ def parse_plex_sessions(payload: Any, web_base: str) -> list[dict[str, Any]]:
             continue
         kind = str(row.get("type") or "")
         key = str(row.get("ratingKey") or "")
+        episode = episode_title = ""
+        art_id = key
         if kind == "episode":
             title = row.get("grandparentTitle") or row.get("title") or "Episode"
-            detail = _joined(
-                _episode_code(
-                    _as_int(row.get("parentIndex")), _as_int(row.get("index"))
-                ),
-                row.get("title"),
+            episode = _episode_code(
+                _as_int(row.get("parentIndex")), _as_int(row.get("index"))
             )
-            poster_id = str(row.get("grandparentRatingKey") or key)
+            episode_title = row.get("title")
+            detail = _joined(episode, episode_title)
+            poster_id = art_id = str(row.get("grandparentRatingKey") or key)
         elif kind == "track":
             title = row.get("title") or "Track"
             detail = _joined(row.get("grandparentTitle"), row.get("parentTitle"))
             poster_id = str(row.get("parentRatingKey") or key)
+            art_id = ""
         else:
             title = row.get("title") or kind or "Playing"
             detail = str(row.get("year") or "")
@@ -166,6 +272,22 @@ def parse_plex_sessions(payload: Any, web_base: str) -> list[dict[str, Any]]:
         )
         duration = _as_int(row.get("duration")) or 0
         offset = _as_int(row.get("viewOffset")) or 0
+        decisions = (transcode.get("videoDecision"), transcode.get("audioDecision"))
+        method = (
+            "transcode"
+            if "transcode" in decisions
+            else "direct_stream" if "copy" in decisions else "direct_play"
+        )
+        hardware = None
+        if transcode.get("videoDecision") == "transcode":
+            hardware = any(
+                transcode.get(field)
+                for field in (
+                    "transcodeHwFullPipeline",
+                    "transcodeHwDecoding",
+                    "transcodeHwEncoding",
+                )
+            )
         out.append(
             {
                 "source": "plex",
@@ -184,6 +306,21 @@ def parse_plex_sessions(payload: Any, web_base: str) -> list[dict[str, Any]]:
                 "transcoding": "transcode"
                 in (transcode.get("videoDecision"), transcode.get("audioDecision")),
                 "minutes_left": _minutes_left(offset, duration, PLEX_MS_PER_MINUTE),
+                **_playback(
+                    "plex",
+                    art_id,
+                    year=row.get("year"),
+                    episode=episode,
+                    episode_title=episode_title,
+                    client=player.get("product"),
+                    device_name=player.get("title"),
+                    method=method,
+                    hardware=hardware,
+                    position=offset,
+                    duration=duration,
+                    per_minute=PLEX_MS_PER_MINUTE,
+                    location=_plex_location(row, player),
+                ),
             }
         )
     return out
@@ -445,7 +582,7 @@ def homepage_status(host: str, scheme: str = "http") -> dict[str, Any]:
         return attention_items(snap, _display_names(snap), volumes)
 
     return {
-        "playing": _safe("playing", lambda: now_playing(host, scheme), []),
+        "playing": _safe("playing", lambda: add_places(now_playing(host, scheme)), []),
         "server": _safe(
             "server",
             lambda: server_summary(collect_metrics(), _boot_time(), time.time()),

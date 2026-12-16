@@ -124,3 +124,34 @@ def test_library_pages_filter_media_type(jellyfin, monkeypatch, kind, types):
     assert calls[0]["IncludeItemTypes"] == types
     assert calls[0]["StartIndex"] == "40"
     assert calls[0]["Limit"] == "20"
+
+
+def test_missing_logo_is_404_not_the_poster(jellyfin, monkeypatch):
+    calls = []
+
+    def fetch(url, **kwargs):
+        calls.append(url)
+        return None, "", "HTTP 404"
+
+    monkeypatch.setattr(homepage, "_fetch_bytes", fetch)
+    assert homepage.homepage_art("jellyfin", "item", "Logo", 800, 310)[0] is None
+    assert len(calls) == 1 and calls[0].endswith("/Images/Logo")
+
+
+def test_plex_logo_uses_the_clear_logo(monkeypatch, tmp_path):
+    plugin = SimpleNamespace(name="plex", port=32400, config_dir=tmp_path)
+    monkeypatch.setattr(
+        homepage,
+        "ApplicationCatalog",
+        lambda: SimpleNamespace(has=lambda name: name == "plex", get=lambda name: plugin),
+    )
+    monkeypatch.setattr(homepage, "_running_names", lambda: {"plex"})
+    calls = []
+
+    def fetch(url, **kwargs):
+        calls.append(url)
+        return b"logo", "image/png", None
+
+    monkeypatch.setattr(homepage, "_fetch_bytes", fetch)
+    assert homepage.homepage_art("plex", "7", "Logo", 800, 310)[0] == b"logo"
+    assert calls[0].endswith("/library/metadata/7/clearLogo")

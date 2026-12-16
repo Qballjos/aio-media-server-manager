@@ -41,3 +41,5 @@ While quiet hours are active, the manager holds these tasks and restores them af
 Quiet hours start only after 10 minutes without a download, playback or maintenance. Any of these ends quiet hours at once and the held tasks resume. During quiet hours the VPN isolation check runs every 30 seconds instead of every 5, notification checks (including VPN and tunnel alerts) run every 5 minutes instead of every minute, and crash restarts can take a few seconds longer. Scheduled backups and update checks that fall in quiet hours run after the window ends.
 
 The variables `AMM_POWER_SAVE_ENABLED`, `AMM_POWER_SAVE_START`, `AMM_POWER_SAVE_END` and `AMM_POWER_SAVE_DAYS` (weekday numbers, Monday = 0) match the Settings fields.
+
+Now playing on Home can show the city of viewers outside your network (Settings → System, or `AMM_VIEWER_LOCATION_LOOKUP=true`). It is off by default, because it sends their IP address to ipwho.is.

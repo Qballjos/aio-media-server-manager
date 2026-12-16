@@ -785,126 +785,269 @@ button.home-tile-link {
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
 }
+/* A blurred picture fills the tile; the card sits on it. */
+.home-card-playing {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.np-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(6px) brightness(0.55);
+  transform: scale(1.06);
+  pointer-events: none;
+}
+.home-card-playing > .gh-head {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 0.6rem;
+}
+.home-card-playing.has-backdrop .gh-head h3,
+.home-card-playing.has-backdrop .np-count {
+  color: #fff;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
+}
+.np-count {
+  font-size: var(--text-kicker);
+  font-weight: 600;
+  opacity: 0.8;
+}
 .np-slide {
   position: relative;
   isolation: isolate;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
   flex: 0 0 100%;
   min-width: 0;
-  padding: 1.35rem 1.35rem 1.3rem;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid rgb(111 209 122 / 0.35);
+  border-radius: var(--radius-tile);
+  background: #0f1015;
+  color: #fff;
   scroll-snap-align: start;
 }
-@media (max-width: 719px) {
-  .np-slide {
-    padding: 1rem 0.95rem 0.95rem;
-  }
-}
-.np-slide.has-art {
-  color: #fff;
-}
-.np-slide > .np-art,
-.np-slide > .np-shade {
+/* The artwork fades into the black the details sit on. */
+.np-art {
   position: absolute;
-  inset: 0;
+  inset: 0 0 auto;
   z-index: -1;
-  pointer-events: none;
-}
-.np-slide > .np-art {
   width: 100%;
-  height: 100%;
+  height: 78%;
   object-fit: cover;
   object-position: center 22%;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, #000 35%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 35%, transparent 100%);
 }
-.np-slide > .np-shade {
-  /* The lower half carries small text (user, play mode), so it darkens sooner than the artwork's top. */
-  background: linear-gradient(
-    180deg,
-    rgb(0 0 0 / 0.35) 0%,
-    rgb(0 0 0 / 0) 30%,
-    rgb(0 0 0 / 0.4) 52%,
-    rgb(0 0 0 / 0.85) 100%
-  );
-}
-.np-top {
-  flex: 0 0 auto;
+.np-hero {
+  flex: 1 1 0;
+  min-height: 3.5rem;
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0.5rem 0.75rem 0;
+  overflow: hidden;
 }
-.np-position {
-  margin-inline-start: auto;
-}
-.np-slide.has-art .gh-pill {
-  color: #fff;
-  background: rgb(0 0 0 / 0.35);
-  border-color: rgb(255 255 255 / 0.18);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-}
-.np-bottom {
-  margin-top: auto;
-  display: grid;
-  gap: 0.35rem;
-  min-width: 0;
-  color: inherit;
-  text-decoration: none;
+.np-logo {
+  max-width: 70%;
+  max-height: 45%;
+  object-fit: contain;
 }
 .np-title {
-  font-size: clamp(1.25rem, 7cqw, 2rem);
+  max-width: 100%;
+  font-size: clamp(1.1rem, 7cqw, 2rem);
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.1;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.np-sub {
-  font-size: var(--text-kicker);
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  opacity: 0.8;
+.np-dot {
+  position: absolute;
+  top: 0.75rem;
+  inset-inline-start: 0.75rem;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--color-success);
+  animation: np-glow 1.6s ease-in-out infinite;
+}
+.np-dot.is-paused {
+  background: var(--color-warning);
+  animation: none;
+}
+@keyframes np-glow {
+  0%,
+  100% {
+    opacity: 0.65;
+    box-shadow: 0 0 0 0 var(--color-success);
+  }
+  50% {
+    opacity: 1;
+    box-shadow: 0 0 0.75rem 0.2rem var(--color-success);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .np-dot {
+    animation: none;
+  }
+}
+.np-position {
+  position: absolute;
+  top: 0.5rem;
+  inset-inline-end: 0.5rem;
+  color: #fff;
+  background: rgb(0 0 0 / 0.45);
+  border-color: rgb(255 255 255 / 0.18);
+}
+.np-bottom {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 0.6rem 0.9rem 0.75rem;
+  color: inherit;
+  text-align: center;
+  text-decoration: none;
+}
+.np-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+}
+.np-meta,
+.np-who,
+.np-where {
+  max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  font-size: var(--text-kicker);
+}
+.np-meta {
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+.np-who,
+.np-where {
+  color: rgb(255 255 255 / 0.68);
+}
+.np-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.75rem;
+  color: #6fd17a;
+  background: rgb(111 209 122 / 0.12);
+  border: 1px solid rgb(111 209 122 / 0.45);
+  border-radius: var(--radius-control);
+  font-size: var(--text-kicker);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.np-badge svg {
+  width: 0.85rem;
+  height: 0.85rem;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.np-badge.is-paused {
+  color: #f2c14e;
+  background: rgb(242 193 78 / 0.12);
+  border-color: rgb(242 193 78 / 0.45);
 }
 .np-progress {
+  align-self: stretch;
   display: block;
   height: 4px;
-  margin-top: 0.35rem;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.25);
+  background: rgb(255 255 255 / 0.18);
   overflow: hidden;
-}
-.np-slide:not(.has-art) .np-progress {
-  background: var(--switch-track);
 }
 .np-progress span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: currentColor;
+  background: var(--color-primary);
 }
-.np-foot {
+.np-times {
+  align-self: stretch;
   display: flex;
   justify-content: space-between;
-  gap: 0.75rem;
   font-size: var(--text-kicker);
   font-variant-numeric: tabular-nums;
 }
-.np-slide.has-art .np-bottom {
-  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+/* Short tiles put year and badge on one row, so the viewer and location still fit. */
+@container (max-height: 320px) {
+  .np-head {
+    flex-flow: row wrap;
+    justify-content: center;
+    column-gap: 0.6rem;
+  }
+  .np-bottom {
+    gap: 0.25rem;
+    padding: 0.3rem 0.75rem 0.45rem;
+  }
+  /* Little height: the text sits on the picture, so dim it. */
+  .np-art {
+    height: 100%;
+    -webkit-mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.6), rgb(0 0 0 / 0.12));
+    mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.6), rgb(0 0 0 / 0.12));
+  }
+  .np-badge {
+    padding: 0.1rem 0.6rem;
+    letter-spacing: 0.04em;
+  }
 }
-.np-foot span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* Short but wide: artwork on the left, details on black on the right. */
+@container (max-height: 320px) and (min-width: 480px) {
+  .np-slide {
+    flex-direction: row;
+  }
+  .np-art {
+    width: 55%;
+    -webkit-mask-image: linear-gradient(90deg, #000 65%, transparent);
+    mask-image: linear-gradient(90deg, #000 65%, transparent);
+  }
+  .np-hero {
+    flex: 0 0 45%;
+    padding-bottom: 0.6rem;
+  }
+  .np-logo {
+    max-width: 90%;
+  }
+  .np-bottom {
+    flex: 1 1 0;
+    justify-content: center;
+  }
 }
-@container (max-height: 200px) {
-  .np-sub,
-  .np-foot span:first-child {
+/* Shorter still: title, badge and progress; detail lines go first. */
+@container (max-height: 250px) {
+  .np-who,
+  .np-where,
+  .np-times {
+    display: none;
+  }
+}
+@container (max-height: 210px) {
+  .np-meta,
+  .np-badge:not(.is-paused) {
     display: none;
   }
 }

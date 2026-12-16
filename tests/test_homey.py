@@ -8,6 +8,7 @@ from starlette.requests import Request
 from core.auth import AuthManager
 from core.settings import Settings
 from core.homey_connections import HomeyConnections
+from core.homey_dashboard import project_playing
 
 
 def request(token, path="/api/homey/dashboard", method="GET", query=b""):
@@ -245,3 +246,8 @@ def test_strict_playing_read_reports_missing_key_without_discovery(
     with pytest.raises(RuntimeError, match="unavailable"):
         hs.now_playing("nas", strict=True)
     assert hs.now_playing("nas") == []
+
+
+def test_playing_projection_never_carries_the_viewer_location():
+    row = {"title": "Dune", "progress": 10, "ip": "8.8.8.8", "place": "Utrecht", "location": "remote"}
+    assert not {"ip", "place", "location"} & set(project_playing([row])[0])

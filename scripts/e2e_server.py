@@ -192,7 +192,11 @@ def build_app(root: Path, *, preview: bool = False):
     homepage.homepage_downloads = lambda: {"downloads": snapshot()["downloads"], "widgets": [], "pause": {"paused": False}}
     def homepage_status(*_args, **_kwargs):
         playing = [
-            {**media, "source": source, "device": device, "user": user, "progress": progress, "minutes_left": 24}
+            {**media, "source": source, "device": device, "user": user, "progress": progress, "minutes_left": 24,
+             "device_name": device, "client": "Plex for TV" if source == "plex" else "Jellyfin Web", "year": "2026",
+             "method": "transcode" if source == "jellyfin" else "direct_play", "hardware": True if source == "jellyfin" else None,
+             "position_seconds": progress * 72, "duration_seconds": 7200, "location": "home" if source == "jellyfin" else "remote",
+             "ip": "" if source == "jellyfin" else "8.8.8.8", "place": "" if source == "jellyfin" else "Utrecht, Netherlands"}
             for media, source, device, user, progress in zip(
                 demo_media[:2], ("jellyfin", "plex"), ("Living room TV", "Tablet"), ("Alex", "Sam"), (56, 31), strict=False
             )

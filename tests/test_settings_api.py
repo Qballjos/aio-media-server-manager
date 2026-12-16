@@ -69,7 +69,7 @@ def test_settings_get_and_patch_general(tmp_path: Path, monkeypatch):
 
     patched = client.patch(
         "/api/settings",
-        json={"timezone": "Europe/Amsterdam", "log_level": "DEBUG"},
+        json={"timezone": "Europe/Amsterdam", "log_level": "DEBUG", "viewer_location_lookup": True},
         headers=headers,
     )
     assert patched.status_code == 200
@@ -87,6 +87,8 @@ def test_settings_get_and_patch_general(tmp_path: Path, monkeypatch):
     reloaded.initialise()
     assert reloaded.timezone == "Europe/Amsterdam"
     assert reloaded.log_level == "DEBUG"
+    assert data["viewer_location_lookup"] is False
+    assert reloaded.viewer_location_lookup is True
 
 
 def test_account_email_update(tmp_path: Path, monkeypatch):

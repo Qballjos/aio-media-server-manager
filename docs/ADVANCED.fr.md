@@ -39,3 +39,5 @@ Pendant les heures calmes, le gestionnaire met ces tâches en attente dans les a
 Les heures calmes ne commencent qu’après 10 minutes sans téléchargement, lecture ni maintenance. Dès qu’une de ces activités démarre, les heures calmes se terminent immédiatement et les tâches retenues reprennent. Pendant les heures calmes, la vérification d’isolation VPN s’exécute toutes les 30 secondes au lieu de 5, les vérifications de notifications (y compris les alertes VPN et tunnel) toutes les 5 minutes au lieu d’une minute, et un redémarrage après plantage peut prendre quelques secondes de plus. Les sauvegardes et vérifications de mise à jour planifiées pendant les heures calmes s’exécutent après la fin de la plage.
 
 Les variables `AMM_POWER_SAVE_ENABLED`, `AMM_POWER_SAVE_START`, `AMM_POWER_SAVE_END` et `AMM_POWER_SAVE_DAYS` (numéros de jour, lundi = 0) correspondent aux champs des paramètres.
+
+« Lecture en cours » sur l’accueil peut afficher la ville des spectateurs hors de votre réseau (Paramètres → Système, ou `AMM_VIEWER_LOCATION_LOOKUP=true`). Désactivé par défaut, car leur adresse IP est envoyée à ipwho.is.
