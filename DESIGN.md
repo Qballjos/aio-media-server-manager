@@ -44,6 +44,7 @@ Reuse tokens rather than hardcoding these values in components. Check both theme
 One dialog for a film or series: looking, requesting, reviewing a request and following your own (`TitleCard.vue` with `HomeTitleCard.vue` and `MemberTitleCard.vue`, styles in `titleCard.css`). Do not add a second popup for a title.
 
 - The picture is large (most of a 16:9 backdrop, at most 40% of the screen height) and fades only at the bottom. The title is the logo art from Radarr or Sonarr when there is one, otherwise plain text; the image keeps the title as its alternative text.
+- A score carries its source's mark instead of its name (the name stays as alternative text); Rotten Tomatoes changes mark under 60%. The trailer is a round glass play button at the bottom right of the picture, without a word on it.
 - Order: picture with title and facts, ratings with streaming logos, genres and a short overview, quality and folder (administrator), seasons, then a fixed footer with a summary and the action.
 - The fill is a little denser than other dialogs, so the page behind it does not compete with the facts.
 - A streaming service appears only when it carries the title. Its logo is the only link on the card.
