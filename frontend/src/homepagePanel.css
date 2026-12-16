@@ -803,6 +803,7 @@ button.home-tile-link {
   pointer-events: none;
 }
 .home-card-playing > .gh-head {
+  display: flex;
   flex-direction: row;
   align-items: baseline;
   justify-content: flex-start;
