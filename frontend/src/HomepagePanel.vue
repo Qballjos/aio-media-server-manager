@@ -217,7 +217,9 @@ const holyOnly = computed(
 watch(holyOnly, (only) => (holyHome.value = only), { immediate: true })
 /** Widgets that only make sense with HolyArrs installed. */
 const HOLY_WIDGETS = ['holyarrs', 'holynew', 'holysoon', 'holyasks']
-const holyFeed = ref({ new: [], soon: [], asks: [], waiting: 0, ...(readHomeFeed('holyarrs') || {}) })
+// A reply without one of the lists must not break the page.
+const HOLY_EMPTY = { new: [], soon: [], asks: [], waiting: 0 }
+const holyFeed = ref({ ...HOLY_EMPTY, ...readHomeFeed('holyarrs') })
 let holyPoll = null
 async function loadHolyarrs() {
   if (!holyApp.value) return
@@ -225,7 +227,7 @@ async function loadHolyarrs() {
     const res = await apiRequest('/api/homepage/holyarrs', { signal: feedSignal() })
     if (res.ok) {
       const data = await readJson(res)
-      holyFeed.value = data
+      holyFeed.value = { ...HOLY_EMPTY, ...data }
       writeHomeFeed('holyarrs', data)
     }
   } catch (_) {
@@ -237,7 +239,8 @@ watch(holyApp, (app) => app && loadHolyarrs())
 /** The same three widgets drawn from Sonarr, Radarr and Seerr; each needs the apps that feed it. */
 const ARR_WIDGETS = { arrnew: ['sonarr', 'radarr'], arrsoon: ['sonarr', 'radarr'], arrasks: ['seerr'], arrbusy: ['sonarr', 'radarr'], arragenda: ['sonarr', 'radarr'], arrtrending: ['seerr'], arrbrief: ['sonarr', 'radarr', 'seerr'] }
 const hasApp = (names) => (snapshot.value.apps || []).some((app) => names.includes(app.name))
-const arrFeed = ref({ new: [], soon: [], asks: [], waiting: 0, links: {}, queue: [], counts: {}, agenda: [], ...(readHomeFeed('arrs') || {}) })
+const ARR_EMPTY = { ...HOLY_EMPTY, links: {}, queue: [], counts: {}, agenda: [] }
+const arrFeed = ref({ ...ARR_EMPTY, ...readHomeFeed('arrs') })
 let arrPoll = null
 async function loadArrs() {
   if (!hasApp(['sonarr', 'radarr', 'seerr'])) return
@@ -245,7 +248,7 @@ async function loadArrs() {
     const res = await apiRequest('/api/homepage/arrs', { signal: feedSignal() })
     if (res.ok) {
       const data = await readJson(res)
-      arrFeed.value = data
+      arrFeed.value = { ...ARR_EMPTY, ...data }
       writeHomeFeed('arrs', data)
     }
   } catch (_) {
