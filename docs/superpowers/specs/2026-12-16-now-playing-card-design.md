@@ -22,7 +22,8 @@ Restyle the existing **Now playing** Home widget, for Plex and Jellyfin:
 
 ## Non-goals
 
-- No change to the "Now playing backdrop" widget.
+- No second now-playing widget: "Now playing backdrop" is retired, and saved layouts that had it show this card in
+  the same spot (changed 2026-12-16, at the owner's request).
 - No Dismiss button and no scrobbling status.
 - No playback history, maps or stored locations.
 
@@ -56,7 +57,7 @@ Location:
 - **Online lookup (chosen):** nothing to store or update; shares remote viewers' addresses and depends on the
   service.
 
-Placement: restyling the existing widget (chosen) over adding a third now-playing widget.
+Placement: one Now playing widget (chosen) over adding a third, or keeping the backdrop one beside it.
 
 ## Left to the builder
 

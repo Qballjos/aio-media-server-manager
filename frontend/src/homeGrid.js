@@ -450,17 +450,6 @@ export const WIDGETS = {
       [8, 3, 'Full'],
     ],
   },
-  playBackdrop: {
-    label: 'Now playing backdrop',
-    min: [4, 3],
-    max: [12, 6],
-    size: { desktop: [6, 4], tablet: [8, 4], phone: [4, 4] },
-    presets: [
-      [4, 3, 'Small'],
-      [6, 4, 'Half'],
-      [12, 5, 'Full'],
-    ],
-  },
   sysStrip: {
     label: 'Status strip',
     min: [4, 1],
@@ -563,6 +552,7 @@ export function fitItem(item, cols, specs = WIDGETS) {
 /** Retired widgets and the look that replaces each. A saved widget takes its replacement's id, size limits and spot. */
 export const RENAMED = {
   calTimeline: 'calWeek',
+  playBackdrop: 'playing',
   sysRing: 'storage',
   sysStats: 'server',
   sysChecklist: 'attention',

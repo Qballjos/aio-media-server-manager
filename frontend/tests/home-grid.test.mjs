@@ -237,3 +237,14 @@ test('media layout migration updates old defaults without changing custom sizes'
   assert.deepEqual([custom.requests.w, custom.requests.h], [6, 3])
   assert.deepEqual([custom.trending.w, custom.trending.h], [6, 3])
 })
+
+test('the retired now-playing backdrop becomes Now playing in the same spot, once', () => {
+  assert.deepEqual(normalizeLayout([{ id: 'playBackdrop', x: 6, y: 11, w: 6, h: 4 }], 'desktop'), [
+    { id: 'playing', x: 6, y: 11, w: 6, h: 4 },
+  ])
+  const both = normalizeLayout(
+    [{ id: 'playing', x: 4, y: 0, w: 4, h: 3 }, { id: 'playBackdrop', x: 0, y: 8, w: 8, h: 4 }],
+    'tablet',
+  )
+  assert.deepEqual(both, [{ id: 'playing', x: 4, y: 0, w: 4, h: 3 }])
+})

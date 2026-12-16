@@ -270,11 +270,11 @@ const MEDIA_LOOKS = ['newCarousel', 'newBillboard', 'newPosters', 'newBanners', 
 const TOP_LOOKS = ['trendTop', 'trendTopTv']
 const TREND_LOOKS = ['trendMosaic', 'trendSpotlight']
 const PLANNED_LOOKS = ['reqPipeline', 'reqTiles', 'calWeek', 'calNext']
-const STATUS_LOOKS = ['dlPosters', 'dlSpeed', 'playBackdrop']
+const STATUS_LOOKS = ['dlPosters', 'dlSpeed']
 const SYSTEM_LOOKS = ['sysStrip']
 const NEW_LOOK_IDS = [...MEDIA_LOOKS, ...TOP_LOOKS, ...TREND_LOOKS, ...PLANNED_LOOKS, ...STATUS_LOOKS, ...SYSTEM_LOOKS]
 /** Looks that read the status call; a placed one, or the open picker, keeps it running. */
-const STATUS_LOOK_IDS = ['playBackdrop', ...SYSTEM_LOOKS]
+const STATUS_LOOK_IDS = [...SYSTEM_LOOKS]
 
 // Wrapped so the replaced list can also hide the new looks that have no data source here.
 const unavailableNewLooks = computed(() =>
@@ -735,7 +735,6 @@ function onPlayingScroll(event) {
   const el = event.target
   if (el.clientWidth) playingSlide.value = Math.round(el.scrollLeft / el.clientWidth)
 }
-const looksPlaying = computed(() => looks.playingItems(homeStatus.value.playing))
 /** Items for each look that reads them. */
 const LOOK_ITEMS = {
   newCarousel: looksNew,
@@ -753,7 +752,6 @@ const LOOK_ITEMS = {
   calNext: looksCalendar,
   dlPosters: looksDownloads,
   dlSpeed: looksDownloads,
-  playBackdrop: looksPlaying,
 }
 function itemsOf(id) {
   return LOOK_ITEMS[id]?.value ?? []

@@ -34,19 +34,6 @@ function dlState(item) {
   return { icon: 'down', text: t('Downloading'), cls: '' }
 }
 
-function playState(item) {
-  if (item.state === 'paused' || item.raw?.paused) return { icon: 'pause', text: t('Paused'), cls: '' }
-  return { icon: 'play', text: t('Playing now'), cls: 'is-ok' }
-}
-
-function watchText(item) {
-  const user = item.raw?.user
-  const device = item.raw?.device
-  if (user && device) return t('Watched by {user} on {device}', { user, device })
-  if (user) return t('Watched by {user}', { user })
-  return t('On {device}', { device })
-}
-
 const rows = computed(() => props.items)
 
 // Posters: the fewest columns that keep one whole card (poster and its title, bar and speed) inside the body's height,
@@ -110,7 +97,6 @@ watch(
   () => rows.value.length,
   () => nextTick(fitPosters),
 )
-const current = computed(() => rows.value[0] || null)
 const activeCount = computed(() => rows.value.filter((item) => !item.raw?.paused).length)
 const speedTotal = computed(() => rows.value.reduce((sum, item) => sum + bps(item), 0))
 const speedMax = computed(() => Math.max(1, ...rows.value.map(bps)))
@@ -134,9 +120,6 @@ const heading = computed(() => {
       return t('Download speed')
     case 'sysStrip':
       return t('Status')
-    case 'playBackdrop':
-    case 'playList':
-      return t('Now playing')
     default:
       return ''
   }
@@ -202,39 +185,6 @@ const greetingText = computed(() => {
           </li>
         </ul>
         <p v-else class="lk-muted">{{ $t('Nothing downloading right now.') }}</p>
-      </template>
-
-      <!-- Now playing over the backdrop of the first stream -->
-      <template v-else-if="look === 'playBackdrop'">
-        <div v-if="current" class="lk-stage">
-          <button
-            type="button"
-            class="lk-item lk-backdrop"
-            :class="{ 'has-art': !!(current.backdrop || current.poster) }"
-            :style="art(current.backdrop || current.poster)"
-            @click="emit('open', current, $event)"
-          >
-            <span class="lk-shade" aria-hidden="true"></span>
-            <span class="lk-now">
-              <span v-if="current.poster" class="lk-art lk-now-poster" :style="art(current.poster)"></span>
-              <span class="lk-now-text">
-                <span class="lk-state" :class="playState(current).cls">
-                  <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICON[playState(current).icon]" /></svg>
-                  {{ playState(current).text }}
-                </span>
-                <strong class="lk-now-title">{{ current.title }}</strong>
-                <span v-if="current.line" class="lk-meta">{{ current.line }}</span>
-                <span v-if="current.raw?.user || current.raw?.device" class="lk-meta">{{ watchText(current) }}</span>
-                <span v-if="current.progress != null" class="lk-bar" role="progressbar" :aria-valuenow="pct(current.progress)" aria-valuemin="0" aria-valuemax="100" :aria-label="$t('Progress')">
-                  <b :style="{ width: pct(current.progress) + '%' }"></b>
-                </span>
-                <span v-if="current.raw?.minutes_left != null" class="lk-meta">{{ $t('{min} min left', { min: current.raw.minutes_left }) }}</span>
-              </span>
-            </span>
-          </button>
-          <span v-if="rows.length > 1" class="lk-more">{{ $t('+{n} more', { n: rows.length - 1 }) }}</span>
-        </div>
-        <p v-else class="lk-muted">{{ $t('Nothing is playing.') }}</p>
       </template>
 
       <!-- One line: whether anything needs the user -->
@@ -555,87 +505,6 @@ const greetingText = computed(() => {
   white-space: nowrap;
   font-size: var(--text-body);
   font-weight: 600;
-}
-
-/* Backdrop */
-.lk-stage {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 9rem;
-  border-radius: var(--radius-tile);
-  overflow: hidden;
-  background: color-mix(in srgb, var(--text-main) 7%, transparent);
-}
-.lk-backdrop {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  align-items: flex-end;
-  background-size: cover;
-  background-position: center;
-  color: var(--text-main);
-  border-radius: inherit;
-}
-.lk-backdrop.has-art {
-  color: #fff;
-  text-shadow: 0 1px 6px rgb(0 0 0 / 0.65);
-}
-.lk-shade {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(0deg, rgb(0 0 0 / 0.82), rgb(0 0 0 / 0.05) 65%);
-}
-.lk-backdrop:not(.has-art) .lk-shade {
-  display: none;
-}
-.lk-now {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: flex-end;
-  gap: 0.75rem;
-  width: 100%;
-  min-width: 0;
-  padding: 0.9rem;
-}
-.lk-now-poster {
-  flex: 0 0 auto;
-  box-sizing: border-box;
-  width: 22%;
-  min-width: 3.5rem;
-  max-width: 7rem;
-  height: auto;
-  aspect-ratio: 2 / 3;
-  align-self: flex-end;
-  border-radius: 10px;
-}
-.lk-now-text {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  min-width: 0;
-  flex: 1 1 auto;
-}
-.lk-now-title {
-  font-size: clamp(1rem, min(4.5cqw, 9cqh), 1.6rem);
-  line-height: 1.15;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-}
-.lk-more {
-  position: absolute;
-  top: 0.6rem;
-  right: 0.6rem;
-  z-index: 2;
-  padding: 0.1rem 0.55rem;
-  border-radius: 999px;
-  background: rgb(0 0 0 / 0.6);
-  color: #fff;
-  font-size: var(--text-kicker);
-  font-weight: 700;
 }
 
 /* Status strip */

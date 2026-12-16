@@ -98,7 +98,6 @@ export const CATEGORIES = [
     label: 'Now playing',
     entries: [
       { ids: ['playing'], label: 'Now playing', hint: 'What is playing on your media server.' },
-      { ids: ['playBackdrop'], label: 'Now playing backdrop', hint: 'What is playing, over its backdrop.' },
     ],
   },
   {
@@ -219,7 +218,6 @@ const RETIRED = new Set([
   'holysoon',
   'arrbrief',
   'arrbusy',
-  'playing',
 ])
 /** Ids that are not new looks: the older ones the picker still offers, and the retired ones. */
 const NOT_NEW = new Set([
@@ -309,7 +307,6 @@ const AVAILABLE = {
   calWeek: calendarOk,
   calNext: calendarOk,
   playing: (c) => c.hasMediaServer,
-  playBackdrop: (c) => c.hasMediaServer,
   holyarrs: (c) => c.holyarrs,
 }
 
@@ -475,25 +472,9 @@ export function downloadItems(downloads) {
   })
 }
 
-/** Items for the now-playing looks, from the media servers' sessions. */
-export function playingItems(playing) {
-  return (playing || []).map((row, i) =>
-    make(row, {
-      key: `play-${i}`,
-      title: str(row.title),
-      line: [str(row.detail), str(row.user)].filter(Boolean).join(' · '),
-      poster: str(row.poster),
-      url: str(row.url),
-      app: str(row.source),
-      state: row.paused ? 'paused' : 'playing',
-      progress: num(row.progress),
-    }),
-  )
-}
-
 /**
  * Whether a new look has anything to show. `data` holds the adapter inputs: holyOnly, arrFeed, holyFeed,
- * snapshot (for trending, recent and downloads) and playing. System looks always show.
+ * snapshot (for trending, recent and downloads). System looks always show.
  */
 export function lookHasContent(id, data = {}) {
   switch (id) {
@@ -519,8 +500,6 @@ export function lookHasContent(id, data = {}) {
     case 'dlPosters':
     case 'dlSpeed':
       return downloadItems(data.snapshot?.downloads).length > 0
-    case 'playBackdrop':
-      return playingItems(data.playing).length > 0
     case 'sysStrip':
       return true
     default:

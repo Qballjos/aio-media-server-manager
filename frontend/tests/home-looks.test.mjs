@@ -17,7 +17,6 @@ import {
   memberRequestItems,
   memberTrendingItems,
   newItems,
-  playingItems,
   pickerCategories,
   requestItems,
   trendingItems,
@@ -71,10 +70,10 @@ test('pickerCategories keeps the available source of an alternative entry', () =
 })
 
 test('pickerCategories hides retired looks where a new look of the category is offered', () => {
-  const RETIRED = ['arrnew', 'holynew', 'recent', 'trending', 'arrtrending', 'arrasks', 'holyasks', 'requests', 'arrsoon', 'holysoon', 'arrbrief', 'arrbusy', 'playing']
+  const RETIRED = ['arrnew', 'holynew', 'recent', 'trending', 'arrtrending', 'arrasks', 'holyasks', 'requests', 'arrsoon', 'holysoon', 'arrbrief', 'arrbusy']
   const offered = pickerCategories([]).flatMap((c) => c.entries.map((e) => e.id))
   for (const id of RETIRED) assert.ok(!offered.includes(id), `${id} is still offered`)
-  for (const id of ['approvals', 'downloads', 'other', 'calendar', 'arragenda', 'greeting', 'searchbar', 'holyarrs', 'storage', 'server', 'attention']) {
+  for (const id of ['approvals', 'downloads', 'other', 'calendar', 'arragenda', 'greeting', 'searchbar', 'holyarrs', 'storage', 'server', 'attention', 'playing']) {
     assert.ok(offered.includes(id), `${id} is offered`)
   }
   for (const id of RETIRED) assert.ok(Object.hasOwn(WIDGETS, id), `${id} stays in WIDGETS`)
@@ -90,7 +89,7 @@ test('retired looks stay offered in a category with no new look available', () =
 
 test('hiddenRetiredIds lists only the retired ids of categories with a new look', () => {
   const hidden = hiddenRetiredIds([])
-  assert.ok(hidden.includes('playing'))
+  assert.ok(!hidden.includes('playing'), 'Now playing is the only one and stays offered')
   assert.ok(hidden.includes('sysStrip') === false)
   assert.ok(!hidden.includes('storage'), 'storage is offered again')
   assert.ok(!hidden.includes('attention'), 'attention is offered again')
@@ -191,20 +190,12 @@ test('downloadItems reads progress and computes it from size when missing', () =
   assert.equal(b.title, 'Arr')
 })
 
-test('playingItems maps media sessions', () => {
-  const [item] = playingItems([{ source: 'jellyfin', title: 'Film', detail: '2020', user: 'Ann', poster: 'pp', progress: 30, paused: true, url: 'pu' }])
-  assert.equal(item.line, '2020 · Ann')
-  assert.equal(item.state, 'paused')
-  assert.equal(item.progress, 30)
-})
-
 test('lookHasContent is true only when the adapter has rows', () => {
   assert.equal(lookHasContent('newBillboard', { arrFeed, snapshot }), true)
   assert.equal(lookHasContent('trendTop', { snapshot: { trending: [] } }), false)
   assert.equal(lookHasContent('trendTop', { top: { movie: [], tv: [{ title: 'Show' }] } }), false)
   assert.equal(lookHasContent('trendTopTv', { top: { movie: [], tv: [{ title: 'Show' }] } }), true)
   assert.equal(lookHasContent('dlSpeed', { snapshot }), true)
-  assert.equal(lookHasContent('playBackdrop', { playing: [] }), false)
   assert.equal(lookHasContent('sysStrip', {}), true)
   assert.equal(lookHasContent('greeting', {}), false)
 })
@@ -238,7 +229,7 @@ for (const [bp, rows] of Object.entries(SAVED)) {
 const ADMIN_ONLY = [
   'downloads', 'other', 'arrbusy', 'playing', 'storage', 'server', 'attention', 'approvals',
   'holyarrs', 'holynew', 'holysoon', 'holyasks', 'arrnew', 'arrsoon', 'arrasks', 'arrbrief', 'arragenda', 'arrtrending',
-  'playBackdrop', 'dlPosters', 'dlSpeed', 'sysStrip',
+  'dlPosters', 'dlSpeed', 'sysStrip',
 ]
 
 test('MEMBER_WIDGETS contains no admin-only id', () => {
