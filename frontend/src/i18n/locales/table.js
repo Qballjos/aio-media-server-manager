@@ -1963,4 +1963,9 @@ export const TABLE = {
   "{n}. {title}": ["{n}. {title}", "{n}. {title}", "{n}. {title}"],
   "Show the city of remote viewers": ["Plaats van kijkers op afstand tonen", "Ort externer Zuschauer anzeigen", "Afficher la ville des spectateurs distants"],
   "Sends their IP address to ipwho.is.": ["Stuurt hun IP-adres naar ipwho.is.", "Sendet ihre IP-Adresse an ipwho.is.", "Envoie leur adresse IP à ipwho.is."],
+  "Transcode · hardware": ["Transcodering · hardware", "Transkodierung · Hardware", "Transcodage · matériel"],
+  "Transcode · software": ["Transcodering · software", "Transkodierung · Software", "Transcodage · logiciel"],
+  "Direct stream": ["Direct streamen", "Direktstream", "Flux direct"],
+  "At home": ["Thuis", "Zu Hause", "À la maison"],
+  "Remote": ["Op afstand", "Extern", "À distance"],
 }

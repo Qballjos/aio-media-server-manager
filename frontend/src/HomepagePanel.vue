@@ -55,6 +55,7 @@ import HomeLooksStatus from './HomeLooksStatus.vue'
 import * as looks from './homeLooks.js'
 import PullToRefresh from './PullToRefresh.vue'
 import { openApp } from './appOpen.js'
+import { clock, locationText, playBadge, runtime } from './nowPlaying.js'
 import { startGuardedInterval } from './pageVisible.js'
 import { formatBytes, formatUptime } from './format.js'
 import { t } from './i18n/index.js'
@@ -721,6 +722,12 @@ const looksTopSeries = computed(() => looks.topItems(topList.value.tv))
 const looksRequests = computed(() => looks.requestItems(lookCtx.value))
 const looksCalendar = computed(() => looks.calendarItems(lookCtx.value))
 const looksDownloads = computed(() => looks.downloadItems(snapshot.value.downloads))
+const missingLogos = ref({})
+function nowPlayingFacts(row) {
+  return [row.episode, row.episode_title, row.year, runtime(row.duration_seconds)]
+    .filter(Boolean)
+    .join(' · ')
+}
 const looksPlaying = computed(() => looks.playingItems(homeStatus.value.playing))
 /** Items for each look that reads them. */
 const LOOK_ITEMS = {
@@ -2070,25 +2077,22 @@ onUnmounted(() => {
                   v-for="(nowItem, index) in homeStatus.playing"
                   :key="index"
                   class="np-slide"
-                  :class="{ 'has-art': nowItem.poster }"
                 >
-                  <img
-                    v-if="nowItem.poster"
-                    class="np-art"
-                    :src="nowItem.poster"
-                    loading="lazy"
-                    decoding="async"
-                    alt=""
-                    aria-hidden="true"
-                  />
-                  <span v-if="nowItem.poster" class="np-shade" aria-hidden="true"></span>
-                  <div class="np-top">
-                    <span class="gh-pill">
-                      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                        <path d="M8 5.5v13l10.5-6.5z" />
-                      </svg>
-                      {{ nowItem.device || (nowItem.source === 'plex' ? 'Plex' : 'Jellyfin') }}
-                    </span>
+                  <div class="np-hero">
+                    <img
+                      v-if="nowItem.backdrop || nowItem.poster"
+                      class="np-art"
+                      :src="nowItem.backdrop || nowItem.poster"
+                      loading="lazy"
+                      decoding="async"
+                      alt=""
+                      aria-hidden="true"
+                    />
+                    <span
+                      class="np-dot"
+                      :class="{ 'is-paused': nowItem.paused }"
+                      aria-hidden="true"
+                    ></span>
                     <span
                       v-if="homeStatus.playing.length > 1"
                       class="gh-pill np-position"
@@ -2112,6 +2116,14 @@ onUnmounted(() => {
                         />
                       </svg>
                     </span>
+                    <img
+                      v-if="nowItem.logo && !missingLogos[nowItem.logo]"
+                      class="np-logo"
+                      :src="nowItem.logo"
+                      :alt="nowItem.title"
+                      @error="missingLogos[nowItem.logo] = true"
+                    />
+                    <strong v-else class="np-title" :title="nowItem.title">{{ nowItem.title }}</strong>
                   </div>
                   <component
                     :is="nowItem.url ? 'a' : 'div'"
@@ -2121,21 +2133,32 @@ onUnmounted(() => {
                     "
                     @click="nowItem.url && openApp($event, nowItem.source, nowItem.url)"
                   >
-                    <strong class="np-title" :title="nowItem.title">{{ nowItem.title }}</strong>
-                    <span v-if="nowItem.detail" class="np-sub">{{ nowItem.detail }}</span>
-                    <span class="np-progress"><span :style="{ width: `${nowItem.progress}%` }" /></span>
-                    <span class="np-foot">
-                      <span
-                        >{{ nowItem.user
-                        }}<template v-if="nowItem.paused"> {{ $t('· Paused') }}</template></span
-                      >
-                      <span
-                        >{{ nowItem.transcoding ? $t('Transcoding') : $t('Direct play')
-                        }}<template v-if="nowItem.minutes_left != null">
-                          · {{ nowItem.minutes_left }} {{ $t('min left') }}</template
-                        ></span
-                      >
+                    <span class="np-head">
+                      <span v-if="nowPlayingFacts(nowItem)" class="np-meta">{{ nowPlayingFacts(nowItem) }}</span>
+                      <span class="np-badge">
+                        {{ $t(playBadge(nowItem)) }}<template v-if="nowItem.paused"> {{ $t('· Paused') }}</template>
+                      </span>
                     </span>
+                    <template v-if="nowItem.duration_seconds > 0">
+                      <span
+                        class="np-progress"
+                        role="progressbar"
+                        :aria-label="$t('Progress')"
+                        aria-valuemin="0"
+                        aria-valuemax="100"
+                        :aria-valuenow="nowItem.progress"
+                        ><span :style="{ width: `${nowItem.progress}%` }"
+                      /></span>
+                      <span class="np-times">
+                        <span>{{ clock(nowItem.position_seconds) }}</span>
+                        <strong>{{ $t('{percent}%', { percent: nowItem.progress }) }}</strong>
+                        <span>-{{ clock(nowItem.duration_seconds - nowItem.position_seconds) }}</span>
+                      </span>
+                    </template>
+                    <span class="np-who">{{
+                      [nowItem.user, nowItem.device_name, nowItem.client].filter(Boolean).join(' · ')
+                    }}</span>
+                    <span v-if="nowItem.location" class="np-where">{{ locationText(nowItem, $t) }}</span>
                   </component>
                 </div>
               </div>
