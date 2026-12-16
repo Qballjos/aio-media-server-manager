@@ -338,8 +338,7 @@
   white-space: nowrap;
   vertical-align: middle;
 }
-.nav-metrics > .metric-pill,
-.nav-metrics > .user-pill {
+.nav-metrics > .metric-pill {
   background: var(--control-bg);
 }
 
@@ -368,29 +367,10 @@ button.metric-pill {
   color: inherit;
 }
 
-.status-pill.is-ok {
-  color: var(--color-success-fg);
-  border-color: color-mix(in srgb, var(--color-success) 55%, transparent);
-}
-
-.status-pill.is-bad {
-  color: var(--color-danger-fg);
-  border-color: color-mix(in srgb, var(--color-danger) 55%, transparent);
-}
-
-a.status-pill {
-  text-decoration: none;
-}
-
 .metric-pill.is-updates {
   color: var(--color-success-fg);
   border-color: color-mix(in srgb, var(--color-success) 45%, transparent);
   text-decoration: none;
-}
-
-.metric-label {
-  color: var(--text-dim);
-  font-weight: 600;
 }
 
 .metric-val {
@@ -427,21 +407,6 @@ a.status-pill {
   transform: rotate(45deg);
 }
 
-.user-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  box-sizing: border-box;
-  min-height: var(--btn-h);
-  height: var(--btn-h);
-  padding: 0 0.7rem 0 0.35rem;
-  font-size: var(--btn-font);
-  font-weight: 700;
-  line-height: 1;
-  flex-shrink: 0;
-}
-
 .user-avatar {
   width: 2rem;
   height: 2rem;
@@ -463,37 +428,6 @@ a.status-pill {
   height: 100%;
   object-fit: cover;
   display: block;
-}
-
-.user-name {
-  color: var(--text-main);
-  font-weight: 600;
-  max-width: 9rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.btn-logout {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.35rem;
-  height: 1.35rem;
-  padding: 0;
-  border-radius: 4px;
-  flex-shrink: 0;
-  transition:
-    color 0.2s,
-    background 0.2s;
-}
-
-.btn-logout:hover {
-  color: var(--color-danger-fg);
 }
 
 /* Content — wide shell on large displays */
@@ -564,16 +498,12 @@ a.status-pill {
   z-index: 0;
 }
 
-.service-card.glass-card,
 .catalog-toolbar.glass-card {
   overflow: visible;
 }
 
 /* Each glass card is its own stacking layer, so a card's open More menu (it opens downward on
    phones) would sit under the next card; lift the card while its menu is open. */
-.service-card.has-open-menu {
-  z-index: 20;
-}
 
 @media (prefers-reduced-motion: reduce) {
   .glass-card {
@@ -679,106 +609,6 @@ a.status-pill {
 }
 
 /* Dashboard Metrics */
-.metrics-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 1.25rem;
-  margin-bottom: 2rem;
-}
-
-.stat-card {
-  padding: 1.25rem 1.5rem;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 1rem;
-  min-width: 0;
-}
-
-.stat-content {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  flex: 1 1 8rem;
-}
-
-.stat-value {
-  font-size: var(--text-title);
-  font-weight: 700;
-  color: var(--text-heading);
-  overflow-wrap: anywhere;
-}
-
-.stat-card-filter {
-  cursor: pointer;
-  user-select: none;
-}
-
-.stat-card-filter:hover {
-  border-color: var(--border-strong);
-}
-
-.stat-card-filter.is-filter-on {
-  border-color: rgba(56, 189, 248, 0.45);
-  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25);
-}
-
-.stat-icon-wrapper {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.active-color {
-  background: rgba(6, 182, 212, 0.15);
-  color: #06b6d4;
-  border: 1px solid rgba(6, 182, 212, 0.3);
-}
-
-.installed-color {
-  background: var(--bg-surface);
-  color: var(--text-muted);
-  border: 1px solid var(--border-subtle);
-}
-
-.storage-color {
-  background: var(--color-warning-bg);
-  color: var(--color-warning-fg);
-  border: 1px solid color-mix(in srgb, var(--color-warning) 35%, transparent);
-}
-
-.refresh-color {
-  background: var(--color-success-bg);
-  color: var(--color-success-fg);
-  border: 1px solid color-mix(in srgb, var(--color-success) 35%, transparent);
-}
-
-.stat-label {
-  font-size: var(--text-kicker);
-  color: var(--text-muted);
-  font-weight: 600;
-  letter-spacing: 0.05em;
-}
-
-.stat-sub {
-  font-size: var(--text-body);
-  color: var(--text-muted);
-  font-weight: 400;
-}
-
-.text-glow-cyan {
-  color: var(--color-info-fg);
-  text-shadow: 0 0 10px color-mix(in srgb, var(--color-info) 40%, transparent);
-}
-
-.text-glow-purple,
-.text-glow-accent {
-  color: var(--color-primary-text);
-  text-shadow: 0 0 10px rgba(var(--color-primary-rgb), 0.4);
-}
 
 .text-emerald {
   color: var(--color-success-fg);
@@ -788,23 +618,7 @@ a.status-pill {
   color: var(--color-warning-fg);
 }
 
-.status-indicator-tag {
-  font-size: var(--text-body);
-  color: var(--color-warning-fg);
-  letter-spacing: 0.02em;
-}
-
 /* Services Section */
-.section-title-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  flex-wrap: wrap;
-  gap: 0.85rem 1rem;
-  margin-bottom: 1.25rem;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--border-subtle);
-}
 
 .section-title {
   font-size: var(--text-title);
@@ -828,129 +642,13 @@ a.status-pill {
   margin-bottom: 1.15rem;
 }
 
-.catalog-filter-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  min-width: 0;
-  flex: 1 1 auto;
-}
-
-.catalog-sort-group {
-  flex: 1 1 10rem;
-  min-width: 0;
-}
-
-.catalog-search-group {
-  flex: 1 1 14rem;
-  max-width: 22rem;
-  min-width: 0;
-}
-
-.catalog-filter-label {
-  font-size: var(--text-kicker);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-}
-
-.catalog-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-
-.catalog-chip {
-  padding-inline: 0.9rem;
-}
-
-.chip-clear {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.05rem;
-  height: 1.05rem;
-  border-radius: 999px;
-  font-size: var(--text-body);
-  line-height: 1;
-  color: var(--text-main);
-  background: var(--bg-input);
-}
-
-.chip-clear:hover {
-  background: rgba(239, 68, 68, 0.35);
-  color: #fecaca;
-}
-
-.catalog-sort-select {
-  min-width: 0;
-  width: 100%;
-}
-
-.catalog-count {
-  margin-left: auto;
-  font-size: var(--text-kicker);
-  color: var(--text-dim);
-  align-self: center;
-}
-
 /* iPhone landscape and iPad portrait: stack the bar instead of squeezing the desktop row. */
-@media (max-width: 900px) {
-  .catalog-count {
-    margin-left: 0;
-    width: 100%;
-  }
-
-  .catalog-sort-select,
-  .catalog-search-group {
-    min-width: 0;
-    width: 100%;
-    max-width: none;
-  }
-}
 
 .catalog-empty {
   grid-column: 1 / -1;
   color: var(--text-dim);
   font-size: var(--text-body);
   margin: 0.5rem 0 0;
-}
-
-.services-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
-  gap: 1.1rem;
-}
-
-.service-card {
-  padding: 1.4rem;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  overflow: visible;
-  min-width: 0;
-}
-
-.service-card.is-running {
-  border-color: var(--border-strong);
-}
-
-.service-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  margin-bottom: 0.85rem;
-}
-
-.service-ident {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  min-width: 0;
-  flex: 1 1 12rem;
 }
 
 .app-badge {
@@ -1045,117 +743,10 @@ a.status-pill {
   border-radius: 0;
 }
 
-.service-name-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  min-width: 0;
-}
-
-.service-name {
-  font-size: var(--text-strong);
-  font-weight: 600;
-  margin: 0;
-  color: var(--text-heading);
-  overflow-wrap: anywhere;
-}
-
-.update-pill {
-  font-size: var(--text-kicker);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--color-success-fg);
-  border: 1px solid color-mix(in srgb, var(--color-success) 40%, transparent);
-  background: var(--color-success-bg);
-  border-radius: 999px;
-  padding: 0.15rem 0.45rem;
-  white-space: nowrap;
-}
-
-.help-btn {
-  width: 1.35rem;
-  height: 1.35rem;
-  border-radius: 999px;
-  display: inline-grid;
-  place-items: center;
-  flex-shrink: 0;
-  font-size: var(--text-kicker);
-  font-weight: 700;
-  color: var(--color-info-fg);
-  border: 1px solid color-mix(in srgb, var(--color-info) 40%, transparent);
-  text-decoration: none;
-  background: var(--color-info-bg);
-}
-
-.help-btn:hover {
-  color: var(--color-primary-text);
-  border-color: color-mix(in srgb, var(--color-primary) 45%, transparent);
-}
-
-[data-theme="dark"] .help-btn:hover {
-  color: #fff;
-}
-
-.category-pill {
-  font-size: var(--text-kicker);
-  text-transform: uppercase;
-  color: var(--text-muted);
-  background: var(--pill-bg);
-  border: 1px solid var(--border-subtle);
-  padding: 0.15rem 0.4rem;
-  border-radius: 4px;
-}
-
-.service-port {
-  font-size: var(--text-body);
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  margin-top: 0.2rem;
-}
-
-.port-label {
-  color: var(--text-dim);
-  font-size: var(--text-kicker);
-}
-
-.port-link {
-  color: var(--color-info-fg);
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  transition: color 0.15s;
-}
-
-.port-link:hover {
-  color: var(--color-info-fg);
-  text-decoration: underline;
-}
-
-.status-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.25rem 0.6rem;
-  border-radius: 6px;
-  font-size: var(--text-kicker);
-  font-weight: 600;
-  letter-spacing: 0.03em;
-}
-
 .badge-running {
   background: var(--color-success-bg);
   color: var(--color-success-fg);
   border: 1px solid color-mix(in srgb, var(--color-success) 35%, transparent);
-}
-
-.badge-stopped {
-  background: color-mix(in srgb, var(--text-dim) 16%, transparent);
-  color: var(--text-muted);
-  border: 1px solid color-mix(in srgb, var(--text-dim) 30%, transparent);
 }
 
 .badge-failed {
@@ -1170,79 +761,8 @@ a.status-pill {
   border: 1px solid rgba(71, 85, 105, 0.28);
 }
 
-.badge-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-.service-desc {
-  font-size: var(--text-body);
-  color: var(--text-muted);
-  margin: 0 0 0.85rem 0;
-  line-height: 1.45;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.service-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  font-size: var(--text-kicker);
-  color: var(--text-dim);
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--border-subtle);
-  margin-bottom: 0.9rem;
-}
-
-.uptime-text {
-  color: #10b981;
-}
-
-.service-actions {
-  display: flex;
-  align-items: stretch;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-
-.action-btn-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  width: 100%;
-  min-width: 0;
-}
-
 /* Size to the label and wrap to the next line. Shrinking the pill lets a long
    translation ("Interface openen") paint outside the border. */
-.service-actions > .btn-action,
-.service-actions > .card-menu-wrap {
-  flex: 0 0 auto;
-  width: max-content;
-  max-width: 100%;
-}
-
-.btn-action {
-  padding-inline: 0.85rem;
-  white-space: nowrap;
-}
-
-.btn-install {
-  flex: 2 0 max-content;
-}
-
-.btn-more {
-  width: auto;
-  height: auto;
-  min-height: var(--btn-h);
-  white-space: nowrap;
-}
 
 .card-menu-wrap {
   position: relative;
@@ -1861,43 +1381,6 @@ a.status-pill {
     display: none;
   }
 
-  .user-name {
-    display: none;
-  }
-
-  .catalog-count {
-    margin-left: 0;
-    width: 100%;
-  }
-
-  .catalog-sort-select,
-  .catalog-search-group,
-  .catalog-filter-group {
-    min-width: 0;
-    width: 100%;
-    max-width: none;
-    flex: 1 1 100%;
-  }
-
-  .section-title-row .ui-btn {
-    width: 100%;
-  }
-
-  .stat-card {
-    padding: 1rem 1.1rem;
-  }
-
-  .service-card {
-    padding: 1.1rem;
-  }
-
-  .service-actions > .btn-action,
-  .service-actions > .card-menu-wrap {
-    flex: 0 0 auto;
-    width: max-content;
-    max-width: 100%;
-  }
-
   .card-menu {
     top: calc(100% + 0.35rem);
     bottom: auto;
@@ -1927,29 +1410,10 @@ a.status-pill {
     height: 34px;
   }
 
-  .metric-pill,
-  .user-pill {
+  .metric-pill {
     min-height: 1.85rem;
     height: 1.85rem;
     padding: 0 0.55rem;
-  }
-
-  .metrics-grid,
-  .services-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .service-actions > .btn-action,
-  .service-actions > .btn-install,
-  .service-actions > .card-menu-wrap {
-    flex: 1 1 100%;
-    width: 100%;
-    min-width: 0;
-    max-width: 100%;
-  }
-
-  .card-menu-wrap > .btn-more {
-    width: 100%;
   }
 
   .card-menu {
@@ -1960,23 +1424,11 @@ a.status-pill {
     max-width: none;
   }
 
-  .service-actions > .btn-action {
-    white-space: normal;
-  }
-
   .toast-container {
     right: 0.75rem;
     bottom: 0.75rem;
     width: calc(100vw - 1.5rem);
   }
-}
-
-/* The catalog's sort select is a pill like the chips next to it, not a full-width form field. */
-.catalog-toolbar .catalog-sort-select {
-  align-self: flex-start;
-  width: max-content;
-  min-width: 11rem;
-  max-width: 100%;
 }
 
 /* Home-screen web app (iOS): the system blurs a band below the status bar that reaches past the safe

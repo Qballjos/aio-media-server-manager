@@ -619,13 +619,6 @@
   gap: 0.75rem;
   min-width: 0;
 }
-.home-poster {
-  width: 2.5rem;
-  height: 3.6rem;
-  object-fit: cover;
-  border-radius: 4px;
-  flex-shrink: 0;
-}
 .home-result-body {
   flex: 1 1 auto;
   min-width: 0;
@@ -634,26 +627,6 @@
 .home-result-body span {
   color: var(--text-muted);
   font-size: var(--text-body);
-}
-.home-result-body .home-status {
-  justify-self: start;
-  margin-top: 0.2rem;
-  padding: 0.05rem 0.5rem;
-  border-radius: 999px;
-  font-size: var(--text-kicker);
-  font-weight: 600;
-  border: 1px solid currentColor;
-}
-.home-status.is-available {
-  color: var(--color-success-fg);
-}
-.home-status.is-partial,
-.home-status.is-requested,
-.home-status.is-monitored {
-  color: var(--color-warning-fg);
-}
-.home-status.is-missing {
-  color: var(--color-danger-fg);
 }
 .hg :is(.home-card, .home-hero, .home-search) {
   padding: var(--hg-padding);

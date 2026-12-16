@@ -301,10 +301,6 @@
 .share-box {
   margin-top: 1rem;
 }
-.update-all-row {
-  margin-top: 1rem;
-  align-items: center;
-}
 .error-log {
   background: var(--overlay-soft);
   border: 1px solid var(--border-subtle);
