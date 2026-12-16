@@ -1558,3 +1558,29 @@ test.describe('Recommended settings', () => {
     expect(calls).toEqual(['apply:arr.loglevel.info.sonarr', 'dismiss:arr.folder_names.plex.radarr'])
   })
 })
+
+test('choosing the cinema style shows the header and switching back restores the wallpaper', async ({ page }) => {
+  const flow = new SetupFlow(page)
+  await flow.complete()
+  await expect(page.locator('.wallpaper')).toHaveCount(1)
+
+  await flow.settings('visuals')
+  await page.getByRole('button', { name: 'Cinema', exact: true }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-style', 'cinema')
+  await page.goto('/#/')
+  const header = page.locator('.cinema-header')
+  await expect(header.getByRole('heading', { name: 'Synthetic Premiere', exact: true })).toBeVisible()
+  await expect(header.getByRole('searchbox', { name: 'Search', exact: true })).toBeVisible()
+  await expect(page.locator('.cinema-status')).toBeVisible()
+  await expect(page.locator('.wallpaper')).toHaveCount(0)
+  // The picture's hue becomes the accent.
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--cinema-h'))).not.toBe('')
+  await assertFitsViewport(page)
+
+  await flow.settings('visuals')
+  await page.getByRole('button', { name: 'Liquid Glass', exact: true }).click()
+  await page.goto('/#/')
+  await expect(page.locator('.cinema-header')).toHaveCount(0)
+  await expect(page.locator('.wallpaper')).toHaveCount(1)
+  await expect(page.getByRole('searchbox', { name: 'Search', exact: true })).toBeVisible()
+})

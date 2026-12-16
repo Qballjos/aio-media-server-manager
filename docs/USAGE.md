@@ -105,6 +105,8 @@ These pictures explain the real controls. The website example uses sample data; 
 
 With multiple Jellyfin or Plex sessions, scroll or swipe sideways in **Now playing**. The calendar uses coloured markers for events. In search, choose **Request seasons** to select individual seasons. The administrator’s **Trending** filter is shared with media accounts.
 
+**Cinema style.** Under **Settings → Personal → Language and appearance** you can switch from **Liquid Glass** to **Cinema**. Home then opens with the newest films and series from Jellyfin or Plex, and the accent colour follows the picture. Administrators also get a short status line below it. Greeting and search move into that top area; your widgets keep their places and return as they were when you switch back. Cinema is always dark. Media accounts see only titles from their own libraries.
+
 ### Why is a widget empty?
 
 First check that the related app is running in Catalog. Recently added needs media in Jellyfin/Plex; the calendar needs scheduled titles from your connected apps. An empty widget can disappear outside editing mode. Adding a widget does not install the app it needs.

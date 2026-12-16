@@ -103,6 +103,8 @@ Ces images expliquent les vraies commandes. La démo du site utilise des donnée
 
 Pour plusieurs lectures Jellyfin ou Plex, faites défiler **En lecture** horizontalement. Le calendrier utilise des repères de couleur. Dans les résultats, sélectionnez **Demander des saisons** pour choisir des saisons précises. Les comptes média utilisent le filtre **Tendances** défini par l’administrateur.
 
+**Style Cinema.** Dans **Paramètres → Personnel → Langue et apparence**, vous pouvez passer de **Liquid Glass** à **Cinema**. Home s’ouvre alors sur les derniers films et séries de Jellyfin ou Plex, et la couleur d’accent suit l’image. Les administrateurs voient aussi une courte ligne d’état juste en dessous. Le message d’accueil et la recherche se placent dans cette zone ; vos widgets gardent leur place et reviennent tels quels quand vous rebasculez. Cinema est toujours sombre. Les comptes multimédia ne voient que les titres de leurs propres bibliothèques.
+
 ### Pourquoi un widget est-il vide ?
 
 Vérifiez l’app correspondante dans le catalogue. Les ajouts récents demandent des médias dans Jellyfin/Plex ; le calendrier des titres prévus dans les apps liées. Les widgets vides peuvent disparaître hors édition. Ajouter un widget n’installe pas son app source.

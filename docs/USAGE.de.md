@@ -103,6 +103,8 @@ Die Bilder erklären die echten Bedienelemente. Die Website-Demo verwendet Beisp
 
 Bei mehreren Jellyfin- oder Plex-Sitzungen kannst du in **Läuft gerade** seitlich scrollen oder wischen. Der Kalender nutzt farbige Markierungen. Wähle in der Suche **Staffeln anfragen**, um einzelne Staffeln auszuwählen. Medienkonten verwenden den gemeinsamen Trendfilter des Administrators.
 
+**Cinema-Stil.** Unter **Einstellungen → Persönlich → Sprache und Darstellung** kannst du von **Liquid Glass** zu **Cinema** wechseln. Home beginnt dann mit den neuesten Filmen und Serien aus Jellyfin oder Plex, und die Akzentfarbe folgt dem Bild. Administratoren sehen darunter auch eine kurze Statuszeile. Begrüßung und Suche wandern in diesen oberen Bereich; deine Widgets behalten ihren Platz und erscheinen beim Zurückwechseln wie zuvor. Cinema ist immer dunkel. Medienkonten sehen nur Titel aus ihren eigenen Bibliotheken.
+
 ### Warum ist ein Widget leer?
 
 Zuerst die zugehörige App im Katalog prüfen. Neue Medien brauchen Inhalte in Jellyfin/Plex; der Kalender geplante Titel verbundener Apps. Leere Widgets können außerhalb des Editors verschwinden. Ein hinzugefügtes Widget installiert nicht seine Quell-App.

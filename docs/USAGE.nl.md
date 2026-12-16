@@ -103,6 +103,8 @@ Deze plaatjes leggen de echte bediening uit. Het websitevoorbeeld gebruikt ficti
 
 Bij meerdere Jellyfin- of Plex-sessies scroll of veeg je zijwaarts in **Wordt afgespeeld**. De agenda gebruikt gekleurde markeringen voor gebeurtenissen. Kies in de zoekresultaten **Seizoenen aanvragen** om losse seizoenen te selecteren. De beheerder stelt het gedeelde **Trending**-filter voor media-accounts in.
 
+**Cinema-stijl.** Bij **Instellingen → Persoonlijk → Taal en uiterlijk** kun je van **Liquid Glass** overschakelen naar **Cinema**. Home begint dan met de nieuwste films en series uit Jellyfin of Plex, en de accentkleur volgt het beeld. Beheerders krijgen daaronder ook een korte statusregel. Begroeting en zoekbalk verhuizen naar dat bovenste deel; je widgets houden hun plek en staan er weer zoals eerst als je terugschakelt. Cinema is altijd donker. Media-accounts zien alleen titels uit hun eigen bibliotheken.
+
 ### Waarom is een widget leeg?
 
 Controleer eerst in Catalogus of de bijbehorende app actief is. Recent toegevoegd heeft media in Jellyfin/Plex nodig; de agenda heeft geplande titels uit gekoppelde apps nodig. Een lege widget kan buiten de bewerkstand verdwijnen. Een widget toevoegen installeert niet automatisch de app die hij nodig heeft.

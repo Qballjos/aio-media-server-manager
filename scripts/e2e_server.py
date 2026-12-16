@@ -168,6 +168,12 @@ def build_app(root: Path, *, preview: bool = False):
             ]
         return {"apps": apps, "calendar": calendar, "downloads": queue, "recent": recent, "requests": requests_list, "trending": trending, "widgets": [], "waiting": [], "seerr": {"available": True, "url": "http://127.0.0.1:5055"}, "partial": False}
     homepage.homepage_snapshot = snapshot
+    # A plain coloured picture, so the header has a hue to take without any media server.
+    backdrop = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='90'%3E%3Crect width='160' height='90' fill='%23a03020'/%3E%3C/svg%3E"
+    homepage.admin_titles = lambda *_: [
+        {"id": "fixture-1", "title": "Synthetic Premiere", "mediaType": "movie", "year": 2026, "tmdbId": 9001, "hasLogo": False,
+         "backdropUrl": backdrop, "logoUrl": None, "playUrl": "http://127.0.0.1:8096/", "playProvider": "Jellyfin"},
+    ]
     homepage.homepage_calendar = lambda *_: {"items": snapshot()["calendar"]}
     netflix = {"id": 8, "name": "Netflix"}
     videoland = {"id": 72, "name": "Videoland"}
