@@ -25,13 +25,9 @@ test('stackFit counts only the items that fit whole', () => {
   assert.equal(stackFit(-5, 40, 0), 0)
 })
 
-test('topPairFit clips the rail at whole pairs, so the next pair starts at the edge', () => {
-  for (const [W, H] of [[480, 310], [360, 240], [900, 300]]) {
-    const fit = topPairFit(W, H)
-    assert.ok(fit, `fits ${W}x${H}`)
-    assert.ok(fit.pairs >= 2)
-    assert.ok(fit.clip <= W + 1e-6, 'clip inside the box')
-    assert.ok(fit.h <= H - 16 + 1e-6, 'posters fit the height')
-  }
+test('topPairFit sizes rank and poster from the height of the box', () => {
+  assert.deepEqual(topPairFit(620, 300), { h: 284, num: 0.46 * 284 })
+  assert.equal(topPairFit(2000, 600).num, 144) // the number stops growing
+  assert.equal(topPairFit(150, 600).h, 180) // a narrow box limits the poster by its width
   assert.equal(topPairFit(0, 300), null)
 })
