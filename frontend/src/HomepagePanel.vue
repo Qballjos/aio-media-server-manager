@@ -55,7 +55,7 @@ import HomeLooksStatus from './HomeLooksStatus.vue'
 import * as looks from './homeLooks.js'
 import PullToRefresh from './PullToRefresh.vue'
 import { openApp } from './appOpen.js'
-import { clock, locationText, playBadge, runtime } from './nowPlaying.js'
+import { artwork, clock, facts, locationText, playBadge } from './nowPlaying.js'
 import { startGuardedInterval } from './pageVisible.js'
 import { formatBytes, formatUptime } from './format.js'
 import { t } from './i18n/index.js'
@@ -723,21 +723,17 @@ const looksRequests = computed(() => looks.requestItems(lookCtx.value))
 const looksCalendar = computed(() => looks.calendarItems(lookCtx.value))
 const looksDownloads = computed(() => looks.downloadItems(snapshot.value.downloads))
 const missingLogos = ref({})
+const missingArt = ref({})
 // The picture behind the widget follows the stream that is swiped into view.
 const playingSlide = ref(0)
 const playingBackdrop = computed(() => {
   const rows = homeStatus.value.playing
   const row = rows[Math.min(playingSlide.value, rows.length - 1)]
-  return row?.backdrop || row?.poster || ''
+  return row ? artwork(row, missingArt.value) : ''
 })
 function onPlayingScroll(event) {
   const el = event.target
   if (el.clientWidth) playingSlide.value = Math.round(el.scrollLeft / el.clientWidth)
-}
-function nowPlayingFacts(row) {
-  return [row.episode, row.episode_title, row.year, runtime(row.duration_seconds)]
-    .filter(Boolean)
-    .join(' · ')
 }
 const looksPlaying = computed(() => looks.playingItems(homeStatus.value.playing))
 /** Items for each look that reads them. */
@@ -2096,9 +2092,10 @@ onUnmounted(() => {
                   class="np-slide"
                 >
                   <img
-                    v-if="nowItem.backdrop || nowItem.poster"
+                    v-if="artwork(nowItem, missingArt)"
                     class="np-art"
-                    :src="nowItem.backdrop || nowItem.poster"
+                    :src="artwork(nowItem, missingArt)"
+                    @error="missingArt[artwork(nowItem, missingArt)] = true"
                     loading="lazy"
                     decoding="async"
                     alt=""
@@ -2151,7 +2148,7 @@ onUnmounted(() => {
                     @click="nowItem.url && openApp($event, nowItem.source, nowItem.url)"
                   >
                     <span class="np-head">
-                      <span v-if="nowPlayingFacts(nowItem)" class="np-meta">{{ nowPlayingFacts(nowItem) }}</span>
+                      <span v-if="facts(nowItem)" class="np-meta">{{ facts(nowItem) }}</span>
                       <span class="np-badge" :class="{ 'is-paused': nowItem.paused }">
                         <svg viewBox="0 0 16 16" aria-hidden="true">
                           <path d="M2 6v4M5 4v8M8 2v12M11 5v6M14 7v2" />

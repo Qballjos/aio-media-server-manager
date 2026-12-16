@@ -21,6 +21,11 @@ _MAX_ENTRIES = 256
 # address -> (expires, place)
 _cache: dict[str, tuple[float, str]] = {}
 
+# At DEBUG level urllib3 logs each request line, which here is the viewer's address.
+logging.getLogger("urllib3.connectionpool").addFilter(
+    lambda record: "ipwho.is" not in record.getMessage()
+)
+
 
 def _place(ip: str) -> str:
     now = time.monotonic()

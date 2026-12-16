@@ -35,7 +35,7 @@ Restyle the existing **Now playing** Home widget, for Plex and Jellyfin:
   is installed by others, and this sends their viewers' addresses to an outside service.
 - With the switch off, or when the lookup fails, remote viewers show "Remote" and the address.
 - A loopback address means a local proxy or tunnel hid the viewer. Show no location rather than "Home". Jellyfin
-  behind the Cloudflare tunnel may still report viewers as local; this is a known limit.
+  behind a reverse proxy or in Docker bridge mode may still report viewers as local; this is a known limit.
 - Addresses are never logged, and are not added to what Homey or TV tokens can read.
 
 ## Constraints

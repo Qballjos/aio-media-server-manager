@@ -476,3 +476,19 @@ def test_now_playing_leaves_finding_the_jellyfin_key_to_the_home_snapshot(
     )
     assert status_mod.now_playing("nas") == []
     assert discovered == []
+
+
+@pytest.mark.parametrize(
+    "player,where,expected",
+    [
+        # Plex in a bridge network calls LAN clients "wan"; their address says otherwise.
+        ({"address": "192.168.1.20", "remotePublicAddress": "8.8.8.8"}, "wan", ("home", "")),
+        ({"address": "8.8.4.4", "remotePublicAddress": "8.8.4.4"}, "wan", ("remote", "8.8.4.4")),
+        ({"address": "8.8.4.4"}, "lan", ("home", "")),
+        ({"local": False}, None, ("remote", "")),
+        ({"address": "127.0.0.1"}, "lan", ("", "")),
+    ],
+)
+def test_plex_location(player, where, expected):
+    row = {"Session": {"location": where}} if where else {}
+    assert status_mod._plex_location(row, player) == expected

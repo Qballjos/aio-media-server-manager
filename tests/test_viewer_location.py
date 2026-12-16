@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 import pytest
 import requests
 
@@ -50,3 +52,11 @@ def test_home_rows_and_disabled_setting_send_nothing(lookups, monkeypatch):
     monkeypatch.setattr(settings, "viewer_location_lookup", False)
     viewer_location.add_places([_row()])
     assert lookups == []
+
+
+def test_the_http_library_cannot_log_the_looked_up_address(caplog):
+    log = logging.getLogger("urllib3.connectionpool")
+    with caplog.at_level(logging.DEBUG, logger=log.name):
+        log.debug('%s://%s:%s "%s %s %s" %s %s', "https", "ipwho.is", 443, "GET", "/8.8.8.8", "HTTP/1.1", 200, 0)
+        log.debug("Starting new HTTP connection (1): %s:%s", "127.0.0.1", 8096)
+    assert "8.8.8.8" not in caplog.text and "127.0.0.1" in caplog.text

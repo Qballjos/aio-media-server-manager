@@ -219,16 +219,19 @@ def parse_jellyfin_sessions(rows: Any, web_base: str) -> list[dict[str, Any]]:
 
 
 def _plex_location(row: dict[str, Any], player: dict[str, Any]) -> tuple[str, str]:
+    """The address decides first: behind a bridge network Plex calls LAN clients "wan"."""
     session = row.get("Session") if isinstance(row.get("Session"), dict) else {}
     address = str(player.get("address") or "")
-    if address and _viewer_location(address) == ("", ""):
+    seen = _viewer_location(address)
+    if address and seen == ("", ""):
         return "", ""
     where = session.get("location")
-    if where == "wan" or (where is None and player.get("local") is False):
-        return "remote", str(player.get("remotePublicAddress") or address)
-    if where == "lan" or player.get("local") is True:
+    if seen[0] == "home" or where == "lan" or (where is None and player.get("local") is True):
         return "home", ""
-    return _viewer_location(address)
+    if where == "wan" or player.get("local") is False:
+        public = seen[1] or _viewer_location(player.get("remotePublicAddress"))[1]
+        return "remote", public
+    return seen
 
 
 def parse_plex_sessions(payload: Any, web_base: str) -> list[dict[str, Any]]:

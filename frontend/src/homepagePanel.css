@@ -802,14 +802,14 @@ button.home-tile-link {
   transform: scale(1.06);
   pointer-events: none;
 }
-.home-card-playing.has-backdrop .gh-head h3,
-.home-card-playing.has-backdrop .home-card-playing > .gh-head {
+.home-card-playing > .gh-head {
   flex-direction: row;
   align-items: baseline;
   justify-content: flex-start;
   gap: 0.6rem;
 }
-.np-count {
+.home-card-playing.has-backdrop .gh-head h3,
+.home-card-playing.has-backdrop .np-count {
   color: #fff;
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
 }
@@ -1046,7 +1046,7 @@ button.home-tile-link {
 }
 @container (max-height: 210px) {
   .np-meta,
-  .np-badge {
+  .np-badge:not(.is-paused) {
     display: none;
   }
 }

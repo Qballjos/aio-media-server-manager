@@ -32,3 +32,16 @@ export function locationText(row, t) {
   if (row.location !== 'remote') return ''
   return [row.place || t('Remote'), row.ip].filter(Boolean).join(' · ')
 }
+
+/** The backdrop, or the poster when that one failed to load. */
+export function artwork(row, missing) {
+  return [row.backdrop, row.poster].find((url) => url && !missing[url]) || ''
+}
+
+/** Episode, year and runtime; a track has none of the first two, so it shows artist and album. */
+export function facts(row) {
+  const about = [row.episode, row.episode_title, row.year].filter(Boolean)
+  return [...(about.length ? about : [row.detail]), runtime(row.duration_seconds)]
+    .filter(Boolean)
+    .join(' · ')
+}

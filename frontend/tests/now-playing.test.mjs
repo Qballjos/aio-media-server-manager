@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { clock, locationText, playBadge } from '../src/nowPlaying.js'
+import { artwork, clock, facts, locationText, playBadge } from '../src/nowPlaying.js'
 
 const key = (k) => k
 
@@ -26,4 +26,17 @@ test('location shows home, or the city and address of a remote viewer', () => {
   )
   assert.equal(locationText({ location: 'remote', place: '', ip: '8.8.8.8' }, key), 'Remote · 8.8.8.8')
   assert.equal(locationText({ location: '' }, key), '')
+})
+
+test('artwork falls back to the poster when the backdrop fails to load', () => {
+  const row = { backdrop: '/b', poster: '/p' }
+  assert.equal(artwork(row, {}), '/b')
+  assert.equal(artwork(row, { '/b': true }), '/p')
+  assert.equal(artwork(row, { '/b': true, '/p': true }), '')
+})
+
+test('the facts line keeps artist and album for music', () => {
+  assert.equal(facts({ detail: 'Artist · Album', duration_seconds: 240 }), 'Artist · Album · 4m')
+  assert.equal(facts({ detail: '2025', year: '2025', duration_seconds: 8040 }), '2025 · 2h 14m')
+  assert.equal(facts({ detail: 'S03E03 · Chapter 3', episode: 'S03E03', episode_title: 'Chapter 3' }), 'S03E03 · Chapter 3')
 })
