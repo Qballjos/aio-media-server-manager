@@ -113,6 +113,7 @@ def test_admin_titles_carry_artwork_and_play_links(monkeypatch):
     (row,) = cinema.admin_titles("nas", "http")
 
     assert row["backdropUrl"] == "/api/homepage/art?source=jellyfin&item_id=a&image=Backdrop&fillWidth=1920&fillHeight=1080"
+    assert row["thumbUrl"] == "/api/homepage/art?source=jellyfin&item_id=a&image=Backdrop&fillWidth=256&fillHeight=144"
     assert row["logoUrl"] is None
     assert row["playUrl"] == "http://nas:8096/web/#/details?id=a"
     assert row["playProvider"] == "jellyfin"
@@ -154,7 +155,7 @@ def _member_server(monkeypatch, provider, *, visible=True):
     def get(url, headers=None, params=None, **_):
         path = url.split("8096", 1)[1]
         calls.append((path, headers, params or {}))
-        if "/Images/" in path or "/art" in path or "/clearLogo" in path:
+        if "/Images/" in path or "/art" in path or "/clearLogo" in path or path.startswith("/photo/"):
             return SimpleNamespace(
                 status_code=200,
                 headers={"Content-Type": "image/jpeg"},
@@ -254,11 +255,78 @@ def test_member_routes_are_private_and_bound_to_the_account(tmp_path, monkeypatc
     assert seen == [("jellyfin", "server-a", "42", "viewer-token")]
     assert row["backdropUrl"] == f"/api/media-discovery/cinema/art/{ITEM}/backdrop"
     assert row["logoUrl"] is None and "hasLogo" not in row
+    assert row["thumbUrl"] == f"/api/media-discovery/cinema/art/{ITEM}/thumb"
     assert row["playUrl"].endswith(f"/web/#/details?id={ITEM}")
     assert reply.headers["cache-control"] == "private, no-store"
     art = member.get(f"/api/media-discovery/cinema/art/{ITEM}/backdrop")
     assert art.content == b"picture"
-    assert art.headers["cache-control"] == "private, no-store"
+    # The spec: cached privately, and never reused for another session.
+    assert art.headers["cache-control"] == "private, max-age=3600"
+    assert art.headers["vary"] == "Cookie, Authorization"
+    assert member.get(f"/api/media-discovery/cinema/art/{ITEM}/thumb").status_code == 200
     assert art.headers["x-content-type-options"] == "nosniff"
     assert member.get(f"/api/media-discovery/cinema/art/{ITEM}/banner").status_code == 422
     assert TestClient(create_app()).get("/api/media-discovery/cinema").status_code == 401
+
+
+@pytest.mark.parametrize("provider", ["jellyfin", "plex"])
+def test_member_thumbnail_is_resized_by_the_server(monkeypatch, provider):
+    from core.integrations import member_library
+
+    calls = _member_server(monkeypatch, provider)
+    item = ITEM if provider == "jellyfin" else "10"
+
+    member_library.art_for_member(provider, "server", "member", "viewer-token", item, "thumb")
+
+    path, headers, params = calls[-1]
+    assert "viewer-token" in " ".join(headers.values())
+    if provider == "jellyfin":
+        assert path == f"/Items/{ITEM}/Images/Backdrop" and params["MaxWidth"] == 256
+    else:
+        assert path == "/photo/:/transcode"
+        assert params["url"] == "/library/metadata/10/art/1" and params["width"] == 256
+
+
+def test_plex_thumbnail_for_the_administrator_is_resized(monkeypatch):
+    from core import homepage_media
+
+    plugin = SimpleNamespace(port=32400, config_dir="/nowhere", name="plex")
+    monkeypatch.setattr(homepage_media.hp, "ApplicationCatalog", lambda: SimpleNamespace(has=lambda _: True, get=lambda _: plugin))
+    monkeypatch.setattr(homepage_media.hp, "_running_names", lambda: {"plex"})
+    monkeypatch.setattr(
+        homepage_media, "PlexClient", lambda **_: SimpleNamespace(base_url="http://127.0.0.1:32400", _headers=lambda: {})
+    )
+    calls = []
+    monkeypatch.setattr(
+        homepage_media.hp,
+        "_fetch_bytes",
+        lambda url, headers=None, params=None: calls.append((url, params)) or (b"picture", "image/jpeg", ""),
+    )
+
+    homepage_media.homepage_art("plex", "10", "Backdrop", 256, 144)
+    homepage_media.homepage_art("plex", "10", "Backdrop", 1920, 1080)
+
+    assert calls[0][0] == "http://127.0.0.1:32400/photo/:/transcode"
+    assert calls[0][1]["url"] == "/library/metadata/10/art"
+    assert calls[1][0] == "http://127.0.0.1:32400/library/metadata/10/art"
+
+
+def test_admin_titles_come_from_plex_when_jellyfin_has_none(monkeypatch):
+    monkeypatch.setattr(
+        cinema.hp,
+        "ApplicationCatalog",
+        lambda: SimpleNamespace(has=lambda _: True, get=lambda name: SimpleNamespace(name=name)),
+    )
+    monkeypatch.setattr(cinema.hp, "_running_names", lambda: {"jellyfin", "plex"})
+    plex = [{"id": "10", "title": "A", "mediaType": "movie", "year": 2025, "tmdbId": 1, "hasLogo": False}]
+    monkeypatch.setattr(cinema, "_plex", lambda *_: [dict(row) for row in plex])
+    for answer in ([], None):
+
+        def jellyfin(*_, answer=answer):
+            if answer is None:
+                raise requests.ConnectionError("starting")
+            return answer
+
+        monkeypatch.setattr(cinema, "_jellyfin", jellyfin)
+        (row,) = cinema.admin_titles("nas", "http")
+        assert row["playProvider"] == "plex"

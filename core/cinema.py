@@ -49,7 +49,7 @@ def _plex(plugin, host: str, scheme: str) -> list[dict]:
 
 
 def admin_titles(host: str, scheme: str = "http") -> list[dict]:
-    """Jellyfin when it runs, else Plex; empty when neither answers, so Home keeps a plain header."""
+    """Jellyfin's titles, else Plex's; empty when neither has any, so Home keeps a plain header."""
     catalog = hp.ApplicationCatalog()
     running = hp._running_names()
     for source, read in (("jellyfin", _jellyfin), ("plex", _plex)):
@@ -59,9 +59,12 @@ def admin_titles(host: str, scheme: str = "http") -> list[dict]:
             rows = read(catalog.get(source), host, scheme)
         except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError, ET.ParseError) as exc:
             logger.debug("Cinema titles from %s unavailable: %s", source, type(exc).__name__)
-            return []
+            continue
+        if not rows:
+            continue
         for row in rows:
             row["backdropUrl"] = _art(source, row["id"], "Backdrop", 1920, 1080)
+            row["thumbUrl"] = _art(source, row["id"], "Backdrop", 256, 144)
             row["logoUrl"] = _art(source, row["id"], "Logo", 800, 310) if row.pop("hasLogo") else None
             row["playProvider"] = source
         return rows

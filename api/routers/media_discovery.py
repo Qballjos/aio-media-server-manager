@@ -598,6 +598,7 @@ def member_cinema(request: Request, response: Response):
     for item in items:
         art = f"/api/media-discovery/cinema/art/{quote(item['id'], safe='')}"
         item["backdropUrl"] = f"{art}/backdrop"
+        item["thumbUrl"] = f"{art}/thumb"
         item["logoUrl"] = f"{art}/logo" if item.pop("hasLogo") else None
     _add_member_play_links(request, provider, server_id, items)
     response.headers["Cache-Control"] = "private, no-store"
@@ -608,15 +609,13 @@ def member_cinema(request: Request, response: Response):
 def member_cinema_art(
     request: Request,
     item_id: Annotated[str, Path(max_length=36)],
-    kind: Literal["backdrop", "logo"],
+    kind: Literal["backdrop", "logo", "thumb"],
 ):
     token = auth_manager.member_library_token(request)
     body, media_type = art_for_member(*request.state.media_account, token, item_id, kind)
-    return Response(
-        body,
-        media_type=media_type,
-        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
-    )
+    # Vary keeps a cached picture with the session that was allowed to fetch it.
+    headers = {"Cache-Control": "private, max-age=3600", "Vary": "Cookie, Authorization", "X-Content-Type-Options": "nosniff"}
+    return Response(body, media_type=media_type, headers=headers)
 
 
 @router.get("/recent/art/{item_id}")

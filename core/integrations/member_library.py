@@ -292,12 +292,16 @@ def poster_for_member(
 _JELLYFIN_ART = {
     "primary": ("Primary", {"MaxWidth": 360, "MaxHeight": 540, "Format": "jpg"}),
     "backdrop": ("Backdrop", {"MaxWidth": 1920, "Format": "jpg"}),
+    "thumb": ("Backdrop", {"MaxWidth": 256, "Format": "jpg"}),
     "logo": ("Logo", {"MaxWidth": 800}),
 }
 
 
 def _plex_art_path(row: dict, item_id: str, kind: str) -> tuple[str, dict]:
     """The picture's own path when the server names one inside this title, else the plain one."""
+    if kind == "thumb":
+        backdrop, _ = _plex_art_path(row, item_id, "backdrop")
+        return "/photo/:/transcode", {"url": backdrop, "width": 256, "height": 144, "minSize": 1}
     name = {"primary": "thumb", "backdrop": "art", "logo": "clearLogo"}[kind]
     path = f"/library/metadata/{item_id}/{name}"
     if kind == "logo":

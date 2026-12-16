@@ -54,3 +54,21 @@ test('cinema styling only applies to cinema and leaves status colours and the ac
   for (const name of ['--color-primary', '--color-danger', '--color-success', '--color-warning'])
     assert.ok(!css.includes(name), name)
 })
+
+const cinemaCss = async () =>
+  (await import('node:fs'))
+    .readFileSync(new URL('../src/cinema.css', import.meta.url), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+
+test('widget headings are compact in cinema', async () => {
+  const rule = (await cinemaCss()).match(/\.home-card\b[^{}]*h3[^{}]*\{([^}]*)\}/)?.[1] || ''
+  assert.match(rule, /font-size: 15px/)
+  assert.match(rule, /font-weight: 700/)
+})
+
+test('the sideways upcoming row can be scrolled with a mouse', async () => {
+  const css = await cinemaCss()
+  const rule = css.match(/\.hf-soon \.hf-soon-body\s*\{([^}]*)\}/)?.[1] || ''
+  assert.match(rule, /scrollbar-width: thin/)
+  assert.match(css, /\.hf-soon-body::-webkit-scrollbar\s*\{[^}]*display: block/)
+})

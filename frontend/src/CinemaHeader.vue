@@ -18,7 +18,10 @@ const emit = defineEmits(['info'])
 
 const index = ref(0)
 const current = computed(() => props.items?.[index.value] || null)
-const hasTitles = computed(() => props.items === null || !!props.items.length)
+// Room is held for a quick answer only; a media server that hangs leaves no empty band.
+const slow = ref(false)
+const slowTimer = setTimeout(() => (slow.value = true), 1500)
+const hasTitles = computed(() => (props.items ? !!props.items.length : !slow.value))
 watch(
   () => props.items,
   () => (index.value = 0),
@@ -62,6 +65,7 @@ watch(
 )
 onBeforeUnmount(() => {
   clearTimeout(timer)
+  clearTimeout(slowTimer)
   motion.removeEventListener('change', onMotion)
   document.removeEventListener('visibilitychange', onVisibility)
 })
@@ -159,20 +163,29 @@ watch(
         :title="item.title"
         @click="index = i"
       >
-        <img v-if="!broken.has(item.backdropUrl)" :src="item.backdropUrl" alt="" loading="lazy" />
+        <img
+          v-if="!broken.has(item.thumbUrl || item.backdropUrl)"
+          :src="item.thumbUrl || item.backdropUrl"
+          alt=""
+          loading="lazy"
+          @error="markBroken(item.thumbUrl || item.backdropUrl)"
+        />
       </button>
     </div>
   </section>
 </template>
 
 <style scoped>
-/* Edge to edge inside the page: undoes the content wrapper's padding. */
+/* Edge to edge inside the page: undoes the content wrapper's padding. At the top only when nothing is above. */
 .cinema-header {
   --field: var(--cinema-field);
   position: relative;
   z-index: 1;
   height: 450px;
-  margin: calc(-1 * clamp(1rem, 2.5vw, 2rem)) calc(-1 * clamp(0.85rem, 3vw, 1.75rem)) 1rem;
+  margin: 0 calc(-1 * clamp(0.85rem, 3vw, 1.75rem)) 1rem;
+}
+.cinema-header:first-child {
+  margin-top: calc(-1 * clamp(1rem, 2.5vw, 2rem));
 }
 .cinema-header:is(:focus-within, .is-raised) {
   z-index: 30;

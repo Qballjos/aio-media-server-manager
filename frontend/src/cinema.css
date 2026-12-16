@@ -53,6 +53,11 @@ html[data-style='cinema'] .glass-card .glass-card::before {
   }
 }
 
+html[data-style='cinema'] .home-card h3 {
+  font-size: 15px;
+  font-weight: 700;
+}
+
 /* Coming up on a wide card: the days side by side, each title a picture with its time on it. */
 html[data-style='cinema'] .hf-soon {
   container: soon / inline-size;
@@ -64,6 +69,11 @@ html[data-style='cinema'] .hf-soon {
     gap: 24px;
     overflow: auto;
     scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+  }
+  /* A mouse has to be able to reach the later days. */
+  html[data-style='cinema'] .hf-soon .hf-soon-body::-webkit-scrollbar {
+    display: block;
   }
   html[data-style='cinema'] .hf-soon .hf-day {
     flex: none;

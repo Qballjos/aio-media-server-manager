@@ -65,7 +65,7 @@ A second style next to Liquid Glass, chosen on Appearance (`data-style="cinema"`
 - Only the hue comes from the picture: accent `oklch(0.8 0.125 h)`, text on it `oklch(0.17 0.03 h)`. It is never saved and never sets `--color-primary*`, status colours, danger buttons or the focus ring. A picture without colour keeps the previous hue.
 - Header (`CinemaHeader.vue`): six newest titles with a backdrop, nine seconds each, fetched once per visit. Rolling stops when the tab is hidden, while the pointer or keyboard focus is on it, and with reduced motion. Without a server or titles it is just greeting and search.
 - Greeting and search move into the header; their grid places are skipped, not deleted. The administrator's status strip is fixed below it and is not a grid widget.
-- A media account's header uses that account's own token for titles and artwork, sent `private, no-store`. Never use the administrator's artwork route for it.
+- A media account's header uses that account's own token for titles and artwork, cached privately and tied to the session (`Vary`). Never use the administrator's artwork route for it.
 - Sign-in shows no library artwork. Other pages only take the surfaces and accent.
 
 ## Controls, copy and behavior
