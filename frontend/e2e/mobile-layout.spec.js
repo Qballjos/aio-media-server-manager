@@ -204,10 +204,14 @@ test('Catalog installation history stays inside its dialog', async ({ page }, te
   const activity = TABLE['Installation activity'][['nl', 'de', 'fr'].indexOf(language)]
   await page.getByRole('button', { name: activity, exact: true }).click()
   const dialog = page.locator('.activity-dialog')
-  const body = dialog.locator('.activity-body')
   await expect(dialog).toBeVisible()
-  expect(await body.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
-  await body.evaluate((el) => {
+  // The history is folded away behind "Show details" and scrolls in its own box.
+  const details = TABLE['Show details'][['nl', 'de', 'fr'].indexOf(language)]
+  await dialog.getByRole('button', { name: details, exact: true }).click()
+  const log = dialog.locator('.update-log')
+  await expect(log).toBeVisible()
+  expect(await log.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+  await log.evaluate((el) => {
     el.scrollTop = el.scrollHeight
   })
   const bounds = await dialog.boundingBox()

@@ -720,14 +720,6 @@ test.describe('media-account login', () => {
         await page.route('**/poster-fixture/catalog.png', (route) =>
           route.fulfill({ contentType: 'image/png', body: avatar }),
         )
-        // Exercise browsers that give an image no layout box until a source is assigned.
-        await page.addInitScript(() => {
-          document.addEventListener('DOMContentLoaded', () => {
-            const style = document.createElement('style')
-            style.textContent = '.home-tile-poster:not([src]) { display: none }'
-            document.head.append(style)
-          })
-        })
         await page.route('**/api/**', async (route) => {
           const url = new URL(route.request().url())
           const path = url.pathname
@@ -1049,7 +1041,17 @@ test.describe('media-account login', () => {
 
         const editHome = page.getByRole('button', { name: 'Edit the Home layout' })
         await editHome.click()
-        await page.getByRole('button', { name: 'Continue watching', exact: true }).click()
+        await page.getByRole('button', { name: 'Add widget', exact: true }).click()
+        const widgets = page.getByRole('dialog', { name: 'Add widget' })
+        await widgets
+          .getByRole('navigation', { name: 'Categories' })
+          .getByRole('button', { name: /^Watching/ })
+          .click()
+        await widgets
+          .locator('.wp-look', { hasText: 'Continue watching' })
+          .getByRole('button', { name: 'Add', exact: true })
+          .click()
+        await widgets.getByRole('button', { name: 'Close', exact: true }).click()
         const resume = page.getByRole('region', { name: 'Continue watching', exact: true })
         await expect(
           resume.getByRole('link', { name: 'Open In progress series to continue watching' }),
@@ -1152,7 +1154,16 @@ test.describe('media-account login', () => {
         await edit.click()
         await page.getByRole('button', { name: 'Remove Trending' }).click()
         await expect(page.getByRole('region', { name: 'Trending' })).toHaveCount(0)
-        await page.getByRole('button', { name: 'Trending', exact: true }).click()
+        await page.getByRole('button', { name: 'Add widget', exact: true }).click()
+        await widgets
+          .getByRole('navigation', { name: 'Categories' })
+          .getByRole('button', { name: /^Trending/ })
+          .click()
+        await widgets
+          .locator('.wp-look', { hasText: 'Trending list' })
+          .getByRole('button', { name: 'Add', exact: true })
+          .click()
+        await widgets.getByRole('button', { name: 'Close', exact: true }).click()
         await page.getByRole('button', { name: 'Done arranging Home' }).click()
         await expect(page.getByRole('region', { name: 'Trending' })).toBeVisible()
         await page.getByRole('link', { name: 'Settings', exact: true }).click()

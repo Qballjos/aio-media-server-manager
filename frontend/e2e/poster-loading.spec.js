@@ -75,7 +75,8 @@ test('a cold Home load bounds the Requests rendering surface and defers offscree
     // A slow browser must not pass merely because the other downloads have not started yet.
     await page.waitForTimeout(500)
     expect(fetched.size).toBeLessThan(20)
-    await expect(rail.locator('img').last()).not.toHaveAttribute('src', /poster-fixture/)
+    // The last tile is far off screen: it has a frame but no picture yet.
+    await expect(rail.locator('.home-tile').last().locator('img[src*="poster-fixture"]')).toHaveCount(0)
     if (coldLoad === 'initial') {
       await page.screenshot({ path: testInfo.outputPath('visible-posters.png') })
     }

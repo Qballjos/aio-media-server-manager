@@ -126,6 +126,12 @@ for (const id of LOOKS) {
 
       const problems = await card.evaluate((root) => {
         const found = []
+        // The mosaic is a scrolling wall with ragged columns, so tiles cross its bottom edge by design. Its scroll
+        // area as a whole must still fit the card.
+        const wall = root.querySelector('.hm-mosaic')
+        if (wall && wall.getBoundingClientRect().bottom > root.getBoundingClientRect().bottom + 1) {
+          found.push('the mosaic runs out of its card')
+        }
         for (const img of root.querySelectorAll('img')) {
           const r = img.getBoundingClientRect()
           if (r.width < 1 || r.height < 1) continue
@@ -143,7 +149,7 @@ for (const id of LOOKS) {
             }
             node = node.parentElement
           }
-          if (bottom - top > 1 && (top > r.top + 1 || bottom < r.bottom - 1)) {
+          if (!wall && bottom - top > 1 && (top > r.top + 1 || bottom < r.bottom - 1)) {
             found.push(`${img.getAttribute('src')} cut vertically (${Math.round(top)}-${Math.round(bottom)} of ${Math.round(r.top)}-${Math.round(r.bottom)})`)
           }
           // 2. object-fit: cover crops the artwork itself when its box is not the artwork's shape.
