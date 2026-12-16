@@ -400,7 +400,7 @@ def homepage_arrs(host: str = "127.0.0.1", scheme: str = "http") -> dict[str, An
         # Four weeks from this Monday, for the agenda.
         monday = date.today() - timedelta(days=date.today().weekday())
         out["agenda"] = arrs_calendar(web, monday, monday + timedelta(days=27))
-        out["queue"] = queue = arrs_queue(web)
+        out["queue"] = arrs_queue(web)
         today = date.today()
         out["counts"] = {"imported": sum(1 for row in out["new"] if (_when(row["date"]) or datetime.min.replace(tzinfo=timezone.utc)).astimezone().date() == today), "upcoming": upcoming}
         # Anything in the library opens where you watch it.

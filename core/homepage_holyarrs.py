@@ -333,10 +333,6 @@ def _asks_page(api: HolyarrsClient, page: int, host: str, scheme: str) -> tuple[
     return items, ran_out and start + _ASKS_MAX >= len(rows), waiting
 
 
-def holyarrs_installed(catalog: ApplicationCatalog | None = None) -> bool:
-    return (catalog or ApplicationCatalog()).get("holyarrs").is_installed()
-
-
 def homepage_holyarrs(host: str = "127.0.0.1", scheme: str = "http") -> dict[str, Any]:
     """The three HolyArrs widgets in one answer; a part HolyArrs cannot give stays empty."""
     plugin = ApplicationCatalog().get("holyarrs")
