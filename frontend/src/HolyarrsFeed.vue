@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { apiJson } from './api.js'
 import HomePoster from './HomePoster.vue'
 import { regionLocale } from './regionLocale.js'
+import { nearEnd } from './scrollRoom.js'
 
 // Three Home widgets that show what HolyArrs knows, drawn the way HolyArrs draws it (own tokens, art with a dark scrim).
 const props = defineProps({
@@ -50,7 +51,8 @@ let soonLoading = false
 let soonDone = false
 async function moreSoon() {
   const el = soonList.value
-  if (!canPage.value || soonLoading || soonDone || (el && el.scrollHeight - el.scrollTop - el.clientHeight > el.clientHeight)) return
+  // Cinema lays the days side by side on a wide card.
+  if (!canPage.value || soonLoading || soonDone || (el && !nearEnd(el, getComputedStyle(el).flexDirection === 'row'))) return
   soonLoading = true
   try {
     const { res, data } = await apiJson(pageUrl('soon', soonPage + 1))
@@ -390,6 +392,7 @@ const headline = computed(() =>
       <div ref="soonList" class="hf-body hf-soon-body" @scroll.passive="moreSoon">
       <section v-for="day in days" :key="day.key" class="hf-day">
         <h4 :class="{ 'hf-today': day.today }">{{ day.label }}</h4>
+        <div class="hf-eps">
         <a
           v-for="(item, idx) in day.items"
           :key="idx"
@@ -413,6 +416,7 @@ const headline = computed(() =>
             <small v-if="item.network">{{ item.network }}</small>
           </span>
         </a>
+        </div>
         <button v-if="day.more" type="button" class="hf-more" :aria-expanded="false" @click="toggleDay(day.key)">
           {{ $t('+ {count} more', { count: day.more }) }}
         </button>

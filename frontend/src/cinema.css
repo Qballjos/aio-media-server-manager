@@ -2,13 +2,13 @@
    Mostly the glass tokens with other values, so every screen follows without its own rules. */
 
 @property --cinema-h {
-  syntax: '<number>';
+  syntax: "<number>";
   inherits: true;
   initial-value: 250;
 }
 
 /* !important: the glass sliders and theme set some of these on the element itself. */
-html[data-style='cinema'] {
+html[data-style="cinema"] {
   transition: --cinema-h 1.6s ease;
   --cinema-accent: oklch(0.8 0.125 var(--cinema-h));
   --cinema-ink: oklch(0.17 0.03 var(--cinema-h));
@@ -31,24 +31,75 @@ html[data-style='cinema'] {
   --radius-glass: 16px !important;
 }
 
-html[data-style='cinema'] body {
+html[data-style="cinema"] body {
   background-color: var(--cinema-field);
 }
 
-html[data-style='cinema'] :is(.glass-pill, .glass-chrome, .glass-popover, .glass-dialog),
-html[data-style='cinema'] .glass-card::before,
-html[data-style='cinema'] .material-content::before {
+html[data-style="cinema"] :is(.glass-pill, .glass-chrome, .glass-popover, .glass-dialog),
+html[data-style="cinema"] .glass-card::before,
+html[data-style="cinema"] .material-content::before {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
 
 /* Cards grouped inside another card read as a section of it. */
-html[data-style='cinema'] .glass-card .glass-card::before {
+html[data-style="cinema"] .glass-card .glass-card::before {
   background: rgb(255 255 255 / 0.04);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-style='cinema'] {
+  html[data-style="cinema"] {
     transition: none;
+  }
+}
+
+/* Coming up on a wide card: the days side by side, each title a picture with its time on it. */
+html[data-style="cinema"] .hf-soon {
+  container: soon / inline-size;
+}
+
+@container soon (min-width: 700px) {
+  html[data-style="cinema"] .hf-soon .hf-soon-body {
+    flex-direction: row;
+    gap: 24px;
+    overflow: auto;
+    scroll-snap-type: x proximity;
+  }
+  html[data-style="cinema"] .hf-soon .hf-day {
+    flex: none;
+  }
+  html[data-style="cinema"] .hf-soon .hf-eps {
+    display: flex;
+    gap: 12px;
+  }
+  html[data-style="cinema"] .hf-soon .hf-ep {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    width: 226px;
+    padding: 0;
+  }
+  html[data-style="cinema"] .hf-soon .hf-still {
+    margin-bottom: 6px;
+    border-radius: 10px;
+  }
+  html[data-style="cinema"] .hf-soon .hf-ep-time {
+    text-align: left;
+  }
+  /* 127px is the height of a 226px wide picture. */
+  html[data-style="cinema"] .hf-soon .hf-ep-time b {
+    position: absolute;
+    z-index: 1;
+    top: calc(127px - 2rem);
+    left: 8px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: rgb(0 0 0 / 0.75);
+    color: #fff;
+  }
+  html[data-style="cinema"] .hf-soon .hf-more {
+    margin-top: 8px;
   }
 }
