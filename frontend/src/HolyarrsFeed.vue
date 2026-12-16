@@ -34,11 +34,6 @@ const target = (item, fallback = item.href) => item.play_url || item.open_url ||
 const broken = ref(new Set())
 const usable = (url) => !!url && !broken.value.has(url)
 const failed = (url) => (broken.value = new Set(broken.value).add(url))
-/** The feed from Sonarr, Radarr and Seerr names where its header links go; HolyArrs's own feed does not. */
-const head = (kind, path) => {
-  const own = props.feed.links?.[kind]
-  return own ? { href: own.url, app: own.app } : { href: link(path), app: 'holyarrs' }
-}
 /** The first episode or release that has not come out yet, with a picture. */
 // Later weeks load as the list scrolls (Sonarr and Radarr only).
 const extraSoon = ref([])
@@ -309,7 +304,6 @@ const headline = computed(() =>
     <template v-if="kind === 'new'">
       <header class="home-rail-head hf-head">
         <h3>{{ heading }}</h3>
-        <a v-if="head('new', '/library').href" :href="head('new', '/library').href" target="_blank" rel="noopener noreferrer" @click="emit('open', $event, head('new', '/library').href, head('new', '/library').app)">{{ $t('Library') }}</a>
       </header>
       <div class="hf-body">
       <div
@@ -392,7 +386,6 @@ const headline = computed(() =>
     <template v-else-if="kind === 'soon'">
       <header class="home-rail-head hf-head">
         <h3>{{ $t('Coming up') }}</h3>
-        <a v-if="head('soon', '/calendar').href" :href="head('soon', '/calendar').href" target="_blank" rel="noopener noreferrer" @click="emit('open', $event, head('soon', '/calendar').href, head('soon', '/calendar').app)">{{ $t('Calendar') }}</a>
       </header>
       <div ref="soonList" class="hf-body hf-soon-body" @scroll.passive="moreSoon">
       <section v-for="day in days" :key="day.key" class="hf-day">
@@ -480,7 +473,6 @@ const headline = computed(() =>
     <template v-else>
       <header class="home-rail-head hf-head">
         <h3 class="hf-say">{{ headline }}</h3>
-        <a v-if="head('asks', '/requests').href" :href="head('asks', '/requests').href" target="_blank" rel="noopener noreferrer" @click="emit('open', $event, head('asks', '/requests').href, head('asks', '/requests').app)">{{ $t('Open requests') }}</a>
       </header>
       <div ref="list" class="hf-body" @scroll.passive="moreAsks">
       <a
