@@ -623,6 +623,7 @@ const showActions = computed(() => !props.member)
   scroll-snap-align: start;
 }
 .hl-tile {
+  container-type: inline-size;
   position: relative;
   display: block;
   aspect-ratio: 2 / 3;
@@ -633,12 +634,13 @@ const showActions = computed(() => !props.member)
 }
 .hl-ribbon {
   position: absolute;
-  left: 0.35rem;
-  right: 0.35rem;
+  left: 0.25rem;
+  right: 0.25rem;
   top: 0.35rem;
-  padding: 0.2rem 0.45rem;
+  padding: 0.2rem 0.25rem;
   border-radius: 999px;
-  font-size: var(--text-kicker);
+  /* Shrinks with a narrow tile, so a long word such as "Goedgekeurd" is not split. */
+  font-size: min(var(--text-kicker), 11cqw);
   font-weight: 700;
   line-height: 1.35;
   color: #fff;

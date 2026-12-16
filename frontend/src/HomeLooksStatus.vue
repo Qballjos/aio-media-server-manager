@@ -261,6 +261,11 @@ const greetingText = computed(() => {
   overscroll-behavior: contain auto;
   border-radius: var(--radius-tile);
 }
+/* One grid row high: the heading sits beside the line, so neither is cut off. */
+.home-look.look-sysStrip {
+  flex-direction: row;
+  align-items: center;
+}
 .home-look :focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;

@@ -471,4 +471,12 @@ const stillUrl = (item) => (typeof item.image === 'string' && item.image.trim() 
   width: 14px;
   height: 4px;
 }
+/* A phone has no room for the title and the filters on one line. */
+@media (max-width: 719px) {
+  .aa-head {
+    flex: 0 0 auto;
+    height: auto;
+    flex-wrap: wrap;
+  }
+}
 </style>

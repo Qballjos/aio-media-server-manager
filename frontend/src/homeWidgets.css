@@ -424,7 +424,7 @@
   /* 100cqh is the card's content box: the header row and gap, rail padding, tile gaps, two title lines, one meta line and a little headroom for rounding. */
   --rail-chrome: calc(
     0.8rem + var(--rail-head-h) + 0.75rem + 0.6rem + 2.4 * var(--text-body) + 1.25 * var(--text-kicker) +
-      0.25rem
+      0.25rem + var(--rail-extra, 0px)
   );
   container-type: size;
   padding: 1.35rem 1.35rem 1.3rem;
@@ -439,8 +439,27 @@
     gap: 0.65rem;
     --rail-chrome: calc(
       0.65rem + var(--rail-head-h) + 0.75rem + 0.6rem + 2.4 * var(--text-body) + 1.25 * var(--text-kicker) +
-        0.25rem
+        0.25rem + var(--rail-extra, 0px)
     );
+  }
+}
+/* A phone has no room for a title, a filter and a menu on one line: the tools take their own. */
+@media (max-width: 719px) {
+  /* The posters keep their size: the extra line is paid for by one title line and the line under it. */
+  .home-card:has(> .home-rail-head .ui-select) {
+    --rail-extra: calc(var(--btn-h) + 0.5rem - 1.2 * var(--text-body) - 1.25 * var(--text-kicker));
+  }
+  .home-rail-head:has(.ui-select) ~ * .home-tile-title {
+    -webkit-line-clamp: 1;
+    max-height: 1.2em;
+  }
+  .home-rail-head:has(.ui-select) ~ * .home-tile-meta {
+    display: none;
+  }
+  .home-rail-head:has(.ui-select) {
+    flex: 0 0 auto;
+    height: auto;
+    flex-wrap: wrap;
   }
 }
 .home-card > :is(.home-rail-head, .home-widget-head, .cal-head) {
