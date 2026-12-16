@@ -524,10 +524,6 @@ const showActions = computed(() => !props.member)
   width: 2.25rem;
   height: 3.25rem;
 }
-.hl-thumb-md {
-  width: 3.5rem;
-  height: 5rem;
-}
 .hl-art-empty {
   display: block;
   width: 100%;
@@ -546,18 +542,6 @@ const showActions = computed(() => !props.member)
   height: 100%;
   border-radius: inherit;
   background: var(--color-primary);
-}
-.hl-pill {
-  flex: none;
-  align-self: flex-start;
-  padding: 0.15rem 0.55rem;
-  border-radius: 999px;
-  font-size: var(--text-kicker);
-  font-weight: 600;
-  line-height: 1.5;
-  white-space: normal;
-  background: color-mix(in srgb, var(--text-main) 10%, transparent);
-  color: var(--text-main);
 }
 .is-ok {
   background: var(--color-success-bg);
@@ -898,110 +882,7 @@ const showActions = computed(() => !props.member)
   }
 }
 
-/* Calendar: agenda and month */
-.hl-agenda .hl-row {
-  gap: 0.75rem;
-}
-.hl-dateblock {
-  flex: none;
-  width: 2.9rem;
-  height: 3.1rem;
-  border-radius: 0.6rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-  background: var(--color-primary-soft);
-  color: var(--color-primary-text);
-}
-.hl-dateblock strong {
-  font-size: var(--text-strong);
-  font-weight: 800;
-}
-.hl-dateblock small {
-  font-size: var(--text-kicker);
-  font-weight: 700;
-  margin-top: 0.15rem;
-}
-.hl-month {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-.hl-month-title {
-  margin: 0;
-  font-size: var(--text-kicker);
-  font-weight: 700;
-  color: var(--text-muted);
-}
-.hl-month-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(2.1rem, 1fr));
-  gap: 0.25rem;
-}
-.hl-wd {
-  font-size: var(--text-kicker);
-  font-weight: 700;
-  color: var(--text-dim);
-  text-align: center;
-}
-.hl-cell {
-  position: relative;
-  display: grid;
-  place-items: center;
-  min-height: 2.2rem;
-  border-radius: 0.5rem;
-  font-size: var(--text-kicker);
-  font-weight: 600;
-  background: color-mix(in srgb, var(--text-main) 7%, transparent);
-}
-.hl-cell.is-blank {
-  background: transparent;
-}
-.hl-cell.is-today {
-  outline: 1px solid var(--color-primary-text);
-  outline-offset: -1px;
-}
-.hl-dot {
-  position: absolute;
-  left: 50%;
-  bottom: 0.25rem;
-  width: 0.3rem;
-  height: 0.3rem;
-  margin-left: -0.15rem;
-  border-radius: 999px;
-  background: var(--color-primary);
-}
-
 /* Requests: approval cards */
-.hl-cards {
-  display: grid;
-  gap: 0.55rem;
-}
-.hl-card {
-  display: flex;
-  gap: 0.7rem;
-  align-items: flex-start;
-  padding: 0.55rem;
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--text-main) 7%, transparent);
-  min-width: 0;
-}
-.hl-card .hl-row-text {
-  gap: 0.25rem;
-}
-.hl-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-top: 0.2rem;
-}
-.hl-btn {
-  min-height: 2.25rem;
-  padding: 0 0.85rem;
-  font-size: var(--text-kicker);
-}
 
 @media (prefers-reduced-motion: reduce) {
   .hl-look * {

@@ -37,13 +37,6 @@
   width: 7.25rem;
   height: 10.6rem;
 }
-.home-skel-line {
-  height: 0.9rem;
-  margin: 0.6rem 0;
-}
-.home-skel-line:nth-child(2n) {
-  width: 65%;
-}
 @keyframes home-skel-pulse {
   50% {
     opacity: 0.45;
@@ -459,11 +452,6 @@ button.home-tile-link {
 }
 .home-dl-meta {
   font-size: var(--text-kicker);
-}
-.home-when {
-  font-size: var(--text-kicker);
-  color: var(--color-info);
-  font-family: var(--font-mono);
 }
 .home-bar {
   display: block;

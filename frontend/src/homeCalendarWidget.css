@@ -37,11 +37,6 @@
     padding: 0.2rem 0.28rem;
   }
 }
-.cal-views .ui-btn.is-active {
-  border-color: var(--border-strong);
-  background: var(--material-selected);
-  color: var(--text-heading);
-}
 .cal {
   display: grid;
   gap: 0.35rem;

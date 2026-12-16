@@ -163,7 +163,6 @@ export function applyAccentColor(hex) {
   root.style.setProperty('--border-active', accent.primary)
   root.style.setProperty('--border-hover', `rgba(${accent.rgb}, 0.35)`)
   root.style.setProperty('--shadow-glow', `0 0 20px rgba(${accent.rgb}, 0.28)`)
-  root.style.setProperty('--glow-orb', `rgba(${accent.rgb}, 0.18)`)
   return accent.primary
 }
 

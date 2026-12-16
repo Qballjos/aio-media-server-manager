@@ -457,23 +457,6 @@ const greetingText = computed(() => {
   display: grid;
   gap: 0.5rem;
 }
-.lk-dl {
-  flex-direction: row;
-  align-items: center;
-  gap: 0.7rem;
-  padding: 0.55rem 0.7rem;
-  border-radius: var(--radius-tile);
-  background: color-mix(in srgb, var(--text-main) 7%, transparent);
-}
-.lk-dl .lk-art {
-  width: 3rem;
-  height: 4.5rem;
-  font-size: var(--text-body);
-}
-.lk-thumb {
-  width: 5.5rem;
-  height: 3.1rem;
-}
 .lk-item:hover .lk-dl-title {
   text-decoration: underline;
 }
@@ -618,10 +601,6 @@ const greetingText = computed(() => {
 
 /* Container queries: the card is sized by its grid cell, so adapt to the cell, not the window. */
 @container (max-width: 360px) {
-  .lk-dl .lk-art {
-    width: 2.6rem;
-    height: 3.9rem;
-  }
   .lk-doors {
     grid-template-columns: minmax(0, 1fr);
   }

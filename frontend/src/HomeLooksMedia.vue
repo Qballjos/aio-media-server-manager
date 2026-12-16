@@ -561,8 +561,7 @@ onBeforeUnmount(() => ro?.disconnect())
   opacity: 0.55;
   pointer-events: none;
 }
-.hm-ph,
-.hm-ph-bg {
+.hm-ph {
   position: absolute;
   inset: 0;
   display: grid;

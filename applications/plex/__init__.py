@@ -17,7 +17,6 @@ from core.installer.arch import (
     score_asset_match,
 )
 from core.installer.installer import AppInstaller, InstallResult
-from core.settings import settings
 
 _PLEX_LINUX_BUILD = {
     "x86_64": "linux-x86_64",
@@ -245,7 +244,6 @@ class PlexApp(BaseApplication):
     def install(self) -> InstallResult:
         self.require_host_arch()
         installer = AppInstaller()
-        arch = detect_system_arch().value
         match, version = self._release()
         url = match["url"]
         filename = url.split("?")[0].rstrip("/").split("/")[-1]

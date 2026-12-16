@@ -512,7 +512,6 @@ const headline = computed(() =>
 .hf {
   --muted: var(--text-muted);
   --text: var(--text-main);
-  --line: color-mix(in srgb, var(--text-main) 12%, transparent);
   --s3: color-mix(in srgb, var(--text-main) 16%, transparent);
   --accent-text: var(--color-primary);
   --have: var(--color-success-fg);
