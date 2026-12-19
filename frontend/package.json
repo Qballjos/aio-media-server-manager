@@ -16,16 +16,16 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "@simplewebauthn/browser": "^14.0.0",
+    "@simplewebauthn/browser": "^14.2.0",
     "qrcode": "^1.5.4",
     "vue": "^3.5.47",
-    "vue-i18n": "^11.4.26",
-    "vue-router": "^5.6.1"
+    "vue-i18n": "^11.5.0",
+    "vue-router": "^5.7.1"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.66.0",
     "@vitejs/plugin-vue": "^6.1.1",
     "prettier": "3.10.2",
-    "vite": "^8.4.1"
+    "vite": "^8.4.2"
   }
 }
