@@ -364,6 +364,9 @@ def homepage_request(payload: dict[str, Any]) -> dict[str, Any]:
     root_folder = str(payload.get("rootFolder") or "").strip()
     if root_folder:
         body["rootFolder"] = root_folder
+    # An empty list is a choice too: it removes the server's default tags.
+    if isinstance(payload.get("tags"), list):
+        body["tags"] = payload["tags"]
     plugin = catalog.get("seerr")
     key = hp.get_application_api_key("seerr", plugin.config_dir)
     headers = {"Content-Type": "application/json"}
@@ -446,6 +449,12 @@ def homepage_request_options(media_type: str) -> dict[str, Any]:
                 "languageProfileId": row.get("activeLanguageProfileId"),
                 "profiles": _named_options(source.get("profiles")),
                 "folders": folders,
+                "activeTags": row.get("activeTags") or [],
+                "tags": [
+                    {"id": tag["id"], "name": str(tag.get("label") or "")}
+                    for tag in source.get("tags") or []
+                    if isinstance(tag, dict) and type(tag.get("id")) is int and tag.get("label")
+                ],
                 "languages": _named_options(source.get("languageProfiles")),
             }
         )
@@ -694,6 +703,7 @@ def _seerr_request_cards(
                 "serverId": row.get("serverId"),
                 "profileId": row.get("profileId"),
                 "rootFolder": row.get("rootFolder") or "",
+                "tags": row.get("tags"),
                 "is4k": bool(row.get("is4k")),
                 "createdAt": row.get("createdAt") or "",
             }
@@ -844,5 +854,7 @@ def _request_needs_choice(servers: list[dict[str, Any]]) -> bool:
         if len(server.get("folders") or []) > 1:
             return True
         if len(server.get("languages") or []) > 1:
+            return True
+        if server.get("tags"):
             return True
     return False

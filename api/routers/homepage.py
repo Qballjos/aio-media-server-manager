@@ -57,6 +57,7 @@ class HomepageRequestBody(BaseModel):
     profileId: int | None = None
     rootFolder: str | None = None
     languageProfileId: int | None = None
+    tags: list[int] | None = None
 
 
 class RequestChoiceBody(BaseModel):
@@ -67,6 +68,7 @@ class RequestChoiceBody(BaseModel):
     serverId: int | None = None
     profileId: int | None = None
     rootFolder: str | None = None
+    tags: list[int] | None = None
 
 
 class HomepageGrabBody(BaseModel):
@@ -424,6 +426,9 @@ def _apply_request_choice(client, request_id: int, choice: dict) -> None:
         raise HTTPException(422, "Choose a quality profile from the list.")
     if "rootFolder" in choice and folder not in [one["path"] for one in server["folders"]]:
         raise HTTPException(422, "Choose a folder from the list.")
+    tags = choice.get("tags", current.get("tags") if same else None)
+    if "tags" in choice and not set(tags) <= {one["id"] for one in server.get("tags") or []}:
+        raise HTTPException(422, "Choose tags from the list.")
     # Seerr replaces these fields with what is sent, so everything unchanged goes back with it.
     body = {
         "mediaType": media_type,
@@ -431,7 +436,7 @@ def _apply_request_choice(client, request_id: int, choice: dict) -> None:
         "profileId": profile or None,
         "rootFolder": folder or None,
         "languageProfileId": current.get("languageProfileId") if same else None,
-        "tags": current.get("tags") if same else None,
+        "tags": tags,
     }
     if media_type == "tv":
         body["seasons"] = [
