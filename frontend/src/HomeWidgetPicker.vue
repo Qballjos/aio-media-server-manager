@@ -204,6 +204,7 @@ function onKey(event) {
 }
 
 // Focus returns to what opened the dialog (the Add button) when it closes.
+let previousOverflow = ''
 const opener = typeof document === 'undefined' ? null : document.activeElement
 onMounted(() => {
   window.addEventListener('keydown', onKey, true)
@@ -218,8 +219,12 @@ onMounted(() => {
   }
   closeButton.value?.focus()
   nextTick(checkBlank)
+  // Keep the page behind the dialog still: only the dialog's own list scrolls.
+  previousOverflow = document.documentElement.style.overflow
+  document.documentElement.style.overflow = 'hidden'
 })
 onUnmounted(() => {
+  document.documentElement.style.overflow = previousOverflow
   window.removeEventListener('keydown', onKey, true)
   previewObserver?.disconnect()
   if (opener?.isConnected) opener.focus()
@@ -434,6 +439,7 @@ onUnmounted(() => {
   place-items: center;
   padding: 1.5rem;
   background: var(--modal-scrim);
+  overscroll-behavior: contain;
 }
 .wp-dialog {
   width: min(72rem, 100%);
@@ -475,6 +481,7 @@ onUnmounted(() => {
   min-height: 0;
   display: grid;
   grid-template-columns: 11rem minmax(0, 1fr) 17rem;
+  grid-template-rows: minmax(0, 1fr);
   grid-template-areas: 'rail main map';
   gap: 1rem;
 }
@@ -533,6 +540,8 @@ onUnmounted(() => {
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
   gap: 0.8rem;
@@ -605,6 +614,11 @@ onUnmounted(() => {
   border-radius: 0.9rem;
   background: var(--border-subtle);
   pointer-events: none;
+}
+.wp-prev :deep(*) {
+  /* Cards inside set pointer-events themselves and own scrollers: a swipe on a preview must reach the list. */
+  pointer-events: none !important;
+  touch-action: pan-y !important;
 }
 .wp-prev-stage {
   position: absolute;
@@ -844,6 +858,9 @@ onUnmounted(() => {
     width: 100%;
     max-height: 92dvh;
     border-radius: var(--radius-glass) var(--radius-glass) 0 0;
+    /* iOS Safari stops scrolling lists inside a backdrop-filter sheet; the scrim already dims the page. */
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
     padding-bottom: calc(1.15rem + env(safe-area-inset-bottom, 0px));
   }
   .wp-body {
@@ -889,6 +906,7 @@ onUnmounted(() => {
     display: none;
     max-height: 40dvh;
     overflow-y: auto;
+    overscroll-behavior: contain;
   }
   .wp-map.is-open .wp-map-body {
     display: flex;
