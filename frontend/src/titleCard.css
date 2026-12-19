@@ -212,6 +212,30 @@
   margin: 0;
   font-size: var(--text-strong);
 }
+.tc-tags {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  max-height: 9rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.tc-tags legend {
+  padding: 0;
+  font-size: var(--text-kicker);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.tc-fields .tc-tags label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+}
 .tc-muted {
   margin: 0.5rem 0 0;
   font-size: var(--text-body);

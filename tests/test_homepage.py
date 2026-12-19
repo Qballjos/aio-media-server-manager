@@ -1352,6 +1352,7 @@ def test_request_options_when_a_movie_has_several_folders(tmp_path):
                         {"id": 6, "name": "HD-1080p"},
                         {"id": 7, "name": "Ultra-HD"},
                     ],
+                    "tags": [{"id": 1, "label": "anime"}],
                     "rootFolders": [
                         {"id": 1, "path": "/movies"},
                         {"id": 2, "path": "/kids"},
@@ -1370,6 +1371,7 @@ def test_request_options_when_a_movie_has_several_folders(tmp_path):
         options = homepage_request_options("movie")
     assert options["needsChoice"] is True
     assert options["servers"][0]["folders"] == [{"path": "/movies"}, {"path": "/kids"}]
+    assert options["servers"][0]["tags"] == [{"id": 1, "name": "anime"}]
     assert [profile["name"] for profile in options["servers"][0]["profiles"]] == [
         "HD-1080p",
         "Ultra-HD",

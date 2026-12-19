@@ -29,6 +29,7 @@ const serverId = ref(null)
 const profileId = ref(null)
 const rootFolder = ref('')
 const languageProfileId = ref(null)
+const tags = ref([])
 const requestable = ref([])
 const selected = ref([])
 const optionsReady = ref(false)
@@ -41,6 +42,7 @@ let version = 0
 const server = computed(() => servers.value.find((one) => one.id === serverId.value) || null)
 const canRequest = computed(() => mode.value === 'view' && !!item.value?.can_request)
 
+const sameTags = (a, b) => String([...a].sort()) === String([...(b || [])].sort())
 const preferred = (ids, current) => (ids.includes(current) ? current : (ids[0] ?? null))
 function pickServer(id, wanted = {}) {
   const next = servers.value.find((one) => one.id === id)
@@ -59,6 +61,8 @@ function pickServer(id, wanted = {}) {
     (next.languages || []).map((one) => one.id),
     next.languageProfileId,
   )
+  const known = (next.tags || []).map((one) => one.id)
+  tags.value = (wanted.tags ?? next.activeTags ?? []).filter((tag) => known.includes(tag))
 }
 
 async function loadOptions(media, current) {
@@ -83,7 +87,7 @@ async function loadOptions(media, current) {
       servers.value = options.needsChoice ? options.servers || [] : []
       pickServer((servers.value.find((one) => one.isDefault) || servers.value[0])?.id)
     }
-    initial = { serverId: serverId.value, profileId: profileId.value, rootFolder: rootFolder.value }
+    initial = { serverId: serverId.value, profileId: profileId.value, rootFolder: rootFolder.value, tags: [...tags.value] }
     optionsReady.value = true
   } catch (err) {
     if (current === version) problem.value = err.message || t('Request failed.')
@@ -170,6 +174,8 @@ async function sendRequest() {
     if (languageProfileId.value != null && (chosen.languages?.length || 0) > 1) {
       extra.languageProfileId = languageProfileId.value
     }
+    // Untouched tags are left to Seerr, so its own tag rules keep working.
+    if (!sameTags(tags.value, chosen.activeTags)) extra.tags = [...tags.value]
   }
   problem.value = ''
   const current = version
@@ -191,7 +197,9 @@ async function answer(action) {
     if (serverId.value !== initial.serverId) choice.serverId = serverId.value
     if (profileId.value !== initial.profileId) choice.profileId = profileId.value
     if (rootFolder.value !== initial.rootFolder) choice.rootFolder = rootFolder.value
-    if (choice.profileId != null || choice.rootFolder) choice.serverId = serverId.value
+    const moved = serverId.value !== initial.serverId
+    if (server.value.tags?.length && (moved || !sameTags(tags.value, initial.tags))) choice.tags = [...tags.value]
+    if (choice.profileId != null || choice.rootFolder || choice.tags) choice.serverId = serverId.value
   }
   problem.value = ''
   const current = version
@@ -269,6 +277,13 @@ defineExpose({ open, review })
             :options="server.languages.map((one) => ({ value: one.id, label: one.name }))"
           />
         </label>
+        <fieldset v-if="server.tags?.length" class="tc-tags" :disabled="busy">
+          <legend>{{ $t('Tags') }}</legend>
+          <label v-for="one in server.tags" :key="one.id">
+            <input v-model="tags" type="checkbox" :value="one.id" />
+            {{ one.name }}
+          </label>
+        </fieldset>
       </section>
       <p v-if="optionsLoading" class="tc-muted" role="status">{{ $t('Loading request options…') }}</p>
       <SeasonStrip

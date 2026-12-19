@@ -583,6 +583,7 @@ export const TABLE = {
   'Request': ['Aanvragen', 'Anfragen', 'Demander'],
   'Quality profile': ['Kwaliteitsprofiel', 'Qualitätsprofil', 'Profil de qualité'],
   'Folder': ['Map', 'Ordner', 'Dossier'],
+  'Tags': ['Tags', 'Tags', 'Tags'],
   'Language profile': ['Taalprofiel', 'Sprachprofil', 'Profil de langue'],
   'Loading Home': ['Start laden', 'Start wird geladen', 'Chargement de l’accueil'],
   'Refreshing Home': ['Start vernieuwen', 'Start wird aktualisiert', 'Actualisation de l’accueil'],

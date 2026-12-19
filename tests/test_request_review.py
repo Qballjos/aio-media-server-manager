@@ -16,6 +16,7 @@ SERVER = {
     "is4k": False,
     "profileId": 4,
     "rootFolder": "/media/tv",
+    "tags": [{"id": 2, "name": "kids"}, {"id": 3, "name": "4k"}],
     "profiles": [{"id": 4, "name": "HD"}, {"id": 6, "name": "Ultra"}],
     "folders": [{"path": "/media/tv"}, {"path": "/media/anime"}],
 }
@@ -83,9 +84,16 @@ def test_chosen_profile_is_saved_before_approval(client, seerr):
     }
 
 
+@pytest.mark.parametrize("tags", [[3], []])
+def test_chosen_tags_replace_the_requested_ones(client, seerr, tags):
+    response = client.post("/api/homepage/requests/5/approve", json={"tags": tags})
+    assert response.status_code == 200, response.text
+    assert seerr[1][2]["tags"] == tags
+
+
 @pytest.mark.parametrize(
     "choice",
-    [{"rootFolder": "/etc"}, {"profileId": 99}, {"serverId": 7}, {"seasons": [1]}],
+    [{"tags": [99]}, {"rootFolder": "/etc"}, {"profileId": 99}, {"serverId": 7}, {"seasons": [1]}],
 )
 def test_unknown_choice_changes_and_approves_nothing(client, seerr, choice):
     response = client.post("/api/homepage/requests/5/approve", json=choice)
