@@ -11,7 +11,7 @@ from applications.catalog import ApplicationCatalog
 from core.homepage_agenda import _arr_item_url, _preferred_player
 from core.homepage_holyarrs import _play_link
 from core.homepage_seerr import seerr_catalog_details
-from core.homepage_shared import _app_web, _arr_headers, _as_int, hp
+from core.homepage_shared import _app_web, _arr_headers, _as_int, hp, logger
 
 _HIST_SHOWS = 40
 _HIST_MOVIES = 20
@@ -22,6 +22,8 @@ _SOON_DAYS = 14
 _ASKS_PAGE = 20
 _DETAILS: dict[tuple[str, int], tuple[float, dict[str, Any]]] = {}
 _AGENDA_PAGES = 13
+_QUEUE_POSTER_TTL = 30
+_QUEUE_POSTERS: dict[str, tuple[float, dict[str, str]]] = {}
 _ARRS = ("sonarr", "radarr", "seerr")
 
 
@@ -241,6 +243,40 @@ def arrs_queue(web: dict[str, str]) -> list[dict[str, Any]]:
         item["progress"] = (size - item.pop("left")) / size if size else None
         out.append(item)
     return out
+
+
+def _queue_posters(name: str) -> dict[str, str]:
+    """Poster per download id (lower case) in this app's queue; kept briefly, as the download list polls often."""
+    hit = _QUEUE_POSTERS.get(name)
+    if hit and time.monotonic() - hit[0] < _QUEUE_POSTER_TTL:
+        return hit[1]
+    key, extra = ("series", "includeSeries") if name == "sonarr" else ("movie", "includeMovie")
+    posters: dict[str, str] = {}
+    try:
+        data = _get(name, "/api/v3/queue", {"pageSize": "500", extra: "true"})
+        for row in (data or {}).get("records", []) if isinstance(data, dict) else []:
+            title = row.get(key) or {}
+            poster = _art(title.get("images"), name, title.get("id")).get("poster")
+            if poster and row.get("downloadId"):
+                posters[str(row["downloadId"]).lower()] = poster
+    except Exception as exc:  # artwork must never take the download list down
+        logger.debug("%s queue posters failed: %s", name, exc)
+    _QUEUE_POSTERS[name] = (time.monotonic(), posters)
+    return posters
+
+
+def add_download_posters(items: list[dict[str, Any]], running: set[str]) -> None:
+    """Give download client rows the poster Sonarr or Radarr has for them; other downloads keep their title."""
+    posters: dict[str, str] = {}
+    if items:
+        for name in ("sonarr", "radarr"):
+            if name in running:
+                posters.update(_queue_posters(name))
+    for item in items:
+        # NZBGet: the arrs know a download by the "drone" parameter, not by NZBID.
+        ident = str(item.pop("arr_id", "") or item.get("download_id") or "").lower()
+        if ident in posters:
+            item["poster"] = posters[ident]
 
 
 def _seerr_get(path: str, params: dict[str, str]) -> Any:

@@ -66,6 +66,7 @@ Everything on `beta` since the last stable release (`bcd6d03`).
 
 ### Fixes
 
+- The download posters widget shows posters for Sonarr and Radarr downloads.
 - Scrolling in the Add widget window no longer moves the page behind it, and a swipe on a widget preview scrolls the list.
 - FlareSolverr no longer crash-loops with `HTTP Error 403` behind the VPN: the
   manager downloads its chromedriver outside the tunnel and keeps it.

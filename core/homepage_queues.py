@@ -5,6 +5,7 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
+from core.homepage_arrs import add_download_posters
 from core.homepage_shared import _TIMEOUT, _finish_source, hp, logger
 from core.integrations.nzbget import NZBGetClient
 
@@ -34,6 +35,7 @@ def _collect_download_queues(
         items.extend(fut_sab.result())
         items.extend(fut_nzb.result())
         items.extend(fut_qbit.result())
+    add_download_posters(items, running)
     return items, sab_notes + nzb_notes + qbit_notes
 
 
@@ -125,6 +127,9 @@ def _collect_nzbget_queue(
                 {
                     "source": "nzbget",
                     "download_id": str(row.get("NZBID") or ""),
+                    "arr_id": next(
+                        (p.get("Value") for p in row.get("Parameters") or [] if p.get("Name") == "drone"), ""
+                    ),
                     "title": row.get("NZBName") or "Download",
                     "status": status,
                     "progress": max(

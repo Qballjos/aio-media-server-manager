@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from core import homepage_arrs as ha
 
 WEB = {"sonarr": "http://h:8989", "radarr": "http://h:7878", "seerr": "http://h:5055"}
@@ -212,3 +214,27 @@ def test_agenda_partial_season_is_a_range_not_the_whole_season(monkeypatch):
     assert item["whole_season"] is False
     assert item["episodes"] == [5, 6]
     assert item["milestones"] == ["season-finale"]
+
+
+def test_download_rows_get_the_poster_of_their_sonarr_or_radarr_title():
+    images = [{"coverType": "poster"}]
+    queues = {
+        "sonarr": {"records": [{"downloadId": "ABC123", "series": {"id": 3, "images": images}}]},
+        "radarr": {"records": [{"downloadId": "drone-9", "movie": {"id": 7, "images": images}}]},
+    }
+    items = [{"download_id": "abc123"}, {"download_id": "42", "arr_id": "drone-9"}, {"download_id": "other"}]
+    ha._QUEUE_POSTERS.clear()
+    with patch.object(ha, "_get", side_effect=lambda name, *_args: queues[name]):
+        ha.add_download_posters(items, {"sonarr", "radarr"})
+    assert "app=sonarr&id=3" in items[0]["poster"]
+    assert "app=radarr&id=7" in items[1]["poster"]
+    assert "poster" not in items[2]
+    assert "arr_id" not in items[1]
+
+
+def test_download_rows_survive_an_unreachable_arr():
+    ha._QUEUE_POSTERS.clear()
+    items = [{"download_id": "abc"}]
+    with patch.object(ha, "_get", side_effect=RuntimeError("down")):
+        ha.add_download_posters(items, {"sonarr"})
+    assert items == [{"download_id": "abc"}]
