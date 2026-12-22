@@ -170,6 +170,7 @@ def client(cfg, monkeypatch):
     from core.integrations import cleanuparr
 
     monkeypatch.setattr(cleanuparr, "secret_store", SecretStore(cfg=cfg))
+    monkeypatch.setattr(cleanuparr, "settings", cfg)
     upstream = Upstream()
     return cleanuparr.CleanuparrClient(http=upstream), upstream
 
@@ -265,7 +266,7 @@ def test_wiring_updates_managed_endpoints_without_duplicates_or_changing_rules(c
     assert upstream.configs == configured
 
 
-def test_new_setup_gets_conservative_defaults_before_connections(client):
+def test_new_setup_gets_conservative_defaults_before_connections(client, cfg):
     api, upstream = client
     api.ensure_admin("admin", "Password123!")
     assert upstream.general["dryRun"] is False
@@ -293,18 +294,16 @@ def test_new_setup_gets_conservative_defaults_before_connections(client):
     malware = upstream.configs["malware_blocker"]
     assert malware["enabled"] is True and malware["cronExpression"] == "0 * * * * ?"
     assert malware["ignorePrivate"] is True and malware["deletePrivate"] is False
-    assert malware["deleteIfAnyFileBlocked"] is False
-    assert (
-        malware["sonarr"]["blocklistPath"]
-        == "https://cleanuparr.pages.dev/static/blacklist_permissive"
-    )
+    assert malware["deleteIfAnyFileBlocked"] is True
+    blocklist = cfg.config_dir / "cleanuparr" / "aio-blocklist.txt"
+    assert malware["sonarr"]["blocklistPath"] == str(blocklist)
+    patterns = blocklist.read_text().splitlines()
+    assert {"*.exe", "*.scr", "*.lnk"} <= set(patterns)
+    assert not {"*.nfo", "*.txt", "*.jpg", "*.rar", "*.zip"} & set(patterns)
     assert malware["radarr"]["blocklistType"] == "Blacklist"
     assert malware["lidarr"].get("enabled", False) is False
-    assert upstream.configs["blacklist_sync"] == {
-        "enabled": True,
-        "blacklistPath": "https://cleanuparr.pages.dev/static/blacklist_permissive",
-        "cronExpression": "0 0 * * * ?",
-    }
+    # Sync would make qBittorrent skip the files the Malware Blocker must see.
+    assert upstream.configs["blacklist_sync"]["enabled"] is False
     assert upstream.configs["download_cleaner"]["enabled"] is False
     assert upstream.configs["seeker"]["searchEnabled"] is True
     assert upstream.configs["seeker"]["proactiveSearchEnabled"] is False

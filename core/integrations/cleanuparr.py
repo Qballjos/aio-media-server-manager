@@ -9,11 +9,22 @@ from urllib.parse import quote
 import requests
 
 from core.crypto import secret_store
+from core.settings import settings
+from core.storage import write_text_nofollow
 
 _setup_lock = threading.RLock()
 _ADMIN = "cleanuparr_managed_admin"
 _INITIALIZED = "cleanuparr_safe_defaults"
 _TYPES = {"qbittorrent": "qBittorrent", "sabnzbd": "Sabnzbd"}
+# Executables, scripts and the .arj/.zipx decoys of fake releases. One such file
+# deletes the whole release, so extras (.nfo, .txt, .jpg, .url) stay off the list.
+_BLOCKED_EXTENSIONS = (
+    "ade adp app application appref-ms arj asp aspx asx bas bat chm cmd cnt "
+    "com cpl csh diagcab dll exe fxp gadget hta htc ins isp jar jnlp js "
+    "jse ksh lnk mad msc msh msi msp mst ocx ops pcd pif pl prg ps1 ps2 psc1 psd1 "
+    "pst py pyc pyo pyw reg scf scr sct sh shb shs vb vbe vbs vsmacros vsw ws "
+    "wsc wsf wsh xbap xll xnk zipx"
+).split()
 
 
 class CleanuparrError(RuntimeError):
@@ -213,10 +224,13 @@ class CleanuparrClient:
                 },
             },
         )
+        path = settings.config_dir / "cleanuparr" / "aio-blocklist.txt"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        write_text_nofollow(path, "".join(f"*.{ext}\n" for ext in _BLOCKED_EXTENSIONS))
         blocklist = {
             "enabled": True,
             "blocklistType": "Blacklist",
-            "blocklistPath": "https://cleanuparr.pages.dev/static/blacklist_permissive",
+            "blocklistPath": str(path),
         }
         self._save_defaults(
             "malware_blocker",
@@ -227,17 +241,10 @@ class CleanuparrClient:
                 "ignorePrivate": True,
                 "deletePrivate": False,
                 "processNoContentId": False,
-                "deleteIfAnyFileBlocked": False,
+                # Blacklist Sync stays off: files qBittorrent skips don't count here.
+                "deleteIfAnyFileBlocked": True,
                 "sonarr": blocklist,
                 "radarr": blocklist,
-            },
-        )
-        self._save_defaults(
-            "blacklist_sync",
-            {
-                "enabled": True,
-                "cronExpression": "0 0 * * * ?",
-                "blacklistPath": blocklist["blocklistPath"],
             },
         )
         # Seeding/orphan deletion and proactive searching need operator-specific choices.

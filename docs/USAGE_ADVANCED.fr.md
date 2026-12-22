@@ -363,9 +363,9 @@ Ces **choix prudents d’AIO** reposent sur la documentation officielle ; ce ne 
 | Imports échoués | 6 avertissements, environ 30 minutes ; uniquement certains problèmes de contenu/release |
 | Protection des imports | Ignorer torrents privés et entrées absentes du client ; import forcé désactivé |
 | Règles métadonnées, erreurs client et lenteur | Désactivées |
-| Malware Blocker | Chaque minute ; blacklist officielle permissive pour Sonarr/Radarr, pas pour la musique |
-| Suppression liée aux logiciels malveillants | Ignorer les torrents privés ; ne pas supprimer tout un torrent pour un seul fichier bloqué |
-| Blacklist Sync | Activée, chaque heure ; liste permissive officielle. Globale pour qBittorrent ; y activer les exclusions de fichiers |
+| Malware Blocker | Chaque minute ; liste AIO d’exécutables et de scripts pour Sonarr/Radarr, pas pour la musique |
+| Suppression malware | Ignorer les torrents privés ; supprimer tout le torrent dès qu’un fichier est bloqué |
+| Blacklist Sync | Désactivée ; un fichier ignoré par qBittorrent ne compte plus comme bloqué |
 | Download Cleaner | Désactivé ; aucune suppression selon le ratio ou de fichiers orphelins |
 | Seeker | Recherches de remplacement toutes les 10 minutes ; recherche proactive désactivée |
 

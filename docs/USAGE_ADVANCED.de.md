@@ -363,9 +363,9 @@ Diese vorsichtigen **AIO-Vorgaben** basieren auf der offiziellen Dokumentation; 
 | Fehlgeschlagene Imports | 6 Strikes, etwa 30 Minuten; nur bestimmte Inhalts-/Releasefehler |
 | Importschutz | Private Torrents und fehlende Client-Einträge überspringen; erzwungener Import aus |
 | Metadaten-, Clientfehler- und Geschwindigkeitsregeln | Aus |
-| Malware Blocker | Jede Minute; offizielle permissive Blacklist für Sonarr/Radarr, nicht für Musik |
-| Malware-Löschung | Private Torrents überspringen; nicht wegen einer gesperrten Datei den ganzen Torrent löschen |
-| Blacklist Sync | Ein, stündlich; offizielle permissive Liste. Global für qBittorrent; Dateiausschlüsse dort aktivieren |
+| Malware Blocker | Jede Minute; AIO-Liste ausführbarer Dateien und Skripte für Sonarr/Radarr, nicht für Musik |
+| Malware-Löschung | Private Torrents überspringen; bei einer gesperrten Datei den ganzen Torrent löschen |
+| Blacklist Sync | Aus; eine von qBittorrent übersprungene Datei zählt nicht mehr als gesperrt |
 | Download Cleaner | Aus; keine Seedratio- oder Dateibereinigung |
 | Seeker | Reaktive Ersatzsuchen alle 10 Minuten; proaktive Suche aus |
 

@@ -57,6 +57,9 @@ Everything on `beta` since the last stable release (`bcd6d03`).
 
 ### Features
 
+- New Cleanuparr setups delete a whole torrent that carries an executable or
+  script (a common fake release). Blacklist Sync stays off so qBittorrent does
+  not hide those files. Existing setups keep their own settings.
 - Passkey-first sign-in; smoother Plex/Jellyfin media sign-in.
 - Notifications: more channels, routing, new alerts, professional formatting;
   media users can subscribe to their own notifications.

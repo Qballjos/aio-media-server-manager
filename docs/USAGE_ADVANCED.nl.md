@@ -379,9 +379,9 @@ Dit zijn conservatieve **AIO-keuzes**, gebaseerd op de officiële documentatie. 
 | Mislukte imports | 6 meldingen, ongeveer 30 minuten; alleen specifieke inhouds-/releasefouten |
 | Importbeveiliging | Private torrents en ontbrekende clientitems overslaan; geforceerd importeren uit |
 | Metadata-, clientfout- en traagheidsregels | Uit; geen aannames over snelheid of schijfproblemen |
-| Malware Blocker | Elke minuut; officiële permissieve blacklist voor Sonarr/Radarr, niet voor muziek |
-| Malwareverwijdering | Private torrents overslaan; niet de hele torrent verwijderen vanwege één geblokkeerd bestand |
-| Blacklist Sync | Aan, elk uur; officiële permissieve lijst. Globaal voor qBittorrent; schakel daar bestandsuitsluitingen in |
+| Malware Blocker | Elke minuut; AIO-lijst met uitvoerbare bestanden en scripts voor Sonarr/Radarr, niet voor muziek |
+| Malwareverwijdering | Private torrents overslaan; de hele torrent verwijderen bij één geblokkeerd bestand |
+| Blacklist Sync | Uit; een bestand dat qBittorrent overslaat telt niet meer als geblokkeerd |
 | Download Cleaner | Uit; geen automatisch verwijderen op seedratio of weesbestanden |
 | Seeker | Alleen vervangende zoekopdrachten, elke 10 minuten; proactief zoeken uit |
 

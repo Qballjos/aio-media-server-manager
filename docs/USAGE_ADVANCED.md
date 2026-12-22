@@ -384,9 +384,9 @@ These are conservative **AIO choices**, based on the upstream documentation, not
 | Failed imports | 6 strikes (roughly 30 minutes), Include mode | Only replace specified release/content problems |
 | Failed-import safety | Ignore private; skip missing client items; no force-import | Avoid removing downloads when the client is unavailable or bypassing import validation |
 | Metadata / client-error / slow-download rules | Off | Avoid guessing acceptable speeds, tracker delays or disk failures |
-| Malware Blocker | Every minute; official permissive blacklist for Sonarr/Radarr | Block known unwanted patterns while allowing archives; do not apply a video list to music |
-| Malware deletion | Ignore private; do not delete a mixed torrent merely for one blocked file | Preserve tracker obligations and legitimate files |
-| Blacklist Sync | On, hourly; official permissive list | Global qBittorrent exclusions; enable “Excluded file names” in qBittorrent for filtering |
+| Malware Blocker | Every minute; AIO's list of executables and scripts for Sonarr/Radarr | Fake releases carry one next to a decoy video; do not apply a video list to music |
+| Malware deletion | Ignore private; delete the whole torrent when one file is blocked | The rest of a fake release is worthless |
+| Blacklist Sync | Off | A file qBittorrent skips is no longer seen as blocked, so the fake survives |
 | Download Cleaner | Off | Seeding ratios, orphaned files and deletion policies need individual choices |
 | Seeker | Reactive replacements every 10 minutes; proactive searching off | Replace removed downloads without duplicating NeutArr's library searches |
 
