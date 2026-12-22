@@ -100,7 +100,7 @@ Most *Arr setups turn into a long Compose file: one container for Sonarr, one fo
 
 ## Application catalog
 
-Seventeen applications are defined. Install only what you select. Entries that cannot run on the current architecture are omitted from the catalog and the wizard.
+Eighteen applications are defined. Install only what you select. Entries that cannot run on the current architecture are omitted from the catalog and the wizard.
 
 | Role | Applications |
 |------|----------------|
@@ -113,6 +113,7 @@ Seventeen applications are defined. Install only what you select. Entries that c
 | Subtitles | Bazarr |
 | Profiles | Recyclarr, NeutArr |
 | Maintenance | Cleanuparr |
+| All-in-one (experimental) | HolyArrs |
 
 Each catalog card includes a help control that opens that project's official documentation.
 
@@ -183,7 +184,7 @@ Open **http://127.0.0.1:8080**. Data for this run is under `.docker-test/` (giti
 | URL | Purpose |
 |-----|---------|
 | http://127.0.0.1:8080 | Manager UI (dashboard built into the image) |
-| http://127.0.0.1:8080/docs | OpenAPI |
+| http://127.0.0.1:8080/docs | OpenAPI (only with `AMM_API_DOCS=1`) |
 
 Optional live Vue reload (API still in Docker): `cd frontend && npm ci && npm run dev`, then use **http://127.0.0.1:5173**. Unit tests: `poetry run pytest`. Full workflow: [CONTRIBUTING.md](CONTRIBUTING.md).
 
