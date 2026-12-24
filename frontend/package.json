@@ -18,7 +18,7 @@
   "dependencies": {
     "@simplewebauthn/browser": "^14.2.0",
     "qrcode": "^1.5.4",
-    "vue": "^3.5.47",
+    "vue": "^3.5.48",
     "vue-i18n": "^11.5.0",
     "vue-router": "^5.7.1"
   },
