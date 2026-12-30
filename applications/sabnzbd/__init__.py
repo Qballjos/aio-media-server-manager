@@ -195,7 +195,7 @@ class SabnzbdApp(BaseApplication):
                 ini,
                 port=self.port,
                 complete_dir=str(layout.complete),
-                incomplete_dir=str(layout.incomplete),
+                incomplete_dir=str(layout.incomplete_usenet),
                 username=username,
                 password=password,
                 usenet=load_usenet_server(),

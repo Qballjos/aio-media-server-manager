@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from core.integrations.sabnzbd import sabnzbd_work_dir
 from core.library_layout import LIBRARY_FOLDERS, LibraryLayout
 from core.settings import Settings
 from core.storage import StorageManager, _fs_type_macos
@@ -28,6 +29,9 @@ def test_storage_creates_media_download_and_transcode_folders(tmp_path: Path):
     )
     layout = StorageManager(cfg).create_standard_layout()
     assert layout.incomplete.is_dir()
+    # SABnzbd lists every folder in its download_dir as an orphaned job.
+    assert layout.incomplete_usenet.is_dir()
+    assert layout.incomplete_usenet.parent == layout.incomplete
     assert layout.complete.is_dir()
     assert layout.transcode_jellyfin.is_dir()
     assert layout.transcode_plex.is_dir()
@@ -36,6 +40,18 @@ def test_storage_creates_media_download_and_transcode_folders(tmp_path: Path):
         assert layout.media_path(name).is_dir()
         assert layout.complete_path(name).is_dir()
         assert layout.torrent_path(name).is_dir()
+
+
+def test_sabnzbd_keeps_the_shared_folder_while_it_holds_its_jobs(tmp_path: Path):
+    layout = LibraryLayout(tmp_path / "media", tmp_path / "dl", tmp_path / "cache")
+    (layout.incomplete / "sonarr" / "Some.Torrent").mkdir(parents=True)
+    assert sabnzbd_work_dir(layout) == layout.incomplete_usenet
+    job = layout.incomplete / "Failed.Job" / "__ADMIN__"
+    job.mkdir(parents=True)
+    assert sabnzbd_work_dir(layout) == layout.incomplete
+    job.rmdir()
+    (layout.incomplete_usenet / "New.Job" / "__ADMIN__").mkdir(parents=True)
+    assert sabnzbd_work_dir(layout) == layout.incomplete_usenet
 
 
 def test_library_layout_paths_are_under_configured_roots(tmp_path: Path):

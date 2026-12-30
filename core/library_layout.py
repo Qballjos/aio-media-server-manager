@@ -53,6 +53,11 @@ class LibraryLayout:
         return self.download_dir / "incomplete"
 
     @property
+    def incomplete_usenet(self) -> Path:
+        """SABnzbd's own work folder: it offers to delete every folder it does not know."""
+        return self.incomplete / "usenet"
+
+    @property
     def torrents(self) -> Path:
         return self.download_dir / "torrents"
 
@@ -113,6 +118,7 @@ class LibraryLayout:
         dirs: list[Path] = [
             self.complete,
             self.incomplete,
+            self.incomplete_usenet,
             self.torrents,
             self.transcode,
             self.transcode_jellyfin,

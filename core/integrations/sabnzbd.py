@@ -15,6 +15,7 @@ from typing import Any, Optional
 import requests
 
 from core.file_io import write_private_text
+from core.library_layout import LibraryLayout
 from core.storage import chmod_nofollow, read_text_nofollow
 
 logger = logging.getLogger(__name__)
@@ -383,6 +384,20 @@ def _ini_value(value: object) -> str:
     return text
 
 
+# No loopback: SABnzbd always trusts it and logs a warning when it is listed.
+_LOCAL_RANGES = "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+
+
+def sabnzbd_work_dir(layout: LibraryLayout) -> Path:
+    """SABnzbd's own folder, or the old shared one while it still holds SABnzbd jobs.
+
+    A queued or failed job can only resume or retry from the folder it started in.
+    """
+    if any(layout.incomplete.glob("*/__ADMIN__")):
+        return layout.incomplete
+    return layout.incomplete_usenet
+
+
 def write_bootstrap_ini(
     path: Path,
     *,
@@ -418,7 +433,7 @@ def write_bootstrap_ini(
         # allows the UI from outside while still requiring login when username is set.
         "inet_exposure = 5" if username else "inet_exposure = 4",
         "host_whitelist = localhost,127.0.0.1,::1",
-        "local_ranges = 127.0.0.1/32,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16",
+        f"local_ranges = {_LOCAL_RANGES}",
     ]
     if username:
         lines.append(f"username = {_ini_value(username)}")
@@ -586,13 +601,12 @@ def ensure_sabnzbd_public_access(
     has_login = bool(parsed.get("username"))
     exposure = "5" if has_login else "4"
     whitelist = ",".join(_sabnzbd_public_hostnames())
-    local_ranges = "127.0.0.1/32,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
 
     changed = False
     for key, value in (
         ("inet_exposure", exposure),
         ("host_whitelist", whitelist),
-        ("local_ranges", local_ranges),
+        ("local_ranges", _LOCAL_RANGES),
     ):
         text, key_changed = _set_misc_ini_value(text, key, value)
         changed = changed or key_changed
@@ -623,6 +637,6 @@ def ensure_sabnzbd_public_access(
         )
         client._request(
             "set_config",
-            {"section": "misc", "keyword": "local_ranges", "value": local_ranges},
+            {"section": "misc", "keyword": "local_ranges", "value": _LOCAL_RANGES},
         )
     return changed

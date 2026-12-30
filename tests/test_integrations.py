@@ -272,6 +272,7 @@ def test_sabnzbd_bootstrap_ini_includes_usenet(tmp_path: Path):
     assert "helpful_warnings = 0" in text
     assert "inet_exposure = 5" in text
     assert "host_whitelist = localhost,127.0.0.1,::1" in text
+    assert "local_ranges = 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16" in text
     write_bootstrap_ini(path, port=1, complete_dir="x", incomplete_dir="y")
     assert "port = 8085" in path.read_text(encoding="utf-8")
 
@@ -311,6 +312,8 @@ def test_ensure_sabnzbd_public_access_sets_exposure_and_whitelist(
     assert config["misc"].getint("inet_exposure") == 5
     whitelist = {host.strip() for host in config["misc"]["host_whitelist"].split(",")}
     assert {"usenet.example.com", "localhost"} <= whitelist
+    # SABnzbd always trusts loopback and warns when it is listed here.
+    assert config["misc"]["local_ranges"] == "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
     # Second pass should be a no-op once values match.
     assert ensure_sabnzbd_public_access(sab_dir, port=8085) is False
 

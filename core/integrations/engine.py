@@ -546,12 +546,15 @@ class IntegrationEngine:
         if not self._skip_unavailable(
             steps, "sabnzbd", "configure_folders_and_categories"
         ):
-            from core.integrations.sabnzbd import ensure_sabnzbd_public_access
+            from core.integrations.sabnzbd import (
+                ensure_sabnzbd_public_access,
+                sabnzbd_work_dir,
+            )
 
             set_wiring_progress("Configuring SABnzbd download folders and categories")
             sab_client = SABnzbdClient(port=sab_port, api_key=sab_key)
             sab_ok = sab_client.set_folders(
-                str(layout.complete), str(layout.incomplete)
+                str(layout.complete), str(sabnzbd_work_dir(layout))
             )
             for category in DOWNLOAD_CATEGORIES:
                 sab_ok = (
