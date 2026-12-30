@@ -83,7 +83,7 @@ are retained.
 | Child Python | **3.13** | Bazarr / SABnzbd (`AMM_CHILD_PYTHON` / `/opt/python3.13`) |
 | Shelfmark Python | **3.14** | Upstream `requires-python >= 3.14`. Uses the manager interpreter so `gunicorn` is installed. |
 | JRE | **25** | Grimmory |
-| cloudflared | `ARG CLOUDFLARED_VERSION` | The pin is the image baseline. The appliance downloads newer releases itself (`core/cloudflared_update.py`, `AMM_CLOUDFLARED_AUTO_UPDATE`). Do not switch the Dockerfile to floating `releases/latest`. |
+| cloudflared | `ARG CLOUDFLARED_VERSION` | The pin is the default for local and PR builds. `nightly.yml` and `docker.yml` look up the newest release that is at least a week old and pass that exact version, so published images ship it without a bump commit; a cloudflared release never starts a build or an AIO version by itself. The running appliance downloads newer releases itself (`core/cloudflared_update.py`, `AMM_CLOUDFLARED_AUTO_UPDATE`). Do not switch the Dockerfile to floating `releases/latest`. |
 
 **Frontend majors:** treat `vue-router` 5.x as a deliberate migration, not an auto-merge.
 

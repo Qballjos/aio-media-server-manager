@@ -175,9 +175,9 @@ RUN set -eux; \
     apt-get autoremove -y; \
     rm -rf /var/lib/apt/lists/*
 
-# Pinned for reproducible images; the appliance updates cloudflared itself at runtime
-# (core/cloudflared_update.py). Do not switch back to floating :latest.
-ARG CLOUDFLARED_VERSION=2026.12.0
+# Default for local and PR builds. nightly.yml and docker.yml pass the newest proven version,
+# and the appliance updates cloudflared itself at runtime (core/cloudflared_update.py).
+ARG CLOUDFLARED_VERSION=2026.12.2
 RUN set -eux; \
     case "${TARGETARCH:-amd64}" in \
       amd64) cfarch=amd64 ;; \
