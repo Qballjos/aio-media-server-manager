@@ -2405,7 +2405,7 @@ onUnmounted(() => {
         :bp="activeBp"
         :elsewhere="elsewhere"
         :widget-slots="gridRef?.widgetSlots"
-        :grid="gridRef?.metrics""
+        :grid="gridRef?.metrics"
         @add="addWidget"
         @remove="removeWidget"
         @close="pickerOpen = false"
